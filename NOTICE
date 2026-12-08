@@ -1,0 +1,22 @@
+Vrata
+Copyright 2026 The Vrata Authors
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE),
+except for the contents of every directory named "ee" and every file whose
+SPDX-License-Identifier is "LicenseRef-Vrata-Enterprise". Those are licensed
+under the Vrata Enterprise License (see ee/LICENSE) and are not open source.
+
+Enterprise Licensor: not yet designated
+(No Subscriptions under the Vrata Enterprise License can be granted until this
+line names the legal entity that grants them. `pnpm license:check` refuses
+enterprise source code while it is not designated.)
+
+"The Vrata Authors" means the people and organizations that have contributed
+to this repository; see the Git history for the full list.
+
+The Apache License does not grant permission to use the name "Vrata" or the
+Vrata logo; see TRADEMARKS.md.
+
+Third-party dependencies are distributed under their own licenses, as stated
+in their package metadata. Release artifacts include a THIRD-PARTY-NOTICES
+file with those licenses and notices.

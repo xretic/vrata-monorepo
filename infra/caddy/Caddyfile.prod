@@ -1,0 +1,63 @@
+# Production reverse proxy. Same routing contract as the development Caddyfile.
+# Hosts and ACME e-mail come from the environment (compose.prod.yaml).
+
+{
+	admin off
+	email {$VRATA_ACME_EMAIL}
+	servers {
+		# Caddy is the edge: no trusted_proxies, so client-supplied X-Forwarded-* headers are
+		# replaced, not trusted (SEC-NET-04).
+		strict_sni_host on
+	}
+}
+
+(security_headers) {
+	header {
+		Strict-Transport-Security "max-age=63072000; includeSubDomains; preload"
+		X-Content-Type-Options "nosniff"
+		Cross-Origin-Opener-Policy "same-origin"
+		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=(), publickey-credentials-get=(self), publickey-credentials-create=(self)"
+		?Referrer-Policy "strict-origin-when-cross-origin"
+		?Cross-Origin-Resource-Policy "same-origin"
+		?X-Frame-Options "DENY"
+		-Server
+		-X-Powered-By
+	}
+}
+
+{$VRATA_AUTH_HOST} {
+	import security_headers
+	encode zstd gzip
+
+	request_body {
+		max_size 1MB
+	}
+
+	@internal path /healthz /healthz/* /readyz /metrics
+	@idp_interaction_api path_regexp ^/realms/[^/]+/interaction/[^/]+/api(/.*)?$
+	@login_pages path_regexp ^/realms/[^/]+/(interaction|account)(/.*)?$
+	@idp path /realms/*
+
+	route {
+		respond @internal 404
+		reverse_proxy @idp_interaction_api idp:3000
+		reverse_proxy @login_pages login:3100
+		reverse_proxy @idp idp:3000
+		reverse_proxy login:3100
+	}
+}
+
+{$VRATA_CONSOLE_HOST} {
+	import security_headers
+	encode zstd gzip
+
+	request_body {
+		max_size 5MB
+	}
+
+	@internal path /healthz /healthz/* /readyz /metrics
+	route {
+		respond @internal 404
+		reverse_proxy console:3200
+	}
+}

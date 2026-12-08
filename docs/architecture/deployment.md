@@ -1,0 +1,87 @@
+# Deployment, operations and observability
+
+## Environments
+
+| Environment | How | Data |
+|---|---|---|
+| Local dev | `compose.yaml` (infra) + `pnpm dev` on the host, or `pnpm docker:up` (adds `compose.apps.yaml`) for everything in containers | throwaway volumes |
+| CI | Testcontainers for integration tests; `compose.yaml` + `compose.apps.yaml` for end-to-end tests | ephemeral |
+| Self-hosted production (single host) | `compose.prod.yaml` + Docker secrets ([reference file](../../compose.prod.yaml)) | persistent volumes, backups |
+| Production (cluster) | Helm chart (Phase 5) | managed PostgreSQL recommended |
+
+## Container images
+
+Built from `infra/docker/*.Dockerfile`:
+
+- Multi-stage: `turbo prune` → install with frozen lockfile → build → copy only runtime files.
+- Builder: `node:26-trixie-slim`. Runtime: `gcr.io/distroless/nodejs26-debian13:nonroot`
+  (no shell, no package manager, runs as UID 65532). Builder and runtime are both Debian 13 /
+  glibc, so native modules (`argon2`) built in one load in the other.
+- Next.js apps use `output: 'standalone'`.
+- Images are multi-arch (amd64, arm64), carry an SBOM, are signed with cosign (keyless,
+  GitHub OIDC), and get SLSA build provenance (see [supply-chain](../security/supply-chain.md)).
+- Base images are pinned by digest; Renovate updates the digests.
+
+## Runtime hardening (compose and Kubernetes alike)
+
+```yaml
+read_only: true
+tmpfs: [/tmp]
+user: "65532:65532"
+cap_drop: [ALL]
+security_opt: [no-new-privileges:true]
+pids_limit: 256
+mem_limit: 512m       # tune per service; idp needs headroom for argon2 (64 MiB per hash)
+restart: unless-stopped
+```
+
+Networks: `edge` (Caddy only), `app` (Caddy + apps), `data` (apps + Postgres + Valkey,
+`internal: true` so it has no route out). Only Caddy publishes ports.
+
+## Configuration and secrets
+
+- Configuration via environment variables, validated at start-up by `packages/config` (Zod).
+  The process exits with a clear error if anything is missing or malformed.
+- Secrets are read from files (`*_FILE` variables pointing to `/run/secrets/...`), never
+  from plain environment variables in production. See [secrets.md](../security/secrets.md).
+
+## Database operations
+
+- Migrations run in a one-off `migrate` container before the new app version starts.
+- Backups: nightly `pg_dump` (encrypted with `age`) plus WAL archiving for point-in-time
+  recovery in larger deployments. **A backup that has never been restored is not a backup**:
+  CI runs a monthly restore test (Phase 5).
+- The KEK is **not** in the database backup. Losing the KEK means losing every `_enc` column;
+  store it separately (see [secrets.md](../security/secrets.md)).
+
+## Scaling
+
+- `idp`, `admin-api`, `login`, `console` are stateless; scale horizontally.
+- `oidc-provider` instances are per process; all state is in Postgres/Valkey, so any replica
+  can serve any request.
+- argon2 hashing is CPU and memory bound: the idp limits concurrent hashes per process (a
+  semaphore) and returns `503` with `Retry-After` when saturated, instead of falling over.
+- Valkey: single instance is fine at first; losing it loses rate-limit counters and pending
+  jobs, not identities. Use Valkey with persistence (AOF) so queued e-mails survive restarts.
+
+## Observability
+
+| Signal | Tool | Notes |
+|---|---|---|
+| Logs | pino (JSON) → stdout → collector | One line per request with `request_id`, `realm`, `client_id`, outcome. Redaction list in `packages/logger` covers `password`, `token`, `code`, `secret`, `authorization`, `cookie`, `set-cookie`. |
+| Traces | OpenTelemetry SDK → OTel Collector | W3C trace context propagated Caddy → apps. No PII in span attributes. |
+| Metrics | OpenTelemetry metrics (Prometheus scrape on internal listener) | login success/failure by reason, MFA challenges, token issuance by grant, argon2 queue depth, rate-limit rejections, queue lag. |
+| Audit | `audit_events` table (+ export in Phase 3) | Separate from logs; retention configurable per realm. |
+| Dev stack | `grafana/otel-lgtm` (Grafana, Loki, Tempo, Prometheus in one container) | `docker compose --profile observability up`. |
+
+Alerts worth having from day one in production: spike in failed logins per realm,
+refresh-token reuse detected, signing key older than rotation period, queue dead letters,
+5xx rate, certificate expiry.
+
+## Release process
+
+1. Changesets describe user-facing changes in each PR.
+2. Merging the "Version packages" PR creates a tag; the release workflow builds, signs and
+   publishes images to GHCR, attaches SBOMs, and drafts release notes.
+3. Security fixes follow [SECURITY.md](../../SECURITY.md): private advisory, fix, release,
+   then disclosure.

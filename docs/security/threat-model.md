@@ -1,0 +1,75 @@
+# Threat model
+
+Method: STRIDE per trust boundary, plus a list of concrete attack scenarios with their
+mitigations. Review this document at the start of every phase and whenever a new external
+interface is added. Mitigation IDs point to [requirements.md](requirements.md).
+
+## Assets (what an attacker wants)
+
+| Asset | Impact if lost |
+|---|---|
+| Token signing private keys | Attacker can mint tokens for any user in the realm → total compromise of every relying party. |
+| KEK (key-encryption key) | Decrypts every `_enc` column: TOTP seeds, upstream IdP secrets, client secrets, signing keys. |
+| Password hashes | Offline cracking; credential reuse on other sites. |
+| Active sessions and refresh tokens | Account takeover without credentials. |
+| Admin accounts (`system` realm) | Create clients, reset users, exfiltrate data. |
+| Audit log integrity | Hides an intrusion. |
+| Personal data (e-mails, names, IPs) | Privacy breach, GDPR notification duty. |
+
+## Trust boundaries
+
+```mermaid
+flowchart LR
+    internet((Internet)) -->|TB1| caddy
+    caddy -->|TB2| login & idp & console
+    console -->|TB3| adminapi[admin-api]
+    idp & adminapi & worker -->|TB4| db[(Postgres/Valkey)]
+    idp & worker -->|TB5| outbound((Upstream IdPs, SMTP, webhooks))
+    devs([Developers, CI, dependencies]) -->|TB6| repo[(Repo, images)]
+```
+
+## STRIDE summary
+
+| Boundary | Spoofing | Tampering | Repudiation | Information disclosure | Denial of service | Elevation of privilege |
+|---|---|---|---|---|---|---|
+| TB1 internet → edge | Credential stuffing, phishing → AUTH-04, MFA, passkeys | Request smuggling → Caddy normalises, Node strict parsing | — | TLS everywhere, HSTS | Floods → rate limits, argon2 semaphore (AUTH-05) | — |
+| TB2 edge → apps | Forged `X-Forwarded-*` → NET-04 | Host header injection → PROT-09 | Missing request IDs → request ID from Caddy | Verbose errors → generic error pages | Slowloris → Caddy timeouts | Next.js RCE (React2Shell class) → WEB-05, containment |
+| TB3 console → admin-api | Stolen admin token → short TTL, `aud`, MFA `acr`, internal network | — | Admin actions → audit (DATA-05) | Over-broad API responses → explicit DTOs | — | Cross-realm access → per-realm permission checks, RLS (Phase 3) |
+| TB4 apps → data | Shared DB creds → per-service roles (DATA-02) | Audit tampering → insert-only + hash chain | — | DB dump → hashes + envelope encryption | Connection exhaustion → pool limits | SQL injection → parameterised queries only (Drizzle), lint |
+| TB5 outbound | Malicious upstream IdP → strict issuer/JWKS pinning | Upstream response tampering → TLS, ID token validation | — | SSRF to internal services → egress guard (NET-01) | Slow upstream → timeouts | — |
+| TB6 supply chain | Typosquatting → review of new deps (SUP-06) | Compromised package/maintainer → release-age delay, trust policy, lockfile (SUP-01) | Unsigned images → cosign (SUP-04) | Secrets in repo → gitleaks | — | Malicious install scripts → `strictDepBuilds`, `allowBuilds` |
+
+## Attack scenarios
+
+| # | Scenario | Mitigations |
+|---|---|---|
+| A1 | **Credential stuffing** from a botnet against login. | Per-account and per-IP limits, ALTCHA proof-of-work after failures, breached-password blocklist, passkeys, login alert e-mails, metrics alert. |
+| A2 | **Account enumeration** via registration/reset/login differences. | Uniform responses and timing (AUTH-03); "someone tried to register" e-mail instead of an error. |
+| A3 | **Authorization code interception** (malicious app on device, logs, referrer). | PKCE for all clients (PROT-02), short single-use codes (PROT-04), `Referrer-Policy: no-referrer`. |
+| A4 | **Open redirect / redirect_uri manipulation** to steal codes. | Exact matching (PROT-03), internal `returnTo` allow-list (WEB-06). |
+| A5 | **Mix-up attack** between several upstream IdPs or several realms. | `iss` in responses (PROT-07), check upstream `iss` (federation). |
+| A6 | **CSRF / login CSRF** on interaction endpoints. | JSON-only + Origin check + SameSite (SESS-03), interaction cookie bound to `uid`. |
+| A7 | **Clickjacking** of the consent page. | `frame-ancestors 'none'` (WEB-01). |
+| A8 | **XSS** on the login page (stealing passwords as typed). | Strict nonce CSP, no `dangerouslySetInnerHTML`, branding as validated data, no custom JS (WEB-01, WEB-04). |
+| A9 | **Refresh token theft** from a client. | Rotation with reuse detection (PROT-05); DPoP in Phase 4. |
+| A10 | **JWT algorithm confusion / `kid` injection.** | Algorithm allow-list (PROT-08); `oidc-provider` and `jose` validate; `kid` looked up only in our own key set. |
+| A11 | **Pre-account takeover via social login** and **nOAuth** (mutable e-mail claim). | Identity by `(provider, sub)`; no e-mail auto-linking by default (AUTH-10). |
+| A12 | **E-mail account compromise → password reset.** | Reset does not bypass MFA; notification e-mails; reset revokes sessions (AUTH-07). |
+| A13 | **MFA bypass** through recovery or fallback flows. | Recovery codes single use with alerts; e-mail OTP optional and not phishing-resistant; step-up checks `acr`. |
+| A14 | **SSRF** through client `jwks_uri`, upstream discovery, webhook URLs, logo URLs. | Egress guard on every outbound call (NET-01); logos uploaded and served by us, not hot-linked. |
+| A15 | **Denial of service via argon2** (many long passwords). | Length cap and concurrency semaphore (AUTH-05), rate limits before hashing. |
+| A16 | **Compromise of the Next.js login server** (framework RCE such as CVE-2025-55182 "React2Shell", Dec 2025, CVSS 10). | Login app holds no secrets and no DB access (WEB-05); read-only container; fast patching (Renovate security PRs auto-opened, 48 h SLA); still able to inject JS into the login page while compromised, so treat as critical incident. |
+| A17 | **Database dump leaked** (backup, SQL injection). | Hashes for verifiable secrets, envelope encryption for recoverable ones, KEK stored apart from DB and backups. |
+| A18 | **Malicious or compromised npm dependency.** | SUP-01, SUP-06, minimal dependency set in red-zone packages, Socket/osv alerts, no install scripts by default. |
+| A19 | **Malicious or careless AI-generated change.** | Same review as human code; red-zone CODEOWNERS; security tests must stay green; Claude Code deny rules for secrets; never merge code nobody on the team understands. |
+| A20 | **Insider/admin abuse.** | MFA for admins, audit hash chain, impersonation (Phase 3) requires reason + is visible to the user. |
+| A21 | **Signing key compromise.** | Keys encrypted at rest; rotation runbook with emergency revoke (remove from JWKS immediately; all tokens signed by it become invalid). |
+| A22 | **Host header / cache poisoning** of discovery documents. | Fixed issuer (PROT-09); `no-store` on dynamic responses; Caddy rejects unknown hosts. |
+
+## Residual risks (accepted for now)
+
+- A compromised login server can phish passwords typed into it until detected. Passkeys
+  reduce the blast radius; Subresource Integrity is not applicable to dynamically rendered
+  pages.
+- Valkey loss resets rate limits. Acceptable; alerting covers sudden spikes.
+- Single-host deployments have no HA. Documented; cluster deployment is Phase 5.

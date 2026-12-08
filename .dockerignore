@@ -1,0 +1,18 @@
+# Keep secrets, local state and build output out of the Docker build context.
+.git
+.env
+.env.*
+!.env.example
+.secrets
+infra/certs
+**/node_modules
+**/dist
+**/.next
+**/.turbo
+**/coverage
+playwright-report
+test-results
+*.pem
+*.key
+.claude/settings.local.json
+CLAUDE.local.md

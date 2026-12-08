@@ -1,0 +1,135 @@
+#!/usr/bin/env node
+// SPDX-License-Identifier: Apache-2.0
+// Prepares a local development environment. Safe to run repeatedly: never overwrites
+// existing files. Cross-platform (macOS, Linux, Windows/WSL2).
+//
+//   1. .env from .env.example
+//   2. .secrets/* with random values (development only!)
+//   3. Valkey ACL file
+//   4. Local TLS certificates with mkcert for *.localhost hosts
+//
+// Dev secret files are written world-readable (0644) because containers run as different
+// non-root users and Docker Compose bind-mounts secret files with host permissions.
+// Production uses root-owned files with restricted modes (docs/security/secrets.md).
+
+import { execFileSync, spawnSync } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+
+const root = process.cwd();
+const log = (msg) => console.log(`dev:setup  ${msg}`);
+
+if (!existsSync(path.join(root, 'pnpm-workspace.yaml'))) {
+  console.error('Run this from the repository root.');
+  process.exit(1);
+}
+
+// 1. .env
+if (!existsSync('.env')) {
+  copyFileSync('.env.example', '.env');
+  log('created .env from .env.example');
+} else {
+  log('.env exists, left unchanged');
+}
+
+// 2. secrets
+const secretsDir = path.join(root, '.secrets');
+mkdirSync(secretsDir, { recursive: true });
+const token = (bytes = 32) => randomBytes(bytes).toString('base64url');
+
+const secrets = {
+  pg_superuser: () => token(),
+  pg_owner: () => token(),
+  pg_idp: () => token(),
+  pg_admin: () => token(),
+  pg_worker: () => token(),
+  valkey_password: () => token(),
+  // 32-byte key-encryption key, base64 (docs/security/cryptography.md).
+  kek: () => randomBytes(32).toString('base64'),
+  // Newest first, one per line.
+  cookie_keys: () => `${token()}\n${token()}`,
+  console_client_secret: () => token(),
+  console_session_key: () => randomBytes(32).toString('base64'),
+  account_session_key: () => randomBytes(32).toString('base64'),
+  demo_client_secret: () => token(),
+};
+
+for (const [name, generate] of Object.entries(secrets)) {
+  const file = path.join(secretsDir, name);
+  if (existsSync(file)) continue;
+  writeFileSync(file, `${generate()}\n`, { mode: 0o644 });
+  log(`generated .secrets/${name}`);
+}
+
+// 3. Valkey ACL: disable the default user; one application user limited to the vrata: key
+//    prefix, with destructive and administrative commands removed. (Production uses one ACL
+//    user per service.) Every client must therefore set a `vrata:` key prefix
+//    (docs/architecture/data-model.md#valkey-keys).
+const aclFile = path.join(secretsDir, 'valkey.acl');
+if (!existsSync(aclFile)) {
+  const pw = readFileSync(path.join(secretsDir, 'valkey_password'), 'utf8').trim();
+  const denied = [
+    'flushall',
+    'flushdb',
+    'debug',
+    'shutdown',
+    'config|set',
+    'config|rewrite',
+    'acl',
+    'module',
+    'save',
+    'bgsave',
+    'bgrewriteaof',
+    'replicaof',
+    'slaveof',
+    'monitor',
+    'failover',
+    'keys',
+  ].map((c) => `-${c}`);
+  const acl = [
+    'user default off resetpass -@all',
+    `user vrata on >${pw} ~vrata:* &* +@all ${denied.join(' ')}`,
+    '',
+  ].join('\n');
+  writeFileSync(aclFile, acl, { mode: 0o644 });
+  log('generated .secrets/valkey.acl');
+}
+
+// 4. TLS certificates for local hosts.
+const certDir = path.join(root, 'infra', 'certs');
+const certFile = path.join(certDir, 'localhost.pem');
+const keyFile = path.join(certDir, 'localhost-key.pem');
+const hosts = [
+  'auth.localhost',
+  'console.localhost',
+  'demo.localhost',
+  'mail.localhost',
+  'grafana.localhost',
+];
+
+const hasMkcert = spawnSync('mkcert', ['-version'], { stdio: 'ignore' }).status === 0;
+if (!hasMkcert) {
+  log(
+    'mkcert not found. Install it (https://github.com/FiloSottile/mkcert#installation), then re-run.',
+  );
+  process.exitCode = 1;
+} else {
+  mkdirSync(certDir, { recursive: true });
+  if (!existsSync(certFile) || !existsSync(keyFile)) {
+    log('installing the mkcert local CA (may ask for your password once)');
+    execFileSync('mkcert', ['-install'], { stdio: 'inherit' });
+    execFileSync('mkcert', ['-cert-file', certFile, '-key-file', keyFile, ...hosts], {
+      stdio: 'inherit',
+    });
+  } else {
+    log('certificates exist, left unchanged');
+  }
+  const caRoot = execFileSync('mkcert', ['-CAROOT'], { encoding: 'utf8' }).trim();
+  copyFileSync(path.join(caRoot, 'rootCA.pem'), path.join(certDir, 'rootCA.pem'));
+  log(
+    'copied mkcert root CA to infra/certs/rootCA.pem (containers trust it via NODE_EXTRA_CA_CERTS)',
+  );
+}
+
+log('done. Next: docker compose up -d');

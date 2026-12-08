@@ -1,0 +1,86 @@
+# Local development reverse proxy. Routing contract: docs/architecture/routing-and-origins.md
+# Red zone: changes here change the security model (CODEOWNERS).
+#
+# Upstreams come from the environment:
+#   host mode (pnpm dev):           host.docker.internal:<port>   (compose.yaml / .env)
+#   container mode (pnpm docker:up): <service>:<port>              (compose.apps.yaml)
+
+{
+	admin off
+	# Local certificates are provided by mkcert (pnpm dev:setup); no ACME in development.
+	auto_https disable_certs
+}
+
+(tls_dev) {
+	tls /certs/localhost.pem /certs/localhost-key.pem
+}
+
+(security_headers) {
+	header {
+		Strict-Transport-Security "max-age=63072000; includeSubDomains; preload"
+		X-Content-Type-Options "nosniff"
+		Cross-Origin-Opener-Policy "same-origin"
+		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=(), publickey-credentials-get=(self), publickey-credentials-create=(self)"
+		# Defaults that apps may override (the "?" sets a header only if the upstream did not).
+		?Referrer-Policy "strict-origin-when-cross-origin"
+		?Cross-Origin-Resource-Policy "same-origin"
+		?X-Frame-Options "DENY"
+		-Server
+		-X-Powered-By
+	}
+}
+
+auth.localhost {
+	import tls_dev
+	import security_headers
+	encode zstd gzip
+
+	# Health and metrics are never public (SEC-NET-02).
+	@internal path /healthz /healthz/* /readyz /metrics
+	@idp_interaction_api path_regexp ^/realms/[^/]+/interaction/[^/]+/api(/.*)?$
+	@login_pages path_regexp ^/realms/[^/]+/(interaction|account)(/.*)?$
+	@idp path /realms/*
+
+	# First match wins inside route.
+	route {
+		respond @internal 404
+		reverse_proxy @idp_interaction_api {$IDP_UPSTREAM}
+		reverse_proxy @login_pages {$LOGIN_UPSTREAM}
+		reverse_proxy @idp {$IDP_UPSTREAM}
+		reverse_proxy {$LOGIN_UPSTREAM}
+	}
+}
+
+console.localhost {
+	import tls_dev
+	import security_headers
+	encode zstd gzip
+
+	@internal path /healthz /healthz/* /readyz /metrics
+	route {
+		respond @internal 404
+		reverse_proxy {$CONSOLE_UPSTREAM}
+	}
+}
+
+demo.localhost {
+	import tls_dev
+	import security_headers
+	encode zstd gzip
+
+	@internal path /healthz /healthz/* /readyz /metrics
+	route {
+		respond @internal 404
+		reverse_proxy {$DEMO_UPSTREAM}
+	}
+}
+
+mail.localhost {
+	import tls_dev
+	reverse_proxy mailpit:8025
+}
+
+grafana.localhost {
+	import tls_dev
+	reverse_proxy lgtm:3000
+}

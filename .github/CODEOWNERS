@@ -1,0 +1,55 @@
+# Code owners. Enforced once branch protection requires a review from code owners.
+# Zones: docs/plan/team-workflow.md#zones. Last matching pattern wins.
+
+# Default: any maintainer may approve.
+*                                   @xretic @platowkaaa
+
+# 🟡 Yellow zone — the lead maintainer approves.
+/packages/contracts/                @xretic
+/packages/extensions/               @xretic
+/packages/config/                   @xretic
+/packages/logger/                   @xretic
+/packages/testing/                  @xretic
+/apps/worker/                       @xretic
+/apps/admin-api/                    @xretic
+/infra/                             @xretic
+/compose*.yaml                      @xretic
+/.github/                           @xretic
+/package.json                       @xretic
+/pnpm-workspace.yaml                @xretic
+/pnpm-lock.yaml                     @xretic
+/**/package.json                    @xretic
+/renovate.json                      @xretic
+/.dependency-cruiser.cjs            @xretic
+/eslint.config.js                   @xretic
+
+# 🔴 Red zone — security-critical, the lead maintainer must approve.
+/packages/crypto/                   @xretic
+/packages/egress/                   @xretic
+/packages/db/                       @xretic
+/packages/domain/                   @xretic
+/apps/idp/                          @xretic
+/apps/admin-api/src/auth/           @xretic
+/apps/console/src/server/auth/      @xretic
+/apps/login/src/server/             @xretic
+/apps/*/src/proxy.ts                @xretic
+/infra/caddy/                       @xretic
+/docs/security/                     @xretic
+/docs/adr/                          @xretic
+/.claude/                           @xretic
+/AGENTS.md                          @xretic
+/CLAUDE.md                          @xretic
+/**/AGENTS.md                       @xretic
+/**/CLAUDE.md                       @xretic
+/SECURITY.md                        @xretic
+/.github/CODEOWNERS                 @xretic
+
+# 🔴 Licensing and enterprise code (ADR-0012) — the lead maintainer must approve.
+/LICENSE                            @xretic
+/NOTICE                             @xretic
+/DCO                                @xretic
+/TRADEMARKS.md                      @xretic
+/docs/legal/                        @xretic
+/ee/                                @xretic
+/**/ee/                             @xretic
+/scripts/check-license-headers.mjs  @xretic

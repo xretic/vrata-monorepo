@@ -1,0 +1,165 @@
+# Local development infrastructure.
+#
+#   docker compose up -d                              infra only; run apps on the host with `pnpm dev`
+#   pnpm docker:up                                    everything in containers (adds compose.apps.yaml)
+#   docker compose --profile observability up -d      + Grafana LGTM (logs, traces, metrics)
+#
+# Prerequisite: `pnpm dev:setup` (creates .env, .secrets/, infra/certs/).
+# Data services publish ports on 127.0.0.1 only, for apps running on the host. Production uses
+# compose.prod.yaml, where nothing but Caddy is reachable.
+
+name: vrata
+
+services:
+  caddy:
+    image: caddy:2-alpine
+    ports:
+      - '127.0.0.1:${CADDY_HTTPS_PORT:-443}:443'
+      - '127.0.0.1:${CADDY_HTTPS_PORT:-443}:443/udp'
+      - '127.0.0.1:${CADDY_HTTP_PORT:-80}:80'
+    environment:
+      IDP_UPSTREAM: ${IDP_UPSTREAM:-host.docker.internal:3000}
+      LOGIN_UPSTREAM: ${LOGIN_UPSTREAM:-host.docker.internal:3100}
+      CONSOLE_UPSTREAM: ${CONSOLE_UPSTREAM:-host.docker.internal:3200}
+      DEMO_UPSTREAM: ${DEMO_UPSTREAM:-host.docker.internal:3300}
+    volumes:
+      - ./infra/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./infra/certs:/certs:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    extra_hosts:
+      - 'host.docker.internal:host-gateway'
+    networks:
+      edge: {}
+      app:
+        # Fixed address so apps can trust forwarded headers from exactly this proxy (SEC-NET-04).
+        ipv4_address: 10.213.0.10
+        # Containers resolve the public hostnames to Caddy, so server-side calls (console → idp
+        # discovery) use the same URLs and TLS as browsers.
+        aliases: [auth.localhost, console.localhost, demo.localhost]
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    security_opt: ['no-new-privileges:true']
+    restart: unless-stopped
+
+  postgres:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-vrata}
+      POSTGRES_USER: vrata_superuser
+      POSTGRES_PASSWORD_FILE: /run/secrets/pg_superuser
+      POSTGRES_INITDB_ARGS: '--auth-host=scram-sha-256 --data-checksums'
+    secrets: [pg_superuser, pg_owner, pg_idp, pg_admin, pg_worker]
+    volumes:
+      # PostgreSQL 18 images keep data under /var/lib/postgresql/18/docker; mount the parent.
+      - pg_data:/var/lib/postgresql
+      - ./infra/postgres/init:/docker-entrypoint-initdb.d:ro
+    ports:
+      - '127.0.0.1:${POSTGRES_PORT:-5432}:5432'
+    networks: [data]
+    shm_size: 128m
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U vrata_superuser -d "$${POSTGRES_DB}"']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    read_only: true
+    tmpfs: [/tmp, /var/run/postgresql]
+    cap_drop: [ALL]
+    # The entrypoint fixes data-directory ownership, then drops to the postgres user.
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
+    security_opt: ['no-new-privileges:true']
+    restart: unless-stopped
+
+  valkey:
+    image: valkey/valkey:8-alpine
+    command: ['valkey-server', '/usr/local/etc/valkey/valkey.conf']
+    secrets: [valkey_acl]
+    volumes:
+      - ./infra/valkey/valkey.conf:/usr/local/etc/valkey/valkey.conf:ro
+      - valkey_data:/data
+    ports:
+      - '127.0.0.1:6379:6379'
+    networks: [data]
+    healthcheck:
+      # Unauthenticated PING answers NOAUTH, which still proves the server is up.
+      test: ['CMD-SHELL', "valkey-cli ping 2>&1 | grep -qE 'PONG|NOAUTH'"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    cap_add: [SETGID, SETUID, CHOWN]
+    security_opt: ['no-new-privileges:true']
+    restart: unless-stopped
+
+  mailpit:
+    # Development only: catches every e-mail. UI at https://mail.localhost
+    image: axllent/mailpit:latest
+    environment:
+      MP_SMTP_AUTH_ACCEPT_ANY: '1'
+      MP_SMTP_AUTH_ALLOW_INSECURE: '1'
+      MP_MAX_MESSAGES: '2000'
+    ports:
+      - '127.0.0.1:1025:1025'
+    networks: [app]
+    read_only: true
+    tmpfs: [/tmp, /data]
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    restart: unless-stopped
+
+  lgtm:
+    # Grafana + Loki + Tempo + Prometheus + OTel Collector in one container (dev only).
+    image: grafana/otel-lgtm:latest
+    profiles: [observability]
+    ports:
+      - '127.0.0.1:4317:4317'
+      - '127.0.0.1:4318:4318'
+    networks: [app]
+    restart: unless-stopped
+
+secrets:
+  pg_superuser:
+    file: ./.secrets/pg_superuser
+  pg_owner:
+    file: ./.secrets/pg_owner
+  pg_idp:
+    file: ./.secrets/pg_idp
+  pg_admin:
+    file: ./.secrets/pg_admin
+  pg_worker:
+    file: ./.secrets/pg_worker
+  valkey_acl:
+    file: ./.secrets/valkey.acl
+  valkey_password:
+    file: ./.secrets/valkey_password
+  kek:
+    file: ./.secrets/kek
+  cookie_keys:
+    file: ./.secrets/cookie_keys
+  console_client_secret:
+    file: ./.secrets/console_client_secret
+  console_session_key:
+    file: ./.secrets/console_session_key
+  demo_client_secret:
+    file: ./.secrets/demo_client_secret
+
+volumes:
+  caddy_data:
+  caddy_config:
+  pg_data:
+  valkey_data:
+
+networks:
+  edge: {}
+  app:
+    ipam:
+      config:
+        - subnet: 10.213.0.0/24
+  # In development `data` is not internal so Postgres/Valkey can publish ports to the host.
+  # compose.prod.yaml marks it internal: true.
+  data: {}
