@@ -93,6 +93,8 @@ Grafana at https://grafana.localhost with logs, traces and metrics from all serv
 | Symptom | Fix |
 |---|---|
 | Browser says certificate is not trusted | Run `mkcert -install` again and restart the browser. |
+| Windows PowerShell: `npm`/`pnpm` fails with "running scripts is disabled on this system" | The default execution policy blocks the `npm.ps1`/`pnpm.ps1` shims. Call `npm.cmd`/`pnpm.cmd` instead, or allow local scripts for your user once: `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`. Git Bash and WSL2 are not affected. |
+| `pnpm` not found right after `npm install -g pnpm@12` | Open a new terminal: terminals that were already open keep the old `PATH`. |
 | `ERR_PNPM_MINIMUM_RELEASE_AGE_VIOLATION` | A dependency version is younger than 3 days. Wait, or pick an older version. Never disable the setting. |
 | `ERR_PNPM_... build scripts` blocked | A new dependency wants to run install scripts. Ask Roma before adding it to `allowBuilds`. |
 | Caddy 502 for an app | The app is not running on the host, or the `*_UPSTREAM` variable is wrong. |
