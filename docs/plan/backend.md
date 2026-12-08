@@ -14,7 +14,7 @@ See [team-workflow.md](team-workflow.md) for zones.
 
 | ID | Task | Owner | Acceptance criteria |
 |---|---|---|---|
-| B0.1 | Monorepo skeleton: root `package.json`, `pnpm-workspace.yaml`, `turbo.json`, `tsconfig.base.json`, `packages/tsconfig`, `packages/eslint-config`, Prettier, lefthook, commitlint | R+P | `pnpm build/lint/typecheck/test` run (empty) across workspace; pre-commit runs lint-staged + gitleaks |
+| B0.1 | Monorepo skeleton: root `package.json`, `pnpm-workspace.yaml`, `turbo.json`, `tsconfig.base.json`, `packages/tsconfig`, `packages/eslint-config`, Prettier, lefthook, commitlint | R+P | `pnpm build/lint/typecheck/test` run (empty) across workspace; lefthook pre-commit runs Prettier on staged files + gitleaks |
 | B0.2 | `packages/config`: Zod env schema per service, `*_FILE` support, production guard against example values | R | Unit tests for missing var, bad URL, `*_FILE` read, example-value refusal (SEC-DATA-04) |
 | B0.3 | `packages/logger`: pino JSON logger, request ID, redaction list, OpenTelemetry bootstrap (traces + metrics) | R+P | Test proves `password`, `token`, `code`, `authorization`, `cookie` never appear in output (SEC-DATA-03) |
 | B0.4 | NestJS 12 skeletons for `idp` (two listeners :3000/:3010), `admin-api`, `worker`, each split into `bootstrap.ts` (exported) + thin `main.ts` ([ADR-0014](../adr/0014-extension-points.md)): Fastify adapter, global exception filter (no stack traces to clients), `@fastify/helmet`, request ID, graceful shutdown, `/healthz` `/readyz` `/metrics` on internal port | R | `pnpm docker:up` shows all healthy; public port returns 404 for health paths |
