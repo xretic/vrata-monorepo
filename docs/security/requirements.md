@@ -1,0 +1,97 @@
+# Security requirements (hard rules)
+
+These rules are **not suggestions**. Each has an ID. Code that implements a rule references
+the ID in a comment; each rule has at least one automated test whose name contains the ID
+(for example `it('SEC-AUTH-03: same response for unknown e-mail', …)`), so
+`pnpm test -t SEC-` runs the security suite.
+
+Sources: OWASP ASVS 5.0, OAuth 2.0 Security Best Current Practice (RFC 9700), OAuth 2.0 for
+Browser-Based Applications (BCP draft), NIST SP 800-63B-4, OpenID Connect Core.
+Changing a rule requires an ADR and a code-owner review.
+
+Legend: **[P1]** = must hold from Phase 1, **[P2]** = from Phase 2, and so on.
+
+## Protocol (OAuth 2.1 / OIDC)
+
+| ID | Rule |
+|---|---|
+| SEC-PROT-01 [P1] | Only `response_type=code`. Implicit and hybrid flows are disabled. ROPC (password grant) does not exist. |
+| SEC-PROT-02 [P1] | PKCE is required for **all** clients, `S256` only. |
+| SEC-PROT-03 [P1] | `redirect_uri` and `post_logout_redirect_uri` are compared by exact string match. No wildcards. `http` is allowed only for loopback redirect URIs of native clients (RFC 8252) and only in realms flagged as development. |
+| SEC-PROT-04 [P1] | Authorization codes live ≤ 60 seconds and are single use; reuse revokes tokens issued from that code. |
+| SEC-PROT-05 [P1] | Refresh tokens rotate on every use; presenting a consumed refresh token revokes the whole grant and writes an audit event. |
+| SEC-PROT-06 [P1] | Access tokens are JWT (RFC 9068 profile) with explicit `aud` (resource indicators, RFC 8707) and TTL ≤ 10 minutes. |
+| SEC-PROT-07 [P1] | The authorization response includes `iss` (RFC 9207). |
+| SEC-PROT-08 [P1] | Signing algorithms allow-list: `RS256`, `PS256`, `ES256`, `EdDSA`. `none` and `HS*` are never used for ID tokens or access tokens issued by Vrata. |
+| SEC-PROT-09 [P1] | The issuer comes from configuration, never from the `Host` or `X-Forwarded-Host` header. |
+| SEC-PROT-10 [P1] | Dynamic client registration is disabled. Clients are created by admins only. |
+| SEC-PROT-11 [P1] | Introspection and revocation require client authentication. |
+| SEC-PROT-12 [P4] | DPoP (RFC 9449) and PAR (RFC 9126) supported; realms can require them (FAPI 2.0 profile). |
+
+## Authentication
+
+| ID | Rule |
+|---|---|
+| SEC-AUTH-01 [P1] | Passwords hashed with argon2id, parameters at or above `m=64 MiB, t=3, p=1`; PHC string stored; rehash on login when parameters change. |
+| SEC-AUTH-02 [P1] | Password policy follows NIST SP 800-63B-4: minimum 15 characters when the password is the only factor (realms may lower to 8 only if MFA is required); maximum at least 64 (we accept up to 128); all Unicode accepted, NFKC-normalised; no composition rules; checked against a blocklist of common and breached passwords; no periodic expiry. |
+| SEC-AUTH-03 [P1] | Login, registration and reset responses do not reveal whether an account exists: same status, same body, comparable timing (verify against a dummy hash when the user is unknown). |
+| SEC-AUTH-04 [P1] | Rate limits: per IP, per account and per (IP, account). Failed attempts trigger exponential backoff and, after a threshold, a proof-of-work challenge (ALTCHA). Hard account lockout is not used (it enables denial of service against users). |
+| SEC-AUTH-05 [P1] | argon2 work is bounded by a per-process concurrency limit; saturation returns 503 with `Retry-After`. Input passwords longer than 128 characters (after normalisation) are rejected before hashing. |
+| SEC-AUTH-06 [P1] | E-mail verification and reset tokens: 256-bit random, stored as SHA-256 hash, single use, TTL 24 h / 30 min. |
+| SEC-AUTH-07 [P1] | Password reset revokes all sessions and refresh tokens of the user and sends a notification e-mail. |
+| SEC-AUTH-08 [P2] | MFA factors and rules as specified in [mfa.md](../architecture/mfa.md); TOTP codes cannot be replayed; WebAuthn challenges are single use and expire in 5 minutes. |
+| SEC-AUTH-09 [P2] | Sensitive account actions require recent authentication (≤ 5 minutes) and send a notification. |
+| SEC-AUTH-10 [P2] | Social login follows [federation.md](../architecture/federation.md): identity keyed by `(provider, subject)`; no auto-linking by e-mail unless the provider is authoritative and the admin enabled it. |
+| SEC-AUTH-11 [P1] | The `system` realm requires MFA for all users. No default administrator exists; the first admin is created by a CLI that prints a one-time enrollment link. |
+
+## Sessions, cookies, CSRF
+
+| ID | Rule |
+|---|---|
+| SEC-SESS-01 [P1] | Cookies as specified in [routing-and-origins.md](../architecture/routing-and-origins.md#cookies): `Secure`, `HttpOnly`, `__Host-` where possible, explicit `SameSite`. |
+| SEC-SESS-02 [P1] | Session identifiers rotate after authentication and after privilege change. |
+| SEC-SESS-03 [P1] | State-changing endpoints verify `Origin`; interaction API accepts only `application/json`. |
+| SEC-SESS-04 [P1] | Tokens never reach browser JavaScript in first-party apps (console, account): BFF pattern. |
+| SEC-SESS-05 [P1] | Sessions have idle and absolute timeouts configurable per realm (defaults: idle 30 min for `system`, 14 days absolute for end users). |
+
+## Web security (login, console, account)
+
+| ID | Rule |
+|---|---|
+| SEC-WEB-01 [P1] | Strict CSP with per-request nonce: `default-src 'self'; script-src 'self' 'nonce-…' 'strict-dynamic'; style-src 'self' 'nonce-…'; img-src 'self' data:; connect-src 'self'; font-src 'self'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'; object-src 'none'`. |
+| SEC-WEB-02 [P1] | Headers: HSTS (2 years, includeSubDomains, preload), `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer` on auth pages, `Cross-Origin-Opener-Policy: same-origin`, `Cross-Origin-Resource-Policy: same-origin`, minimal `Permissions-Policy` (allow `publickey-credentials-get/create` for self). |
+| SEC-WEB-03 [P1] | Auth pages and API responses: `Cache-Control: no-store`. |
+| SEC-WEB-04 [P1] | No `dangerouslySetInnerHTML` (lint rule). Realm branding is data (colors, logo, texts) validated by schema; custom CSS (Phase 3) is sanitised server-side and cannot load external resources; custom JavaScript is never supported. |
+| SEC-WEB-05 [P1] | Next.js: no Server Actions or route handlers that make authentication decisions in `login`; `login` has no secrets except as listed in [services.md](../architecture/services.md). Next.js and React are patched within 48 h of a security release. |
+| SEC-WEB-06 [P1] | Open redirect protection: internal `returnTo` accepts only allow-listed relative paths. |
+
+## Data and secrets
+
+| ID | Rule |
+|---|---|
+| SEC-DATA-01 [P1] | Recoverable secrets are envelope-encrypted (AES-256-GCM, per-record data key, KEK outside the DB, key ID stored with ciphertext) — see [cryptography.md](cryptography.md). |
+| SEC-DATA-02 [P1] | Apps connect with least-privilege DB roles; `audit_events` is insert-only for apps. |
+| SEC-DATA-03 [P1] | No secrets in logs, traces, error messages, URLs, job payloads or domain-event payloads (ADR-0017). Logger redaction list is tested. |
+| SEC-DATA-04 [P1] | Secrets in production come from files (`*_FILE`), not environment variables; config validation refuses default or example values outside development. |
+| SEC-DATA-05 [P1] | Audit events for every authentication outcome and every admin write; hash-chained. |
+| SEC-DATA-06 [P2] | Users can export and delete their data (GDPR Art. 15, 17, 20). |
+
+## Network and infrastructure
+
+| ID | Rule |
+|---|---|
+| SEC-NET-01 [P1] | Outbound HTTP only through the egress guard: blocks private, loopback, link-local, multicast and metadata addresses after DNS resolution (and on every redirect); enforces timeouts and response size limits. |
+| SEC-NET-02 [P1] | admin-api and internal listeners are unreachable from the edge; Postgres and Valkey are on an `internal` network. |
+| SEC-NET-03 [P1] | Containers run as non-root with read-only root filesystem, all capabilities dropped, `no-new-privileges`. |
+| SEC-NET-04 [P1] | Forwarded headers are trusted only from the reverse proxy network. |
+
+## Supply chain and process
+
+| ID | Rule |
+|---|---|
+| SEC-SUP-01 [P0] | Lockfile committed; installs use `--frozen-lockfile`; pnpm `minimumReleaseAge` ≥ 3 days, `trustPolicy: no-downgrade`, `strictDepBuilds`, explicit `allowBuilds`. |
+| SEC-SUP-02 [P0] | GitHub Actions pinned by commit SHA, default `permissions: {}`, checked by `zizmor`. |
+| SEC-SUP-03 [P0] | CI runs CodeQL, secret scanning (gitleaks), dependency audit (osv-scanner), container scan (Trivy), OpenSSF Scorecard. |
+| SEC-SUP-04 [P1] | Release images are signed (cosign) and ship with SBOM and provenance. |
+| SEC-SUP-05 [P0] | Changes under red-zone paths (see [CODEOWNERS](../../.github/CODEOWNERS)) need code-owner approval; branch protection requires CI green and signed commits. |
+| SEC-SUP-06 [P0] | New runtime dependencies need a justification in the PR (what it does, maintenance, downloads, install scripts) and review. |

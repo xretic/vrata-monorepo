@@ -1,0 +1,101 @@
+# Local development setup
+
+> Phase 0 builds the scripts referenced here (task B0.6). Until then, this is the target
+> behaviour; keep this page in sync with reality.
+
+## Option A — Native (recommended for daily work: hot reload)
+
+Requirements:
+
+| Tool | Version | Check |
+|---|---|---|
+| Docker | 27+ with Compose v2 | `docker compose version` |
+| Node.js | 26 LTS | `node -v` |
+| pnpm | 12.x | `pnpm -v` (install: `npm install -g pnpm@12`, or the standalone installer from pnpm.io; Node 26 no longer ships Corepack) |
+| mkcert | any recent | `mkcert -version` |
+
+Windows: use WSL2 and keep the repository inside the Linux filesystem (`~/code/vrata`), not
+under `/mnt/c`, or file watching and Docker volumes will be slow.
+
+## First run
+
+```bash
+pnpm install                 # respects minimumReleaseAge and allowBuilds; see supply-chain doc
+pnpm dev:setup               # 1) mkcert -install (asks for your password once)
+                             # 2) certs for auth/console/demo/mail/grafana .localhost
+                             # 3) .env from .env.example, .secrets/* with random values
+docker compose up -d         # postgres, valkey, mailpit, caddy
+pnpm db:migrate && pnpm db:seed
+pnpm dev                     # turbo runs all apps with hot reload on the host
+```
+
+Open https://auth.localhost to see the login app (real pages arrive in Phase 1), and
+https://mail.localhost for e-mails.
+
+Caddy (in Docker) reaches apps running on your host via `host.docker.internal`; this is
+configured by the `*_UPSTREAM` variables in `.env`.
+
+## Everything in containers
+
+```bash
+pnpm docker:up     # = docker compose -f compose.yaml -f compose.apps.yaml up --build
+pnpm docker:down
+```
+
+Uses production-like images (distroless, read-only, non-root) with development configuration.
+Slower to iterate, but needs no Node.js on the host. Run it before opening a PR that touches
+Dockerfiles, Caddy or service configuration.
+
+## Option B — Dev container (tools preinstalled)
+
+Requirements: Docker Desktop (or Docker Engine on Linux), VS Code with the "Dev Containers"
+extension.
+
+1. Clone the repository and open it in VS Code → "Reopen in Container". Node.js 26, pnpm 12,
+   mkcert and the GitHub CLI are installed inside; Docker commands talk to your host's Docker.
+2. **Certificates:** browsers run on your host, so the local CA must be trusted there. Run
+   `mkcert -install` once **on the host** (not in the container), then copy the host's
+   `$(mkcert -CAROOT)/rootCA.pem` and `rootCA-key.pem` into the container's mkcert CA root
+   before `pnpm dev:setup`, or simply run `pnpm dev:setup` on the host.
+3. Use **full-container mode** (`pnpm docker:up`). Host-mode hot reload (`pnpm dev`) is not
+   reachable from Caddy when the apps run inside the dev container.
+
+## Observability (optional)
+
+```bash
+docker compose --profile observability up -d
+```
+
+Grafana at https://grafana.localhost with logs, traces and metrics from all services.
+
+## Useful commands
+
+| Command | What it does |
+|---|---|
+| `pnpm verify` | lint + typecheck + unit tests + dependency rules (run before every PR) |
+| `pnpm test` | unit + integration tests (Testcontainers starts its own Postgres/Valkey) |
+| `pnpm test -t SEC-` | only security-rule tests |
+| `pnpm e2e` | Playwright against the running stack |
+| `pnpm db:generate` | generate a migration from schema changes (red zone) |
+| `pnpm db:migrate` | apply migrations |
+| `pnpm db:seed` | seed dev data (refuses to run in production) |
+| `pnpm dev:reset` | stop stack, delete dev volumes, start fresh |
+
+## Dev accounts (seeded, development only)
+
+| Realm | E-mail | How to sign in |
+|---|---|---|
+| `default` | `alice@example.test` | password printed by `pnpm db:seed` |
+| `system` | none seeded | run `pnpm vrata admin bootstrap --email you@example.test` and open the printed link |
+
+## Troubleshooting
+
+| Symptom | Fix |
+|---|---|
+| Browser says certificate is not trusted | Run `mkcert -install` again and restart the browser. |
+| `ERR_PNPM_MINIMUM_RELEASE_AGE_VIOLATION` | A dependency version is younger than 3 days. Wait, or pick an older version. Never disable the setting. |
+| `ERR_PNPM_... build scripts` blocked | A new dependency wants to run install scripts. Ask Roma before adding it to `allowBuilds`. |
+| Caddy 502 for an app | The app is not running on the host, or the `*_UPSTREAM` variable is wrong. |
+| Port 443 already in use | Stop other local web servers, or change `CADDY_HTTPS_PORT` in `.env`. |
+| App on the host fails TLS when calling `https://auth.localhost` | Node does not read the OS trust store by default. The apps' `dev` scripts start Node with `--use-system-ca` (mkcert installed its CA there). |
+| Network `10.213.0.0/24` overlaps with your LAN/VPN | Change the subnet and Caddy's `ipv4_address` in `compose.yaml` and `VRATA_TRUSTED_PROXY_CIDRS` in `.env`/`compose.apps.yaml`. |

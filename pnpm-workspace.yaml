@@ -1,0 +1,32 @@
+packages:
+  - apps/*
+  - packages/*
+  - e2e
+
+# ---------------------------------------------------------------------------------------------
+# Supply-chain hardening. See docs/security/supply-chain.md.
+# Do not relax any of these without an ADR and Roma's review.
+# ---------------------------------------------------------------------------------------------
+
+# Never install a version younger than 3 days (minutes). Most malicious releases are pulled
+# within hours. For an urgent security patch, add the exact version to
+# minimumReleaseAgeExclude in a reviewed PR, with a comment and a removal date.
+minimumReleaseAge: 4320
+minimumReleaseAgeExclude: []
+
+# Fail if a package's provenance/trust level is weaker than in its earlier releases
+# (typical sign of a hijacked publish).
+trustPolicy: no-downgrade
+
+# Dependencies may run install/build scripts only if listed here with `true`.
+strictDepBuilds: true
+allowBuilds:
+  argon2: true
+  '@swc/core': true
+  esbuild: true
+  sharp: true
+  lefthook: true
+  unrs-resolver: true
+
+# Transitive dependencies may not come from git repositories or tarball URLs.
+blockExoticSubdeps: true

@@ -1,0 +1,23 @@
+# Git hooks (https://lefthook.dev). lefthook's own postinstall installs them during `pnpm install`
+# (it is listed in allowBuilds); run `pnpm exec lefthook install` if hooks are missing.
+# Hooks are a convenience; CI enforces the same checks.
+
+pre-commit:
+  parallel: true
+  jobs:
+    - name: prettier
+      glob: '*.{js,mjs,cjs,ts,tsx,json,yaml,yml,css}'
+      run: pnpm exec prettier --check {staged_files}
+    - name: gitleaks
+      # Optional locally (install: https://github.com/gitleaks/gitleaks); always runs in CI.
+      run: command -v gitleaks >/dev/null 2>&1 && gitleaks git --staged --redact --no-banner || echo "gitleaks not installed locally; CI will scan"
+
+commit-msg:
+  jobs:
+    - name: commitlint
+      run: pnpm exec commitlint --edit {1}
+
+pre-push:
+  jobs:
+    - name: verify
+      run: pnpm verify

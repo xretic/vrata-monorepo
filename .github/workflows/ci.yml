@@ -1,0 +1,157 @@
+# Main CI: formatting, lint, types, architecture rules, tests, build.
+# Actions are referenced by version tag here; Renovate's `helpers:pinGitHubActionDigests`
+# preset pins them to full commit SHAs in its first PR (SEC-SUP-02). Merge that PR first.
+
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  merge_group:
+
+permissions: {}
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Verify (lint, types, rules, tests)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0 # needed to compare migrations against the PR base
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@v4 # reads the version from package.json "packageManager"
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+
+      - name: Install (frozen lockfile, supply-chain policies enforced)
+        run: pnpm install --frozen-lockfile
+
+      - name: Formatting
+        run: pnpm format:check
+
+      - name: License headers (SPDX, ADR-0012)
+        run: pnpm license:check
+
+      - name: DCO sign-off on every commit (CONTRIBUTING.md)
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          missing=""
+          for sha in $(git rev-list --no-merges "$BASE_SHA..$HEAD_SHA"); do
+            # Bots (Renovate, Dependabot) make no copyrightable contribution; the DCO is for people.
+            if git show -s --format=%ae "$sha" | grep -qE '\[bot\]@users\.noreply\.github\.com$'; then
+              continue
+            fi
+            if ! git show -s --format=%B "$sha" | grep -qE '^Signed-off-by: .+ <.+>$'; then
+              missing="$missing $sha"
+            fi
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::Commits without a DCO sign-off (use git commit -s):$missing"
+            exit 1
+          fi
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Typecheck
+        run: pnpm typecheck
+
+      - name: Architecture rules (dependency-cruiser)
+        run: pnpm depcruise
+
+      - name: Unit and integration tests (Testcontainers uses the runner's Docker)
+        run: pnpm test
+
+      - name: Build
+        run: pnpm build
+
+      - name: Committed migrations are immutable
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          # SQL files and Drizzle snapshots may only be added, never modified, deleted or renamed.
+          changed=$(git diff --name-only --diff-filter=MDR "$BASE_SHA" HEAD -- \
+            'packages/db/migrations/*.sql' 'packages/db/migrations/meta/*_snapshot.json')
+          if [ -n "$changed" ]; then
+            echo "::error::Committed migrations were modified or deleted:"
+            echo "$changed"
+            exit 1
+          fi
+          # The journal grows with every new migration, so it may change, but only by appending:
+          # the entries that exist on the base branch must stay exactly as they are.
+          journal=packages/db/migrations/meta/_journal.json
+          if git cat-file -e "$BASE_SHA:$journal" 2>/dev/null; then
+            git show "$BASE_SHA:$journal" > "$RUNNER_TEMP/base-journal.json"
+            if [ ! -f "$journal" ] || ! jq -e --slurpfile base "$RUNNER_TEMP/base-journal.json" \
+              '.entries[0:($base[0].entries | length)] == $base[0].entries' "$journal" > /dev/null; then
+              echo "::error::$journal: existing entries were changed or removed (append only)."
+              exit 1
+            fi
+          fi
+
+  e2e:
+    name: End-to-end (Playwright)
+    needs: verify
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      # Skips the rest of the job until the e2e package exists (Phase 0, task F0.5).
+      - id: check
+        run: |
+          if [ -f e2e/package.json ]; then echo "enabled=true" >> "$GITHUB_OUTPUT"; else echo "enabled=false" >> "$GITHUB_OUTPUT"; fi
+      - if: steps.check.outputs.enabled == 'true'
+        uses: pnpm/action-setup@v4
+      - if: steps.check.outputs.enabled == 'true'
+        uses: actions/setup-node@v5
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - if: steps.check.outputs.enabled == 'true'
+        run: pnpm install --frozen-lockfile
+      - name: Local CA and certificates
+        if: steps.check.outputs.enabled == 'true'
+        run: |
+          sudo apt-get update && sudo apt-get install -y mkcert libnss3-tools
+          pnpm dev:setup
+      - name: Start stack
+        if: steps.check.outputs.enabled == 'true'
+        run: docker compose -f compose.yaml -f compose.apps.yaml up --build --detach --wait
+      - name: Playwright browsers
+        if: steps.check.outputs.enabled == 'true'
+        run: pnpm --filter @vrata/e2e exec playwright install --with-deps chromium
+      - name: Run e2e
+        if: steps.check.outputs.enabled == 'true'
+        run: pnpm e2e
+      - name: Service logs on failure
+        if: failure() && steps.check.outputs.enabled == 'true'
+        run: docker compose -f compose.yaml -f compose.apps.yaml logs --no-color > compose-logs.txt
+      - uses: actions/upload-artifact@v4
+        if: failure() && steps.check.outputs.enabled == 'true'
+        with:
+          name: e2e-report
+          path: |
+            e2e/playwright-report
+            compose-logs.txt
+          retention-days: 7

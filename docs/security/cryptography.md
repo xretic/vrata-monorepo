@@ -1,0 +1,70 @@
+# Cryptography
+
+All cryptography goes through `packages/crypto`. Application code never calls
+`node:crypto` directly for security purposes (lint rule: `no-restricted-imports` outside
+`packages/crypto`). The package is small, has 100% branch coverage, property-based tests
+(`fast-check`) and mutation testing (Stryker) in CI.
+
+**We do not invent cryptography.** Only standard primitives from Node.js (OpenSSL), `argon2`
+and `jose`.
+
+## Primitives
+
+| Purpose | Primitive | Implementation |
+|---|---|---|
+| Password hashing | argon2id, `m=64 MiB, t=3, p=1`, 16-byte salt, 32-byte tag, PHC string | `argon2` npm package (native binding to the reference implementation) |
+| Recovery codes, e-mail tokens, API keys (lookup + verify) | SHA-256 of a ≥80-bit random secret | `node:crypto` |
+| Random tokens | `crypto.randomBytes(32)`, base64url | `node:crypto` |
+| Constant-time comparison | `crypto.timingSafeEqual` on equal-length buffers (hash both sides first) | `node:crypto` |
+| Envelope encryption of recoverable secrets | AES-256-GCM, 96-bit random IV, per-record 256-bit data key wrapped by the KEK (also AES-256-GCM) | `node:crypto` |
+| Token signing | RS256 (default, widest client support), ES256, PS256, EdDSA (Ed25519) available per realm | `oidc-provider` / `jose` |
+| Webhook signatures | HMAC-SHA256 over `timestamp.body`, secret per webhook | `node:crypto` |
+| BFF session data in Valkey | AES-256-GCM with a dedicated session key | `node:crypto` |
+
+## Envelope encryption format
+
+```
+ciphertext = version(1 byte) || kek_id(16 bytes) || wrapped_dek(60 bytes: iv|ct|tag)
+             || iv(12) || ct(n) || tag(16)
+AAD        = "vrata:v1:" + table + ":" + column + ":" + row_id
+```
+
+- Binding the AAD to table, column and row ID prevents copying an encrypted value from one row
+  or column to another (a "cut-and-paste" attack by someone with DB write access).
+- `kek_id` allows KEK rotation: new writes use the newest KEK; a background job re-wraps old
+  data keys; old KEKs stay loaded until nothing references them.
+- KEK source by deployment: file (`VRATA_KEK_FILE`, 32 random bytes, base64) in Phase 1;
+  external KMS (OpenBao/Vault transit, AWS KMS, GCP KMS) via a pluggable `KeyProvider`
+  interface in Phase 5.
+
+## Signing key lifecycle (per realm)
+
+```mermaid
+stateDiagram-v2
+    [*] --> next: generate
+    next --> active: promote (after it was published in JWKS ≥ 24 h)
+    active --> retired: next key promoted
+    retired --> [*]: remove from JWKS after max token TTL + 24 h
+    active --> revoked: emergency (compromise)
+    revoked --> [*]: removed from JWKS immediately
+```
+
+- JWKS always publishes `next` + `active` + `retired` public keys, so clients that cache
+  JWKS do not break during rotation.
+- Default rotation: every 90 days (worker job), plus on demand from the console.
+- Private JWKs are stored `_enc` and decrypted only inside the idp process.
+
+## Cookie keys
+
+`oidc-provider` signs cookies with a key list (`cookies.keys`). Keys are 32 random bytes
+loaded from a secret file, newest first. Rotation: prepend a new key, keep the old one for the
+maximum session lifetime, then remove it.
+
+## What not to do (enforced in review)
+
+- No `Math.random()` for anything security-related (lint rule).
+- No `crypto.createCipher` (deprecated), no ECB, no CBC without MAC, no static IVs.
+- No custom JWT parsing; always `jose` or `oidc-provider`.
+- No comparing secrets with `===`.
+- No hashing passwords with SHA-*/bcrypt-in-JS/PBKDF2 for new hashes (PBKDF2 only for
+  *verifying* imported Keycloak hashes, then rehash with argon2id on first login — Phase 4).

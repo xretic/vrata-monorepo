@@ -1,0 +1,126 @@
+Vrata Enterprise License
+Version 1.0
+
+Copyright 2026 The Vrata Authors
+
+This license applies to the "Enterprise Software": the contents of every
+directory named "ee" in the Vrata source repository, every file whose
+SPDX-License-Identifier is "LicenseRef-Vrata-Enterprise", and any build or
+binary produced from them. All other parts of Vrata are licensed under the
+Apache License, Version 2.0 (see the LICENSE file in the repository root), and
+nothing in this license limits Your rights under that license.
+
+1. Definitions
+
+   "Licensor" means the legal entity named as "Enterprise Licensor" in the
+   NOTICE file at the root of the repository, which holds or is authorized by
+   the copyright holders to license the Enterprise Software and to grant
+   Subscriptions. While NOTICE names no such entity, no Subscription can be
+   granted and only section 3 applies.
+
+   "You" means the individual or legal entity exercising rights under this
+   license, together with any entity that controls, is controlled by, or is
+   under common control with it.
+
+   "Subscription" means a valid, paid agreement between You and Licensor (or an
+   authorized reseller) that permits Production Use of the Enterprise Software,
+   together with any license key issued under it.
+
+   "Production Use" means any use of the Enterprise Software other than the
+   uses permitted by section 3, including authenticating real end users,
+   protecting real data, or providing a service to anyone other than Your own
+   developers and testers.
+
+   "Subscription Scope" means the limits stated in Your Subscription, such as
+   the number of monthly active users, realms, instances or environments, and
+   its term.
+
+2. Production Use with a Subscription
+
+   Subject to the terms of this license and of Your Subscription, Licensor
+   grants You a non-exclusive, non-transferable, non-sublicensable, worldwide
+   license to use, copy and modify the Enterprise Software for Production Use
+   within the Subscription Scope and during the term of the Subscription.
+
+3. Use without a Subscription
+
+   Without a Subscription, You may copy, modify and run the Enterprise Software
+   only to:
+
+   (a) develop, test and evaluate it, in non-production environments that do
+       not authenticate real end users or hold real personal data;
+
+   (b) prepare contributions to Vrata in accordance with its CONTRIBUTING.md;
+       and
+
+   (c) audit its source code, including for security research.
+
+   Evaluation under (a) is limited to 30 days per environment unless Licensor
+   agrees in writing to a longer period.
+
+4. Restrictions
+
+   Except as expressly permitted in sections 2 and 3, You may not:
+
+   (a) copy, distribute, sell, rent, lease, sublicense or otherwise make the
+       Enterprise Software, or any modified version of it, available to any
+       third party;
+
+   (b) provide the Enterprise Software, or any modified version of it, to
+       third parties as a hosted or managed service;
+
+   (c) remove, disable or circumvent any license key check, usage limit or
+       feature gate in the Enterprise Software, or enable Enterprise Software
+       features without a Subscription that covers them; or
+
+   (d) remove or alter any copyright, license or trademark notice.
+
+5. Modifications
+
+   You may modify the Enterprise Software as permitted in sections 2 and 3.
+   Your modifications are subject to this license, and You may not distribute
+   them except as a contribution under section 6.
+
+6. Contributions
+
+   Contributions to the Enterprise Software are submitted under the terms set
+   out in CONTRIBUTING.md (the Apache License, Version 2.0, and the Developer
+   Certificate of Origin). Licensor may include such contributions in the
+   Enterprise Software and license them under this license.
+
+7. Open-source components
+
+   The Enterprise Software runs on and is distributed together with Apache-2.0
+   and other open-source components. Those components remain under their own
+   licenses. This license does not restrict them.
+
+8. Termination
+
+   This license terminates automatically if You breach it and do not cure the
+   breach within 30 days after Licensor notifies You of it. Rights granted
+   under section 2 also end when Your Subscription ends. On termination You
+   must stop Production Use of the Enterprise Software. Sections 4, 5, 9, 10
+   and 11 survive termination.
+
+9. Disclaimer of warranty
+
+   EXCEPT AS EXPRESSLY STATED IN YOUR SUBSCRIPTION, THE ENTERPRISE SOFTWARE IS
+   PROVIDED "AS IS", WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, EXPRESS OR
+   IMPLIED, INCLUDING WITHOUT LIMITATION ANY WARRANTIES OR CONDITIONS OF TITLE,
+   NON-INFRINGEMENT, MERCHANTABILITY OR FITNESS FOR A PARTICULAR PURPOSE.
+
+10. Limitation of liability
+
+   EXCEPT AS EXPRESSLY STATED IN YOUR SUBSCRIPTION, AND TO THE EXTENT PERMITTED
+   BY APPLICABLE LAW, IN NO EVENT WILL LICENSOR OR ANY CONTRIBUTOR BE LIABLE TO
+   YOU FOR ANY DIRECT, INDIRECT, SPECIAL, INCIDENTAL OR CONSEQUENTIAL DAMAGES
+   OF ANY CHARACTER ARISING OUT OF THIS LICENSE OR THE USE OR INABILITY TO USE
+   THE ENTERPRISE SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGES.
+
+11. General
+
+   If this license conflicts with Your Subscription agreement, the
+   Subscription agreement prevails. If any provision of this license is held
+   unenforceable, the remaining provisions remain in effect. Licensor reserves
+   all rights not expressly granted in this license, and no right is granted
+   by implication or estoppel.

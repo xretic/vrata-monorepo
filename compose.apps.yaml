@@ -1,0 +1,259 @@
+# All Vrata services in containers, on top of compose.yaml:
+#
+#   pnpm docker:up     (= docker compose -f compose.yaml -f compose.apps.yaml up --build)
+#
+# Images are built from this repository with production Dockerfiles; configuration is
+# development (VRATA_ENV=development, mkcert TLS, Mailpit). Requires the apps from Phase 0.
+
+x-node-service: &node-service
+  read_only: true
+  user: '65532:65532'
+  cap_drop: [ALL]
+  security_opt: ['no-new-privileges:true']
+  tmpfs: [/tmp]
+  pids_limit: 256
+  restart: unless-stopped
+  volumes:
+    - ./infra/certs/rootCA.pem:/certs/rootCA.pem:ro
+
+x-common-env: &common-env
+  VRATA_ENV: development
+  NODE_ENV: production
+  NODE_EXTRA_CA_CERTS: /certs/rootCA.pem
+  VRATA_PUBLIC_AUTH_URL: ${VRATA_PUBLIC_AUTH_URL:-https://auth.localhost}
+  VRATA_PUBLIC_CONSOLE_URL: ${VRATA_PUBLIC_CONSOLE_URL:-https://console.localhost}
+  VRATA_PUBLIC_DEMO_URL: ${VRATA_PUBLIC_DEMO_URL:-https://demo.localhost}
+  VRATA_DATABASE_HOST: postgres
+  VRATA_DATABASE_PORT: '5432'
+  VRATA_DATABASE_NAME: ${POSTGRES_DB:-vrata}
+  VRATA_VALKEY_URL: redis://valkey:6379
+  VRATA_VALKEY_USER: vrata
+  VRATA_VALKEY_PASSWORD_FILE: /run/secrets/valkey_password
+  VRATA_TRUSTED_PROXY_CIDRS: 10.213.0.10/32 # Caddy's fixed address on the app network
+  LOG_LEVEL: ${LOG_LEVEL:-info}
+  # Set OTEL_DOCKER_ENDPOINT=http://lgtm:4318 in .env when the observability profile runs.
+  OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_DOCKER_ENDPOINT:-}
+
+x-node-healthcheck: &node-healthcheck
+  interval: 10s
+  timeout: 3s
+  retries: 12
+  start_period: 20s
+
+services:
+  caddy:
+    environment:
+      IDP_UPSTREAM: idp:3000
+      LOGIN_UPSTREAM: login:3100
+      CONSOLE_UPSTREAM: console:3200
+      DEMO_UPSTREAM: demo-rp:3300
+
+  migrate:
+    <<: *node-service
+    build:
+      context: .
+      dockerfile: infra/docker/node-service.Dockerfile
+      args:
+        PACKAGE: '@vrata/db'
+    command: ['dist/migrate.js']
+    restart: 'no'
+    environment:
+      <<: *common-env
+      VRATA_DATABASE_USER: vrata_owner
+      VRATA_DATABASE_PASSWORD_FILE: /run/secrets/pg_owner
+    secrets: [pg_owner]
+    networks: [data]
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  idp:
+    <<: *node-service
+    build:
+      context: .
+      dockerfile: infra/docker/node-service.Dockerfile
+      args:
+        PACKAGE: '@vrata/idp'
+    environment:
+      <<: *common-env
+      PORT: '3000'
+      INTERNAL_PORT: '3010'
+      VRATA_DATABASE_USER: vrata_idp
+      VRATA_DATABASE_PASSWORD_FILE: /run/secrets/pg_idp
+      VRATA_KEK_FILE: /run/secrets/kek
+      VRATA_COOKIE_KEYS_FILE: /run/secrets/cookie_keys
+    secrets: [pg_idp, valkey_password, kek, cookie_keys]
+    networks: [app, data]
+    mem_limit: 768m # argon2id uses 64 MiB per concurrent hash
+    healthcheck:
+      <<: *node-healthcheck
+      test:
+        [
+          'CMD',
+          '/nodejs/bin/node',
+          '-e',
+          "fetch('http://127.0.0.1:3010/readyz').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))",
+        ]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      valkey:
+        condition: service_healthy
+
+  admin-api:
+    <<: *node-service
+    build:
+      context: .
+      dockerfile: infra/docker/node-service.Dockerfile
+      args:
+        PACKAGE: '@vrata/admin-api'
+    environment:
+      <<: *common-env
+      PORT: '3001'
+      VRATA_DATABASE_USER: vrata_admin
+      VRATA_DATABASE_PASSWORD_FILE: /run/secrets/pg_admin
+      VRATA_KEK_FILE: /run/secrets/kek
+      # Validates access tokens of the system realm through Caddy, like any resource server.
+      VRATA_ADMIN_ISSUER: ${VRATA_PUBLIC_AUTH_URL:-https://auth.localhost}/realms/system
+    secrets: [pg_admin, valkey_password, kek]
+    networks: [app, data]
+    mem_limit: 512m
+    healthcheck:
+      <<: *node-healthcheck
+      test:
+        [
+          'CMD',
+          '/nodejs/bin/node',
+          '-e',
+          "fetch('http://127.0.0.1:3001/readyz').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))",
+        ]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  worker:
+    <<: *node-service
+    build:
+      context: .
+      dockerfile: infra/docker/node-service.Dockerfile
+      args:
+        PACKAGE: '@vrata/worker'
+    environment:
+      <<: *common-env
+      PORT: '3002'
+      VRATA_DATABASE_USER: vrata_worker
+      VRATA_DATABASE_PASSWORD_FILE: /run/secrets/pg_worker
+      VRATA_SMTP_HOST: mailpit
+      VRATA_SMTP_PORT: '1025'
+      VRATA_MAIL_FROM: ${VRATA_MAIL_FROM:-Vrata Dev <no-reply@example.test>}
+    secrets: [pg_worker, valkey_password]
+    networks: [app, data]
+    mem_limit: 384m
+    healthcheck:
+      <<: *node-healthcheck
+      test:
+        [
+          'CMD',
+          '/nodejs/bin/node',
+          '-e',
+          "fetch('http://127.0.0.1:3002/readyz').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))",
+        ]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      valkey:
+        condition: service_healthy
+
+  login:
+    <<: *node-service
+    build:
+      context: .
+      dockerfile: infra/docker/next-app.Dockerfile
+      args:
+        PACKAGE: '@vrata/login'
+        PACKAGE_DIR: apps/login
+    environment:
+      <<: *common-env
+      PORT: '3100'
+      HOSTNAME: 0.0.0.0
+      VRATA_IDP_INTERNAL_URL: http://idp:3010
+    # Next.js writes its cache under .next/cache; everything else is read-only.
+    tmpfs: [/tmp, /app/apps/login/.next/cache]
+    networks: [app]
+    mem_limit: 384m
+    healthcheck:
+      <<: *node-healthcheck
+      test:
+        [
+          'CMD',
+          '/nodejs/bin/node',
+          '-e',
+          "fetch('http://127.0.0.1:3100/healthz').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))",
+        ]
+    depends_on:
+      idp:
+        condition: service_healthy
+
+  console:
+    <<: *node-service
+    build:
+      context: .
+      dockerfile: infra/docker/next-app.Dockerfile
+      args:
+        PACKAGE: '@vrata/console'
+        PACKAGE_DIR: apps/console
+    environment:
+      <<: *common-env
+      PORT: '3200'
+      HOSTNAME: 0.0.0.0
+      VRATA_ADMIN_API_URL: http://admin-api:3001
+      VRATA_CONSOLE_CLIENT_ID: console
+      VRATA_CONSOLE_CLIENT_SECRET_FILE: /run/secrets/console_client_secret
+      VRATA_CONSOLE_SESSION_KEY_FILE: /run/secrets/console_session_key
+    secrets: [valkey_password, console_client_secret, console_session_key]
+    tmpfs: [/tmp, /app/apps/console/.next/cache]
+    networks: [app, data]
+    mem_limit: 384m
+    healthcheck:
+      <<: *node-healthcheck
+      test:
+        [
+          'CMD',
+          '/nodejs/bin/node',
+          '-e',
+          "fetch('http://127.0.0.1:3200/healthz').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))",
+        ]
+    depends_on:
+      admin-api:
+        condition: service_healthy
+
+  demo-rp:
+    <<: *node-service
+    build:
+      context: .
+      dockerfile: infra/docker/next-app.Dockerfile
+      args:
+        PACKAGE: '@vrata/demo-rp'
+        PACKAGE_DIR: apps/demo-rp
+    environment:
+      <<: *common-env
+      PORT: '3300'
+      HOSTNAME: 0.0.0.0
+      VRATA_DEMO_CLIENT_ID: demo-rp
+      VRATA_DEMO_CLIENT_SECRET_FILE: /run/secrets/demo_client_secret
+    secrets: [demo_client_secret]
+    tmpfs: [/tmp, /app/apps/demo-rp/.next/cache]
+    networks: [app]
+    mem_limit: 256m
+    healthcheck:
+      <<: *node-healthcheck
+      test:
+        [
+          'CMD',
+          '/nodejs/bin/node',
+          '-e',
+          "fetch('http://127.0.0.1:3300/healthz').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))",
+        ]
+    depends_on:
+      idp:
+        condition: service_healthy

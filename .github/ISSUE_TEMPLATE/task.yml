@@ -1,0 +1,36 @@
+name: Planned task
+description: A task from docs/plan (backend.md or frontend.md)
+title: '[B0.0] '
+labels: ['type:feat']
+body:
+  - type: input
+    id: task
+    attributes:
+      label: Task ID
+      description: As in docs/plan, e.g. B1.13 or F1.3
+    validations:
+      required: true
+  - type: dropdown
+    id: zone
+    attributes:
+      label: Zone
+      options: ['green', 'yellow', 'red']
+    validations:
+      required: true
+  - type: textarea
+    id: criteria
+    attributes:
+      label: Acceptance criteria
+      description: Copied from the plan, made testable.
+    validations:
+      required: true
+  - type: textarea
+    id: rules
+    attributes:
+      label: Security rules touched
+      description: SEC- IDs from docs/security/requirements.md, or "none".
+  - type: textarea
+    id: plan
+    attributes:
+      label: Implementation plan
+      description: Paste the output of /plan-task here (required for yellow/red before coding).

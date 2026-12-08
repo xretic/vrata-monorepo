@@ -1,0 +1,299 @@
+# Single-host production deployment (reference). Not used for development.
+#
+#   1. Put secrets in /etc/vrata/secrets/ (root:65532, mode 0440), see docs/security/secrets.md.
+#   2. Create /etc/vrata/vrata.env from the variables below (no secrets in it).
+#   3. docker compose -f compose.prod.yaml --env-file /etc/vrata/vrata.env up -d
+#
+# Images are signed; verify before deploying (docs/security/supply-chain.md#releases).
+# Renovate pins every image below to a digest.
+
+name: vrata
+
+x-node-service: &node-service
+  read_only: true
+  user: '65532:65532'
+  cap_drop: [ALL]
+  security_opt: ['no-new-privileges:true']
+  tmpfs: [/tmp]
+  pids_limit: 256
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options: { max-size: '20m', max-file: '5' }
+
+x-common-env: &common-env
+  VRATA_ENV: production
+  NODE_ENV: production
+  VRATA_PUBLIC_AUTH_URL: https://${VRATA_AUTH_HOST:?set VRATA_AUTH_HOST}
+  VRATA_PUBLIC_CONSOLE_URL: https://${VRATA_CONSOLE_HOST:?set VRATA_CONSOLE_HOST}
+  VRATA_DATABASE_HOST: postgres
+  VRATA_DATABASE_PORT: '5432'
+  VRATA_DATABASE_NAME: vrata
+  VRATA_VALKEY_URL: redis://valkey:6379
+  VRATA_VALKEY_USER: vrata
+  VRATA_VALKEY_PASSWORD_FILE: /run/secrets/valkey_password
+  VRATA_TRUSTED_PROXY_CIDRS: 10.213.0.10/32
+  LOG_LEVEL: info
+  OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+
+services:
+  caddy:
+    image: caddy:2-alpine
+    ports: ['80:80', '443:443', '443:443/udp']
+    environment:
+      VRATA_AUTH_HOST: ${VRATA_AUTH_HOST}
+      VRATA_CONSOLE_HOST: ${VRATA_CONSOLE_HOST}
+      VRATA_ACME_EMAIL: ${VRATA_ACME_EMAIL:?set VRATA_ACME_EMAIL}
+    volumes:
+      - ./infra/caddy/Caddyfile.prod:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks:
+      edge: {}
+      app:
+        ipv4_address: 10.213.0.10
+        # Services reach the public auth host (discovery, JWKS, token endpoint) through Caddy.
+        aliases: ['${VRATA_AUTH_HOST}', '${VRATA_CONSOLE_HOST}']
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    security_opt: ['no-new-privileges:true']
+    restart: unless-stopped
+
+  postgres:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_DB: vrata
+      POSTGRES_USER: vrata_superuser
+      POSTGRES_PASSWORD_FILE: /run/secrets/pg_superuser
+      POSTGRES_INITDB_ARGS: '--auth-host=scram-sha-256 --data-checksums'
+    secrets: [pg_superuser, pg_owner, pg_idp, pg_admin, pg_worker]
+    volumes:
+      - pg_data:/var/lib/postgresql
+      - ./infra/postgres/init:/docker-entrypoint-initdb.d:ro
+    networks: [data]
+    shm_size: 256m
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U vrata_superuser -d vrata']
+      interval: 10s
+      timeout: 3s
+      retries: 10
+    read_only: true
+    tmpfs: [/tmp, /var/run/postgresql]
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
+    security_opt: ['no-new-privileges:true']
+    restart: unless-stopped
+
+  valkey:
+    image: valkey/valkey:8-alpine
+    command: ['valkey-server', '/usr/local/etc/valkey/valkey.conf']
+    secrets: [valkey_acl]
+    volumes:
+      - ./infra/valkey/valkey.conf:/usr/local/etc/valkey/valkey.conf:ro
+      - valkey_data:/data
+    networks: [data]
+    healthcheck:
+      test: ['CMD-SHELL', "valkey-cli ping 2>&1 | grep -qE 'PONG|NOAUTH'"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    cap_add: [SETGID, SETUID, CHOWN]
+    security_opt: ['no-new-privileges:true']
+    restart: unless-stopped
+
+  migrate:
+    <<: *node-service
+    image: ${VRATA_REGISTRY:-ghcr.io}/${VRATA_IMAGE_OWNER:?set VRATA_IMAGE_OWNER}/vrata-migrate:${VRATA_VERSION:?set VRATA_VERSION}
+    command: ['dist/migrate.js']
+    restart: 'no'
+    environment:
+      <<: *common-env
+      VRATA_DATABASE_USER: vrata_owner
+      VRATA_DATABASE_PASSWORD_FILE: /run/secrets/pg_owner
+    secrets: [pg_owner]
+    networks: [data]
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  idp:
+    <<: *node-service
+    image: ${VRATA_REGISTRY:-ghcr.io}/${VRATA_IMAGE_OWNER}/vrata-idp:${VRATA_VERSION}
+    environment:
+      <<: *common-env
+      PORT: '3000'
+      INTERNAL_PORT: '3010'
+      VRATA_DATABASE_USER: vrata_idp
+      VRATA_DATABASE_PASSWORD_FILE: /run/secrets/pg_idp
+      VRATA_KEK_FILE: /run/secrets/kek
+      VRATA_COOKIE_KEYS_FILE: /run/secrets/cookie_keys
+    secrets: [pg_idp, valkey_password, kek, cookie_keys]
+    networks: [app, data, egress]
+    mem_limit: 1g
+    healthcheck:
+      test:
+        [
+          'CMD',
+          '/nodejs/bin/node',
+          '-e',
+          "fetch('http://127.0.0.1:3010/readyz').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+      start_period: 30s
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      valkey: { condition: service_healthy }
+
+  admin-api:
+    <<: *node-service
+    image: ${VRATA_REGISTRY:-ghcr.io}/${VRATA_IMAGE_OWNER}/vrata-admin-api:${VRATA_VERSION}
+    environment:
+      <<: *common-env
+      PORT: '3001'
+      VRATA_DATABASE_USER: vrata_admin
+      VRATA_DATABASE_PASSWORD_FILE: /run/secrets/pg_admin
+      VRATA_KEK_FILE: /run/secrets/kek
+      VRATA_ADMIN_ISSUER: https://${VRATA_AUTH_HOST}/realms/system
+    secrets: [pg_admin, valkey_password, kek]
+    # app network only to reach Caddy for JWKS; not routed by Caddy (SEC-NET-02).
+    networks: [app, data]
+    mem_limit: 512m
+    healthcheck:
+      test:
+        [
+          'CMD',
+          '/nodejs/bin/node',
+          '-e',
+          "fetch('http://127.0.0.1:3001/readyz').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+      start_period: 30s
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+  worker:
+    <<: *node-service
+    image: ${VRATA_REGISTRY:-ghcr.io}/${VRATA_IMAGE_OWNER}/vrata-worker:${VRATA_VERSION}
+    environment:
+      <<: *common-env
+      PORT: '3002'
+      VRATA_DATABASE_USER: vrata_worker
+      VRATA_DATABASE_PASSWORD_FILE: /run/secrets/pg_worker
+      VRATA_SMTP_HOST: ${VRATA_SMTP_HOST:?set VRATA_SMTP_HOST}
+      VRATA_SMTP_PORT: ${VRATA_SMTP_PORT:-587}
+      VRATA_SMTP_USER: ${VRATA_SMTP_USER:-}
+      VRATA_SMTP_PASSWORD_FILE: /run/secrets/smtp_password
+      VRATA_MAIL_FROM: ${VRATA_MAIL_FROM:?set VRATA_MAIL_FROM}
+    secrets: [pg_worker, valkey_password, smtp_password]
+    networks: [data, egress]
+    mem_limit: 512m
+    healthcheck:
+      test:
+        [
+          'CMD',
+          '/nodejs/bin/node',
+          '-e',
+          "fetch('http://127.0.0.1:3002/readyz').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+      start_period: 30s
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      valkey: { condition: service_healthy }
+
+  login:
+    <<: *node-service
+    image: ${VRATA_REGISTRY:-ghcr.io}/${VRATA_IMAGE_OWNER}/vrata-login:${VRATA_VERSION}
+    environment:
+      <<: *common-env
+      PORT: '3100'
+      HOSTNAME: 0.0.0.0
+      VRATA_IDP_INTERNAL_URL: http://idp:3010
+    tmpfs: [/tmp, /app/apps/login/.next/cache]
+    networks: [app]
+    mem_limit: 512m
+    healthcheck:
+      test:
+        [
+          'CMD',
+          '/nodejs/bin/node',
+          '-e',
+          "fetch('http://127.0.0.1:3100/healthz').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+    depends_on:
+      idp: { condition: service_healthy }
+
+  console:
+    <<: *node-service
+    image: ${VRATA_REGISTRY:-ghcr.io}/${VRATA_IMAGE_OWNER}/vrata-console:${VRATA_VERSION}
+    environment:
+      <<: *common-env
+      PORT: '3200'
+      HOSTNAME: 0.0.0.0
+      VRATA_ADMIN_API_URL: http://admin-api:3001
+      VRATA_CONSOLE_CLIENT_ID: console
+      VRATA_CONSOLE_CLIENT_SECRET_FILE: /run/secrets/console_client_secret
+      VRATA_CONSOLE_SESSION_KEY_FILE: /run/secrets/console_session_key
+    secrets: [valkey_password, console_client_secret, console_session_key]
+    tmpfs: [/tmp, /app/apps/console/.next/cache]
+    networks: [app, data]
+    mem_limit: 512m
+    healthcheck:
+      test:
+        [
+          'CMD',
+          '/nodejs/bin/node',
+          '-e',
+          "fetch('http://127.0.0.1:3200/healthz').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+    depends_on:
+      admin-api: { condition: service_healthy }
+
+secrets:
+  pg_superuser: { file: /etc/vrata/secrets/pg_superuser }
+  pg_owner: { file: /etc/vrata/secrets/pg_owner }
+  pg_idp: { file: /etc/vrata/secrets/pg_idp }
+  pg_admin: { file: /etc/vrata/secrets/pg_admin }
+  pg_worker: { file: /etc/vrata/secrets/pg_worker }
+  valkey_acl: { file: /etc/vrata/secrets/valkey.acl }
+  valkey_password: { file: /etc/vrata/secrets/valkey_password }
+  kek: { file: /etc/vrata/secrets/kek }
+  cookie_keys: { file: /etc/vrata/secrets/cookie_keys }
+  console_client_secret: { file: /etc/vrata/secrets/console_client_secret }
+  console_session_key: { file: /etc/vrata/secrets/console_session_key }
+  smtp_password: { file: /etc/vrata/secrets/smtp_password }
+
+volumes:
+  caddy_data:
+  caddy_config:
+  pg_data:
+  valkey_data:
+
+networks:
+  edge: {}
+  app:
+    internal: true
+    ipam:
+      config:
+        - subnet: 10.213.0.0/24
+  data:
+    internal: true
+  # Outbound internet for idp (upstream IdPs, client JWKS) and worker (SMTP, webhooks).
+  # All requests still pass the in-process egress guard (SEC-NET-01).
+  egress: {}

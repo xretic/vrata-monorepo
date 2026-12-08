@@ -1,0 +1,56 @@
+# Code owners. Replace @OWNER_ROMA / @OWNER_PLATON with real GitHub usernames before enabling
+# "Require review from Code Owners" in branch protection.
+# Zones: docs/plan/team-workflow.md#zones. Last matching pattern wins.
+
+# Default: either of us may approve.
+*                                   @OWNER_ROMA @OWNER_PLATON
+
+# 🟡 Yellow zone — Roma approves.
+/packages/contracts/                @OWNER_ROMA
+/packages/extensions/               @OWNER_ROMA
+/packages/config/                   @OWNER_ROMA
+/packages/logger/                   @OWNER_ROMA
+/packages/testing/                  @OWNER_ROMA
+/apps/worker/                       @OWNER_ROMA
+/apps/admin-api/                    @OWNER_ROMA
+/infra/                             @OWNER_ROMA
+/compose*.yaml                      @OWNER_ROMA
+/.github/                           @OWNER_ROMA
+/package.json                       @OWNER_ROMA
+/pnpm-workspace.yaml                @OWNER_ROMA
+/pnpm-lock.yaml                     @OWNER_ROMA
+/**/package.json                    @OWNER_ROMA
+/renovate.json                      @OWNER_ROMA
+/.dependency-cruiser.cjs            @OWNER_ROMA
+/eslint.config.js                   @OWNER_ROMA
+
+# 🔴 Red zone — security-critical, Roma must approve.
+/packages/crypto/                   @OWNER_ROMA
+/packages/egress/                   @OWNER_ROMA
+/packages/db/                       @OWNER_ROMA
+/packages/domain/                   @OWNER_ROMA
+/apps/idp/                          @OWNER_ROMA
+/apps/admin-api/src/auth/           @OWNER_ROMA
+/apps/console/src/server/auth/      @OWNER_ROMA
+/apps/login/src/server/             @OWNER_ROMA
+/apps/*/src/proxy.ts                @OWNER_ROMA
+/infra/caddy/                       @OWNER_ROMA
+/docs/security/                     @OWNER_ROMA
+/docs/adr/                          @OWNER_ROMA
+/.claude/                           @OWNER_ROMA
+/AGENTS.md                          @OWNER_ROMA
+/CLAUDE.md                          @OWNER_ROMA
+/**/AGENTS.md                       @OWNER_ROMA
+/**/CLAUDE.md                       @OWNER_ROMA
+/SECURITY.md                        @OWNER_ROMA
+/.github/CODEOWNERS                 @OWNER_ROMA
+
+# 🔴 Licensing and enterprise code (ADR-0012) — Roma must approve.
+/LICENSE                            @OWNER_ROMA
+/NOTICE                             @OWNER_ROMA
+/DCO                                @OWNER_ROMA
+/TRADEMARKS.md                      @OWNER_ROMA
+/docs/legal/                        @OWNER_ROMA
+/ee/                                @OWNER_ROMA
+/**/ee/                             @OWNER_ROMA
+/scripts/check-license-headers.mjs  @OWNER_ROMA
