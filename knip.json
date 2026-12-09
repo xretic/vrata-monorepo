@@ -8,6 +8,9 @@
       "ignoreBinaries": ["mkcert"]
     },
     "apps/*": {},
-    "packages/*": {}
+    "packages/*": {},
+    "packages/config": {
+      "entry": ["src/index.ts", "src/public.ts"]
+    }
   }
 }

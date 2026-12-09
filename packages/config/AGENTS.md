@@ -23,6 +23,8 @@ Typed, validated configuration for every service (task B0.2).
   `127.x`) in public-facing values (public URLs, admin issuer, mail sender), and trusting every
   proxy (`/0`). Every problem is reported at once; a missing `VRATA_ENV` is a problem and the
   strictest rules apply.
+- A test reads `.env.example` and fails if any example value of a secret or public setting
+  would be accepted in production (it prints variable names only).
 
 ## Rules
 
