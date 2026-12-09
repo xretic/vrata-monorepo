@@ -115,6 +115,17 @@ describe('cidrList (trusted proxies)', () => {
   ])('refuses %s', (raw) => {
     expect(cidrList().parse(raw, prod)).toBeUndefined();
   });
+
+  it.each(['0.0.0.0/1,128.0.0.0/1', '::/1,8000::/1', '0.0.0.0/7', '2000::/3'])(
+    'SEC-AUTH-04: refuses ranges broader than /8, which add up to trusting every client (%s)',
+    (raw) => {
+      expect(cidrList().parse(raw, prod)).toBeUndefined();
+    },
+  );
+
+  it('accepts a whole private network (/8)', () => {
+    expect(cidrList().parse('10.0.0.0/8', prod)).toEqual(['10.0.0.0/8']);
+  });
 });
 
 describe('other fields', () => {
