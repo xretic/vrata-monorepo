@@ -1,0 +1,37 @@
+{
+  "name": "@vrata/eslint-config",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Shared ESLint flat configs for the Vrata monorepo, including the security rules every package must keep.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    "./base": "./src/base.js",
+    "./node": "./src/node.js",
+    "./react": "./src/react.js",
+    "./next": "./src/next.js"
+  },
+  "files": [
+    "src"
+  ],
+  "scripts": {
+    "lint": "eslint --max-warnings=0 .",
+    "test": "node --test \"test/**/*.test.js\""
+  },
+  "dependencies": {
+    "@eslint-react/eslint-plugin": "^5.30.8",
+    "@eslint/js": "^10.0.1",
+    "@next/eslint-plugin-next": "^16.5.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.15.0",
+    "typescript-eslint": "^8.74.0"
+  },
+  "devDependencies": {
+    "eslint": "^10.16.0",
+    "typescript": "~6.0.3"
+  },
+  "peerDependencies": {
+    "eslint": "^10.16.0",
+    "typescript": "~6.0.3"
+  }
+}
