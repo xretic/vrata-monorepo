@@ -6,6 +6,7 @@
 import { pino, type DestinationStream, type LevelWithSilent, type Logger } from 'pino';
 import { getLogContext } from './context.js';
 import { redactDeep, redactLogArguments } from './redact.js';
+import { activeTraceId } from './trace-id.js';
 
 export type { Logger };
 export type LogLevel = LevelWithSilent;
@@ -28,7 +29,11 @@ export function createLogger(options: LoggerOptions): Logger {
       bindings: (bindings: Record<string, unknown>) => redactDeep(bindings),
       log: (object: Record<string, unknown>) => redactDeep(object),
     },
-    mixin: () => ({ ...getLogContext() }),
+    mixin: () => {
+      const logContext = getLogContext();
+      const traceId = logContext.trace_id ?? activeTraceId();
+      return traceId === undefined ? { ...logContext } : { ...logContext, trace_id: traceId };
+    },
     // pino runs serializers after formatters.log. redactDeep has already turned errors into
     // `{ type, message, stack, … }`; pino's default err serializer would see a plain object and
     // report `type: "Object"`, so keep the redacted form as it is.

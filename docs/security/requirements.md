@@ -80,7 +80,7 @@ Legend: **[P1]** = must hold from Phase 1, **[P2]** = from Phase 2, and so on.
 
 | ID | Rule |
 |---|---|
-| SEC-NET-01 [P1] | Outbound HTTP only through the egress guard: blocks private, loopback, link-local, multicast and metadata addresses after DNS resolution (and on every redirect); enforces timeouts and response size limits. |
+| SEC-NET-01 [P1] | Outbound HTTP only through the egress guard: blocks private, loopback, link-local, multicast and metadata addresses after DNS resolution (and on every redirect); enforces timeouts and response size limits. Only exception: the OTLP exporters in `@vrata/logger`, whose endpoint comes solely from `OTEL_EXPORTER_OTLP_ENDPOINT` (operator configuration validated by `@vrata/config`); a telemetry target set by a tenant or a request must go through the guard. |
 | SEC-NET-02 [P1] | admin-api and internal listeners are unreachable from the edge; Postgres and Valkey are on an `internal` network. |
 | SEC-NET-03 [P1] | Containers run as non-root with read-only root filesystem, all capabilities dropped, `no-new-privileges`. |
 | SEC-NET-04 [P1] | Forwarded headers are trusted only from the reverse proxy network. |
