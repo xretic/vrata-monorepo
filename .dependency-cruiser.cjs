@@ -56,6 +56,25 @@ module.exports = {
       },
     },
     {
+      name: 'extensions-is-pure',
+      comment:
+        'packages/extensions only defines extension points and the registry: no I/O and no runtime dependencies besides @vrata/contracts types (ADR-0014). Node built-ins count as I/O.',
+      severity: 'error',
+      from: { path: '^packages/extensions/src/', pathNot: '\\.test\\.ts$' },
+      to: {
+        dependencyTypes: [
+          'core',
+          'npm',
+          'npm-dev',
+          'npm-optional',
+          'npm-peer',
+          'npm-no-pkg',
+          'npm-unknown',
+        ],
+        pathNot: ['node_modules/@vrata/contracts/', '^packages/contracts/'],
+      },
+    },
+    {
       name: 'crypto-minimal-deps',
       comment: 'packages/crypto depends only on Node built-ins and argon2 (ADR-0011).',
       severity: 'error',
