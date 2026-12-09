@@ -6,6 +6,7 @@
 import { pino, type DestinationStream, type LevelWithSilent, type Logger } from 'pino';
 import { getLogContext } from './context.js';
 import { redactDeep } from './redact.js';
+import { activeTraceId } from './trace-id.js';
 
 export type { Logger };
 export type LogLevel = LevelWithSilent;
@@ -28,7 +29,11 @@ export function createLogger(options: LoggerOptions): Logger {
       bindings: (bindings: Record<string, unknown>) => redactDeep(bindings),
       log: (object: Record<string, unknown>) => redactDeep(object),
     },
-    mixin: () => ({ ...getLogContext() }),
+    mixin: () => {
+      const logContext = getLogContext();
+      const traceId = logContext.trace_id ?? activeTraceId();
+      return traceId === undefined ? { ...logContext } : { ...logContext, trace_id: traceId };
+    },
   };
   const logger =
     options.destination === undefined ? pino(settings) : pino(settings, options.destination);
