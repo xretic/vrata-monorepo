@@ -16,6 +16,12 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+# No usage telemetry from build tools. Root scripts already run turbo through
+# scripts/turbo.mjs, which sets the same variables; this also covers direct calls.
+env:
+  TURBO_TELEMETRY_DISABLED: '1'
+  DO_NOT_TRACK: '1'
+
 jobs:
   verify:
     name: Verify (lint, types, rules, tests)

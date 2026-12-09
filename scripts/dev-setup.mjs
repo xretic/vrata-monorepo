@@ -7,6 +7,7 @@
 //   2. .secrets/* with random values (development only!)
 //   3. Valkey ACL file
 //   4. Local TLS certificates with mkcert for *.localhost hosts
+//   5. Turborepo telemetry off for this machine (`turbo telemetry disable`)
 //
 // Dev secret files are written world-readable (0644) because containers run as different
 // non-root users and Docker Compose bind-mounts secret files with host permissions.
@@ -131,5 +132,20 @@ if (!hasMkcert) {
     'copied mkcert root CA to infra/certs/rootCA.pem (containers trust it via NODE_EXTRA_CA_CERTS)',
   );
 }
+
+// 5. Turborepo telemetry: root scripts already disable it per run (scripts/turbo.mjs); this
+//    also covers direct `pnpm exec turbo` calls on this machine.
+const telemetry = spawnSync(
+  process.execPath,
+  [path.join(root, 'scripts', 'turbo.mjs'), 'telemetry', 'disable'],
+  {
+    stdio: 'ignore',
+  },
+);
+log(
+  telemetry.status === 0
+    ? 'turbo telemetry disabled for this machine'
+    : 'could not run turbo telemetry disable (run pnpm install first); root scripts still disable it',
+);
 
 log('done. Next: docker compose up -d');
