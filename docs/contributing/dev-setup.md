@@ -24,6 +24,8 @@ pnpm install                 # respects minimumReleaseAge and allowBuilds; see s
 pnpm dev:setup               # 1) mkcert -install (asks for your password once)
                              # 2) certs for auth/console/demo/mail/grafana .localhost
                              # 3) .env from .env.example, .secrets/* with random values
+                             # 4) turbo telemetry off for this machine (root scripts
+                             #    always run turbo with telemetry disabled, see scripts/turbo.mjs)
 docker compose up -d         # postgres, valkey, mailpit, caddy
 pnpm db:migrate && pnpm db:seed
 pnpm dev                     # turbo runs all apps with hot reload on the host
