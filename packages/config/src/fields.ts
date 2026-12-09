@@ -201,23 +201,30 @@ export function serviceUrl(protocols: readonly string[]): Field<string> {
 
 // --- network -----------------------------------------------------------------------------
 
+/**
+ * Shortest accepted prefix for a trusted-proxy range, in both IP versions. `/8` still covers a
+ * whole private network (`10.0.0.0/8`, `fd00::/8`); anything broader starts to cover the public
+ * internet, and a few such ranges (`0.0.0.0/1,128.0.0.0/1`) add up to "trust everyone".
+ */
+const MIN_PROXY_PREFIX = 8;
+
 function isCidr(entry: string): boolean {
   const [address, prefix, ...rest] = entry.split('/');
   if (address === undefined || prefix === undefined || rest.length > 0) return false;
   if (!/^[0-9]{1,3}$/.test(prefix)) return false;
   const version = isIP(address);
   const bits = Number(prefix);
-  if (version === 4) return bits >= 1 && bits <= 32;
-  if (version === 6) return bits >= 1 && bits <= 128;
+  if (version === 4) return bits >= MIN_PROXY_PREFIX && bits <= 32;
+  if (version === 6) return bits >= MIN_PROXY_PREFIX && bits <= 128;
   return false;
 }
 
 /**
- * Comma-separated CIDR ranges of trusted reverse proxies. `/0` ranges (trust everyone) are
- * refused: they would let any client forge forwarded headers.
+ * Comma-separated CIDR ranges of trusted reverse proxies. Ranges broader than `/8` (including
+ * `/0`, trust everyone) are refused: they would let any client forge forwarded headers.
  */
 export function cidrList(): Field<readonly string[]> {
-  return field('comma-separated CIDR ranges such as 10.0.0.10/32 (no /0)', (raw) => {
+  return field('comma-separated CIDR ranges such as 10.0.0.10/32 (/8 or narrower)', (raw) => {
     const entries = raw.split(',').map((entry) => entry.trim());
     return entries.every((entry) => isCidr(entry)) ? entries : undefined;
   });

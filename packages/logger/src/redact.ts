@@ -43,6 +43,20 @@ export function looksLikeCredential(value: string): boolean {
   return BEARER.test(value) || JWT.test(value);
 }
 
+/** The same shapes inside a longer text: log messages, error messages and stacks. */
+const BEARER_INLINE = /\bbearer\s+[^\s"',;]+/gi;
+const JWT_INLINE = /\beyJ[\w-]*\.[\w-]+\.[\w-]*/g;
+
+/**
+ * Returns `text` safe to log: a credential-shaped string becomes `[REDACTED]` as a whole;
+ * bearer credentials and JWTs inside a longer text are replaced where they appear
+ * (`refresh failed for eyJ…` → `refresh failed for [REDACTED]`).
+ */
+export function redactText(text: string): string {
+  if (looksLikeCredential(text)) return REDACTED;
+  return text.replace(BEARER_INLINE, `Bearer ${REDACTED}`).replace(JWT_INLINE, REDACTED);
+}
+
 const MAX_DEPTH = 10;
 
 function isPlainObject(value: object): boolean {
@@ -55,7 +69,7 @@ function hasToJson(value: object): value is { toJSON(): unknown } {
 }
 
 function redactValue(value: unknown, depth: number, seen: WeakSet<object>): unknown {
-  if (typeof value === 'string') return looksLikeCredential(value) ? REDACTED : value;
+  if (typeof value === 'string') return redactText(value);
   if (typeof value !== 'object' || value === null) return value;
   if (seen.has(value)) return '[Circular]';
   if (depth >= MAX_DEPTH) return '[Truncated]';
@@ -106,4 +120,26 @@ function redactEntries(
  */
 export function redactDeep(record: Readonly<Record<string, unknown>>): Record<string, unknown> {
   return redactEntries(record, 0, new WeakSet());
+}
+
+/**
+ * Makes the arguments of a pino log call safe before pino formats them. pino passes the message
+ * and printf-style arguments (`logger.info('issued %s', token)`) straight to the output, and
+ * uses `err.message` as the message of `logger.error(err)`; none of that goes through
+ * `formatters.log`. The merging object in first position is left to `formatters.log`.
+ */
+export function redactLogArguments(args: readonly unknown[]): unknown[] {
+  const [first, ...rest] = args;
+  if (first instanceof Error && typeof rest[0] !== 'string') {
+    // Give pino the (redacted) message it would otherwise take from err.message.
+    return [first, redactText(first.message), ...rest.map((arg) => redactLogParameter(arg))];
+  }
+  if (typeof first === 'object' && first !== null) {
+    return [first, ...rest.map((arg) => redactLogParameter(arg))];
+  }
+  return args.map((arg) => redactLogParameter(arg));
+}
+
+function redactLogParameter(value: unknown): unknown {
+  return redactValue(value, 0, new WeakSet());
 }
