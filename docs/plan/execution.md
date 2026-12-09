@@ -76,8 +76,8 @@ flowchart TD
 | B0.1a | 🟡 | R+P | S | S0.4 | Root workspace works as committed: `turbo` runs `build/lint/typecheck/test` across zero packages; lefthook hooks installed. Fix whatever the first real install reveals. | `pnpm verify` green; a commit without `-s` is rejected by commitlint |
 | B0.1b | 🟡 | R+P | M | B0.1a | `packages/eslint-config` (exports `base`, `node`, `react`, `next`) per its README; root `eslint.config.js` re-uses `base`. | `pnpm lint` green; a test file using `Math.random()` fails lint |
 | B0.7a | 🟡 | R | S | B0.1a | First PR runs `ci.yml` and `security.yml` green; Renovate onboarding PR merged (actions pinned by SHA); zizmor exception removed. | CI green on `main`; required checks set in branch protection |
-| B0.2 | 🟡 | R | M | B0.1b | `packages/config` ([AGENTS](../../packages/config/AGENTS.md)): Zod schemas per service, `*_FILE`, refusal of example values. | unit tests incl. `SEC-DATA-04` |
-| B0.3 | 🟡 | R+P | M | B0.1b | `packages/logger`: pino, redaction, request ID, OTel bootstrap. | `SEC-DATA-03` redaction test |
+| B0.2 | 🟡 | R | M | B0.1b | `packages/config` ([AGENTS](../../packages/config/AGENTS.md)): Zod schemas per service, `*_FILE`, refusal of example values. Split into B0.2a (loader, field types, `Secret`) and B0.2b (service schemas, public subset). | unit tests incl. `SEC-DATA-04` |
+| B0.3 | 🟡 | R+P | M | B0.1b | `packages/logger`: pino, redaction, request ID, OTel bootstrap. Split into B0.3a (pino, redaction, log context) and B0.3b (OTel bootstrap, trace IDs in logs). | `SEC-DATA-03` redaction test |
 | B0.9 | 🟡 | R | S | B0.1b | `packages/extensions` ([ADR-0014](../adr/0014-extension-points.md)): `defineExtensionPoint`, registry, `license.state@1` (community default), `health.contributor@1`. Contract-test helper lands in B0.5. | unit tests: unknown point, version mismatch, double single-cardinality contribution all fail bootstrap |
 | B0.5 | 🟡 | P | M | B0.2 | `packages/testing`: Testcontainers (Postgres 18, Valkey with the dev ACL), factories, `describeExtensionPointContract`. | example integration test; a key without `vrata:` prefix fails with `NOPERM` |
 | B0.4a | 🔴 | R | M | B0.2, B0.3, B0.9 | `apps/idp` skeleton: `bootstrap.ts` + `main.ts` split, Fastify, two listeners (:3000 public, :3010 internal), exception filter, helmet, graceful shutdown, `/healthz` `/readyz` `/metrics` on :3010 only. | public port returns 404 for health paths; app starts via `bootstrapIdp({ extensions: [] })` |
@@ -156,7 +156,7 @@ in that much detail now would be guesswork. Phase 4 additionally starts with **B
 Tick a step when its PR is merged. Keep this list in the same PR as the step.
 
 - **Step 0:** [ ] S0.1 · [ ] S0.2 · [ ] S0.3 · [x] S0.4
-- **Phase 0:** [x] B0.1a · [x] B0.1b · [ ] B0.7a · [x] B0.2 · [ ] B0.3 · [x] B0.9 · [ ] B0.5 ·
+- **Phase 0:** [x] B0.1a · [x] B0.1b · [ ] B0.7a · [x] B0.2 · [x] B0.3 · [x] B0.9 · [ ] B0.5 ·
   [ ] B0.4a · [ ] B0.4b · [ ] F0.1 · [ ] F0.3 · [ ] F0.6 · [ ] F0.2 · [ ] F0.4 · [ ] B0.6 ·
   [ ] F0.5 · [ ] B0.8 · [ ] **Gate 0**
 - **Phase 1:** tracked on the GitHub Projects board (milestone "Phase 1"); this page keeps the
