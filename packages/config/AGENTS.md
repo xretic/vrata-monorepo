@@ -15,6 +15,15 @@ Typed, validated configuration for every service (task B0.2).
 - `VRATA_PUBLIC_AUTH_URL` must be an `https:` origin without path, query or trailing slash
   (except `http://localhost` forms in development).
 
+- Secret values are `Secret` objects: they print as `[REDACTED]` in strings, JSON and
+  `util.inspect`; code calls `.reveal()` only where the value is used (SEC-DATA-03).
+- Key material is not read here: `VRATA_KEK_FILE` is passed on as a path and `@vrata/crypto`
+  reads it (B1.1).
+- Production also refuses reserved or local names (`example.*`, `*.test`, `*.localhost`,
+  `127.x`) in public-facing values (public URLs, admin issuer, mail sender), and trusting every
+  proxy (`/0`). Every problem is reported at once; a missing `VRATA_ENV` is a problem and the
+  strictest rules apply.
+
 ## Rules
 
 - No other package reads `process.env` directly (lint rule `no-process-env` outside this
