@@ -8,6 +8,7 @@ import {
   buildRuntime,
   buildValkey,
   databaseFields,
+  publicAuthUrlField,
   runtimeFields,
   valkeyFields,
   type DatabaseConfig,
@@ -25,6 +26,8 @@ export interface SmtpConfig {
 
 export interface WorkerConfig extends RuntimeConfig {
   readonly vrataEnv: VrataEnv;
+  /** Base of every link in e-mails; never taken from job or event data (apps/worker/AGENTS.md). */
+  readonly publicAuthUrl: string;
   readonly port: number;
   readonly database: DatabaseConfig;
   readonly valkey: ValkeyConfig;
@@ -35,6 +38,7 @@ export const workerConfig = defineConfig({
   service: 'worker',
   fields: {
     ...runtimeFields,
+    ...publicAuthUrlField,
     PORT: withDefault(port(), '3002'),
     ...databaseFields,
     ...valkeyFields,
@@ -56,6 +60,7 @@ export const workerConfig = defineConfig({
   build: (values, { vrataEnv }): WorkerConfig => ({
     vrataEnv,
     ...buildRuntime(values),
+    publicAuthUrl: values.VRATA_PUBLIC_AUTH_URL,
     port: values.PORT,
     database: buildDatabase(values),
     valkey: buildValkey(values),
