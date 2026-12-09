@@ -5,7 +5,7 @@
 
 import { pino, type DestinationStream, type LevelWithSilent, type Logger } from 'pino';
 import { getLogContext } from './context.js';
-import { redactDeep } from './redact.js';
+import { redactDeep, redactLogArguments } from './redact.js';
 
 export type { Logger };
 export type LogLevel = LevelWithSilent;
@@ -29,6 +29,16 @@ export function createLogger(options: LoggerOptions): Logger {
       log: (object: Record<string, unknown>) => redactDeep(object),
     },
     mixin: () => ({ ...getLogContext() }),
+    // pino runs serializers after formatters.log. redactDeep has already turned errors into
+    // `{ type, message, stack, … }`; pino's default err serializer would see a plain object and
+    // report `type: "Object"`, so keep the redacted form as it is.
+    serializers: { err: (value: unknown) => value },
+    hooks: {
+      // The message and printf-style arguments never reach formatters.log (SEC-DATA-03).
+      logMethod(this: unknown, args: unknown[], method: (...args: unknown[]) => void) {
+        Reflect.apply(method, this, redactLogArguments(args));
+      },
+    },
   };
   const logger =
     options.destination === undefined ? pino(settings) : pino(settings, options.destination);

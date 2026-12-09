@@ -14,7 +14,10 @@ pino-based structured logging plus OpenTelemetry bootstrap (task B0.3).
   Keys match case-insensitively and ignoring `-`/`_` (`client_secret`, `Set-Cookie`). pino's
   built-in `redact` only supports fixed paths, so `redactDeep` runs in `formatters.log` and
   `formatters.bindings`. It also redacts bearer tokens and JWT-shaped strings under any key,
-  never dumps byte buffers, and uses `toJSON` (config `Secret` prints `[REDACTED]`).
+  as a whole value or inside longer text (error messages, stacks), never dumps byte buffers,
+  and uses `toJSON` (config `Secret` prints `[REDACTED]`). The message and printf-style
+  arguments (`logger.info('issued %s', token)`, `logger.error(err)`) never reach
+  `formatters.log`, so a `hooks.logMethod` hook redacts them first.
   Trade-off: `code` is redacted everywhere, including error codes; log them under `error_code`.
 - Request logging records method, route template (not raw URL with query), status, duration.
 - OpenTelemetry: traces and metrics via OTLP when `OTEL_EXPORTER_OTLP_ENDPOINT` is set; no-op
