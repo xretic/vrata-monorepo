@@ -189,8 +189,11 @@ services:
       VRATA_DATABASE_PASSWORD_FILE: /run/secrets/pg_worker
       VRATA_SMTP_HOST: ${VRATA_SMTP_HOST:?set VRATA_SMTP_HOST}
       VRATA_SMTP_PORT: ${VRATA_SMTP_PORT:-587}
+      # SMTP auth is on only when VRATA_SMTP_USER is set; the password file is passed only then,
+      # so a relay without auth works. The smtp_password secret file must exist either way
+      # (leave it empty when the relay needs no auth).
       VRATA_SMTP_USER: ${VRATA_SMTP_USER:-}
-      VRATA_SMTP_PASSWORD_FILE: /run/secrets/smtp_password
+      VRATA_SMTP_PASSWORD_FILE: ${VRATA_SMTP_USER:+/run/secrets/smtp_password}
       VRATA_MAIL_FROM: ${VRATA_MAIL_FROM:?set VRATA_MAIL_FROM}
     secrets: [pg_worker, valkey_password, smtp_password]
     networks: [data, egress]
