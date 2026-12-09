@@ -10,11 +10,11 @@
     "node": ">=26.0.0"
   },
   "scripts": {
-    "build": "turbo run build",
-    "dev": "turbo run dev",
-    "lint": "turbo run lint && eslint --max-warnings=0 \"*.{js,mjs,cjs}\" scripts .claude/hooks",
-    "typecheck": "turbo run typecheck",
-    "test": "turbo run test --",
+    "build": "node scripts/turbo.mjs run build",
+    "dev": "node scripts/turbo.mjs run dev",
+    "lint": "node scripts/turbo.mjs run lint && eslint --max-warnings=0 \"*.{js,mjs,cjs}\" scripts .claude/hooks",
+    "typecheck": "node scripts/turbo.mjs run typecheck",
+    "test": "node scripts/turbo.mjs run test --",
     "e2e": "pnpm --filter @vrata/e2e test",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
