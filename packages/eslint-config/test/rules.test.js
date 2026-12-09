@@ -214,6 +214,42 @@ describe('node: environment only through @vrata/config', () => {
     );
   });
 
+  test("default import of 'node:process' is an error (proc.env would escape the ban)", async () => {
+    await assertError(
+      nodeConfig,
+      "import proc from 'node:process';\nexport const v = proc.env.X;",
+      'x.js',
+      'no-restricted-imports',
+    );
+  });
+
+  test("namespace import of 'process' is an error", async () => {
+    await assertError(
+      nodeConfig,
+      "import * as p from 'process';\nexport const v = p.env.X;",
+      'x.js',
+      'no-restricted-imports',
+    );
+  });
+
+  test("require('process').env is an error", async () => {
+    await assertError(
+      nodeConfig,
+      "module.exports = require('process').env.X;",
+      'x.cjs',
+      'no-restricted-syntax',
+    );
+  });
+
+  test("process.getBuiltinModule('node:process').env is an error", async () => {
+    await assertError(
+      nodeConfig,
+      "export const v = process.getBuiltinModule('node:process').env.X;",
+      'x.js',
+      'no-restricted-syntax',
+    );
+  });
+
   test('allowProcessEnv permits process.env but keeps Math.random banned', async () => {
     const config = [...base, ...node({ allowProcessEnv: true })];
     await assertNotReported(
@@ -265,6 +301,51 @@ describe('node: cryptography only through @vrata/crypto', () => {
       "const c = require('crypto');\nmodule.exports = c;",
       'x.cjs',
       'no-restricted-syntax',
+    );
+  });
+
+  test('the Web Crypto global is an error (crypto.randomUUID)', async () => {
+    await assertError(
+      nodeConfig,
+      'export const id = crypto.randomUUID();',
+      'x.js',
+      'no-restricted-globals',
+    );
+  });
+
+  test('globalThis.crypto is an error', async () => {
+    await assertError(
+      nodeConfig,
+      'export const s = globalThis.crypto.subtle;',
+      'x.js',
+      'no-restricted-syntax',
+    );
+  });
+
+  test("process.getBuiltinModule('node:crypto') is an error", async () => {
+    await assertError(
+      nodeConfig,
+      "export const c = process.getBuiltinModule('node:crypto');",
+      'x.js',
+      'no-restricted-syntax',
+    );
+  });
+
+  test("a createRequire() result loading 'node:crypto' is an error", async () => {
+    await assertError(
+      nodeConfig,
+      "import { createRequire } from 'node:module';\nconst load = createRequire(import.meta.url);\nexport const c = load('node:crypto');",
+      'x.js',
+      'no-restricted-syntax',
+    );
+  });
+
+  test('allowNodeCrypto permits the Web Crypto global too', async () => {
+    await assertNotReported(
+      [...base, ...node({ allowNodeCrypto: true })],
+      'export const id = crypto.randomUUID();',
+      'x.js',
+      'no-restricted-globals',
     );
   });
 
@@ -324,6 +405,15 @@ describe('next', () => {
       config,
       'export default function Page() {\n  return null;\n}',
       'app/page.tsx',
+      'no-restricted-exports',
+    );
+  });
+
+  test('global-not-found may default-export', async () => {
+    await assertNotReported(
+      config,
+      'export default function GlobalNotFound() {\n  return null;\n}',
+      'app/global-not-found.tsx',
       'no-restricted-exports',
     );
   });
