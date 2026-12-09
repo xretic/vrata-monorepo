@@ -8,7 +8,7 @@ import nextPlugin from '@next/eslint-plugin-next';
  * https://nextjs.org/docs/app/api-reference/file-conventions
  */
 export const NEXT_DEFAULT_EXPORT_FILES = [
-  '**/app/**/{page,layout,template,loading,error,global-error,not-found,default,forbidden,unauthorized}.{js,jsx,ts,tsx}',
+  '**/app/**/{page,layout,template,loading,error,global-error,not-found,global-not-found,default,forbidden,unauthorized}.{js,jsx,ts,tsx}',
   '**/app/**/{opengraph-image,twitter-image,icon,apple-icon,sitemap,robots,manifest}.{js,jsx,ts,tsx}',
   '**/next.config.{js,mjs,ts}',
 ];

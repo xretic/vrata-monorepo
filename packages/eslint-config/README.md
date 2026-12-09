@@ -13,7 +13,7 @@ export default [...base, ...node()];
 | Export | Adds |
 |---|---|
 | `base` | `@eslint/js` recommended; security rules (`no-eval`, `no-implied-eval`, `no-new-func`, `no-script-url`, `Math.random` banned); no `enum`, no default exports (except tool configs); typescript-eslint `strictTypeChecked` + `stylisticTypeChecked` for `*.ts(x)` with `projectService` |
-| `node(options)` | Node globals; `process.env` banned (also destructuring, `import { env } from 'node:process'`, `globalThis.process.env`); `node:crypto` banned (also `import()` and `require()`) |
+| `node(options)` | Node globals; `process.env` banned (also destructuring, `import { env } from 'node:process'`, default and namespace imports of `process`, `require('process').env`, `globalThis.process.env`); `node:crypto` banned (also `import()`, any call that loads it by name such as `require()`, a `createRequire()` result or `process.getBuiltinModule()`, and the Web Crypto global `crypto` / `globalThis.crypto`) |
 | `react` | `@eslint-react` strict presets, `react-hooks` recommended; XSS-relevant DOM rules raised to `error` (`dangerouslySetInnerHTML`, `javascript:` URLs, `target="_blank"`, iframe sandbox) |
 | `next` | `@next/eslint-plugin-next` core web vitals; default exports allowed only in App Router special files and `next.config.*` |
 
