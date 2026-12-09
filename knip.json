@@ -1,5 +1,6 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
+  "ignore": ["packages/eslint-config/test/fixtures/**"],
   "workspaces": {
     ".": {
       "entry": ["scripts/*.mjs", ".claude/hooks/*.mjs"],
