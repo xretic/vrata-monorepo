@@ -132,6 +132,12 @@ describe('adminApiConfig', () => {
     );
   });
 
+  it('loads the Valkey connection (cache invalidation, rate limits)', () => {
+    const config = load(adminApiConfig, validProduction.adminApi);
+    expect(config.valkey.url).toBe('redis://valkey:6379');
+    expect(config.valkey.password.reveal().startsWith('fake-valkey-')).toBe(true);
+  });
+
   it('accepts a matching VRATA_ADMIN_ISSUER and refuses any other', () => {
     const matching = {
       ...validProduction.adminApi,
@@ -167,6 +173,28 @@ describe('workerConfig', () => {
       VRATA_SMTP_PASSWORD_FILE: undefined,
     });
     expect(config.smtp.auth).toBeUndefined();
+  });
+
+  it('allows SMTP without authentication as compose.prod.yaml renders it (empty user and file)', () => {
+    // compose.prod.yaml: VRATA_SMTP_USER=${VRATA_SMTP_USER:-} and
+    // VRATA_SMTP_PASSWORD_FILE=${VRATA_SMTP_USER:+/run/secrets/smtp_password}.
+    const config = load(workerConfig, {
+      ...validProduction.worker,
+      VRATA_SMTP_USER: '',
+      VRATA_SMTP_PASSWORD_FILE: '',
+    });
+    expect(config.smtp.auth).toBeUndefined();
+  });
+
+  it('builds e-mail links only from VRATA_PUBLIC_AUTH_URL, which is required', () => {
+    expect(load(workerConfig, validProduction.worker).publicAuthUrl).toBe(
+      'https://auth.corp.internal',
+    );
+    const found = problems(workerConfig, {
+      ...validProduction.worker,
+      VRATA_PUBLIC_AUTH_URL: undefined,
+    });
+    expect(found.map((problem) => problem.variable)).toEqual(['VRATA_PUBLIC_AUTH_URL']);
   });
 
   it('refuses a user without a password', () => {
@@ -246,7 +274,7 @@ const SAFE_IN_PRODUCTION = new Map<string, string>([
   ['VRATA_VALKEY_USER', 'ACL user name, not a secret'],
   ['VRATA_SMTP_HOST', 'relay host on the private network'],
   ['VRATA_SMTP_PORT', 'standard port'],
-  ['VRATA_TRUSTED_PROXY_CIDRS', 'private proxy range; /0 is refused'],
+  ['VRATA_TRUSTED_PROXY_CIDRS', 'private proxy range; ranges broader than /8 are refused'],
 ]);
 
 describe('.env.example stays refused in production', () => {

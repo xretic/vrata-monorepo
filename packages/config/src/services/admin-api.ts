@@ -5,17 +5,22 @@ import { defineConfig } from '../load.js';
 import {
   buildDatabase,
   buildRuntime,
+  buildValkey,
   databaseFields,
   publicAuthUrlField,
   runtimeFields,
+  valkeyFields,
   type DatabaseConfig,
   type RuntimeConfig,
+  type ValkeyConfig,
 } from './shared.js';
 
 export interface AdminApiConfig extends RuntimeConfig {
   readonly vrataEnv: VrataEnv;
   readonly port: number;
   readonly database: DatabaseConfig;
+  /** Provider cache invalidation (pub/sub) and rate limits share Valkey with the idp. */
+  readonly valkey: ValkeyConfig;
   readonly kekFile: string;
   /** Issuer of admin access tokens: always the `system` realm (ADR-0010, B1.19). */
   readonly adminIssuer: string;
@@ -32,6 +37,7 @@ export const adminApiConfig = defineConfig({
     ...publicAuthUrlField,
     PORT: withDefault(port(), '3001'),
     ...databaseFields,
+    ...valkeyFields,
     VRATA_KEK_FILE: filePath(),
     /** Optional: derived from VRATA_PUBLIC_AUTH_URL; if set, it must match. */
     VRATA_ADMIN_ISSUER: optional(issuerUrl()),
@@ -53,6 +59,7 @@ export const adminApiConfig = defineConfig({
     ...buildRuntime(values),
     port: values.PORT,
     database: buildDatabase(values),
+    valkey: buildValkey(values),
     kekFile: values.VRATA_KEK_FILE,
     adminIssuer: systemIssuer(values.VRATA_PUBLIC_AUTH_URL),
   }),
