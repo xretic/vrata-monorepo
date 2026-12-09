@@ -63,5 +63,5 @@ test/                 integration tests (Testcontainers)
 ```bash
 pnpm --filter @vrata/idp build && pnpm --filter @vrata/idp start   # host-mode dev with hot reload: B0.6
 pnpm --filter @vrata/idp test
-pnpm --filter @vrata/idp test -t SEC-
+pnpm --filter @vrata/idp exec vitest run -t SEC-   # SEC- tests only; coverage needs the full run
 ```
