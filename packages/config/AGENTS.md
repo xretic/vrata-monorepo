@@ -24,6 +24,8 @@ Typed, validated configuration for every service (task B0.2).
   ranges broader than `/8` are refused in every environment (`/0`, or `/1` halves that add up
   to trusting every client). Every problem is reported at once; a missing `VRATA_ENV` is a problem and the
   strictest rules apply.
+- A test reads `.env.example` and fails if any example value of a secret or public setting
+  would be accepted in production (it prints variable names only).
 
 ## Rules
 
