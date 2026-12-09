@@ -69,6 +69,19 @@ describe('redactDeep', () => {
     expect(record).toEqual({ header: REDACTED, note: REDACTED, list: [REDACTED] });
   });
 
+  it('SEC-DATA-03: redacts bearer tokens and JWTs inside longer text, keeping the rest', () => {
+    const jwt = ['eyJhbGciOiJFUzI1NiJ9', 'eyJzdWIiOiJ4In0', 'c2lnbmF0dXJl'].join('.');
+    const record = redactDeep({
+      message: `refresh failed for ${jwt} at step 2`,
+      header: `upstream sent Authorization: Bearer ${SENTINEL}, retrying`,
+      err: new Error(`bad token ${jwt}`),
+    });
+    expect(record['message']).toBe('refresh failed for [REDACTED] at step 2');
+    expect(record['header']).toBe('upstream sent Authorization: Bearer [REDACTED], retrying');
+    expect(JSON.stringify(record).includes(jwt)).toBe(false);
+    expect(JSON.stringify(record).includes(SENTINEL)).toBe(false);
+  });
+
   it('never dumps raw bytes', () => {
     expect(redactDeep({ key: new Uint8Array([1, 2, 3]), buf: new ArrayBuffer(4) })).toEqual({
       key: '[Binary]',
