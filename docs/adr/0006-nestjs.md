@@ -1,6 +1,6 @@
 # ADR-0006: NestJS 12 with the Fastify adapter for backend services
 
-- **Status:** Accepted
+- **Status:** Accepted; the "SWC for compilation" part is superseded by [ADR-0018](0018-tsc-builds-for-nestjs.md)
 - **Date:** 2026-12-07
 
 ## Context
@@ -17,11 +17,6 @@ NestJS mirrors.
   performance. `oidc-provider` is mounted with `@fastify/middie`.
 - Vitest for tests (NestJS 12 default for ESM projects), SWC for compilation (keeps decorator
   metadata, which esbuild does not).
-  *Amended 2026-12-09 (B0.4a1):* `tsc` builds the services instead
-  (`packages/tsconfig/nest.json` sets `experimentalDecorators` and `emitDecoratorMetadata`),
-  and Vitest compiles tests with Vite's Oxc transformer, which emits decorator metadata too.
-  Neither needs a new dependency; SWC would add `@swc/core` (install script) and a Vitest
-  plugin. Revisit if build time becomes a problem.
 
 ## Alternatives considered
 

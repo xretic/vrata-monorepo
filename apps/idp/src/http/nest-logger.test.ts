@@ -23,7 +23,7 @@ describe('NestLogger', () => {
       ['debug', 'detail', 'InstanceLoader'],
       ['trace', 'trace detail', 'InstanceLoader'],
       ['fatal', 'fatal', 'NestApplication'],
-      ['info', '[object Object]', undefined],
+      ['info', 'nest message', undefined],
     ]);
   });
 

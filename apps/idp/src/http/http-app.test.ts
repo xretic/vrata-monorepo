@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { Body, Controller, Get, HttpException, Module, Post, Req } from '@nestjs/common';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
-import type { FastifyRequest } from 'fastify';
+import type { FastifyReply, FastifyRequest } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { captureLogger } from '../test-support/fixtures.js';
 import { createHttpApp, fastifyOptions } from './http-app.js';
@@ -203,8 +203,42 @@ describe('createHttpApp behind a trusted proxy', () => {
 
 describe('fastifyOptions', () => {
   it('turns off Fastify request logging, which would log raw URLs with query strings', () => {
-    const options = fastifyOptions([]);
+    const options = fastifyOptions({ logger: captureLogger().logger, trustedProxyCidrs: [] });
     expect(options.logger).toBe(false);
     expect(options.logController.disableRequestLogging).toBe(true);
+  });
+
+  it('answers a router 5xx as internal_error and logs it', () => {
+    const captured = captureLogger();
+    const options = fastifyOptions({ logger: captured.logger, trustedProxyCidrs: [] });
+    const sent: { status?: number; body?: unknown } = {};
+    const reply = {
+      code(status: number) {
+        sent.status = status;
+        return reply;
+      },
+      headers() {
+        return reply;
+      },
+      send(body: unknown) {
+        sent.body = body;
+        return reply;
+      },
+    };
+    const error = Object.assign(new Error('constraint failed'), {
+      code: 'FST_ERR_ASYNC_CONSTRAINT',
+      statusCode: 500,
+    });
+
+    options.frameworkErrors(
+      error,
+      {} as unknown as FastifyRequest,
+      reply as unknown as FastifyReply,
+    );
+
+    expect(sent).toEqual({ status: 500, body: { error: 'internal_error' } });
+    expect(captured.records()).toContainEqual(
+      expect.objectContaining({ level: 'error', msg: 'request failed', status: 500 }),
+    );
   });
 });

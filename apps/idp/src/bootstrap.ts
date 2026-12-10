@@ -76,8 +76,9 @@ export async function bootstrapIdp(options: BootstrapOptions): Promise<IdpServer
     return server;
   } catch (error) {
     logger.fatal({ err: error }, 'idp failed to start');
+    // Settled, so a failing cleanup step can never replace the error that stopped the start.
     await Promise.allSettled(started.map((app) => app.close()));
-    await telemetry.shutdown();
+    await Promise.allSettled([telemetry.shutdown()]);
     throw error;
   }
 }

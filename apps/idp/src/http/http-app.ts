@@ -25,7 +25,7 @@ const BODY_LIMIT_BYTES = 128 * 1024;
  * Fastify server options. Values are documented in node_modules/fastify/docs/Reference/Server.md
  * for the installed version.
  */
-export function fastifyOptions(trustedProxyCidrs: readonly string[]) {
+export function fastifyOptions({ logger, trustedProxyCidrs }: HttpAppOptions) {
   return {
     // Fastify's request log writes the raw URL, query string included, and query strings
     // carry authorization codes and tokens (SEC-DATA-03). Requests are logged by route
@@ -38,14 +38,16 @@ export function fastifyOptions(trustedProxyCidrs: readonly string[]) {
     onProtoPoisoning: 'error' as const,
     onConstructorPoisoning: 'error' as const,
     bodyLimit: BODY_LIMIT_BYTES,
-    // Defence in depth behind Caddy's own timeouts (threat model TB2, slowloris).
-    connectionTimeout: 10_000,
+    // Defence in depth behind Caddy's own timeouts (threat model TB2, slowloris): a whole
+    // request may take 30 s, and Node.js derives its header timeout from it. No
+    // `connectionTimeout`: it is socket inactivity, which also runs while a handler works,
+    // so it would cut slow requests before this limit.
     requestTimeout: 30_000,
     // Longer than Caddy's idle upstream keep-alive (2 min), so Caddy closes idle connections
     // first and never reuses one Node.js is closing.
     keepAliveTimeout: 130_000,
     return503OnClosing: true,
-    frameworkErrors: answerRouterError,
+    frameworkErrors: routerErrorHandler(logger),
   };
 }
 
@@ -66,15 +68,18 @@ const BARE_ERROR_HEADERS = {
  * hook, helmet or the Nest filter runs. Fastify's default answer echoes the URL, query string
  * included, so answer with the uniform body instead.
  */
-function answerRouterError(error: FastifyError, _request: FastifyRequest, reply: FastifyReply) {
-  const status =
-    error.statusCode !== undefined && error.statusCode >= 400 && error.statusCode < 500
-      ? error.statusCode
-      : 400;
-  void reply
-    .code(status)
-    .headers(BARE_ERROR_HEADERS)
-    .send({ error: errorCodeFor(status) });
+function routerErrorHandler(logger: Logger) {
+  return (error: FastifyError, _request: FastifyRequest, reply: FastifyReply) => {
+    const raw = error.statusCode ?? 500;
+    const status = raw >= 400 && raw <= 599 ? raw : 500;
+    // Same rule as the exception filter: server faults are logged, client errors are not
+    // (their message quotes the URL).
+    if (status >= 500) logger.error({ err: error, status }, 'request failed');
+    void reply
+      .code(status)
+      .headers(BARE_ERROR_HEADERS)
+      .send({ error: errorCodeFor(status) });
+  };
 }
 
 /**
@@ -108,7 +113,7 @@ export async function createHttpApp(
   appOptions.abortOnError = false;
   const app = await NestFactory.create(
     module,
-    new FastifyAdapter(fastifyOptions(options.trustedProxyCidrs)),
+    new FastifyAdapter(fastifyOptions(options)),
     appOptions,
   );
   await app.register(helmet, HELMET_OPTIONS);
