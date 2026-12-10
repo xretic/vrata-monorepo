@@ -6,7 +6,7 @@
 // and log exporters that Vrata does not use. Instrumentations are added explicitly per service,
 // never the auto-instrumentation bundle.
 
-import { context, metrics, trace } from '@opentelemetry/api';
+import { context, metrics, trace, type ContextManager } from '@opentelemetry/api';
 import { AsyncLocalStorageContextManager } from '@opentelemetry/context-async-hooks';
 import { OTLPMetricExporter } from '@opentelemetry/exporter-metrics-otlp-http';
 import { PrometheusExporter, PrometheusSerializer } from '@opentelemetry/exporter-prometheus';
@@ -18,14 +18,20 @@ import {
   type MetricReader,
 } from '@opentelemetry/sdk-metrics';
 import { BatchSpanProcessor, TracerProvider } from '@opentelemetry/sdk-trace';
+import type { Logger } from './logger.js';
 
 /** Content type of `scrapeMetrics()` output (Prometheus text exposition format 0.0.4). */
 export const PROMETHEUS_CONTENT_TYPE = 'text/plain; version=0.0.4; charset=utf-8';
 
 export interface TelemetryOptions {
   readonly service: string;
-  /** From @vrata/config (`OTEL_EXPORTER_OTLP_ENDPOINT`); telemetry is off when undefined. */
+  /**
+   * From @vrata/config (`OTEL_EXPORTER_OTLP_ENDPOINT`). When undefined nothing is traced or
+   * pushed; metrics are still collected for `scrapeMetrics()`.
+   */
   readonly otlpEndpoint: string | undefined;
+  /** Receives problems that would otherwise only reach OpenTelemetry's silent `diag`. */
+  readonly logger: Logger;
   /** Per-export timeout including retries; the exporters' default (10 s) when omitted. */
   readonly exportTimeoutMillis?: number;
 }
@@ -63,7 +69,8 @@ export function startTelemetry(options: TelemetryOptions): Telemetry {
   const serializer = new PrometheusSerializer();
   const readers: MetricReader[] = [prometheus];
 
-  let tracerProvider: TracerProvider | undefined;
+  let tracing:
+    { readonly provider: TracerProvider; readonly contextManager: ContextManager } | undefined;
   if (options.otlpEndpoint !== undefined) {
     const urls = otlpUrls(options.otlpEndpoint);
     const timeout =
@@ -75,39 +82,94 @@ export function startTelemetry(options: TelemetryOptions): Telemetry {
         exporter: new OTLPMetricExporter({ url: urls.metrics, ...timeout }),
       }),
     );
-    tracerProvider = new TracerProvider({
-      resource,
-      spanProcessors: [
-        new BatchSpanProcessor({
-          exporter: new OTLPTraceExporter({ url: urls.traces, ...timeout }),
-        }),
-      ],
-    });
-    context.setGlobalContextManager(new AsyncLocalStorageContextManager().enable());
-    trace.setGlobalTracerProvider(tracerProvider);
+    tracing = {
+      provider: new TracerProvider({
+        resource,
+        spanProcessors: [
+          new BatchSpanProcessor({
+            exporter: new OTLPTraceExporter({ url: urls.traces, ...timeout }),
+          }),
+        ],
+      }),
+      contextManager: new AsyncLocalStorageContextManager(),
+    };
   }
   const meterProvider = new MeterProvider({ resource, readers });
-  metrics.setGlobalMeterProvider(meterProvider);
+  const stopProviders = () =>
+    Promise.allSettled([tracing?.provider.shutdown(), meterProvider.shutdown()]);
+
+  // The API refuses a second registration with only a `diag` message, which nobody sees: the
+  // new providers would then record nothing, and this instance's shutdown would unregister the
+  // running instance's globals. Fail loudly instead, and unregister only what this call set.
+  const globals: GlobalRegistration[] = [
+    {
+      set: () => metrics.setGlobalMeterProvider(meterProvider),
+      unset: () => {
+        metrics.disable();
+      },
+    },
+  ];
+  if (tracing !== undefined) {
+    const { provider, contextManager } = tracing;
+    globals.push(
+      {
+        set: () => context.setGlobalContextManager(contextManager.enable()),
+        // Also disables the context manager.
+        unset: () => {
+          context.disable();
+        },
+      },
+      {
+        set: () => trace.setGlobalTracerProvider(provider),
+        unset: () => {
+          trace.disable();
+        },
+      },
+    );
+  }
+  const registered: GlobalRegistration[] = [];
+  const unregisterAll = () => {
+    for (const global of registered) global.unset();
+  };
+  for (const global of globals) {
+    if (!global.set()) {
+      unregisterAll();
+      tracing?.contextManager.disable();
+      void stopProviders();
+      throw new Error('OpenTelemetry is already registered: shut down the running telemetry first');
+    }
+    registered.push(global);
+  }
 
   let stopped: Promise<void> | undefined;
   return Object.freeze({
-    enabled: tracerProvider !== undefined,
+    enabled: tracing !== undefined,
     scrapeMetrics: async () => {
-      // Partial errors (a throwing observable callback) only drop that instrument's points.
-      const { resourceMetrics } = await prometheus.collect();
+      const { resourceMetrics, errors } = await prometheus.collect();
+      // A throwing observable callback only drops its own points. Names only: an error message
+      // is free text and may quote data (the exporter's own handler would print it).
+      if (errors.length > 0) {
+        options.logger.warn(
+          { error_count: errors.length, error_names: errors.map(errorName) },
+          'metrics collection had errors',
+        );
+      }
       return serializer.serialize(resourceMetrics);
     },
     shutdown: () => {
-      stopped ??= Promise.allSettled([tracerProvider?.shutdown(), meterProvider.shutdown()]).then(
-        () => {
-          metrics.disable();
-          if (tracerProvider !== undefined) {
-            trace.disable();
-            context.disable();
-          }
-        },
-      );
+      stopped ??= stopProviders().then(unregisterAll);
       return stopped;
     },
   });
+}
+
+function errorName(error: unknown): string {
+  return error instanceof Error ? error.name : typeof error;
+}
+
+/** A global OpenTelemetry API this call registers, and how to undo it. */
+interface GlobalRegistration {
+  /** False when the API refused because another instance holds it. */
+  readonly set: () => boolean;
+  readonly unset: () => void;
 }

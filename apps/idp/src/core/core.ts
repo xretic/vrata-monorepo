@@ -42,6 +42,5 @@ export function coreProviders(core: CoreServices): Provider[] {
   return [
     { provide: LIFECYCLE, useValue: core.lifecycle },
     { provide: EXTENSION_REGISTRY, useValue: core.registry },
-    { provide: TELEMETRY, useValue: core.telemetry },
   ];
 }

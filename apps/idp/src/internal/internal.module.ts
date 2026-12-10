@@ -3,7 +3,7 @@
 // readiness, metrics, later the account API.
 
 import { Module, type DynamicModule } from '@nestjs/common';
-import { coreProviders, type CoreServices } from '../core/core.js';
+import { coreProviders, TELEMETRY, type CoreServices } from '../core/core.js';
 import { HealthController } from '../health/health.controller.js';
 import { MetricsController } from '../health/metrics.controller.js';
 
@@ -13,7 +13,8 @@ export class InternalModule {
     return {
       module: InternalModule,
       controllers: [HealthController, MetricsController],
-      providers: coreProviders(core),
+      // Telemetry only here: nothing on the public listener may read the metrics.
+      providers: [...coreProviders(core), { provide: TELEMETRY, useValue: core.telemetry }],
     };
   }
 }

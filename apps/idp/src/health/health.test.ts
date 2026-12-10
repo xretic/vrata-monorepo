@@ -19,7 +19,7 @@ import { captureLogger, testConfig } from '../test-support/fixtures.js';
 describe('health endpoints (internal listener)', () => {
   const { logger } = captureLogger();
   const lifecycle = new Lifecycle();
-  const telemetry = startTelemetry({ service: 'idp', otlpEndpoint: undefined });
+  const telemetry = startTelemetry({ service: 'idp', otlpEndpoint: undefined, logger });
   let storage: HealthResult['status'] = 'up';
   let drainDuringCheck = false;
   let app: NestFastifyApplication;
