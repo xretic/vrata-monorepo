@@ -1,24 +1,49 @@
 // SPDX-License-Identifier: Apache-2.0
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
-import { createRegistry, healthContributorPoint, licenseStatePoint } from '@vrata/extensions';
+import {
+  contribute,
+  createRegistry,
+  defineExtension,
+  healthContributorPoint,
+  licenseStatePoint,
+  type HealthResult,
+} from '@vrata/extensions';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Lifecycle } from '../core/core.js';
 import { createHttpApp } from '../http/http-app.js';
+import { createRequestIdGenerator } from '../http/request-id.js';
 import { InternalModule } from '../internal/internal.module.js';
 import { captureLogger, testConfig } from '../test-support/fixtures.js';
 
 describe('health endpoints (internal listener)', () => {
   const { logger } = captureLogger();
   const lifecycle = new Lifecycle();
+  let storage: HealthResult['status'] = 'up';
   let app: NestFastifyApplication;
 
   beforeAll(async () => {
     const registry = createRegistry({
       points: [licenseStatePoint, healthContributorPoint],
-      extensions: [],
+      extensions: [
+        defineExtension({
+          name: 'test-storage',
+          version: '1.0.0',
+          requires: { entitlements: [] },
+          contributes: [
+            contribute(healthContributorPoint, {
+              name: 'storage',
+              check: () => Promise.resolve({ status: storage }),
+            }),
+          ],
+        }),
+      ],
     });
     const core = { config: testConfig(), logger, registry, lifecycle };
-    app = await createHttpApp(InternalModule.forRoot(core), { logger, trustedProxyCidrs: [] });
+    app = await createHttpApp(InternalModule.forRoot(core), {
+      logger,
+      trustedProxyCidrs: [],
+      nextRequestId: createRequestIdGenerator(),
+    });
     await app.init();
   });
 
@@ -26,20 +51,37 @@ describe('health endpoints (internal listener)', () => {
     await app.close();
   });
 
-  it('/healthz and /readyz report up while the process runs', async () => {
-    for (const url of ['/healthz', '/readyz']) {
-      const response = await app.inject({ method: 'GET', url });
-      expect(response.statusCode, url).toBe(200);
-      expect(response.json(), url).toEqual({ status: 'up' });
-    }
+  const readyz = () => app.inject({ method: 'GET', url: '/readyz' });
+
+  it('/healthz is up; /readyz reports the health contributors of the registry', async () => {
+    const live = await app.inject({ method: 'GET', url: '/healthz' });
+    expect(live.statusCode).toBe(200);
+    expect(live.json()).toEqual({ status: 'up' });
+
+    const ready = await readyz();
+    expect(ready.statusCode).toBe(200);
+    expect(ready.json()).toEqual({ status: 'up', checks: { storage: 'up' } });
+  });
+
+  it('/readyz stays 200 when degraded and turns 503 when a contributor is down', async () => {
+    storage = 'degraded';
+    const degraded = await readyz();
+    expect(degraded.statusCode).toBe(200);
+    expect(degraded.json()).toMatchObject({ status: 'degraded' });
+
+    storage = 'down';
+    const down = await readyz();
+    expect(down.statusCode).toBe(503);
+    expect(down.json()).toEqual({ status: 'down', checks: { storage: 'down' } });
+    storage = 'up';
   });
 
   it('/readyz returns 503 once shutdown has started; /healthz still answers', async () => {
     lifecycle.startDraining();
 
-    const ready = await app.inject({ method: 'GET', url: '/readyz' });
+    const ready = await readyz();
     expect(ready.statusCode).toBe(503);
-    expect(ready.json()).toEqual({ status: 'down' });
+    expect(ready.json()).toMatchObject({ status: 'down' });
 
     const live = await app.inject({ method: 'GET', url: '/healthz' });
     expect(live.statusCode).toBe(200);

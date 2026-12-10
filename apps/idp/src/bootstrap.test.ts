@@ -51,6 +51,16 @@ describe('bootstrapIdp({ extensions: [] })', () => {
     }
   });
 
+  it('both listeners take request IDs from one sequence, so they never collide', async () => {
+    const internalId = (await fetch(`${internalUrl}/healthz`)).headers.get('x-request-id') ?? '';
+    const publicId = (await fetch(`${publicUrl}/realms/acme/x`)).headers.get('x-request-id') ?? '';
+    const [internalBoot, internalCount = ''] = internalId.split('-');
+    const [publicBoot, publicCount = ''] = publicId.split('-');
+
+    expect(publicBoot).toBe(internalBoot);
+    expect(parseInt(publicCount, 36)).toBe(parseInt(internalCount, 36) + 1);
+  });
+
   it('SEC-NET-02: /healthz and /readyz answer on the internal listener', async () => {
     for (const path of ['/healthz', '/readyz']) {
       const response = await fetch(`${internalUrl}${path}`);
@@ -62,7 +72,10 @@ describe('bootstrapIdp({ extensions: [] })', () => {
     const response = await fetch(`${publicUrl}/realms/acme/unknown`);
 
     expect(response.status).toBe(404);
-    expect(await response.json()).toEqual({ error: 'not_found' });
+    expect(await response.json()).toEqual({
+      error: 'not_found',
+      request_id: response.headers.get('x-request-id'),
+    });
     expect(response.headers.get('cache-control')).toBe('no-store');
     expect(response.headers.get('x-frame-options')).toBe('DENY');
   });
@@ -72,7 +85,10 @@ describe('bootstrapIdp({ extensions: [] })', () => {
     const response = await fetch(`${publicUrl}/realms/%FF?code=${sentinel}`);
 
     expect(response.status).toBe(400);
-    expect(await response.text()).toBe('{"error":"bad_request"}');
+    expect(await response.json()).toEqual({
+      error: 'bad_request',
+      request_id: response.headers.get('x-request-id'),
+    });
     expect(response.headers.get('cache-control')).toBe('no-store');
     expect(captured.lines.join('\n')).not.toContain(sentinel);
   });
