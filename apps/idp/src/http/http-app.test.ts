@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import { Body, Controller, Get, HttpException, Module, Post, Req } from '@nestjs/common';
+import { Body, Controller, Get, Header, HttpException, Module, Post, Req } from '@nestjs/common';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -25,6 +25,12 @@ class ProbeController {
   @Get('teapot')
   teapot(): never {
     throw new HttpException(`no tea for ${SENTINEL}`, 418);
+  }
+
+  @Get('plain')
+  @Header('Content-Type', 'text/plain; charset=utf-8')
+  plain(): never {
+    throw new Error('failed after the handler chose a non-JSON type');
   }
 
   @Get('redirect')
@@ -85,6 +91,22 @@ describe('createHttpApp', () => {
     const logged = captured.records().find((record) => record['msg'] === 'request failed');
     expect(logged).toMatchObject({ level: 'error', status: 500 });
     expect(logOutput()).not.toContain(jwt);
+  });
+
+  it('an error after a handler set a non-JSON type still gets the JSON body, logged once', async () => {
+    const response = await app.inject({ method: 'GET', url: '/probe/plain' });
+    const requestId = response.headers['x-request-id'];
+
+    expect(response.statusCode).toBe(500);
+    expect(response.headers['content-type']).toBe('application/json; charset=utf-8');
+    expect(response.json()).toEqual({ error: 'internal_error', request_id: requestId });
+    expect(
+      captured
+        .records()
+        .filter(
+          (record) => record['request_id'] === requestId && record['msg'] === 'request failed',
+        ),
+    ).toHaveLength(1);
   });
 
   it('every log line written while handling a request carries its request_id', async () => {

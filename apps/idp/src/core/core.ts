@@ -5,10 +5,11 @@
 import type { Provider } from '@nestjs/common';
 import type { IdpConfig } from '@vrata/config';
 import type { ExtensionRegistry } from '@vrata/extensions';
-import type { Logger } from '@vrata/logger';
+import type { Logger, Telemetry } from '@vrata/logger';
 
 export const LIFECYCLE = Symbol('LIFECYCLE');
 export const EXTENSION_REGISTRY = Symbol('EXTENSION_REGISTRY');
+export const TELEMETRY = Symbol('TELEMETRY');
 
 /** Process lifecycle as seen by the readiness probe. */
 export class Lifecycle {
@@ -30,6 +31,7 @@ export interface CoreServices {
   readonly logger: Logger;
   readonly registry: ExtensionRegistry;
   readonly lifecycle: Lifecycle;
+  readonly telemetry: Telemetry;
 }
 
 /**
