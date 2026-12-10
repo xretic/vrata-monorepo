@@ -5,6 +5,7 @@ import type { FastifyReply, FastifyRequest } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { captureLogger } from '../test-support/fixtures.js';
 import { createHttpApp, fastifyOptions } from './http-app.js';
+import { createRequestIdGenerator } from './request-id.js';
 
 const SENTINEL = `sentinel-${String(Date.now())}`;
 // Built at runtime, never a real token (tests rules).
@@ -41,6 +42,11 @@ class ProbeController {
   echo(@Body() body: unknown): { received: string } {
     return { received: typeof body };
   }
+
+  @Post('boom')
+  boomAfterBody(): never {
+    throw new Error('failed after the body was parsed');
+  }
 }
 
 @Module({ controllers: [ProbeController] })
@@ -51,8 +57,13 @@ describe('createHttpApp', () => {
   let app: NestFastifyApplication;
 
   beforeAll(async () => {
-    app = await createHttpApp(ProbeModule, { logger: captured.logger, trustedProxyCidrs: [] });
-    await app.init();
+    app = await createHttpApp(ProbeModule, {
+      logger: captured.logger,
+      trustedProxyCidrs: [],
+      nextRequestId: createRequestIdGenerator(),
+    });
+    // Listening too, for the test that needs a real socket.
+    await app.listen(0, '127.0.0.1');
   });
 
   afterAll(async () => {
@@ -65,11 +76,61 @@ describe('createHttpApp', () => {
     const response = await app.inject({ method: 'GET', url: '/probe/boom' });
 
     expect(response.statusCode).toBe(500);
-    expect(response.json()).toEqual({ error: 'internal_error' });
+    expect(response.headers['x-request-id']).toEqual(expect.any(String));
+    expect(response.json()).toEqual({
+      error: 'internal_error',
+      request_id: response.headers['x-request-id'],
+    });
     // The error is logged for operators, with credential-shaped values redacted.
     const logged = captured.records().find((record) => record['msg'] === 'request failed');
     expect(logged).toMatchObject({ level: 'error', status: 500 });
     expect(logOutput()).not.toContain(jwt);
+  });
+
+  it('every log line written while handling a request carries its request_id', async () => {
+    const url = `${await app.getUrl()}/probe/boom`;
+    for (const init of [
+      { method: 'GET' },
+      // Over a real socket the body arrives in stream callbacks; the context must survive them.
+      {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ padding: 'x'.repeat(64 * 1024) }),
+      },
+    ]) {
+      const response = await fetch(url, init);
+      const requestId = response.headers.get('x-request-id');
+      const lines = captured.records().filter((record) => record['request_id'] === requestId);
+
+      expect(requestId, init.method).toEqual(expect.any(String));
+      expect(
+        lines.map((record) => record['msg']),
+        init.method,
+      ).toEqual(['request failed', 'request completed']);
+    }
+  });
+
+  it('SEC-DATA-03: one log line per request with the route template, never the raw URL', async () => {
+    const known = await app.inject({ method: 'GET', url: `/probe/teapot?code=${SENTINEL}` });
+    const unknown = await app.inject({ method: 'GET', url: `/realms/${SENTINEL}/x?code=1` });
+    const completed = (requestId: unknown) =>
+      captured
+        .records()
+        .filter((record) => record['msg'] === 'request completed')
+        .find((record) => record['request_id'] === requestId);
+
+    expect(completed(known.headers['x-request-id'])).toMatchObject({
+      level: 'info',
+      method: 'GET',
+      route: '/probe/teapot',
+      status: 418,
+      duration_ms: expect.any(Number) as unknown,
+    });
+    expect(completed(unknown.headers['x-request-id'])).toMatchObject({
+      route: '(unmatched)',
+      status: 404,
+    });
+    expect(logOutput()).not.toContain(SENTINEL);
   });
 
   it.each([
@@ -110,7 +171,8 @@ describe('createHttpApp', () => {
       });
 
       expect(response.statusCode).toBe(status);
-      expect(response.json()).toEqual({ error });
+      expect(response.headers['x-request-id']).toEqual(expect.any(String));
+      expect(response.json()).toEqual({ error, request_id: response.headers['x-request-id'] });
       expect(response.body).not.toContain(SENTINEL);
       expect(logOutput()).not.toContain(SENTINEL);
     },
@@ -120,13 +182,27 @@ describe('createHttpApp', () => {
     const response = await app.inject({ method: 'GET', url: `/probe/%FF?code=${SENTINEL}` });
 
     expect(response.statusCode).toBe(400);
-    expect(response.json()).toEqual({ error: 'bad_request' });
+    expect(response.json()).toEqual({
+      error: 'bad_request',
+      request_id: response.headers['x-request-id'],
+    });
     expect(response.body).not.toContain(SENTINEL);
     expect(response.headers).toMatchObject({
+      'x-request-id': expect.any(String) as unknown,
       'cache-control': 'no-store',
       'x-content-type-options': 'nosniff',
       'x-frame-options': 'DENY',
     });
+    // Still one request line, so URL scanning shows up in the logs, without the URL.
+    expect(captured.records()).toContainEqual(
+      expect.objectContaining({
+        msg: 'request completed',
+        route: '(unmatched)',
+        status: 400,
+        request_id: response.headers['x-request-id'],
+      }),
+    );
+    expect(logOutput()).not.toContain(SENTINEL);
   });
 
   it('SEC-WEB-02, SEC-WEB-03: responses carry security headers and Cache-Control: no-store', async () => {
@@ -168,6 +244,7 @@ describe('createHttpApp behind a trusted proxy', () => {
     app = await createHttpApp(ProbeModule, {
       logger: captureLogger().logger,
       trustedProxyCidrs: ['10.213.0.10/32'],
+      nextRequestId: createRequestIdGenerator(),
     });
     await app.init();
   });
@@ -199,20 +276,47 @@ describe('createHttpApp behind a trusted proxy', () => {
     });
     expect(fromClient.json()).toMatchObject({ ip: '203.0.113.7', protocol: 'http' });
   });
+
+  it('SEC-NET-04: X-Request-Id is never taken from the request, not even from the proxy', async () => {
+    const id = '3f2b8c1e-9d4a-4f6b-8a7c-1e2d3c4b5a69';
+    const send = (remoteAddress: string) =>
+      app.inject({
+        method: 'GET',
+        url: '/probe/client',
+        remoteAddress,
+        headers: { 'x-request-id': id },
+      });
+
+    // Caddy still forwards a client's header unchanged; trusting it waits for B0.6.
+    for (const peer of ['10.213.0.10', '203.0.113.7']) {
+      const response = await send(peer);
+      expect(response.headers['x-request-id'], peer).toEqual(expect.any(String));
+      expect(response.headers['x-request-id'], peer).not.toBe(id);
+    }
+  });
 });
 
 describe('fastifyOptions', () => {
   it('turns off Fastify request logging, which would log raw URLs with query strings', () => {
-    const options = fastifyOptions({ logger: captureLogger().logger, trustedProxyCidrs: [] });
+    const options = fastifyOptions({
+      logger: captureLogger().logger,
+      trustedProxyCidrs: [],
+      nextRequestId: createRequestIdGenerator(),
+    });
     expect(options.logger).toBe(false);
     expect(options.logController.disableRequestLogging).toBe(true);
   });
 
   it('answers a router 5xx as internal_error and logs it', () => {
     const captured = captureLogger();
-    const options = fastifyOptions({ logger: captured.logger, trustedProxyCidrs: [] });
+    const options = fastifyOptions({
+      logger: captured.logger,
+      trustedProxyCidrs: [],
+      nextRequestId: createRequestIdGenerator(),
+    });
     const sent: { status?: number; body?: unknown } = {};
     const reply = {
+      elapsedTime: 0,
       code(status: number) {
         sent.status = status;
         return reply;
@@ -232,11 +336,11 @@ describe('fastifyOptions', () => {
 
     options.frameworkErrors(
       error,
-      {} as unknown as FastifyRequest,
+      { id: 'req-1', method: 'GET' } as unknown as FastifyRequest,
       reply as unknown as FastifyReply,
     );
 
-    expect(sent).toEqual({ status: 500, body: { error: 'internal_error' } });
+    expect(sent).toEqual({ status: 500, body: { error: 'internal_error', request_id: 'req-1' } });
     expect(captured.records()).toContainEqual(
       expect.objectContaining({ level: 'error', msg: 'request failed', status: 500 }),
     );

@@ -16,6 +16,7 @@ import {
 import { createLogger, startTelemetry, type Logger } from '@vrata/logger';
 import { Lifecycle, type CoreServices } from './core/core.js';
 import { createHttpApp } from './http/http-app.js';
+import { createRequestIdGenerator } from './http/request-id.js';
 import { InternalModule } from './internal/internal.module.js';
 import { PublicModule } from './public/public.module.js';
 import { createSignalHandler } from './shutdown.js';
@@ -51,7 +52,12 @@ export async function bootstrapIdp(options: BootstrapOptions): Promise<IdpServer
   const registry = buildRegistry(options.extensions, logger);
   const telemetry = startTelemetry({ service: 'idp', otlpEndpoint: config.otlpEndpoint });
   const core: CoreServices = { config, logger, registry, lifecycle: new Lifecycle() };
-  const http = { logger, trustedProxyCidrs: config.trustedProxyCidrs };
+  const http = {
+    logger,
+    trustedProxyCidrs: config.trustedProxyCidrs,
+    // One sequence for both listeners, so their IDs never collide.
+    nextRequestId: createRequestIdGenerator(),
+  };
   const started: NestFastifyApplication[] = [];
 
   try {

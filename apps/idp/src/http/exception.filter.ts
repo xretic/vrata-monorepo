@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-// Global exception filter: every error response is `{ "error": "<code>" }` with a fixed code per
-// status. Exception messages, stacks and parser details never reach the client (threat model
+// Global exception filter: every error response is `{ "error": "<code>", "request_id": "…" }`
+// with a fixed code per status. Exception messages, stacks and parser details never reach the
+// client (threat model
 // TB2 "verbose errors"); 5xx are logged through the redacting logger (SEC-DATA-03).
 
 import { Catch, HttpException, type ArgumentsHost, type ExceptionFilter } from '@nestjs/common';
@@ -54,6 +55,7 @@ export class UniformErrorFilter implements ExceptionFilter {
     }
     // Something may have written to the raw response already (oidc-provider via middie later).
     if (reply.sent || reply.raw.headersSent) return;
-    void reply.status(status).send({ error: errorCodeFor(status) });
+    // The request ID lets a user quote the failure to support without any detail of it.
+    void reply.status(status).send({ error: errorCodeFor(status), request_id: reply.request.id });
   }
 }
