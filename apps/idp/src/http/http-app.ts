@@ -11,11 +11,14 @@ import type { Logger } from '@vrata/logger';
 import { LogController, type FastifyError, type FastifyReply, type FastifyRequest } from 'fastify';
 import { errorCodeFor, UniformErrorFilter } from './exception.filter.js';
 import { NestLogger } from './nest-logger.js';
+import { registerRequestContext } from './request-context.js';
 
 export interface HttpAppOptions {
   readonly logger: Logger;
   /** From VRATA_TRUSTED_PROXY_CIDRS; empty means forwarded headers are never trusted. */
   readonly trustedProxyCidrs: readonly string[];
+  /** One generator per process (createRequestIdGenerator), shared by both listeners. */
+  readonly nextRequestId: () => string;
 }
 
 /** OIDC requests, PAR and request objects fit easily; anything larger is not ours. */
@@ -25,13 +28,16 @@ const BODY_LIMIT_BYTES = 128 * 1024;
  * Fastify server options. Values are documented in node_modules/fastify/docs/Reference/Server.md
  * for the installed version.
  */
-export function fastifyOptions({ logger, trustedProxyCidrs }: HttpAppOptions) {
+export function fastifyOptions({ logger, trustedProxyCidrs, nextRequestId }: HttpAppOptions) {
   return {
     // Fastify's request log writes the raw URL, query string included, and query strings
     // carry authorization codes and tokens (SEC-DATA-03). Requests are logged by route
     // template instead (B0.4a2).
     logger: false,
     logController: new LogController({ disableRequestLogging: true }),
+    // The request ID never comes from the request (request-id.ts).
+    requestIdHeader: false as const,
+    genReqId: nextRequestId,
     // Forwarded headers count only from the reverse proxy network (SEC-NET-04).
     trustProxy: trustedProxyCidrs.length > 0 ? [...trustedProxyCidrs] : false,
     // Already Fastify's defaults; stated so a future default change cannot weaken them.
@@ -69,16 +75,17 @@ const BARE_ERROR_HEADERS = {
  * included, so answer with the uniform body instead.
  */
 function routerErrorHandler(logger: Logger) {
-  return (error: FastifyError, _request: FastifyRequest, reply: FastifyReply) => {
+  return (error: FastifyError, request: FastifyRequest, reply: FastifyReply) => {
     const raw = error.statusCode ?? 500;
     const status = raw >= 400 && raw <= 599 ? raw : 500;
     // Same rule as the exception filter: server faults are logged, client errors are not
     // (their message quotes the URL).
-    if (status >= 500) logger.error({ err: error, status }, 'request failed');
+    if (status >= 500)
+      logger.error({ err: error, status, request_id: request.id }, 'request failed');
     void reply
       .code(status)
-      .headers(BARE_ERROR_HEADERS)
-      .send({ error: errorCodeFor(status) });
+      .headers({ ...BARE_ERROR_HEADERS, 'x-request-id': request.id })
+      .send({ error: errorCodeFor(status), request_id: request.id });
   };
 }
 
@@ -117,13 +124,12 @@ export async function createHttpApp(
     appOptions,
   );
   await app.register(helmet, HELMET_OPTIONS);
+  const instance = app.getHttpAdapter().getInstance();
+  registerRequestContext(instance, options.logger);
   // Auth and API responses must not be cached (SEC-WEB-03); a handler may still set its own.
-  app
-    .getHttpAdapter()
-    .getInstance()
-    .addHook('onSend', async (_request, reply) => {
-      if (!reply.hasHeader('cache-control')) void reply.header('cache-control', 'no-store');
-    });
+  instance.addHook('onSend', async (_request, reply) => {
+    if (!reply.hasHeader('cache-control')) void reply.header('cache-control', 'no-store');
+  });
   app.useGlobalFilters(new UniformErrorFilter(options.logger));
   return app;
 }

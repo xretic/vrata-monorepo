@@ -87,7 +87,7 @@ flowchart TD
 | F0.6 | 🟡 | R | S | F0.1 | React lint rules (`dom/no-dangerously-set-innerhtml` = error, hooks, a11y via oxlint). | a test component with `dangerouslySetInnerHTML` fails CI |
 | F0.2 | 🔴 | R+P | M | F0.1 | `proxy.ts` in each app: CSP nonce + security headers (SEC-WEB-01/02). | header assertions |
 | F0.4 | 🟢 | P | S | F0.1 | next-intl with `en`, `cs`, `uk`, `ru`; locale from `ui_locales` → cookie → `Accept-Language`. | switching locale works |
-| B0.6 | 🟡 | R+P | M | B0.4b, F0.2 | Full stack in Docker: Dockerfiles build every app, `pnpm docker:up` healthy, Caddy routes per [routing](../architecture/routing-and-origins.md). | clean clone → `pnpm dev:setup && pnpm docker:up` → all healthy on macOS/Linux/WSL2 |
+| B0.6 | 🟡 | R+P | M | B0.4b, F0.2 | Full stack in Docker: Dockerfiles build every app, `pnpm docker:up` healthy, Caddy routes per [routing](../architecture/routing-and-origins.md). Caddy sets `X-Request-Id` on every proxied request (`header_up X-Request-Id {http.request.uuid}`, replacing a client's value) and the idp then trusts it from the proxy only (threat model TB2; deferred from B0.4a2). | clean clone → `pnpm dev:setup && pnpm docker:up` → all healthy on macOS/Linux/WSL2 |
 | F0.5 | 🟢 | P | M | B0.6 | Playwright in `e2e/` with axe-core; smoke test against the stack; CI e2e job activates. | e2e job green in CI |
 | B0.8 | 🟢 | P | S | F0.5 | Platon follows `docs/contributing/*` from a clean machine and fixes every gap. | doc-fix PR merged |
 

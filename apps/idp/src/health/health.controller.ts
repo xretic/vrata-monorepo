@@ -3,33 +3,47 @@
 // no such routes at all (SEC-NET-02, routing-and-origins.md).
 
 import { Controller, Get, Inject, Res } from '@nestjs/common';
+import { healthContributorPoint, type ExtensionRegistry } from '@vrata/extensions';
 import type { FastifyReply } from 'fastify';
-import { LIFECYCLE, type Lifecycle } from '../core/core.js';
+import { EXTENSION_REGISTRY, LIFECYCLE, type Lifecycle } from '../core/core.js';
 import { Public } from '../http/public.decorator.js';
+import { createReadinessProbe, type Readiness } from './readiness.js';
 
-interface ProbeResult {
-  readonly status: 'up' | 'down';
-}
+/** Per contributor; Docker's probe times out after 3 s (compose.apps.yaml). */
+const CHECK_TIMEOUT_MS = 2_000;
 
 @Controller()
 export class HealthController {
-  constructor(@Inject(LIFECYCLE) private readonly lifecycle: Lifecycle) {}
+  private readonly probe: () => Promise<Readiness>;
+
+  constructor(
+    @Inject(LIFECYCLE) private readonly lifecycle: Lifecycle,
+    @Inject(EXTENSION_REGISTRY) registry: ExtensionRegistry,
+  ) {
+    this.probe = createReadinessProbe(
+      registry.resolveAll(healthContributorPoint),
+      CHECK_TIMEOUT_MS,
+    );
+  }
 
   // Public: container health checks call this without credentials; internal listener only.
   @Public()
   @Get('healthz')
-  healthz(): ProbeResult {
+  healthz(): { readonly status: 'up' } {
     return { status: 'up' };
   }
 
-  // Public: same reason as /healthz. Health contributors (DB, Valkey) join in B0.4a2.
+  // Public: same reason as /healthz. `degraded` stays 200; `down` or draining is 503.
   @Public()
   @Get('readyz')
-  readyz(@Res({ passthrough: true }) reply: FastifyReply): ProbeResult {
+  async readyz(@Res({ passthrough: true }) reply: FastifyReply): Promise<Readiness> {
+    // Draining answers at once, without running checks against pools that are closing.
     if (this.lifecycle.draining) {
       void reply.status(503);
-      return { status: 'down' };
+      return { status: 'down', checks: {} };
     }
-    return { status: 'up' };
+    const readiness = await this.probe();
+    if (readiness.status === 'down') void reply.status(503);
+    return readiness;
   }
 }
