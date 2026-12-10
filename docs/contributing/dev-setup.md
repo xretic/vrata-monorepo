@@ -3,6 +3,33 @@
 > Phase 0 builds the scripts referenced here (task B0.6). Until then, this is the target
 > behaviour; keep this page in sync with reality.
 
+## Status today
+
+Updated 2026-12-10 (after B0.4a). Tick items off here as their steps land
+([execution plan](../plan/execution.md)).
+
+| Works now | Command | Needs |
+|---|---|---|
+| Install | `pnpm install` | Node.js 26, pnpm 12 |
+| All checks before a PR | `pnpm verify` | nothing else (no Docker) |
+| Tests, security tests | `pnpm test`, `pnpm test -t SEC-` | nothing else until the first Testcontainers test (B0.5) |
+| One package | `pnpm --filter @vrata/idp test` | — |
+| Local files | `pnpm dev:setup` | mkcert (without it the script writes everything except the certificates and exits 1) |
+
+| Not yet | Arrives with |
+|---|---|
+| `pnpm docker:up` / `docker:down` (`admin-api`, `worker` and the Next.js apps do not exist yet) | B0.6 |
+| `docker compose up -d` (infrastructure only): written, not yet verified on a clean machine | B0.6, B0.8 |
+| `pnpm dev` (no app has a `dev` script yet) | F0.1 (Next.js apps), B0.6 (host-mode NestJS) |
+| `pnpm db:migrate`, `pnpm db:generate`, `pnpm db:seed` (no `packages/db` yet) | B1.2, B1.3 |
+| `pnpm e2e` (no `e2e/` package yet) | F0.5 |
+| `pnpm vrata admin bootstrap` | B1.21 |
+| `pnpm dev:reset` | no task yet: not a script in `package.json` |
+
+Until Docker is needed (B0.5, B0.6), install, `pnpm verify` and the tests also run on native
+Windows (Git Bash, or PowerShell with `pnpm.cmd`, see Troubleshooting); WSL2 (below) matters
+once containers and file watching do.
+
 ## Option A — Native (recommended for daily work: hot reload)
 
 Requirements:
@@ -21,9 +48,10 @@ under `/mnt/c`, or file watching and Docker volumes will be slow.
 
 ```bash
 pnpm install                 # respects minimumReleaseAge and allowBuilds; see supply-chain doc
-pnpm dev:setup               # 1) mkcert -install (asks for your password once)
-                             # 2) certs for auth/console/demo/mail/grafana .localhost
-                             # 3) .env from .env.example, .secrets/* with random values
+pnpm dev:setup               # 1) .env from .env.example, .secrets/* with random values
+                             #    and .secrets/valkey.acl from them
+                             # 2) mkcert -install (asks for your password once)
+                             # 3) certs for auth/console/demo/mail/grafana .localhost
                              # 4) turbo telemetry off for this machine (root scripts
                              #    always run turbo with telemetry disabled, see scripts/turbo.mjs)
 docker compose up -d         # postgres, valkey, mailpit, caddy
