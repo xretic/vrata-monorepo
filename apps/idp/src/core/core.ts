@@ -14,7 +14,8 @@ export const EXTENSION_REGISTRY = Symbol('EXTENSION_REGISTRY');
 export class Lifecycle {
   #draining = false;
 
-  get draining(): boolean {
+  /** A method, not a getter: the value changes while callers await. */
+  isDraining(): boolean {
     return this.#draining;
   }
 

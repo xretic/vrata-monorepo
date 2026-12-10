@@ -38,11 +38,16 @@ export class HealthController {
   @Get('readyz')
   async readyz(@Res({ passthrough: true }) reply: FastifyReply): Promise<Readiness> {
     // Draining answers at once, without running checks against pools that are closing.
-    if (this.lifecycle.draining) {
+    if (this.lifecycle.isDraining()) {
       void reply.status(503);
       return { status: 'down', checks: {} };
     }
     const readiness = await this.probe();
+    // Shutdown may have started while the checks ran.
+    if (this.lifecycle.isDraining()) {
+      void reply.status(503);
+      return { ...readiness, status: 'down' };
+    }
     if (readiness.status === 'down') void reply.status(503);
     return readiness;
   }

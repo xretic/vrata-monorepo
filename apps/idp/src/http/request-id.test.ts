@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: Apache-2.0
-import { hostname } from 'node:os';
 import { describe, expect, it } from 'vitest';
 import { createRequestIdGenerator } from './request-id.js';
 
@@ -16,9 +15,8 @@ describe('createRequestIdGenerator', () => {
     expect(after()).not.toBe(before());
   });
 
-  it('shows no hostname or process ID to clients', () => {
-    const id = createRequestIdGenerator()();
-    expect(id).toMatch(/^[0-9a-z]+-[0-9a-z]+$/);
-    expect(id).not.toContain(hostname());
+  it('shows no hostname or process ID to clients: boot time and counter only', () => {
+    const id = createRequestIdGenerator(1_796_000_000_000)();
+    expect(id).toBe(`${(1_796_000_000_000).toString(36)}-1`);
   });
 });

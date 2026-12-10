@@ -19,6 +19,7 @@ describe('health endpoints (internal listener)', () => {
   const { logger } = captureLogger();
   const lifecycle = new Lifecycle();
   let storage: HealthResult['status'] = 'up';
+  let drainDuringCheck = false;
   let app: NestFastifyApplication;
 
   beforeAll(async () => {
@@ -32,7 +33,10 @@ describe('health endpoints (internal listener)', () => {
           contributes: [
             contribute(healthContributorPoint, {
               name: 'storage',
-              check: () => Promise.resolve({ status: storage }),
+              check: () => {
+                if (drainDuringCheck) lifecycle.startDraining();
+                return Promise.resolve({ status: storage });
+              },
             }),
           ],
         }),
@@ -74,6 +78,13 @@ describe('health endpoints (internal listener)', () => {
     expect(down.statusCode).toBe(503);
     expect(down.json()).toEqual({ status: 'down', checks: { storage: 'down' } });
     storage = 'up';
+  });
+
+  it('/readyz returns 503 when shutdown starts while the checks run', async () => {
+    drainDuringCheck = true;
+    const ready = await readyz();
+    expect(ready.statusCode).toBe(503);
+    expect(ready.json()).toMatchObject({ status: 'down' });
   });
 
   it('/readyz returns 503 once shutdown has started; /healthz still answers', async () => {
