@@ -8,12 +8,14 @@ import type { ExtensionRegistry } from '@vrata/extensions';
 import type { Logger } from '@vrata/logger';
 
 export const LIFECYCLE = Symbol('LIFECYCLE');
+export const EXTENSION_REGISTRY = Symbol('EXTENSION_REGISTRY');
 
 /** Process lifecycle as seen by the readiness probe. */
 export class Lifecycle {
   #draining = false;
 
-  get draining(): boolean {
+  /** A method, not a getter: the value changes while callers await. */
+  isDraining(): boolean {
     return this.#draining;
   }
 
@@ -32,8 +34,11 @@ export interface CoreServices {
 
 /**
  * Injection tokens for the shared singletons. Only what a controller injects today is
- * provided; config, logger and registry tokens arrive with their first consumer (B0.4a2).
+ * provided; config and logger tokens arrive with their first consumer.
  */
 export function coreProviders(core: CoreServices): Provider[] {
-  return [{ provide: LIFECYCLE, useValue: core.lifecycle }];
+  return [
+    { provide: LIFECYCLE, useValue: core.lifecycle },
+    { provide: EXTENSION_REGISTRY, useValue: core.registry },
+  ];
 }
