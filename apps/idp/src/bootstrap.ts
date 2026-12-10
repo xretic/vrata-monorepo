@@ -50,7 +50,7 @@ export async function bootstrapIdp(options: BootstrapOptions): Promise<IdpServer
 
   // Fails fast, before any port opens or exporter starts (ADR-0014).
   const registry = buildRegistry(options.extensions, logger);
-  const telemetry = startTelemetry({ service: 'idp', otlpEndpoint: config.otlpEndpoint });
+  const telemetry = startTelemetry({ service: 'idp', otlpEndpoint: config.otlpEndpoint, logger });
   const core: CoreServices = { config, logger, registry, lifecycle: new Lifecycle(), telemetry };
   const http = {
     logger,

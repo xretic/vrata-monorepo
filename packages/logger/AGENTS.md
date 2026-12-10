@@ -23,9 +23,8 @@ pino-based structured logging plus OpenTelemetry bootstrap (task B0.3).
 - OpenTelemetry: metrics are always collected; `telemetry.scrapeMetrics()` returns them in the
   Prometheus text format (`PROMETHEUS_CONTENT_TYPE`) for each service's internal `/metrics`
   route. Traces, and pushed metrics, go over OTLP only when `OTEL_EXPORTER_OTLP_ENDPOINT` is
-  set. `startTelemetry({ service, otlpEndpoint })` is built from `sdk-trace`, `sdk-metrics`,
-  `resources` and `context-async-hooks` plus the two OTLP/HTTP exporters and
-  `exporter-prometheus`, **not** `@opentelemetry/sdk-node`: that bundle pulls in gRPC (with
+  set. `startTelemetry` is built from `sdk-trace`, `sdk-metrics`, `resources` and
+  `context-async-hooks` plus the two OTLP/HTTP exporters and `exporter-prometheus`, **not** `@opentelemetry/sdk-node`: that bundle pulls in gRPC (with
   `protobufjs`, which has an install script blocked by `strictDepBuilds`), Zipkin and log
   exporters. The resource carries only `service.name` (no host or process attributes).
   Instrumentations are added explicitly per service. Log lines get `trace_id` from the active
@@ -34,7 +33,11 @@ pino-based structured logging plus OpenTelemetry bootstrap (task B0.3).
   its own HTTP server (default :9464, a listener outside the service's control; SEC-NET-02),
   and its request handler is not used (it writes collection errors into the response body).
   `scrapeMetrics()` rejects instead, and the service's error filter answers with its uniform
-  500 body.
+  500 body. Partial collection errors (a throwing observable callback) are logged at `warn`
+  with their count and names, never their messages.
+- `startTelemetry({ service, otlpEndpoint, logger })` throws if OpenTelemetry globals are
+  already registered in the process (the API would only report it to its silent `diag`), and
+  `shutdown()` unregisters only what that instance registered.
 
 ## Rules
 

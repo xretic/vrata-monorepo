@@ -55,7 +55,12 @@ export class UniformErrorFilter implements ExceptionFilter {
     }
     // Something may have written to the raw response already (oidc-provider via middie later).
     if (reply.sent || reply.raw.headersSent) return;
-    // The request ID lets a user quote the failure to support without any detail of it.
-    void reply.status(status).send({ error: errorCodeFor(status), request_id: reply.request.id });
+    // The request ID lets a user quote the failure to support without any detail of it. The
+    // type is explicit: a handler may have set another one (`@Header`) before it threw, and
+    // Fastify refuses to serialize an object under a non-JSON type.
+    void reply
+      .status(status)
+      .type('application/json; charset=utf-8')
+      .send({ error: errorCodeFor(status), request_id: reply.request.id });
   }
 }
