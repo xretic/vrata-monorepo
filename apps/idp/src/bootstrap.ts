@@ -13,7 +13,7 @@ import {
   type ExtensionRegistry,
   type VrataExtension,
 } from '@vrata/extensions';
-import { createLogger, startTelemetry, type Logger } from '@vrata/logger';
+import { createLogger, startTelemetry, type Logger, type Telemetry } from '@vrata/logger';
 import { Lifecycle, type CoreServices } from './core/core.js';
 import { createHttpApp } from './http/http-app.js';
 import { createRequestIdGenerator } from './http/request-id.js';
@@ -50,7 +50,7 @@ export async function bootstrapIdp(options: BootstrapOptions): Promise<IdpServer
 
   // Fails fast, before any port opens or exporter starts (ADR-0014).
   const registry = buildRegistry(options.extensions, logger);
-  const telemetry = startTelemetry({ service: 'idp', otlpEndpoint: config.otlpEndpoint, logger });
+  const telemetry = startIdpTelemetry(config, logger);
   const core: CoreServices = { config, logger, registry, lifecycle: new Lifecycle(), telemetry };
   const http = {
     logger,
@@ -96,6 +96,16 @@ function buildRegistry(extensions: readonly VrataExtension[], logger: Logger): E
     if (error instanceof ExtensionBootstrapError) {
       logger.fatal({ problems: error.problems }, 'extension bootstrap failed');
     }
+    throw error;
+  }
+}
+
+/** Throws if OpenTelemetry is already registered in the process; main.ts relies on this log. */
+function startIdpTelemetry(config: IdpConfig, logger: Logger): Telemetry {
+  try {
+    return startTelemetry({ service: 'idp', otlpEndpoint: config.otlpEndpoint, logger });
+  } catch (error) {
+    logger.fatal({ err: error }, 'idp failed to start');
     throw error;
   }
 }

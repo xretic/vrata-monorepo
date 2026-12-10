@@ -98,6 +98,28 @@ describe('startTelemetry', () => {
     expect(captured.lines.join('\n')).not.toContain(sentinel);
   });
 
+  it('concurrent scrapes share one collection; a later scrape collects again', async () => {
+    telemetry = startTelemetry({ service: 'test-service', otlpEndpoint: undefined, logger });
+    let observed = 0;
+    metrics
+      .getMeter('test')
+      .createObservableGauge('vrata_test_observed')
+      .addCallback((result) => {
+        observed += 1;
+        result.observe(observed);
+      });
+
+    const [first, second] = await Promise.all([
+      telemetry.scrapeMetrics(),
+      telemetry.scrapeMetrics(),
+    ]);
+    expect(observed).toBe(1);
+    expect(second).toBe(first);
+
+    await telemetry.scrapeMetrics();
+    expect(observed).toBe(2);
+  });
+
   it('refuses a second start while one runs, and the running one keeps its registration', async () => {
     telemetry = startTelemetry({ service: 'first-service', otlpEndpoint: undefined, logger });
 
