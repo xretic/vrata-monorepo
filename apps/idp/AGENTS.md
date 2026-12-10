@@ -11,7 +11,12 @@ Read first: `docs/architecture/services.md#appsidp--identity-provider-public`,
 ## Layout
 
 ```
-src/main.ts           bootstrap; public listener :3000, internal listener :3010
+src/main.ts           open-source entry: bootstrapIdp({ extensions: [] })
+src/bootstrap.ts      composition root (ADR-0014), exported as @vrata/idp/bootstrap
+src/core/             singletons shared by both listeners (config, logger, registry, lifecycle)
+src/public/           module graph of the public listener :3000 (behind Caddy)
+src/internal/         module graph of the internal listener :3010 (never routed by Caddy)
+src/http/             Fastify options, helmet, no-store, uniform exception filter, @Public()
 src/oidc/             provider factory, adapter, config, findAccount, claims, keys
 src/interaction/      /realms/:realm/interaction/:uid/api/* controllers
 src/authn/            password, TOTP, WebAuthn, recovery code, e-mail OTP verifiers
@@ -39,12 +44,24 @@ test/                 integration tests (Testcontainers)
   transaction as the change (`withEvents`, ADR-0017) and the worker does the rest.
 - Every authentication outcome (success, failure reason, MFA, lockout/backoff, token reuse)
   writes an audit event.
-- No health/metrics/account routes on the public listener.
+- No health/metrics/account routes on the public listener. Each listener is its own NestJS
+  application (`PublicModule`, `InternalModule`): a controller exists on a listener only if
+  that listener's module registers it, so never add internal controllers to `PublicModule`.
+- Error responses are `{ "error": "<code>" }` from `UniformErrorFilter` (and from
+  `frameworkErrors` for URLs the router rejects before any hook); never put exception
+  messages, stacks or parser details in a response.
+- Never put secrets in exception messages: 5xx errors are logged with their message, and
+  redaction only catches sensitive keys and token-shaped strings, not free text.
+- `fastify` is pinned to the exact version `@nestjs/platform-fastify` depends on; update both
+  together, or two copies end up in the tree.
+- Fastify request logging stays off (it logs raw URLs with query strings); requests are logged
+  by route template (B0.4a2).
+- A route without an auth guard carries `@Public()` and a comment saying why.
 
 ## Commands
 
 ```bash
-pnpm --filter @vrata/idp dev
+pnpm --filter @vrata/idp build && pnpm --filter @vrata/idp start   # host-mode dev with hot reload: B0.6
 pnpm --filter @vrata/idp test
-pnpm --filter @vrata/idp test -t SEC-
+pnpm --filter @vrata/idp exec vitest run -t SEC-   # SEC- tests only; coverage needs the full run
 ```

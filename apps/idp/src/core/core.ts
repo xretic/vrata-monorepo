@@ -1,0 +1,39 @@
+// SPDX-License-Identifier: Apache-2.0
+// Singletons shared by the public and the internal application. bootstrap.ts creates them once
+// and both apps receive the same instances, so the two listeners never disagree.
+
+import type { Provider } from '@nestjs/common';
+import type { IdpConfig } from '@vrata/config';
+import type { ExtensionRegistry } from '@vrata/extensions';
+import type { Logger } from '@vrata/logger';
+
+export const LIFECYCLE = Symbol('LIFECYCLE');
+
+/** Process lifecycle as seen by the readiness probe. */
+export class Lifecycle {
+  #draining = false;
+
+  get draining(): boolean {
+    return this.#draining;
+  }
+
+  /** Called once shutdown starts: /readyz turns 503 so no new traffic is routed here. */
+  startDraining(): void {
+    this.#draining = true;
+  }
+}
+
+export interface CoreServices {
+  readonly config: IdpConfig;
+  readonly logger: Logger;
+  readonly registry: ExtensionRegistry;
+  readonly lifecycle: Lifecycle;
+}
+
+/**
+ * Injection tokens for the shared singletons. Only what a controller injects today is
+ * provided; config, logger and registry tokens arrive with their first consumer (B0.4a2).
+ */
+export function coreProviders(core: CoreServices): Provider[] {
+  return [{ provide: LIFECYCLE, useValue: core.lifecycle }];
+}
