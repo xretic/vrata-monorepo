@@ -193,6 +193,16 @@ describe('createHttpApp', () => {
       'x-content-type-options': 'nosniff',
       'x-frame-options': 'DENY',
     });
+    // Still one request line, so URL scanning shows up in the logs, without the URL.
+    expect(captured.records()).toContainEqual(
+      expect.objectContaining({
+        msg: 'request completed',
+        route: '(unmatched)',
+        status: 400,
+        request_id: response.headers['x-request-id'],
+      }),
+    );
+    expect(logOutput()).not.toContain(SENTINEL);
   });
 
   it('SEC-WEB-02, SEC-WEB-03: responses carry security headers and Cache-Control: no-store', async () => {
@@ -306,6 +316,7 @@ describe('fastifyOptions', () => {
     });
     const sent: { status?: number; body?: unknown } = {};
     const reply = {
+      elapsedTime: 0,
       code(status: number) {
         sent.status = status;
         return reply;
@@ -325,7 +336,7 @@ describe('fastifyOptions', () => {
 
     options.frameworkErrors(
       error,
-      { id: 'req-1' } as unknown as FastifyRequest,
+      { id: 'req-1', method: 'GET' } as unknown as FastifyRequest,
       reply as unknown as FastifyReply,
     );
 

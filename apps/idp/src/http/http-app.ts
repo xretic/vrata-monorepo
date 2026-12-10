@@ -7,7 +7,7 @@ import type { DynamicModule, Type } from '@nestjs/common';
 import { NestApplicationContextOptions } from '@nestjs/common/interfaces/nest-application-context-options.interface.js';
 import { NestFactory } from '@nestjs/core';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
-import type { Logger } from '@vrata/logger';
+import { requestLogFields, type Logger } from '@vrata/logger';
 import { LogController, type FastifyError, type FastifyReply, type FastifyRequest } from 'fastify';
 import { errorCodeFor, UniformErrorFilter } from './exception.filter.js';
 import { NestLogger } from './nest-logger.js';
@@ -86,6 +86,14 @@ function routerErrorHandler(logger: Logger) {
       .code(status)
       .headers({ ...BARE_ERROR_HEADERS, 'x-request-id': request.id })
       .send({ error: errorCodeFor(status), request_id: request.id });
+    // No hook runs on this path, so the request line is written here (route `(unmatched)`).
+    const fields = requestLogFields({
+      method: request.method,
+      routeTemplate: undefined,
+      statusCode: status,
+      durationMs: reply.elapsedTime,
+    });
+    logger.info({ ...fields, request_id: request.id }, 'request completed');
   };
 }
 

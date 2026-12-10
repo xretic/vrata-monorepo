@@ -6,7 +6,8 @@
 //
 // Not random: node:crypto stays in packages/crypto (B1.1 brings a random token). Unique per
 // process boot: boot time plus one counter shared by both listeners. No hostname or PID, which
-// would show infrastructure details in every public response.
+// would show infrastructure details in every public response. Accepted until then: two
+// replicas that boot in the same millisecond share a sequence.
 
 export function createRequestIdGenerator(bootTime: number = Date.now()): () => string {
   const boot = bootTime.toString(36);
