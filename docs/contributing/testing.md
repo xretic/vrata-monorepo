@@ -10,7 +10,7 @@
 
 | Level | Scope | Runs | Tools |
 |---|---|---|---|
-| Unit | functions, domain rules, crypto, Zod schemas | every commit (lefthook: changed packages), every PR | Vitest, fast-check |
+| Unit | functions, domain rules, crypto, Zod schemas | every push (lefthook `pre-push` runs `pnpm verify`), every PR | Vitest, fast-check |
 | Integration | a NestJS app with real DB/Valkey, HTTP through Fastify `inject` | every PR | Vitest, Testcontainers |
 | Security | `SEC-*` tests at unit/integration/e2e level | every PR | same tools, filtered with `-t SEC-` |
 | Mutation | `packages/crypto`, password policy | nightly + PRs touching them | Stryker |
