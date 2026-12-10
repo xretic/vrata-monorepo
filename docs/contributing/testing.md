@@ -28,6 +28,10 @@
 | `apps/idp` | 85% | 80% |
 | others | 70% | 60% |
 
+Thresholds apply to full runs (`pnpm test`, `pnpm verify`, CI). A run filtered by test name
+(`pnpm test -t SEC-`) covers only part of each suite, so it does not measure coverage
+(`scripts/test.mjs`). In a single package, run `pnpm --filter <package> exec vitest run -t SEC-`.
+
 Coverage is a floor, not a goal. A test that executes code without asserting behaviour is worse
 than no test, because it gives false confidence.
 
