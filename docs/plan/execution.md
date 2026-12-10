@@ -157,7 +157,7 @@ Tick a step when its PR is merged. Keep this list in the same PR as the step.
 
 - **Step 0:** [ ] S0.1 · [ ] S0.2 · [ ] S0.3 · [x] S0.4
 - **Phase 0:** [x] B0.1a · [x] B0.1b · [ ] B0.7a · [x] B0.2 · [x] B0.3 · [x] B0.9 · [ ] B0.5 ·
-  [ ] B0.4a · [ ] B0.4b · [ ] F0.1 · [ ] F0.3 · [ ] F0.6 · [ ] F0.2 · [ ] F0.4 · [ ] B0.6 ·
+  [x] B0.4a · [ ] B0.4b · [ ] F0.1 · [ ] F0.3 · [ ] F0.6 · [ ] F0.2 · [ ] F0.4 · [ ] B0.6 ·
   [ ] F0.5 · [ ] B0.8 · [ ] **Gate 0**
 - **Phase 1:** tracked on the GitHub Projects board (milestone "Phase 1"); this page keeps the
   order.

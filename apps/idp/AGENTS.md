@@ -67,6 +67,8 @@ test/                 integration tests (Testcontainers)
 - `/readyz` asks every `health.contributor@1` (2 s timeout each; a throw, hang or bad answer is
   `down`; concurrent probes share one run): `degraded` stays 200, `down` or draining is 503,
   and draining answers without running the checks.
+- `/metrics` serves `telemetry.scrapeMetrics()` from `@vrata/logger` (Prometheus text format,
+  works without an OTLP endpoint); its request line is logged at `debug`, like the probes.
 - A route without an auth guard carries `@Public()` and a comment saying why.
 
 ## Commands

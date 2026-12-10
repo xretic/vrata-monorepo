@@ -6,8 +6,11 @@
 import { requestLogFields, runWithLogContext, type Logger } from '@vrata/logger';
 import type { FastifyInstance } from 'fastify';
 
-/** Docker probes these every 10 s; their lines go to `debug` to keep `info` readable. */
-const PROBE_ROUTES = new Set(['/healthz', '/readyz']);
+/**
+ * Docker probes the health routes every 10 s and Prometheus scrapes /metrics about as often;
+ * their lines go to `debug` to keep `info` readable.
+ */
+const PROBE_ROUTES = new Set(['/healthz', '/readyz', '/metrics']);
 
 export function registerRequestContext(instance: FastifyInstance, logger: Logger): void {
   // The rest of the request runs inside this context, body parsing included (Node.js 26
