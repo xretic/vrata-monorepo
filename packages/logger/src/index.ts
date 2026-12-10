@@ -9,5 +9,11 @@ export {
   redactDeep,
 } from './redact.js';
 export { requestLogFields, type RequestLogFields, type RequestLogInput } from './request.js';
-export { otlpUrls, startTelemetry, type Telemetry, type TelemetryOptions } from './telemetry.js';
+export {
+  otlpUrls,
+  PROMETHEUS_CONTENT_TYPE,
+  startTelemetry,
+  type Telemetry,
+  type TelemetryOptions,
+} from './telemetry.js';
 export { activeTraceId } from './trace-id.js';

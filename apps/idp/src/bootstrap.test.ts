@@ -6,6 +6,7 @@ import {
   defineExtensionPoint,
   ExtensionBootstrapError,
 } from '@vrata/extensions';
+import { PROMETHEUS_CONTENT_TYPE } from '@vrata/logger';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { bootstrapIdp, type IdpServer } from './bootstrap.js';
 import { captureLogger, testConfig } from './test-support/fixtures.js';
@@ -66,6 +67,20 @@ describe('bootstrapIdp({ extensions: [] })', () => {
       const response = await fetch(`${internalUrl}${path}`);
       expect(response.status, path).toBe(200);
     }
+  });
+
+  it('SEC-NET-02: /metrics answers on the internal listener in the Prometheus text format', async () => {
+    const response = await fetch(`${internalUrl}/metrics`);
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get('content-type')).toBe(PROMETHEUS_CONTENT_TYPE);
+    expect(response.headers.get('cache-control')).toBe('no-store');
+    // Works without an OTLP endpoint (the test config sets none).
+    expect(await response.text()).toMatch(/^target_info\{service_name="idp"\} 1$/m);
+    // Scrapes are frequent, like probes: their request line stays out of `info`.
+    expect(captured.records()).toContainEqual(
+      expect.objectContaining({ level: 'debug', msg: 'request completed', route: '/metrics' }),
+    );
   });
 
   it('SEC-WEB-02, SEC-WEB-03: a public 404 carries security headers and no-store', async () => {
