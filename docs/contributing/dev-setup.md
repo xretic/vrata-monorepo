@@ -76,7 +76,7 @@ Grafana at https://grafana.localhost with logs, traces and metrics from all serv
 |---|---|
 | `pnpm verify` | lint + typecheck + unit tests + dependency rules (run before every PR) |
 | `pnpm test` | unit + integration tests (Testcontainers starts its own Postgres/Valkey) |
-| `pnpm test -t SEC-` | only security-rule tests |
+| `pnpm test -t SEC-` | only security-rule tests (coverage is not measured on filtered runs) |
 | `pnpm e2e` | Playwright against the running stack |
 | `pnpm db:generate` | generate a migration from schema changes (red zone) |
 | `pnpm db:migrate` | apply migrations |
