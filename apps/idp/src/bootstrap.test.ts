@@ -6,7 +6,7 @@ import {
   defineExtensionPoint,
   ExtensionBootstrapError,
 } from '@vrata/extensions';
-import { PROMETHEUS_CONTENT_TYPE } from '@vrata/logger';
+import { PROMETHEUS_CONTENT_TYPE, startTelemetry } from '@vrata/logger';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { bootstrapIdp, type IdpServer } from './bootstrap.js';
 import { captureLogger, testConfig } from './test-support/fixtures.js';
@@ -163,6 +163,33 @@ describe('bootstrapIdp failures and shutdown', () => {
       ).rejects.toMatchObject({ code: 'EADDRINUSE' });
     } finally {
       blocker.close();
+    }
+
+    const messages = captured.records().map((record) => record['msg']);
+    expect(messages).toContain('idp failed to start');
+    expect(messages).not.toContain('idp listening');
+  });
+
+  it('logs and rethrows when telemetry cannot start, before any listener opens', async () => {
+    const captured = captureLogger();
+    // Holds the OpenTelemetry globals, as a preloaded instrumentation would.
+    const running = startTelemetry({
+      service: 'other',
+      otlpEndpoint: undefined,
+      logger: captured.logger,
+    });
+
+    try {
+      await expect(
+        bootstrapIdp({
+          extensions: [],
+          config: testConfig(),
+          logger: captured.logger,
+          handleSignals: false,
+        }),
+      ).rejects.toThrow('OpenTelemetry is already registered');
+    } finally {
+      await running.shutdown();
     }
 
     const messages = captured.records().map((record) => record['msg']);

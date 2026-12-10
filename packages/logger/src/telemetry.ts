@@ -141,20 +141,30 @@ export function startTelemetry(options: TelemetryOptions): Telemetry {
     registered.push(global);
   }
 
+  const scrape = async (): Promise<string> => {
+    const { resourceMetrics, errors } = await prometheus.collect();
+    // A throwing observable callback only drops its own points. Names only: an error message
+    // is free text and may quote data (the exporter's own handler would print it).
+    if (errors.length > 0) {
+      options.logger.warn(
+        { error_count: errors.length, error_names: errors.map(errorName) },
+        'metrics collection had errors',
+      );
+    }
+    return serializer.serialize(resourceMetrics);
+  };
+
+  let scraping: Promise<string> | undefined;
   let stopped: Promise<void> | undefined;
   return Object.freeze({
     enabled: tracing !== undefined,
-    scrapeMetrics: async () => {
-      const { resourceMetrics, errors } = await prometheus.collect();
-      // A throwing observable callback only drops its own points. Names only: an error message
-      // is free text and may quote data (the exporter's own handler would print it).
-      if (errors.length > 0) {
-        options.logger.warn(
-          { error_count: errors.length, error_names: errors.map(errorName) },
-          'metrics collection had errors',
-        );
-      }
-      return serializer.serialize(resourceMetrics);
+    // Concurrent scrapes share one collection (like /readyz), so a peer sending many requests
+    // cannot multiply the work of observable callbacks.
+    scrapeMetrics: () => {
+      scraping ??= scrape().finally(() => {
+        scraping = undefined;
+      });
+      return scraping;
     },
     shutdown: () => {
       stopped ??= stopProviders().then(unregisterAll);

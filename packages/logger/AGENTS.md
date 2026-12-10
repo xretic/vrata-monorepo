@@ -34,7 +34,8 @@ pino-based structured logging plus OpenTelemetry bootstrap (task B0.3).
   and its request handler is not used (it writes collection errors into the response body).
   `scrapeMetrics()` rejects instead, and the service's error filter answers with its uniform
   500 body. Partial collection errors (a throwing observable callback) are logged at `warn`
-  with their count and names, never their messages.
+  with their count and names, never their messages. Concurrent scrapes share one collection;
+  keep observable callbacks in memory (no database or network calls).
 - `startTelemetry({ service, otlpEndpoint, logger })` throws if OpenTelemetry globals are
   already registered in the process (the API would only report it to its silent `diag`), and
   `shutdown()` unregisters only what that instance registered.
