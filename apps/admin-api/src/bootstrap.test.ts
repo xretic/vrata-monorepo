@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
+import { ModulesContainer } from '@nestjs/core';
+import { IS_PUBLIC } from '@vrata/server-kit';
 import type * as ServerKit from '@vrata/server-kit';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { bootstrapAdminApi, type AdminApiServer } from './bootstrap.js';
@@ -43,13 +45,13 @@ describe('bootstrapAdminApi({ extensions: [] })', () => {
     await server.close();
   });
 
-  it('SEC-NET-02: /healthz, /readyz and /metrics answer at the root', async () => {
+  it('/healthz, /readyz and /metrics answer at the root of the internal listener', async () => {
     for (const path of ['/healthz', '/readyz', '/metrics']) {
       expect((await fetch(`${url}${path}`)).status, path).toBe(200);
     }
   });
 
-  it('SEC-NET-02: ops paths are not served under /v1', async () => {
+  it('ops paths are not served under /v1', async () => {
     const response = await fetch(`${url}/v1/healthz`);
 
     expect(response.status).toBe(404);
@@ -58,6 +60,34 @@ describe('bootstrapAdminApi({ extensions: [] })', () => {
 
   it('SEC-NET-04: forwarded headers are never trusted', () => {
     expect(listenerSpecs.map((spec) => spec.trustedProxyCidrs)).toEqual([[]]);
+  });
+
+  it('the only routes without authentication are the three ops routes', () => {
+    // Every handler and controller class of the running app, with its @Public() mark. A later
+    // @Public() on a management route or on a whole controller class fails here.
+    const marked: string[] = [];
+    for (const module of server.app.get(ModulesContainer).values()) {
+      for (const wrapper of module.controllers.values()) {
+        const controller = wrapper.metatype as (new (...args: never[]) => object) | null;
+        if (controller === null) continue;
+        if (Reflect.getMetadata(IS_PUBLIC, controller) === true) marked.push(controller.name);
+        const prototype = controller.prototype as Record<string, unknown>;
+        for (const name of Object.getOwnPropertyNames(prototype)) {
+          const handler = prototype[name];
+          if (name !== 'constructor' && typeof handler === 'function') {
+            if (Reflect.getMetadata(IS_PUBLIC, handler) === true) {
+              marked.push(`${controller.name}.${name}`);
+            }
+          }
+        }
+      }
+    }
+
+    expect(marked.sort()).toEqual([
+      'HealthController.healthz',
+      'HealthController.readyz',
+      'MetricsController.metrics',
+    ]);
   });
 
   it('logs the listening port', () => {

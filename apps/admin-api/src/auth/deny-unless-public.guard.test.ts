@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import { Controller, Get, Module } from '@nestjs/common';
+import { Body, Controller, Get, Module, Post } from '@nestjs/common';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { createRegistry, healthContributorPoint, licenseStatePoint } from '@vrata/extensions';
 import { startTelemetry, type Telemetry } from '@vrata/logger';
@@ -14,6 +14,11 @@ class UnguardedController {
   @Get()
   list(): string[] {
     return ['must never be served'];
+  }
+
+  @Post()
+  create(@Body() body: unknown): unknown {
+    return body;
   }
 }
 
@@ -69,6 +74,21 @@ describe('admin-api routes', () => {
       error: 'unauthorized',
       request_id: expect.any(String) as unknown,
     });
+  });
+
+  it('HEAD and POST on a route without @Public() are refused the same way', async () => {
+    const head = await app.inject({ method: 'HEAD', url: '/v1/realms' });
+    const post = await app.inject({
+      method: 'POST',
+      url: '/v1/realms',
+      headers: { 'content-type': 'application/json' },
+      payload: JSON.stringify({ name: 'acme' }),
+    });
+
+    expect(head.statusCode).toBe(401);
+    expect(head.body).toBe('');
+    expect(post.statusCode).toBe(401);
+    expect(post.json()).toMatchObject({ error: 'unauthorized' });
   });
 
   it('serves @Public() routes, under /v1', async () => {

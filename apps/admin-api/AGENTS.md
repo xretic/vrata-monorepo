@@ -25,8 +25,10 @@ src/cli/            bootstrap and maintenance commands (`vrata admin …`)
 - Until B1.19, `DenyUnlessPublicGuard` (global `APP_GUARD`) answers the uniform 401 for every
   route without `@Public()`; only `/healthz`, `/readyz`, `/metrics` are public. B1.19 replaces
   it; never remove it without that replacement.
-- `/v1` is a global prefix (`configureAdminApiApp`); only the three ops routes are excluded,
-  by exact path and GET. Forwarded headers are never trusted (`trustedProxyCidrs: []`).
+- `/v1` is a global prefix (`configureAdminApiApp`); only the three ops routes are excluded
+  (GET; Nest matches route templates at startup, case-insensitive, trailing slash ignored, so
+  never declare another route named like them). The prefix is routing, not access control.
+  A test lists every `@Public()` handler: adding one means changing that test on purpose. Forwarded headers are never trusted (`trustedProxyCidrs: []`).
 - Every route has the JWT guard and a permission guard. Write operations require MFA
   (`acr` ≥ `vrata:loa:2`).
 - Every query on tenant-owned data includes the realm the caller is allowed to manage; IDs in
