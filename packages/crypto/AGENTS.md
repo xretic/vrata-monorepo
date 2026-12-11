@@ -12,7 +12,8 @@ safeEqual(a: string | Uint8Array, b: string | Uint8Array): boolean   // hashes b
 hashPassword(password: string): Promise<string>     // argon2id PHC string
 verifyPassword(phc: string, password: string): Promise<boolean>
 needsRehash(phc: string): boolean
-createKeyring(keks: { id: string; key: Uint8Array }[]): Keyring
+createKeyring(keys: Uint8Array[]): Keyring          // 32-byte KEKs, newest first; IDs derived
+parseKeyring(content: string): Keyring              // VRATA_KEK_FILE: one base64 key per line
 encrypt(keyring, plaintext: Uint8Array, aad: AadParts): Uint8Array    // envelope format v1
 decrypt(keyring, ciphertext: Uint8Array, aad: AadParts): Uint8Array
 ```
