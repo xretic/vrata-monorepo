@@ -1,7 +1,7 @@
 # Local development setup
 
-> Phase 0 builds the scripts referenced here (task B0.6). Until then, this is the target
-> behaviour; keep this page in sync with reality.
+> Phase 0 builds the scripts referenced here (task B0.6). Commands that do not work yet are
+> listed under [Status today](#status-today); keep this page in sync with reality.
 
 ## Status today
 
@@ -24,7 +24,7 @@ Updated 2026-12-10 (after B0.4a). Tick items off here as their steps land
 | `pnpm db:migrate`, `pnpm db:generate`, `pnpm db:seed` (no `packages/db` yet) | B1.2, B1.3 |
 | `pnpm e2e` (no `e2e/` package yet) | F0.5 |
 | `pnpm vrata admin bootstrap` | B1.21 |
-| `pnpm dev:reset` | no task yet: not a script in `package.json` |
+| `pnpm dev:reset` | B0.6 |
 
 Until Docker is needed (B0.5, B0.6), install, `pnpm verify` and the tests also run on native
 Windows (Git Bash, or PowerShell with `pnpm.cmd`, see Troubleshooting); WSL2 (below) matters
@@ -51,7 +51,8 @@ pnpm install                 # respects minimumReleaseAge and allowBuilds; see s
 pnpm dev:setup               # 1) .env from .env.example, .secrets/* with random values
                              #    and .secrets/valkey.acl from them
                              # 2) mkcert -install (asks for your password once)
-                             # 3) certs for auth/console/demo/mail/grafana .localhost
+                             # 3) certs for auth/console/demo/mail/grafana .localhost,
+                             #    mkcert root CA copied to infra/certs/rootCA.pem
                              # 4) turbo telemetry off for this machine (root scripts
                              #    always run turbo with telemetry disabled, see scripts/turbo.mjs)
 docker compose up -d         # postgres, valkey, mailpit, caddy
