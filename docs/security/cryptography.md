@@ -11,7 +11,7 @@ All cryptography goes through `packages/crypto`. Application code never calls
 
 | Purpose | Primitive | Implementation |
 |---|---|---|
-| Password hashing | argon2id, `m=64 MiB, t=3, p=1`, 16-byte salt, 32-byte tag, PHC string | `node:crypto.argon2` (OpenSSL, RFC 9106; [ADR-0019](../adr/0019-argon2-from-node-crypto.md)); stored hashes above 256 MiB, 10 passes or 4 lanes are refused |
+| Password hashing | argon2id, `m=64 MiB, t=3, p=1`, 16-byte salt, 32-byte tag, PHC string | `node:crypto.argon2` (OpenSSL, RFC 9106; [ADR-0019](../adr/0019-argon2-from-node-crypto.md)); stored hashes above 128 MiB, 10 passes or 4 lanes are refused |
 | Recovery codes, e-mail tokens, API keys (lookup + verify) | SHA-256 of a ≥80-bit random secret | `node:crypto` |
 | Random tokens | `crypto.randomBytes(32)`, base64url | `node:crypto` |
 | Constant-time comparison | `crypto.timingSafeEqual` on equal-length buffers (hash both sides first) | `node:crypto` |

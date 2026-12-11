@@ -20,9 +20,9 @@ sensitive package.
 
 `packages/crypto` computes argon2id with `node:crypto.argon2` (asynchronous, libuv thread
 pool) and stores standard PHC strings (`$argon2id$v=19$m=…,t=…,p=…$salt$tag`, base64 without
-padding), which the `argon2` package, the reference CLI and Keycloak's argon2 provider also
-read. Parameters stay those of ADR-0011. Parsing a stored hash is strict (one spelling per
-value, canonical base64) and bounded (memory ≤ 256 MiB, passes ≤ 10, parallelism ≤ 4), so a
+padding), which the `argon2` package and the reference implementation also read (tests verify
+known-answer hashes from the reference `src/test.c`). Parameters stay those of ADR-0011. Parsing a stored hash is strict (one spelling per
+value, canonical base64) and bounded (memory ≤ 128 MiB, passes ≤ 10, parallelism ≤ 4), so a
 row written by someone with database access cannot make a login allocate gigabytes.
 
 `packages/crypto` now has **no** runtime dependency. `argon2` leaves `allowBuilds` and the
@@ -38,8 +38,10 @@ dependency-cruiser allow-list.
 
 ## Consequences
 
-- PHC encoding and parsing is our code: it is tested for every malformed and out-of-limit
-  form, and with properties (round trip, wrong password).
+- PHC encoding and parsing is our code: it is tested against the reference known-answer
+  vectors, for every malformed and out-of-limit form, and with properties.
+- The Node.js base images now carry the password-hash implementation: Renovate never
+  automerges them (the lead maintainer reviews).
 - Node.js upgrades now also update the argon2 implementation; Node security releases are
   already applied within days.
 - Revisit if Node.js deprecates the API or if a cross-check against the reference

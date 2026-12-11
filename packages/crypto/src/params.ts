@@ -16,10 +16,11 @@ export const ARGON2 = {
 /**
  * Upper bounds for parameters read from a stored PHC string. A hash outside them is refused
  * instead of computed: someone with write access to the database must not be able to make a
- * login allocate gigabytes or run for minutes.
+ * login allocate gigabytes or run for minutes. maxMemoryKiB times the idp's hashing
+ * concurrency (SEC-AUTH-05) must fit the idp container (compose `mem_limit`).
  */
 export const ARGON2_LIMITS = {
-  maxMemoryKiB: 256 * 1024,
+  maxMemoryKiB: 128 * 1024,
   maxPasses: 10,
   maxParallelism: 4,
   minSaltBytes: 8,
@@ -29,9 +30,10 @@ export const ARGON2_LIMITS = {
 } as const;
 
 /**
- * Passwords are at most 128 characters after NFKC (SEC-AUTH-02, checked in packages/domain);
- * 128 characters of 4-byte UTF-8 are 512 bytes. Anything far beyond is misuse, refused before
- * the expensive work.
+ * Passwords are at most 128 code points after NFKC (SEC-AUTH-02, checked in packages/domain
+ * before this package is called); 128 code points of 4-byte UTF-8 are 512 bytes. Anything far
+ * beyond is misuse, refused before the expensive work. Callers validate first, so user input
+ * never reaches this limit.
  */
 export const MAX_PASSWORD_BYTES = 1024;
 

@@ -27,6 +27,8 @@ function passwordBytes(password: string): Buffer {
   if (typeof password !== 'string' || password.length === 0) {
     throw new CryptoInputError('password must be a non-empty string');
   }
+  // Lone surrogates would all encode to U+FFFD and match each other.
+  if (!password.isWellFormed()) throw new CryptoInputError('password must be well-formed Unicode');
   const bytes = Buffer.from(password, 'utf8');
   if (bytes.length > MAX_PASSWORD_BYTES) {
     throw new CryptoInputError(`password must be at most ${String(MAX_PASSWORD_BYTES)} bytes`);
