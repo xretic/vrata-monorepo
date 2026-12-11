@@ -38,10 +38,19 @@ describe('hashPassword / verifyPassword', () => {
     expect(await hashPassword('same')).not.toBe(await hashPassword('same'));
   });
 
-  it('verifies a hash made with other (older) parameters', async () => {
-    // Cheap parameters, as an earlier release might have stored.
-    const hash = phc({ m: 64, t: 1, p: 1 });
-    expect(await verifyPassword(hash, 'x')).toBe(false);
+  it('SEC-AUTH-01: verifies the argon2id known-answer hash of the reference implementation', async () => {
+    // phc-winner-argon2 src/test.c (Argon2 1.3, argon2id): password "password", salt "somesalt".
+    const reference =
+      '$argon2id$v=19$m=65536,t=2,p=1$c29tZXNhbHQ$CTFhFdXPJO1aFaMaO6Mm5c8y7cJHAph8ArZWb2GRPPc';
+
+    expect(await verifyPassword(reference, 'password')).toBe(true);
+    expect(await verifyPassword(reference, 'passwore')).toBe(false);
+    expect(needsRehash(reference)).toBe(true);
+  });
+
+  it('refuses a password with a lone surrogate, which would match every other one', async () => {
+    await expect(hashPassword('pw\uD800')).rejects.toThrow(CryptoInputError);
+    await expect(verifyPassword(phc(), 'pw\uDFFF')).rejects.toThrow(CryptoInputError);
   });
 
   it.each([
@@ -58,7 +67,8 @@ describe('stored hash parsing', () => {
   it.each([
     ['another algorithm', phc().replace('argon2id', 'argon2i')],
     ['another version', phc().replace('v=19', 'v=16')],
-    ['memory above 256 MiB', phc({ m: 262145 })],
+    ['memory above 128 MiB', phc({ m: 131073 })],
+    ['a salt above 64 bytes', phc({ salt: b64(65) })],
     ['passes above 10', phc({ t: 11 })],
     ['parallelism above 4', phc({ p: 5 })],
     ['memory below 8 KiB per lane', phc({ m: 31, p: 4 })],

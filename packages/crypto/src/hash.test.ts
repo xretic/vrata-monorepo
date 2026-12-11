@@ -22,7 +22,7 @@ describe('sha256', () => {
 describe('safeEqual', () => {
   it('is true exactly when the values are equal (property)', () => {
     fc.assert(
-      fc.property(fc.string(), fc.string(), (a, b) => {
+      fc.property(fc.string({ unit: 'grapheme' }), fc.string({ unit: 'grapheme' }), (a, b) => {
         expect(safeEqual(a, b)).toBe(a === b);
         expect(safeEqual(a, a)).toBe(true);
       }),
@@ -32,6 +32,17 @@ describe('safeEqual', () => {
   it('compares values of different lengths and types without throwing', () => {
     expect(safeEqual('short', 'a much longer value')).toBe(false);
     expect(safeEqual('abc', new Uint8Array([0x61, 0x62, 0x63]))).toBe(true);
+  });
+
+  it('refuses strings with lone surrogates, which UTF-8 would turn into one U+FFFD', () => {
+    fc.assert(
+      fc.property(fc.string({ unit: 'binary' }), (value) => {
+        if (value.isWellFormed()) expect(safeEqual(value, value)).toBe(true);
+        else expect(() => safeEqual(value, value)).toThrow(CryptoInputError);
+      }),
+    );
+    expect(() => safeEqual('\uD800', '\uDC00')).toThrow(CryptoInputError);
+    expect(() => sha256('a\uD800')).toThrow(CryptoInputError);
   });
 
   it('refuses anything but strings or bytes on either side', () => {
