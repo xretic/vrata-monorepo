@@ -12,11 +12,11 @@ Read first: `docs/architecture/services.md#appsidp--identity-provider-public`,
 
 ```
 src/main.ts           open-source entry: bootstrapIdp({ extensions: [] })
-src/bootstrap.ts      composition root (ADR-0014), exported as @vrata/idp/bootstrap
-src/core/             singletons shared by both listeners (config, logger, registry, lifecycle)
+src/bootstrap.ts      composition root (ADR-0014), exported as @vrata/idp/bootstrap; listeners
+                      started by startService from @vrata/server-kit (HTTP defaults, errors,
+                      request IDs, health, metrics, shutdown live there)
 src/public/           module graph of the public listener :3000 (behind Caddy)
 src/internal/         module graph of the internal listener :3010 (never routed by Caddy)
-src/http/             Fastify options, helmet, no-store, errors, request ID and log line, @Public()
 src/oidc/             provider factory, adapter, config, findAccount, claims, keys
 src/interaction/      /realms/:realm/interaction/:uid/api/* controllers
 src/authn/            password, TOTP, WebAuthn, recovery code, e-mail OTP verifiers
@@ -25,7 +25,6 @@ src/registration/     sign-up, e-mail verification, password reset
 src/account/          account API (internal listener only)
 src/security/         origin guard, rate limits, ALTCHA, egress client
 src/audit/            audit writer usage
-src/health/           health, readiness, metrics (internal listener only)
 test/                 integration tests (Testcontainers)
 ```
 
@@ -46,7 +45,8 @@ test/                 integration tests (Testcontainers)
   writes an audit event.
 - No health/metrics/account routes on the public listener. Each listener is its own NestJS
   application (`PublicModule`, `InternalModule`): a controller exists on a listener only if
-  that listener's module registers it, so never add internal controllers to `PublicModule`.
+  that listener's module registers it, so never add internal controllers or `OpsModule` to
+  `PublicModule`.
 - Error responses are `{ "error": "<code>", "request_id": "<id>" }` from
   `UniformErrorFilter` (and from `frameworkErrors` for URLs the router rejects before any
   hook); never put exception messages, stacks or parser details in a response.

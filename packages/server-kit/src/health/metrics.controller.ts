@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
-// Prometheus scrape endpoint. Registered only in InternalModule, so the public listener has no
-// such route at all (SEC-NET-02, routing-and-origins.md); Caddy also answers 404 for /metrics.
+// Prometheus scrape endpoint. Registered only through OpsModule on an internal listener, so a
+// public listener has no such route at all (SEC-NET-02, routing-and-origins.md); Caddy also
+// answers 404 for /metrics.
 
 import { Controller, Get, Inject, Res } from '@nestjs/common';
 import { PROMETHEUS_CONTENT_TYPE, type Telemetry } from '@vrata/logger';
 import type { FastifyReply } from 'fastify';
-import { TELEMETRY } from '../core/core.js';
+import { TELEMETRY } from '../core.js';
 import { Public } from '../http/public.decorator.js';
 
 @Controller()
