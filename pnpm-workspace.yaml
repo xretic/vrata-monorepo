@@ -21,7 +21,6 @@ trustPolicy: no-downgrade
 # Dependencies may run install/build scripts only if listed here with `true`.
 strictDepBuilds: true
 allowBuilds:
-  argon2: true
   '@swc/core': true
   esbuild: true
   sharp: true

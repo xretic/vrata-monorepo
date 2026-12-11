@@ -20,12 +20,13 @@
   },
   "packageRules": [
     {
-      "description": "Security-critical runtime dependencies: never automerge, always reviewed by Roma.",
+      "description": "Security-critical runtime dependencies: never automerge, always reviewed by Roma. The Node.js images carry the argon2id implementation (ADR-0019).",
       "matchPackageNames": [
         "oidc-provider",
         "openid-client",
         "jose",
-        "argon2",
+        "node",
+        "gcr.io/distroless/nodejs26-debian13",
         "@simplewebauthn/**",
         "otpauth",
         "undici",

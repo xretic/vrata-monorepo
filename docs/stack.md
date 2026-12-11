@@ -33,7 +33,7 @@ lockfile; Renovate keeps them current. "Why" links to the ADR where the choice w
 | ORM / migrations | Drizzle ORM 0.45 + drizzle-kit (→ 1.0 when GA) | SQL migrations reviewed by humans |
 | DB driver | `pg` (node-postgres) | mature, supports `SET LOCAL` for RLS |
 | Cache / queues | Valkey 8, BullMQ, `rate-limiter-flexible` | |
-| Password hashing | `argon2` (argon2id) | [ADR-0011](adr/0011-password-and-key-crypto.md) |
+| Password hashing | argon2id from `node:crypto` | [ADR-0011](adr/0011-password-and-key-crypto.md), [ADR-0019](adr/0019-argon2-from-node-crypto.md) |
 | WebAuthn | `@simplewebauthn/server` | passkeys |
 | TOTP | `otpauth` | RFC 6238 |
 | Bot protection | ALTCHA (self-hosted proof-of-work) | no third-party tracking |
