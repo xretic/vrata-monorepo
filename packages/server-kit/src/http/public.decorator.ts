@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { SetMetadata } from '@nestjs/common';
 
-const IS_PUBLIC = Symbol('IS_PUBLIC');
+export const IS_PUBLIC = Symbol('IS_PUBLIC');
 
 /**
  * Marks a route that deliberately has no authentication guard (.claude/rules/backend.md).

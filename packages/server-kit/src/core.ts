@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
-// Singletons shared by the public and the internal application. bootstrap.ts creates them once
-// and both apps receive the same instances, so the two listeners never disagree.
+// Singletons a service shares between its listeners. The service's bootstrap creates them once
+// and every Nest application of the process receives the same instances, so two listeners
+// never disagree.
 
 import type { Provider } from '@nestjs/common';
-import type { IdpConfig } from '@vrata/config';
 import type { ExtensionRegistry } from '@vrata/extensions';
 import type { Logger, Telemetry } from '@vrata/logger';
 
@@ -26,8 +26,8 @@ export class Lifecycle {
   }
 }
 
-export interface CoreServices {
-  readonly config: IdpConfig;
+/** What every service has, whatever its configuration type. */
+export interface ServiceCore {
   readonly logger: Logger;
   readonly registry: ExtensionRegistry;
   readonly lifecycle: Lifecycle;
@@ -36,9 +36,10 @@ export interface CoreServices {
 
 /**
  * Injection tokens for the shared singletons. Only what a controller injects today is
- * provided; config and logger tokens arrive with their first consumer.
+ * provided; config and logger tokens arrive with their first consumer. Telemetry is provided by
+ * OpsModule only, so a public listener can never read the metrics.
  */
-export function coreProviders(core: CoreServices): Provider[] {
+export function coreProviders(core: ServiceCore): Provider[] {
   return [
     { provide: LIFECYCLE, useValue: core.lifecycle },
     { provide: EXTENSION_REGISTRY, useValue: core.registry },

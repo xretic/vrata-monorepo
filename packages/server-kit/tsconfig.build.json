@@ -1,0 +1,11 @@
+{
+  "$schema": "https://json.schemastore.org/tsconfig",
+  "extends": "../tsconfig/nest.json",
+  "compilerOptions": {
+    "types": ["node"],
+    // Imported by every service, so it ships types.
+    "declaration": true
+  },
+  "include": ["src"],
+  "exclude": ["src/**/*.test.ts", "src/test-support/**"]
+}
