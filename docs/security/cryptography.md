@@ -30,11 +30,15 @@ AAD        = "vrata:v1:" + table + ":" + column + ":" + row_id
 
 - The data key is wrapped under AAD `version || kek_id` (the 17-byte header), so the key ID
   cannot be swapped. Table and column are `[a-z][a-z0-9_]{0,62}`, the row ID
-  `[A-Za-z0-9_-]{1,128}`, so the AAD string is unambiguous.
+  `[a-z0-9_-]{1,128}` (lower case, as Postgres returns UUIDs), so the AAD string is unambiguous.
 - `kek_id` is the first 16 bytes of `SHA-256("vrata:kek-id:v1:" || kek)`: stable, derived, and
   useless for recovering the key.
-- Every decryption failure (format, version, unknown key, wrong AAD, tampering) throws the same
-  `DecryptionError`.
+- Every decryption failure (format, version, unknown key, wrong AAD, tampering) leaves through
+  one throw of the same `DecryptionError`.
+- KEKs are held as native `KeyObject`s; the byte copies `packages/crypto` makes (decoded file
+  lines, data keys, intermediate plaintext) are allocated outside the shared Buffer pool where
+  possible and zeroed after use. Best effort: JavaScript cannot guarantee no other copy exists.
+- A KEK made of one repeated byte (e.g. an all-zero placeholder) is refused.
 - Binding the AAD to table, column and row ID prevents copying an encrypted value from one row
   or column to another (a "cut-and-paste" attack by someone with DB write access).
 - `kek_id` allows KEK rotation: new writes use the newest KEK; a background job re-wraps old
