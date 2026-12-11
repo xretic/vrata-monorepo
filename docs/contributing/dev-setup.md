@@ -5,7 +5,7 @@
 
 ## Status today
 
-Updated 2026-12-10 (after B0.4a). Tick items off here as their steps land
+Updated 2026-12-11 (after B0.4b). Tick items off here as their steps land
 ([execution plan](../plan/execution.md)).
 
 | Works now | Command | Needs |
@@ -18,7 +18,7 @@ Updated 2026-12-10 (after B0.4a). Tick items off here as their steps land
 
 | Not yet | Arrives with |
 |---|---|
-| `pnpm docker:up` / `docker:down` (`admin-api`, `worker` and the Next.js apps do not exist yet) | B0.6 |
+| `pnpm docker:up` / `docker:down` (the Next.js apps and the Dockerfiles do not exist yet) | B0.6 |
 | `docker compose up -d` (infrastructure only): written, not yet verified on a clean machine | B0.6, B0.8 |
 | `pnpm dev` (no app has a `dev` script yet) | F0.1 (Next.js apps), B0.6 (host-mode NestJS) |
 | `pnpm db:migrate`, `pnpm db:generate`, `pnpm db:seed` (no `packages/db` yet) | B1.2, B1.3 |
