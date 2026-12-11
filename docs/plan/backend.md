@@ -36,7 +36,7 @@ See [team-workflow.md](team-workflow.md) for zones.
 | B1.2 🔴 | `packages/db` schema + first migration: `realms`, `users`, `password_credentials`, `totp_credentials`, `oidc_clients`, `signing_keys`, `oidc_payloads`, `email_tokens`, `roles`, `user_roles`, `audit_events` | R | Migration SQL reviewed; DB roles and grants created by init + migration; test that `vrata_idp` cannot `UPDATE audit_events` | SEC-DATA-02 |
 | B1.3 | Seed script: realms `system` + `default`, dev clients `console` and `demo-rp`, demo users (dev only, refuses to run in production) | P | `pnpm db:seed` idempotent | — |
 | B1.4 🔴 | Audit writer (hash chain) + `vrata audit verify` CLI | R+P | Tampering a row makes verify fail; concurrent inserts keep chain valid (advisory lock per realm) | SEC-DATA-05 |
-| B1.5 🔴 | `packages/egress`: HTTP client wrapper (undici) resolving DNS itself, blocking private/loopback/link-local/metadata ranges (IPv4 + IPv6), re-checking every redirect, timeouts, max body size | R | Tests for `127.0.0.1`, `169.254.169.254`, `::1`, `fd00::/8`, decimal/octal IP tricks, DNS rebinding, redirect to private IP | SEC-NET-01 |
+| B1.5 🔴 | `packages/egress`: HTTP client on `node:http`/`node:https` (no dependency; split into B1.5a address policy, B1.5b client, B1.5c lint rule against direct outbound HTTP) resolving DNS itself, blocking private/loopback/link-local/metadata ranges (IPv4 + IPv6), re-checking every redirect, timeouts, max body size | R | Tests for `127.0.0.1`, `169.254.169.254`, `::1`, `fd00::/8`, decimal/octal IP tricks, DNS rebinding, redirect to private IP | SEC-NET-01 |
 
 ### Epic 1.2 — OIDC core (`apps/idp`)
 
