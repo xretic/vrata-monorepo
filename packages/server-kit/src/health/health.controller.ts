@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
-// Liveness and readiness probes. Registered only in InternalModule, so the public listener has
-// no such routes at all (SEC-NET-02, routing-and-origins.md).
+// Liveness and readiness probes. Registered only through OpsModule on an internal listener, so
+// a public listener has no such routes at all (SEC-NET-02, routing-and-origins.md).
 
 import { Controller, Get, Inject, Res } from '@nestjs/common';
 import { healthContributorPoint, type ExtensionRegistry } from '@vrata/extensions';
 import type { FastifyReply } from 'fastify';
-import { EXTENSION_REGISTRY, LIFECYCLE, type Lifecycle } from '../core/core.js';
+import { EXTENSION_REGISTRY, LIFECYCLE, type Lifecycle } from '../core.js';
 import { Public } from '../http/public.decorator.js';
 import { createReadinessProbe, type Readiness } from './readiness.js';
 

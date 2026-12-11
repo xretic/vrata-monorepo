@@ -3,11 +3,11 @@ import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { createRegistry, healthContributorPoint, licenseStatePoint } from '@vrata/extensions';
 import type { Telemetry } from '@vrata/logger';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { Lifecycle } from '../core/core.js';
+import { Lifecycle } from '../core.js';
 import { createHttpApp } from '../http/http-app.js';
 import { createRequestIdGenerator } from '../http/request-id.js';
-import { InternalModule } from '../internal/internal.module.js';
-import { captureLogger, testConfig } from '../test-support/fixtures.js';
+import { OpsModule } from './ops.module.js';
+import { captureLogger } from '../test-support/fixtures.js';
 
 const SENTINEL = `collector-detail-${String(Date.now())}`;
 
@@ -26,13 +26,12 @@ describe('/metrics when the collection fails', () => {
       extensions: [],
     });
     const core = {
-      config: testConfig(),
       logger: captured.logger,
       registry,
       lifecycle: new Lifecycle(),
       telemetry,
     };
-    app = await createHttpApp(InternalModule.forRoot(core), {
+    app = await createHttpApp(OpsModule.forRoot(core), {
       logger: captured.logger,
       trustedProxyCidrs: [],
       nextRequestId: createRequestIdGenerator(),

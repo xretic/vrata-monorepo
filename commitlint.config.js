@@ -22,6 +22,7 @@ export default {
         'logger',
         'ui',
         'testing',
+        'server-kit',
         'e2e',
         'infra',
         'ci',

@@ -10,11 +10,11 @@ import {
 } from '@vrata/extensions';
 import { startTelemetry } from '@vrata/logger';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { Lifecycle } from '../core/core.js';
+import { Lifecycle } from '../core.js';
 import { createHttpApp } from '../http/http-app.js';
 import { createRequestIdGenerator } from '../http/request-id.js';
-import { InternalModule } from '../internal/internal.module.js';
-import { captureLogger, testConfig } from '../test-support/fixtures.js';
+import { OpsModule } from './ops.module.js';
+import { captureLogger } from '../test-support/fixtures.js';
 
 describe('health endpoints (internal listener)', () => {
   const { logger } = captureLogger();
@@ -44,8 +44,8 @@ describe('health endpoints (internal listener)', () => {
         }),
       ],
     });
-    const core = { config: testConfig(), logger, registry, lifecycle, telemetry };
-    app = await createHttpApp(InternalModule.forRoot(core), {
+    const core = { logger, registry, lifecycle, telemetry };
+    app = await createHttpApp(OpsModule.forRoot(core), {
       logger,
       trustedProxyCidrs: [],
       nextRequestId: createRequestIdGenerator(),

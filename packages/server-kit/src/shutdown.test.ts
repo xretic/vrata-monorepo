@@ -15,7 +15,11 @@ describe('createSignalHandler', () => {
   function setup(close: () => Promise<void>) {
     const captured = captureLogger();
     const exit = vi.fn<(code: number) => void>();
-    const handler = createSignalHandler({ close }, captured.logger, { timeoutMs: 8_000, exit });
+    const handler = createSignalHandler({ close }, captured.logger, {
+      service: 'idp',
+      timeoutMs: 8_000,
+      exit,
+    });
     return { captured, exit, handler };
   }
 

@@ -31,13 +31,13 @@ module.exports = {
     {
       name: 'frontend-no-server-internals',
       comment:
-        'login, console, demo-rp and ui must not import db, crypto, domain or egress (ADR-0013: zero-secret presentation layer).',
+        'login, console, demo-rp and ui must not import db, crypto, domain, egress or server-kit (ADR-0013: zero-secret presentation layer).',
       severity: 'error',
       from: { path: '^(apps/(login|console|demo-rp)|packages/ui)/' },
       to: {
         path: [
-          '^packages/(db|crypto|domain|egress)/',
-          'node_modules/@vrata/(db|crypto|domain|egress)/',
+          '^packages/(db|crypto|domain|egress|server-kit)/',
+          'node_modules/@vrata/(db|crypto|domain|egress|server-kit)/',
         ],
       },
     },

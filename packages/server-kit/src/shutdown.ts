@@ -9,6 +9,8 @@ export interface Closable {
 }
 
 export interface SignalHandlerOptions {
+  /** Service name for the log messages (`idp`, `admin-api`, `worker`). */
+  readonly service: string;
   /** Limit for the whole shutdown, and for leaked handles that keep the process alive after it. */
   readonly timeoutMs: number;
   readonly exit: (code: number) => void;
@@ -20,16 +22,16 @@ export function createSignalHandler(
   options: SignalHandlerOptions,
 ): (signal: NodeJS.Signals) => void {
   return (signal) => {
-    logger.info({ signal }, 'idp shutting down');
+    logger.info({ signal }, `${options.service} shutting down`);
     // Stays armed after a clean close: if a leaked handle keeps the process alive, it still
     // exits on our terms before Docker's SIGKILL. unref() lets a clean process exit at once.
     const timer = setTimeout(() => {
-      logger.error({ timeout_ms: options.timeoutMs }, 'idp shutdown timed out');
+      logger.error({ timeout_ms: options.timeoutMs }, `${options.service} shutdown timed out`);
       options.exit(1);
     }, options.timeoutMs);
     timer.unref();
     server.close().catch((error: unknown) => {
-      logger.error({ err: error }, 'idp shutdown failed');
+      logger.error({ err: error }, `${options.service} shutdown failed`);
       options.exit(1);
     });
   };
