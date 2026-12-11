@@ -10,14 +10,25 @@ Read first: `docs/architecture/services.md#appsadmin-api--management-api-interna
 ## Layout
 
 ```
-src/main.ts         listener :3001 (internal network only)
-src/auth/           🔴 JWT guard (system realm, aud, acr), permission guard
+src/main.ts         open-source entry: bootstrapAdminApi({ extensions: [] })
+src/bootstrap.ts    composition root (ADR-0014), exported as @vrata/admin-api/bootstrap; one
+                    listener :3001 (internal network only) started by @vrata/server-kit
+src/app.module.ts   OpsModule at the root, global /v1 prefix, global guard
+src/auth/           🔴 deny-by-default guard today; JWT guard (system realm, aud, acr) and
+                    permission guard in B1.19
 src/realms/ src/clients/ src/users/ src/identity-providers/ src/keys/ src/audit/
 src/cli/            bootstrap and maintenance commands (`vrata admin …`)
 ```
 
 ## Local rules
 
+- Until B1.19, `DenyUnlessPublicGuard` (global `APP_GUARD`) answers the uniform 401 for every
+  route without `@Public()`; only `/healthz`, `/readyz`, `/metrics` are public. B1.19 replaces
+  it; never remove it without that replacement.
+- `/v1` is a global prefix (`configureAdminApiApp`); only the three ops routes are excluded
+  (GET; Nest matches route templates at startup, case-insensitive, trailing slash ignored, so
+  never declare another route named like them). The prefix is routing, not access control.
+  A test lists every `@Public()` handler: adding one means changing that test on purpose. Forwarded headers are never trusted (`trustedProxyCidrs: []`).
 - Every route has the JWT guard and a permission guard. Write operations require MFA
   (`acr` ≥ `vrata:loa:2`).
 - Every query on tenant-owned data includes the realm the caller is allowed to manage; IDs in
