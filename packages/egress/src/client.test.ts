@@ -103,7 +103,7 @@ describe('egress client', () => {
     const server = await serve(json);
     const result = await client.request(`http://localhost:${String(server.port)}/a?b=c`, {
       headers: { 'Accept-Encoding': 'gzip', Host: 'internal.example', 'X-Trace': '1' },
-      accept: ['application/json'],
+      accept: ['Application/JSON'],
     });
 
     expect(result.ok).toBe(true);
@@ -113,7 +113,7 @@ describe('egress client', () => {
     const echoed = JSON.parse(text(result.response.body)) as { headers: Record<string, string> };
     expect(echoed.headers).toMatchObject({
       'accept-encoding': 'identity',
-      accept: 'application/json',
+      accept: 'Application/JSON',
       host: `localhost:${String(server.port)}`,
       'x-trace': '1',
     });

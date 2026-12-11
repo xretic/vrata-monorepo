@@ -170,7 +170,8 @@ function accept(response: EgressResponse, mediaTypes: readonly string[] | undefi
     .replace(/;.*$/s, '')
     .trim()
     .toLowerCase();
-  if (encoding !== 'identity' || (mediaTypes !== undefined && !mediaTypes.includes(contentType))) {
+  const wanted = mediaTypes?.map((type) => type.toLowerCase());
+  if (encoding !== 'identity' || (wanted !== undefined && !wanted.includes(contentType))) {
     return { ok: false, error: 'unexpected_content_type' };
   }
   return { ok: true, response };
