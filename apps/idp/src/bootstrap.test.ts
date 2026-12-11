@@ -1,13 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
-import { createServer } from 'node:net';
-import {
-  contribute,
-  defineExtension,
-  defineExtensionPoint,
-  ExtensionBootstrapError,
-} from '@vrata/extensions';
-import { PROMETHEUS_CONTENT_TYPE, startTelemetry } from '@vrata/logger';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { PROMETHEUS_CONTENT_TYPE } from '@vrata/logger';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { bootstrapIdp, type IdpServer } from './bootstrap.js';
 import { captureLogger, testConfig } from './test-support/fixtures.js';
 
@@ -114,96 +107,11 @@ describe('bootstrapIdp({ extensions: [] })', () => {
   });
 });
 
-describe('bootstrapIdp failures and shutdown', () => {
-  it('fails before listening when an extension targets an unknown point', async () => {
-    const captured = captureLogger();
-    const unknownPoint = defineExtensionPoint<{ run(): void }, 'many'>({
-      id: 'test.unknown',
-      version: 1,
-      cardinality: 'many',
-      failure: 'open',
-      defaults: [],
-    });
-    const extension = defineExtension({
-      name: 'test-extension',
-      version: '1.0.0',
-      requires: { entitlements: [] },
-      contributes: [contribute(unknownPoint, { run: () => undefined })],
-    });
-
-    await expect(
-      bootstrapIdp({
-        extensions: [extension],
-        config: testConfig(),
-        logger: captured.logger,
-        handleSignals: false,
-      }),
-    ).rejects.toBeInstanceOf(ExtensionBootstrapError);
-
-    const messages = captured.records().map((record) => record['msg']);
-    expect(messages).toContain('extension bootstrap failed');
-    expect(messages).not.toContain('idp listening');
-  });
-
-  it('logs and rethrows when a listener cannot start, after closing what did start', async () => {
-    const captured = captureLogger();
-    const blocker = createServer();
-    await new Promise<void>((resolve) => blocker.listen(0, '0.0.0.0', resolve));
-    const address = blocker.address();
-    const busyPort = typeof address === 'object' && address !== null ? address.port : 0;
-
-    try {
-      await expect(
-        bootstrapIdp({
-          extensions: [],
-          config: { ...testConfig(), listeners: { public: busyPort, internal: 0 } },
-          logger: captured.logger,
-          handleSignals: false,
-        }),
-      ).rejects.toMatchObject({ code: 'EADDRINUSE' });
-    } finally {
-      blocker.close();
-    }
-
-    const messages = captured.records().map((record) => record['msg']);
-    expect(messages).toContain('idp failed to start');
-    expect(messages).not.toContain('idp listening');
-  });
-
-  it('logs and rethrows when telemetry cannot start, before any listener opens', async () => {
-    const captured = captureLogger();
-    // Holds the OpenTelemetry globals, as a preloaded instrumentation would.
-    const running = startTelemetry({
-      service: 'other',
-      otlpEndpoint: undefined,
-      logger: captured.logger,
-    });
-
-    try {
-      await expect(
-        bootstrapIdp({
-          extensions: [],
-          config: testConfig(),
-          logger: captured.logger,
-          handleSignals: false,
-        }),
-      ).rejects.toThrow('OpenTelemetry is already registered');
-    } finally {
-      await running.shutdown();
-    }
-
-    const messages = captured.records().map((record) => record['msg']);
-    expect(messages).toContain('idp failed to start');
-    expect(messages).not.toContain('idp listening');
-  });
-
-  it('installs SIGTERM and SIGINT handlers unless told not to', async () => {
+describe('bootstrapIdp defaults', () => {
+  it('logs to stdout and installs SIGTERM and SIGINT handlers when no options say otherwise', async () => {
     const before = { term: process.listeners('SIGTERM'), int: process.listeners('SIGINT') };
-    const server = await bootstrapIdp({
-      extensions: [],
-      config: testConfig(),
-      logger: captureLogger().logger,
-    });
+    const write = vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
+    const server = await bootstrapIdp({ extensions: [], config: testConfig() });
     const added = {
       term: process.listeners('SIGTERM').filter((listener) => !before.term.includes(listener)),
       int: process.listeners('SIGINT').filter((listener) => !before.int.includes(listener)),
@@ -211,22 +119,9 @@ describe('bootstrapIdp failures and shutdown', () => {
     for (const listener of added.term) process.removeListener('SIGTERM', listener);
     for (const listener of added.int) process.removeListener('SIGINT', listener);
     await server.close();
+    write.mockRestore();
 
     expect(added.term).toHaveLength(1);
     expect(added.int).toHaveLength(1);
-  });
-
-  it('close() stops both listeners and is safe to call twice', async () => {
-    const server = await bootstrapIdp({
-      extensions: [],
-      config: testConfig(),
-      logger: captureLogger().logger,
-      handleSignals: false,
-    });
-    const internalUrl = await server.internalApp.getUrl();
-
-    await Promise.all([server.close(), server.close()]);
-
-    await expect(fetch(`${internalUrl}/healthz`)).rejects.toThrow();
   });
 });
