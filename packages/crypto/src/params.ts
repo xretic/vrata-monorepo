@@ -39,3 +39,12 @@ export const MAX_PASSWORD_BYTES = 1024;
 
 /** Random tokens: 32 bytes (256 bit) by default; never fewer than 16 (SEC-AUTH-06 wants 256). */
 export const TOKEN_BYTES = { default: 32, min: 16, max: 1024 } as const;
+
+/** Envelope encryption (docs/security/cryptography.md#envelope-encryption-format). */
+export const ENVELOPE = {
+  version: 1,
+  keyBytes: 32,
+  keyIdBytes: 16,
+  ivBytes: 12,
+  tagBytes: 16,
+} as const;
