@@ -23,7 +23,9 @@ export class AdminApiModule {
 /**
  * Every route gets the `/v1` prefix except the three ops routes, which compose and Prometheus
  * call at the root. A global prefix (not one per controller) means a new controller cannot
- * forget it. Excluded by exact path and method only.
+ * forget it. Nest matches the exclusions against route templates once, at startup, with
+ * path-to-regexp defaults (case-insensitive, trailing slash ignored), and only for GET. The
+ * prefix is routing, not access control: the guard decides by handler, never by path.
  */
 export function configureAdminApiApp(app: NestFastifyApplication): void {
   app.setGlobalPrefix('v1', {
