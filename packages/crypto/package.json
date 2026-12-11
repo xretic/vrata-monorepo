@@ -1,0 +1,32 @@
+{
+  "name": "@vrata/crypto",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The only place in Vrata that performs cryptographic operations: random tokens, hashing, constant-time comparison, argon2id, envelope encryption.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "lint": "eslint --max-warnings=0 .",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run --coverage"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "@vitest/coverage-v8": "^5.1.2",
+    "@vrata/eslint-config": "workspace:*",
+    "eslint": "^10.16.0",
+    "fast-check": "^4.11.0",
+    "typescript": "~6.0.3",
+    "vitest": "^5.1.2"
+  }
+}
