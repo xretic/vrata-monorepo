@@ -5,6 +5,18 @@ Internal only; listener :3002 serves health and metrics.
 
 Read first: `docs/architecture/services.md#appsworker--background-jobs-internal`.
 
+## Layout
+
+```
+src/main.ts           open-source entry: bootstrapWorker({ extensions: [] })
+src/bootstrap.ts      composition root (ADR-0014), exported as @vrata/worker/bootstrap; one
+                      listener :3002 (health, readiness, metrics) started by @vrata/server-kit
+src/worker.module.ts  OpsModule only: the worker serves no other HTTP route
+```
+
+Queues arrive with B1.17 (e-mail) and B1.18 (maintenance). Their shutdown step (stop taking
+jobs, wait for running ones) goes before the listener closes.
+
 ## Local rules
 
 - Every BullMQ `Queue`/`Worker` uses `prefix: 'vrata:bull'`: the Valkey ACL allows only
