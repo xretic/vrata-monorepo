@@ -76,7 +76,7 @@ module.exports = {
     },
     {
       name: 'crypto-minimal-deps',
-      comment: 'packages/crypto depends only on Node built-ins and argon2 (ADR-0011).',
+      comment: 'packages/crypto depends only on Node built-ins (ADR-0011, ADR-0019).',
       severity: 'error',
       from: { path: '^packages/crypto/src/' },
       to: {
@@ -88,7 +88,7 @@ module.exports = {
           'npm-no-pkg',
           'npm-unknown',
         ],
-        pathNot: ['node_modules/argon2/', 'node_modules/(vitest|fast-check|@vitest)/'],
+        pathNot: ['node_modules/(vitest|fast-check|@vitest)/'],
       },
     },
     {

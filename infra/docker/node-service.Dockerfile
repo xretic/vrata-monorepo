@@ -7,8 +7,8 @@
 # Requirements on the package: `build` script producing dist/, `"files": ["dist"]` in its
 # package.json, entry point dist/main.js (or override CMD).
 #
-# Builder and runtime are both Debian 13 (glibc), so native modules such as argon2 built in
-# the builder load in the runtime. Renovate pins both base images by digest.
+# Builder and runtime are both Debian 13 (glibc), so any native module built in the builder
+# loads in the runtime (none today: argon2id is node:crypto, ADR-0019). Renovate pins both base images by digest.
 
 ARG NODE_IMAGE=node:26-trixie-slim
 ARG RUNTIME_IMAGE=gcr.io/distroless/nodejs26-debian13:nonroot

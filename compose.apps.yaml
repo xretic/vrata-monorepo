@@ -84,7 +84,7 @@ services:
       VRATA_COOKIE_KEYS_FILE: /run/secrets/cookie_keys
     secrets: [pg_idp, valkey_password, kek, cookie_keys]
     networks: [app, data]
-    mem_limit: 768m # argon2id uses 64 MiB per concurrent hash
+    mem_limit: 768m # argon2id: 64 MiB per hash, up to 128 MiB for a stored legacy hash (packages/crypto params.ts)
     healthcheck:
       <<: *node-healthcheck
       test:
