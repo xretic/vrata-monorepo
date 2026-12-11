@@ -43,15 +43,19 @@ describe('encrypt / decrypt', () => {
     expect(encrypt(keyring, plaintext, aad)).not.toEqual(first);
   });
 
-  it('SEC-DATA-01: any flipped bit makes decryption fail (property)', () => {
+  it('SEC-DATA-01: every flipped bit, a missing byte or an extra byte makes decryption fail', () => {
     const ciphertext = encrypt(keyring, Buffer.from('client secret'), aad);
-    fc.assert(
-      fc.property(fc.nat({ max: ciphertext.length * 8 - 1 }), (bit) => {
-        const tampered = Uint8Array.from(ciphertext);
-        tampered[bit >> 3] = (tampered[bit >> 3] ?? 0) ^ (1 << (bit & 7));
-        expect(() => decrypt(keyring, tampered, aad)).toThrow(DecryptionError);
-      }),
-    );
+    // Every bit, not a sample: header, wrapped key, IVs, ciphertext and tags alike.
+    for (let bit = 0; bit < ciphertext.length * 8; bit += 1) {
+      const tampered = Uint8Array.from(ciphertext);
+      tampered[bit >> 3] = (tampered[bit >> 3] ?? 0) ^ (1 << (bit & 7));
+      expect(() => decrypt(keyring, tampered, aad), `bit ${String(bit)}`).toThrow(DecryptionError);
+    }
+    const longer = new Uint8Array(ciphertext.length + 1);
+    longer.set(ciphertext);
+
+    expect(() => decrypt(keyring, ciphertext.subarray(0, -1), aad)).toThrow(DecryptionError);
+    expect(() => decrypt(keyring, longer, aad)).toThrow(DecryptionError);
   });
 
   it.each([
@@ -89,6 +93,21 @@ describe('key rotation', () => {
 });
 
 describe('createKeyring / parseKeyring', () => {
+  const repeated = key().toString('base64');
+
+  it('names the real line of a bad key, blank lines included', () => {
+    expect(() => parseKeyring(`${key().toString('base64')}\n\n\nnot-base64\n`)).toThrow('line 4');
+  });
+
+  it("keeps its own copy of the keys: zeroing the caller's bytes changes nothing", () => {
+    const raw = key();
+    const keyring = createKeyring([raw]);
+    const ciphertext = encrypt(keyring, Buffer.from('x'), aad);
+    raw.fill(0);
+
+    expect(text(decrypt(keyring, ciphertext, aad))).toBe('x');
+  });
+
   it('parses one base64 key per line, newest first, ignoring blank lines and CRLF', () => {
     const [newer, older] = [key(), key()];
     const keyring = parseKeyring(`${newer.toString('base64')}\r\n\n${older.toString('base64')}\n`);
@@ -102,10 +121,8 @@ describe('createKeyring / parseKeyring', () => {
     ['an empty file', ''],
     ['a 16-byte key', randomBytes(16).toString('base64')],
     ['base64url', key().toString('base64url').replace(/^./, '-')],
-    [
-      'a repeated key',
-      `${Buffer.alloc(32, 7).toString('base64')}\n${Buffer.alloc(32, 7).toString('base64')}`,
-    ],
+    ['a repeated key', `${repeated}\n${repeated}`],
+    ['an all-zero placeholder key', Buffer.alloc(32).toString('base64')],
     ['not text', 42 as unknown as string],
   ])('refuses %s without quoting it', (_label, content) => {
     let error: unknown;
@@ -156,6 +173,7 @@ describe('input validation', () => {
     ['a table with a colon', { ...aad, table: 'clients:x' }],
     ['an upper-case column', { ...aad, column: 'Secret' }],
     ['a row ID with a colon', { ...aad, rowId: 'a:b' }],
+    ['an upper-case row ID', { ...aad, rowId: aad.rowId.toUpperCase() }],
     ['a row ID above 128 characters', { ...aad, rowId: 'a'.repeat(129) }],
     ['a missing row ID', { table: 'clients', column: 'secret_enc' } as AadParts],
     ['no AAD', null as unknown as AadParts],
