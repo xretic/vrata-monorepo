@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Destinations the egress guard refuses (SEC-NET-01, threat model A14). Data only, one row per
 // range with its reason; policy.test.ts has a test row for each. Sources: IANA IPv4 and IPv6
-// Special-Purpose Address Registries (RFC 6890), RFC 4291, RFC 6052, RFC 9637.
+// Special-Purpose Address Registries (RFC 6890), RFC 4291, RFC 6052, RFC 9637; rows outside
+// those registries cite the vendor's documentation.
 
 export interface AddressRange {
   readonly cidr: string;
@@ -16,7 +17,8 @@ export const BLOCKED_IPV4: readonly AddressRange[] = [
   { cidr: '127.0.0.0/8', reason: 'loopback (RFC 1122)' },
   {
     cidr: '168.63.129.16/32',
-    reason: 'Azure WireServer: a public address that reaches the platform agent API',
+    reason:
+      'Azure WireServer, a public address that reaches the platform agent API (Microsoft Learn: "What is IP address 168.63.129.16")',
   },
   { cidr: '169.254.0.0/16', reason: 'link-local (RFC 3927); AWS, GCP and Azure metadata' },
   { cidr: '172.16.0.0/12', reason: 'private (RFC 1918)' },
