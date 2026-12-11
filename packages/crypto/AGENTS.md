@@ -19,7 +19,8 @@ decrypt(keyring, ciphertext: Uint8Array, aad: AadParts): Uint8Array
 
 ## Rules
 
-- Dependencies: Node built-ins, `argon2`. Nothing else without an ADR.
+- Dependencies: Node built-ins only (argon2id is `node:crypto.argon2`, ADR-0019). Nothing else
+  without an ADR. Dev: vitest, fast-check.
 - Every function validates its inputs (lengths, types) and throws on misuse; decrypt failures
   throw a single generic error type (no oracle about *why* it failed).
 - No logging inside this package.

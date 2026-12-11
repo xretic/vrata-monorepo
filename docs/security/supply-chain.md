@@ -13,7 +13,7 @@ identity provider is a high-value target, so the defaults here are strict.
 | `minimumReleaseAge` | `4320` (3 days) | Most malicious versions are detected and pulled within hours to days; we never install a version younger than 3 days. Security patches we urgently need can be added to `minimumReleaseAgeExclude` by exact version, with a PR comment. |
 | `trustPolicy` | `no-downgrade` | Fails if a package version has weaker provenance/trust than earlier versions (typical sign of a hijacked publish). |
 | `strictDepBuilds` | `true` | Install fails if a dependency wants to run a build script that is not explicitly allowed. |
-| `allowBuilds` | explicit map | Only packages we reviewed may run install scripts (for example `argon2`, `esbuild`, `@swc/core`, `sharp`). |
+| `allowBuilds` | explicit map | Only packages we reviewed may run install scripts (for example `esbuild`, `sharp`). |
 | `blockExoticSubdeps` | `true` | Transitive dependencies may not come from git URLs or tarballs. |
 
 Also:
