@@ -15,20 +15,27 @@ vi.mock('@vrata/config', async (importOriginal) => ({
   loadConfigOrExit,
 }));
 
+/** The import loads the whole application; on a busy CI runner that alone can take seconds. */
+const IMPORT_TIMEOUT_MS = 30_000;
+
 describe('bootstrapIdp without a config', () => {
   afterEach(() => {
     vi.restoreAllMocks();
   });
 
-  it('loads the validated idp configuration from the environment', async () => {
-    const { bootstrapIdp } = await import('./bootstrap.js');
-    const { idpConfig } = await import('@vrata/config');
-    loadConfigOrExit.mockReturnValueOnce(testConfig());
-    vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
+  it(
+    'loads the validated idp configuration from the environment',
+    async () => {
+      const { bootstrapIdp } = await import('./bootstrap.js');
+      const { idpConfig } = await import('@vrata/config');
+      loadConfigOrExit.mockReturnValueOnce(testConfig());
+      vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
 
-    const server = await bootstrapIdp({ extensions: [], handleSignals: false });
-    await server.close();
+      const server = await bootstrapIdp({ extensions: [], handleSignals: false });
+      await server.close();
 
-    expect(loadConfigOrExit).toHaveBeenCalledWith(idpConfig);
-  });
+      expect(loadConfigOrExit).toHaveBeenCalledWith(idpConfig);
+    },
+    IMPORT_TIMEOUT_MS,
+  );
 });

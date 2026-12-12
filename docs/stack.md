@@ -60,7 +60,7 @@ lockfile; Renovate keeps them current. "Why" links to the ADR where the choice w
 | Level | Tool |
 |---|---|
 | Unit and integration | Vitest |
-| Real Postgres/Valkey in tests | Testcontainers |
+| Real Postgres/Valkey in tests | throwaway Docker containers from `@vrata/testing` (no `testcontainers` package: install scripts in its dependencies) |
 | Property-based | fast-check (crypto, parsers, policy rules) |
 | Mutation testing | Stryker (`packages/crypto`, password policy) |
 | End-to-end | Playwright (incl. WebAuthn virtual authenticator) |

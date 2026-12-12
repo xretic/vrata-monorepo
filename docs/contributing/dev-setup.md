@@ -12,7 +12,7 @@ Updated 2026-12-11 (after B0.4b). Tick items off here as their steps land
 |---|---|---|
 | Install | `pnpm install` | Node.js 26, pnpm 12 |
 | All checks before a PR | `pnpm verify` | nothing else (no Docker) |
-| Tests, security tests | `pnpm test`, `pnpm test -t SEC-` | nothing else until the first Testcontainers test (B0.5) |
+| Tests, security tests | `pnpm test`, `pnpm test -t SEC-` | Docker for the PostgreSQL and Valkey tests; without it they are skipped with a warning and only CI runs them |
 | One package | `pnpm --filter @vrata/idp test` | — |
 | Local files | `pnpm dev:setup` | mkcert (without it the script writes everything except the certificates and exits 1) |
 
@@ -104,7 +104,7 @@ Grafana at https://grafana.localhost with logs, traces and metrics from all serv
 | Command | What it does |
 |---|---|
 | `pnpm verify` | lint + typecheck + unit tests + dependency rules (run before every PR) |
-| `pnpm test` | unit + integration tests (Testcontainers starts its own Postgres/Valkey) |
+| `pnpm test` | unit + integration tests (starts its own Postgres/Valkey in Docker) |
 | `pnpm test -t SEC-` | only security-rule tests (coverage is not measured on filtered runs) |
 | `pnpm e2e` | Playwright against the running stack |
 | `pnpm db:generate` | generate a migration from schema changes (red zone) |

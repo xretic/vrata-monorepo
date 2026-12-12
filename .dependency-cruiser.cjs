@@ -102,7 +102,10 @@ module.exports = {
       name: 'testing-not-in-production',
       comment: '@vrata/testing is for tests only.',
       severity: 'error',
-      from: { path: '^(apps|packages)/[^/]+/src/', pathNot: '\\.test\\.tsx?$' },
+      from: {
+        path: '^(apps|packages)/[^/]+/src/',
+        pathNot: ['\\.test\\.tsx?$', '^packages/testing/'],
+      },
       to: { path: ['^packages/testing/', 'node_modules/@vrata/testing/'] },
     },
     {
