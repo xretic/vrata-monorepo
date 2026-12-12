@@ -15,7 +15,8 @@ Drizzle schema files plus generated SQL migrations that are **reviewed as SQL**.
   parent, so PostgreSQL refuses a credential, token or role grant that crosses realms, whatever
   the query says.
 - Timestamps: `timestamptz`, UTC, named `*_at`.
-- E-mail addresses: `citext`, stored as entered; uniqueness on `(realm_id, lower(email))`.
+- E-mail addresses: `citext`, stored as entered; unique on `(realm_id, email)`, which `citext` makes
+  case-insensitive.
 - Secrets that must be recovered (TOTP seeds, upstream client secrets, private JWKs, OIDC
   client secrets): column suffix `_enc`, type `bytea`, envelope-encrypted by `packages/crypto`.
 - Secrets that must only be verified (passwords, recovery codes, e-mail tokens): column suffix

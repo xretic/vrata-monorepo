@@ -99,7 +99,7 @@ async function apply(client: ClientBase, { tag, sql, hash }: Migration): Promise
     const before = await transactionId(client);
     await client.query(sql);
     if ((await transactionId(client)) !== before) {
-      throw new Error('the file ends its own transaction (COMMIT or ROLLBACK)');
+      throw new OwnTransactionError();
     }
     await client.query('INSERT INTO vrata.schema_migrations (tag, hash) VALUES ($1, $2)', [
       tag,
@@ -108,9 +108,17 @@ async function apply(client: ClientBase, { tag, sql, hash }: Migration): Promise
     await client.query('COMMIT');
   } catch (error) {
     await client.query('ROLLBACK').catch(() => undefined);
+    if (error instanceof OwnTransactionError) {
+      throw new Error(
+        `migration ${tag} contains COMMIT or ROLLBACK: part of it may be applied, check the database`,
+      );
+    }
     throw failure(`migration ${tag} failed and was rolled back`, error);
   }
 }
+
+/** The file ended the transaction it runs in, so a rollback no longer undoes all of it. */
+class OwnTransactionError extends Error {}
 
 async function transactionId(client: ClientBase): Promise<string | undefined> {
   const { rows } = await client.query<{ id: string }>('SELECT pg_current_xact_id()::text AS id');
