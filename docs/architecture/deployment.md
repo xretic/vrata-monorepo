@@ -5,7 +5,7 @@
 | Environment | How | Data |
 |---|---|---|
 | Local dev | `compose.yaml` (infra) + `pnpm dev` on the host, or `pnpm docker:up` (adds `compose.apps.yaml`) for everything in containers | throwaway volumes |
-| CI | Testcontainers for integration tests; `compose.yaml` + `compose.apps.yaml` for end-to-end tests | ephemeral |
+| CI | throwaway containers (`@vrata/testing`) for integration tests; `compose.yaml` + `compose.apps.yaml` for end-to-end tests | ephemeral |
 | Self-hosted production (single host) | `compose.prod.yaml` + Docker secrets ([reference file](../../compose.prod.yaml)) | persistent volumes, backups |
 | Production (cluster) | Helm chart (Phase 5) | managed PostgreSQL recommended |
 

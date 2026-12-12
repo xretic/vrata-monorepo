@@ -3,7 +3,7 @@
 ```
           ▲  few      e2e (Playwright): real browser, full stack in Docker
           │           conformance (OpenID suite), DAST (ZAP)
-          │  some     integration (Vitest + Testcontainers): real Postgres/Valkey, HTTP via app.inject
+          │  some     integration (Vitest + Docker): real Postgres/Valkey, HTTP via app.inject
           │  many     unit (Vitest): pure functions, domain rules, crypto, property-based
           ▼
 ```
@@ -11,7 +11,7 @@
 | Level | Scope | Runs | Tools |
 |---|---|---|---|
 | Unit | functions, domain rules, crypto, Zod schemas | every push (lefthook `pre-push` runs `pnpm verify`), every PR | Vitest, fast-check |
-| Integration | a NestJS app with real DB/Valkey, HTTP through Fastify `inject` | every PR | Vitest, Testcontainers |
+| Integration | a NestJS app with real DB/Valkey, HTTP through Fastify `inject` | every PR | Vitest, `@vrata/testing` containers |
 | Security | `SEC-*` tests at unit/integration/e2e level | every PR | same tools, filtered with `-t SEC-` |
 | Mutation | `packages/crypto`, password policy | nightly + PRs touching them | Stryker |
 | e2e | user journeys across apps through Caddy | PRs touching apps, nightly | Playwright + axe-core |
@@ -31,6 +31,10 @@
 Thresholds apply to full runs (`pnpm test`, `pnpm verify`, CI). A run filtered by test name
 (`pnpm test -t SEC-`) covers only part of each suite, so it does not measure coverage
 (`scripts/test.mjs`). In a single package, run `pnpm --filter <package> exec vitest run -t SEC-`.
+
+Integration tests need Docker. Without it they are skipped on a laptop, with a warning at the end
+of `pnpm test`; in CI a missing Docker engine is an error, so a green CI run always includes
+them. If you work without Docker, wait for CI before you call a database change done.
 
 Coverage is a floor, not a goal. A test that executes code without asserting behaviour is worse
 than no test, because it gives false confidence.
