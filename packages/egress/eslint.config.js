@@ -2,4 +2,9 @@
 import { base } from '@vrata/eslint-config/base';
 import { node } from '@vrata/eslint-config/node';
 
-export default [{ ignores: ['dist/**', 'coverage/**'] }, ...base, ...node()];
+// The only package allowed to open outbound connections (AGENTS.md rule 9, SEC-NET-01).
+export default [
+  { ignores: ['dist/**', 'coverage/**'] },
+  ...base,
+  ...node({ allowOutboundHttp: true }),
+];
