@@ -29,3 +29,8 @@ allowBuilds:
 
 # Transitive dependencies may not come from git repositories or tarball URLs.
 blockExoticSubdeps: true
+
+# drizzle-kit still lists this deprecated loader, which it no longer uses (it has tsx). It would
+# bring esbuild 0.18, which has a published advisory. Remove the line once drizzle-kit drops it.
+overrides:
+  'drizzle-kit>@esbuild-kit/esm-loader': '-'

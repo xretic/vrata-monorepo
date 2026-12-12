@@ -11,6 +11,7 @@ import {
 } from '../load.js';
 import { publicConfig } from '../public.js';
 import { adminApiConfig } from './admin-api.js';
+import { migrateConfig } from './migrate.js';
 import { idpConfig } from './idp.js';
 import { workerConfig } from './worker.js';
 
@@ -310,5 +311,13 @@ describe('.env.example stays refused in production', () => {
     }
     // Names only, never values (SEC-DATA-03).
     expect([...accepted].sort()).toEqual([]);
+  });
+});
+
+describe('migrateConfig', () => {
+  it('needs the database settings only, and keeps the owner password in a Secret', () => {
+    const config = load(migrateConfig, common);
+    expect(config.database.user).toBe('vrata_svc');
+    expect(JSON.stringify(config)).toContain('[REDACTED]');
   });
 });
