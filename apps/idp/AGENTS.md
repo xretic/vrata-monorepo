@@ -11,7 +11,10 @@ Read first: `docs/architecture/services.md#appsidp--identity-provider-public`,
 ## Layout
 
 ```
-src/main.ts           bootstrap; public listener :3000, internal listener :3010
+src/main.ts           open-source entry: bootstrapIdp({ extensions: [] })
+src/bootstrap.ts      reusable bootstrap (ADR-0014); public listener :3000, internal :3010
+src/modules.ts        module graph per listener (public / internal)
+src/http/             security headers, no-store, request logs, error filter, Nest logger
 src/oidc/             provider factory, adapter, config, findAccount, claims, keys
 src/interaction/      /realms/:realm/interaction/:uid/api/* controllers
 src/authn/            password, TOTP, WebAuthn, recovery code, e-mail OTP verifiers
