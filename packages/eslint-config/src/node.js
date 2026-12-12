@@ -185,6 +185,15 @@ function cryptoBans() {
         selector: `CallExpression[arguments.0.value=${CRYPTO_MODULE}]`,
         message: CRYPTO_MESSAGE,
       },
+      // The same two with the name in backticks.
+      {
+        selector: `ImportExpression[source.quasis.0.value.cooked=${CRYPTO_MODULE}]`,
+        message: CRYPTO_MESSAGE,
+      },
+      {
+        selector: `CallExpression[arguments.0.quasis.0.value.cooked=${CRYPTO_MODULE}]`,
+        message: CRYPTO_MESSAGE,
+      },
       {
         // globalThis.crypto, global.crypto
         selector: "MemberExpression[object.name=/^(globalThis|global)$/][property.name='crypto']",
