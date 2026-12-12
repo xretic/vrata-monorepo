@@ -8,6 +8,8 @@ import { randomToken } from '@vrata/crypto';
 import { startContainer, type CommandResult } from './docker.js';
 import { infra, secretsFolder } from './files.js';
 
+/** As in compose.yaml and compose.prod.yaml; files.test.ts fails when they differ. */
+export const VALKEY_IMAGE = 'valkey/valkey:8-alpine';
 const PORT = 6379;
 
 export interface TestValkey {
@@ -17,6 +19,8 @@ export interface TestValkey {
   readonly password: string;
   /** Runs one command with valkey-cli as the application user. */
   command(...args: readonly string[]): Promise<CommandResult>;
+  /** The same without logging in. */
+  anonymousCommand(...args: readonly string[]): Promise<CommandResult>;
   stop(): Promise<void>;
 }
 
@@ -29,7 +33,7 @@ export async function startValkey(): Promise<TestValkey> {
   });
   try {
     const container = await startContainer({
-      image: 'valkey/valkey:8-alpine',
+      image: VALKEY_IMAGE,
       port: PORT,
       mounts: {
         [secrets.path]: '/run/secrets',
@@ -54,9 +58,13 @@ export async function startValkey(): Promise<TestValkey> {
           password,
           ...args,
         ]),
+      anonymousCommand: (...args) => container.exec(['valkey-cli', '-e', ...args]),
       stop: async () => {
-        await container.stop();
-        await secrets.remove();
+        try {
+          await container.stop();
+        } finally {
+          await secrets.remove();
+        }
       },
     };
   } catch (error) {

@@ -64,15 +64,19 @@ for (const [name, generate] of Object.entries(secrets)) {
 }
 
 // 3. Valkey ACL: disable the default user; one application user limited to the vrata: key
-//    prefix, with destructive and administrative commands removed. (Production uses one ACL
-//    user per service.) Every client must therefore set a `vrata:` key prefix
-//    (docs/architecture/data-model.md#valkey-keys). The rules are in
-//    infra/valkey/users.acl.template, which the integration tests (@vrata/testing) use too.
-//    (The template has no comments: Valkey's ACL file format does not allow them.)
+//    prefix, with destructive and administrative commands removed. Every client must
+//    therefore set a `vrata:` key prefix (docs/architecture/data-model.md#valkey-keys). The
+//    rules are in infra/valkey/users.acl.template, which the integration tests
+//    (@vrata/testing) and production use too. The template has no comments, because Valkey's
+//    ACL file format does not allow them.
 const aclFile = path.join(secretsDir, 'valkey.acl');
 if (!existsSync(aclFile)) {
   const pw = readFileSync(path.join(secretsDir, 'valkey_password'), 'utf8').trim();
   const template = readFileSync(path.join(root, 'infra', 'valkey', 'users.acl.template'), 'utf8');
+  // ACL rules are separated by spaces: another character set could add rules of its own.
+  if (!/^[\w-]{32,}$/.test(pw)) {
+    throw new Error('.secrets/valkey_password must be 32 or more letters, digits, _ or -');
+  }
   const acl = template.replaceAll('{{password}}', () => pw);
   writeFileSync(aclFile, acl, { mode: 0o644 });
   log('generated .secrets/valkey.acl');
