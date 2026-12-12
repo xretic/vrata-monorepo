@@ -6,7 +6,8 @@ import {
   type DatabaseRole,
   type TestPostgres,
 } from '@vrata/testing';
-import { is } from 'drizzle-orm';
+import { eq, is } from 'drizzle-orm';
+import { drizzle } from 'drizzle-orm/node-postgres';
 import { getTableConfig, PgTable } from 'drizzle-orm/pg-core';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -249,8 +250,55 @@ describe.skipIf(!dockerAvailable())('migrations', () => {
     expect(rows).toEqual([{ id: 'new' }]);
   });
 
+  it('reads and writes binary columns as bytes', async () => {
+    const realmId = await realm('bytes');
+    const userId = await user(realmId, 'bytes@example.test');
+    const { totpCredentials } = schema;
+    const db = drizzle(owner);
+    // A view into a larger buffer, with bytes that are not valid UTF-8.
+    const secret = new Uint8Array([9, 9, 0, 255, 128, 10, 9]).subarray(2, 6);
+    await db.insert(totpCredentials).values({
+      realm_id: realmId,
+      user_id: userId,
+      secret_enc: secret,
+      label: 'phone',
+    });
+    const rows = await db
+      .select({ secret: totpCredentials.secret_enc })
+      .from(totpCredentials)
+      .where(eq(totpCredentials.user_id, userId));
+    expect(rows).toEqual([{ secret: new Uint8Array([0, 255, 128, 10]) }]);
+  });
+
+  const tables = Object.values(schema).filter((table) => is(table, PgTable));
+
+  it('matches the foreign keys of the Drizzle schema', async () => {
+    const expected = tables.flatMap((table) => {
+      const { name, foreignKeys } = getTableConfig(table);
+      return foreignKeys.map((key) => {
+        const { columns, foreignColumns, foreignTable } = key.reference();
+        const names = (list: readonly { name: string }[]) => list.map((c) => c.name).join(',');
+        const target = getTableConfig(foreignTable).name;
+        return `${name}(${names(columns)}) ${target}(${names(foreignColumns)}) ${key.onDelete ?? 'no action'}`;
+      });
+    });
+    const { rows } = await owner.query<{ line: string }>(
+      `SELECT format('%s(%s) %s(%s) %s', src.relname, cols(k.conrelid, k.conkey), dst.relname,
+                     cols(k.confrelid, k.confkey),
+                     CASE k.confdeltype WHEN 'a' THEN 'no action' WHEN 'c' THEN 'cascade' ELSE 'other' END) AS line
+       FROM pg_constraint k JOIN pg_class src ON src.oid = k.conrelid
+            JOIN pg_class dst ON dst.oid = k.confrelid
+       WHERE k.contype = 'f' AND k.connamespace = 'vrata'::regnamespace`.replaceAll(
+        /cols\((k\.\w+), (k\.\w+)\)/g,
+        `(SELECT string_agg(a.attname, ',' ORDER BY n.position)
+          FROM unnest($2) WITH ORDINALITY AS n (attnum, position)
+               JOIN pg_attribute a ON a.attrelid = $1 AND a.attnum = n.attnum)`,
+      ),
+    );
+    expect(rows.map(({ line }) => line).sort()).toEqual(expected.sort());
+  });
+
   it('matches the Drizzle schema column by column', async () => {
-    const tables = Object.values(schema).filter((table) => is(table, PgTable));
     const expected = tables.flatMap((table) => {
       const { name, columns } = getTableConfig(table);
       return columns.map((c) => `${name}.${c.name} ${c.getSQLType()} ${String(c.notNull)}`);
