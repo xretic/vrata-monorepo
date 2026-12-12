@@ -27,7 +27,8 @@
       "inputs": [
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/infra/postgres/**",
-        "$TURBO_ROOT$/infra/valkey/**"
+        "$TURBO_ROOT$/infra/valkey/**",
+        "$TURBO_ROOT$/compose*.yaml"
       ],
       "outputs": ["coverage/**"],
       "env": ["DOCKER_*", "CI", "VRATA_TEST_DOCKER"]
