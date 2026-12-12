@@ -111,6 +111,7 @@ async function apply(client: ClientBase, { tag, sql, hash }: Migration): Promise
     if (error instanceof OwnTransactionError) {
       throw new Error(
         `migration ${tag} contains COMMIT or ROLLBACK: part of it may be applied, check the database`,
+        { cause: error },
       );
     }
     throw failure(`migration ${tag} failed and was rolled back`, error);
