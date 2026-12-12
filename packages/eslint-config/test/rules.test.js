@@ -304,6 +304,21 @@ describe('node: cryptography only through @vrata/crypto', () => {
     );
   });
 
+  test('node:crypto named in backticks is an error', async () => {
+    await assertError(
+      nodeConfig,
+      'export const c = await import(`node:crypto`);',
+      'x.js',
+      'no-restricted-syntax',
+    );
+    await assertError(
+      nodeConfig,
+      'module.exports = require(`crypto`);',
+      'x.cjs',
+      'no-restricted-syntax',
+    );
+  });
+
   test('the Web Crypto global is an error (crypto.randomUUID)', async () => {
     await assertError(
       nodeConfig,
