@@ -1,5 +1,5 @@
 {
-  "id": "44228b59-b99d-4491-9093-deeb382712ea",
+  "id": "c28d6024-c63c-41da-8327-019665108700",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -204,6 +204,12 @@
           "primaryKey": false,
           "notNull": true
         },
+        "email": {
+          "name": "email",
+          "type": "citext",
+          "primaryKey": false,
+          "notNull": true
+        },
         "token_hash": {
           "name": "token_hash",
           "type": "bytea",
@@ -304,6 +310,10 @@
       },
       "policies": {},
       "checkConstraints": {
+        "email_tokens_purpose_known": {
+          "name": "email_tokens_purpose_known",
+          "value": "\"vrata\".\"email_tokens\".\"purpose\" IN ('verify_email', 'reset_password')"
+        },
         "email_tokens_hash_is_sha256": {
           "name": "email_tokens_hash_is_sha256",
           "value": "octet_length(\"vrata\".\"email_tokens\".\"token_hash\") = 32"
@@ -560,6 +570,12 @@
           "type": "bytea",
           "primaryKey": false,
           "notNull": true
+        },
+        "confirmed_at": {
+          "name": "confirmed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
         },
         "last_used_step": {
           "name": "last_used_step",
@@ -830,6 +846,10 @@
       },
       "policies": {},
       "checkConstraints": {
+        "users_email_length": {
+          "name": "users_email_length",
+          "value": "char_length(\"vrata\".\"users\".\"email\"::text) <= 320"
+        },
         "users_status_known": {
           "name": "users_status_known",
           "value": "\"vrata\".\"users\".\"status\" IN ('active', 'disabled')"
@@ -916,7 +936,16 @@
         }
       },
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "oidc_clients_client_id_length": {
+          "name": "oidc_clients_client_id_length",
+          "value": "char_length(\"vrata\".\"oidc_clients\".\"client_id\") BETWEEN 1 AND 255"
+        },
+        "oidc_clients_metadata_has_no_secret": {
+          "name": "oidc_clients_metadata_has_no_secret",
+          "value": "NOT \"vrata\".\"oidc_clients\".\"metadata\" ? 'client_secret'"
+        }
+      },
       "isRLSEnabled": false
     },
     "vrata.oidc_payloads": {
@@ -935,33 +964,39 @@
           "primaryKey": false,
           "notNull": true
         },
-        "id": {
-          "name": "id",
-          "type": "text",
+        "id_hash": {
+          "name": "id_hash",
+          "type": "bytea",
           "primaryKey": false,
           "notNull": true
         },
-        "payload": {
-          "name": "payload",
-          "type": "jsonb",
+        "payload_enc": {
+          "name": "payload_enc",
+          "type": "bytea",
           "primaryKey": false,
           "notNull": true
         },
-        "grant_id": {
-          "name": "grant_id",
-          "type": "text",
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
           "primaryKey": false,
           "notNull": false
         },
-        "uid": {
-          "name": "uid",
-          "type": "text",
+        "grant_id_hash": {
+          "name": "grant_id_hash",
+          "type": "bytea",
           "primaryKey": false,
           "notNull": false
         },
-        "user_code": {
-          "name": "user_code",
-          "type": "text",
+        "uid_hash": {
+          "name": "uid_hash",
+          "type": "bytea",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "user_code_hash": {
+          "name": "user_code_hash",
+          "type": "bytea",
           "primaryKey": false,
           "notNull": false
         },
@@ -979,6 +1014,27 @@
         }
       },
       "indexes": {
+        "oidc_payloads_user_idx": {
+          "name": "oidc_payloads_user_idx",
+          "columns": [
+            {
+              "expression": "realm_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "oidc_payloads_grant_idx": {
           "name": "oidc_payloads_grant_idx",
           "columns": [
@@ -989,13 +1045,7 @@
               "nulls": "last"
             },
             {
-              "expression": "type",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "grant_id",
+              "expression": "grant_id_hash",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -1022,7 +1072,7 @@
               "nulls": "last"
             },
             {
-              "expression": "uid",
+              "expression": "uid_hash",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -1049,7 +1099,7 @@
               "nulls": "last"
             },
             {
-              "expression": "user_code",
+              "expression": "user_code_hash",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -1090,6 +1140,22 @@
           ],
           "onDelete": "no action",
           "onUpdate": "no action"
+        },
+        "oidc_payloads_user_fk": {
+          "name": "oidc_payloads_user_fk",
+          "tableFrom": "oidc_payloads",
+          "tableTo": "users",
+          "schemaTo": "vrata",
+          "columnsFrom": [
+            "realm_id",
+            "user_id"
+          ],
+          "columnsTo": [
+            "realm_id",
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -1098,13 +1164,18 @@
           "columns": [
             "realm_id",
             "type",
-            "id"
+            "id_hash"
           ]
         }
       },
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "oidc_payloads_hashes_are_sha256": {
+          "name": "oidc_payloads_hashes_are_sha256",
+          "value": "octet_length(\"vrata\".\"oidc_payloads\".\"id_hash\") = 32 AND octet_length(\"vrata\".\"oidc_payloads\".\"grant_id_hash\") = 32\n          AND octet_length(\"vrata\".\"oidc_payloads\".\"uid_hash\") = 32 AND octet_length(\"vrata\".\"oidc_payloads\".\"user_code_hash\") = 32"
+        }
+      },
       "isRLSEnabled": false
     },
     "vrata.signing_keys": {
@@ -1192,7 +1263,7 @@
             }
           ],
           "isUnique": true,
-          "where": "\"vrata\".\"signing_keys\".\"state\" <> 'retired'",
+          "where": "\"vrata\".\"signing_keys\".\"state\" IN ('next', 'active')",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -1235,7 +1306,15 @@
       "checkConstraints": {
         "signing_keys_state_known": {
           "name": "signing_keys_state_known",
-          "value": "\"vrata\".\"signing_keys\".\"state\" IN ('next', 'active', 'retired')"
+          "value": "\"vrata\".\"signing_keys\".\"state\" IN ('next', 'active', 'retired', 'revoked')"
+        },
+        "signing_keys_alg_allowed": {
+          "name": "signing_keys_alg_allowed",
+          "value": "\"vrata\".\"signing_keys\".\"alg\" IN ('RS256', 'PS256', 'ES256', 'EdDSA')"
+        },
+        "signing_keys_public_jwk_is_public": {
+          "name": "signing_keys_public_jwk_is_public",
+          "value": "NOT \"vrata\".\"signing_keys\".\"public_jwk\" ?| ARRAY['d', 'p', 'q', 'dp', 'dq', 'qi', 'oth', 'k']"
         }
       },
       "isRLSEnabled": false

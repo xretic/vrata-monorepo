@@ -26,11 +26,13 @@ CREATE TABLE "vrata"."email_tokens" (
 	"realm_id" uuid NOT NULL,
 	"user_id" uuid NOT NULL,
 	"purpose" text NOT NULL,
+	"email" "citext" NOT NULL,
 	"token_hash" "bytea" NOT NULL,
 	"expires_at" timestamp with time zone NOT NULL,
 	"used_at" timestamp with time zone,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "email_tokens_token_hash_unique" UNIQUE("token_hash"),
+	CONSTRAINT "email_tokens_purpose_known" CHECK ("vrata"."email_tokens"."purpose" IN ('verify_email', 'reset_password')),
 	CONSTRAINT "email_tokens_hash_is_sha256" CHECK (octet_length("vrata"."email_tokens"."token_hash") = 32)
 );
 --> statement-breakpoint
@@ -67,6 +69,7 @@ CREATE TABLE "vrata"."totp_credentials" (
 	"realm_id" uuid NOT NULL,
 	"user_id" uuid NOT NULL,
 	"secret_enc" "bytea" NOT NULL,
+	"confirmed_at" timestamp with time zone,
 	"last_used_step" bigint,
 	"label" text NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
@@ -92,6 +95,7 @@ CREATE TABLE "vrata"."users" (
 	"last_login_at" timestamp with time zone,
 	CONSTRAINT "users_realm_id_id_key" UNIQUE("realm_id","id"),
 	CONSTRAINT "users_realm_id_email_key" UNIQUE("realm_id","email"),
+	CONSTRAINT "users_email_length" CHECK (char_length("vrata"."users"."email"::text) <= 320),
 	CONSTRAINT "users_status_known" CHECK ("vrata"."users"."status" IN ('active', 'disabled'))
 );
 --> statement-breakpoint
@@ -103,20 +107,25 @@ CREATE TABLE "vrata"."oidc_clients" (
 	"secret_enc" "bytea",
 	"first_party" boolean DEFAULT false NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
-	CONSTRAINT "oidc_clients_realm_id_client_id_key" UNIQUE("realm_id","client_id")
+	CONSTRAINT "oidc_clients_realm_id_client_id_key" UNIQUE("realm_id","client_id"),
+	CONSTRAINT "oidc_clients_client_id_length" CHECK (char_length("vrata"."oidc_clients"."client_id") BETWEEN 1 AND 255),
+	CONSTRAINT "oidc_clients_metadata_has_no_secret" CHECK (NOT "vrata"."oidc_clients"."metadata" ? 'client_secret')
 );
 --> statement-breakpoint
 CREATE TABLE "vrata"."oidc_payloads" (
 	"realm_id" uuid NOT NULL,
 	"type" text NOT NULL,
-	"id" text NOT NULL,
-	"payload" jsonb NOT NULL,
-	"grant_id" text,
-	"uid" text,
-	"user_code" text,
+	"id_hash" "bytea" NOT NULL,
+	"payload_enc" "bytea" NOT NULL,
+	"user_id" uuid,
+	"grant_id_hash" "bytea",
+	"uid_hash" "bytea",
+	"user_code_hash" "bytea",
 	"expires_at" timestamp with time zone,
 	"consumed_at" timestamp with time zone,
-	CONSTRAINT "oidc_payloads_pkey" PRIMARY KEY("realm_id","type","id")
+	CONSTRAINT "oidc_payloads_pkey" PRIMARY KEY("realm_id","type","id_hash"),
+	CONSTRAINT "oidc_payloads_hashes_are_sha256" CHECK (octet_length("vrata"."oidc_payloads"."id_hash") = 32 AND octet_length("vrata"."oidc_payloads"."grant_id_hash") = 32
+          AND octet_length("vrata"."oidc_payloads"."uid_hash") = 32 AND octet_length("vrata"."oidc_payloads"."user_code_hash") = 32)
 );
 --> statement-breakpoint
 CREATE TABLE "vrata"."signing_keys" (
@@ -129,7 +138,9 @@ CREATE TABLE "vrata"."signing_keys" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"activated_at" timestamp with time zone,
 	"retired_at" timestamp with time zone,
-	CONSTRAINT "signing_keys_state_known" CHECK ("vrata"."signing_keys"."state" IN ('next', 'active', 'retired'))
+	CONSTRAINT "signing_keys_state_known" CHECK ("vrata"."signing_keys"."state" IN ('next', 'active', 'retired', 'revoked')),
+	CONSTRAINT "signing_keys_alg_allowed" CHECK ("vrata"."signing_keys"."alg" IN ('RS256', 'PS256', 'ES256', 'EdDSA')),
+	CONSTRAINT "signing_keys_public_jwk_is_public" CHECK (NOT "vrata"."signing_keys"."public_jwk" ?| ARRAY['d', 'p', 'q', 'dp', 'dq', 'qi', 'oth', 'k'])
 );
 --> statement-breakpoint
 ALTER TABLE "vrata"."audit_events" ADD CONSTRAINT "audit_events_realm_id_realms_id_fk" FOREIGN KEY ("realm_id") REFERENCES "vrata"."realms"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
@@ -142,6 +153,7 @@ ALTER TABLE "vrata"."user_roles" ADD CONSTRAINT "user_roles_role_fk" FOREIGN KEY
 ALTER TABLE "vrata"."users" ADD CONSTRAINT "users_realm_id_realms_id_fk" FOREIGN KEY ("realm_id") REFERENCES "vrata"."realms"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "vrata"."oidc_clients" ADD CONSTRAINT "oidc_clients_realm_id_realms_id_fk" FOREIGN KEY ("realm_id") REFERENCES "vrata"."realms"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "vrata"."oidc_payloads" ADD CONSTRAINT "oidc_payloads_realm_id_realms_id_fk" FOREIGN KEY ("realm_id") REFERENCES "vrata"."realms"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "vrata"."oidc_payloads" ADD CONSTRAINT "oidc_payloads_user_fk" FOREIGN KEY ("realm_id","user_id") REFERENCES "vrata"."users"("realm_id","id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "vrata"."signing_keys" ADD CONSTRAINT "signing_keys_realm_id_realms_id_fk" FOREIGN KEY ("realm_id") REFERENCES "vrata"."realms"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "audit_events_realm_occurred_at_idx" ON "vrata"."audit_events" USING btree ("realm_id","occurred_at");--> statement-breakpoint
 CREATE INDEX "email_tokens_realm_user_idx" ON "vrata"."email_tokens" USING btree ("realm_id","user_id","purpose");--> statement-breakpoint
@@ -149,26 +161,43 @@ CREATE INDEX "email_tokens_expires_at_idx" ON "vrata"."email_tokens" USING btree
 CREATE INDEX "password_credentials_realm_user_idx" ON "vrata"."password_credentials" USING btree ("realm_id","user_id");--> statement-breakpoint
 CREATE INDEX "totp_credentials_realm_user_idx" ON "vrata"."totp_credentials" USING btree ("realm_id","user_id");--> statement-breakpoint
 CREATE INDEX "user_roles_role_idx" ON "vrata"."user_roles" USING btree ("realm_id","role_id");--> statement-breakpoint
-CREATE INDEX "oidc_payloads_grant_idx" ON "vrata"."oidc_payloads" USING btree ("realm_id","type","grant_id");--> statement-breakpoint
-CREATE INDEX "oidc_payloads_uid_idx" ON "vrata"."oidc_payloads" USING btree ("realm_id","type","uid");--> statement-breakpoint
-CREATE INDEX "oidc_payloads_user_code_idx" ON "vrata"."oidc_payloads" USING btree ("realm_id","type","user_code");--> statement-breakpoint
+CREATE INDEX "oidc_payloads_user_idx" ON "vrata"."oidc_payloads" USING btree ("realm_id","user_id");--> statement-breakpoint
+CREATE INDEX "oidc_payloads_grant_idx" ON "vrata"."oidc_payloads" USING btree ("realm_id","grant_id_hash");--> statement-breakpoint
+CREATE INDEX "oidc_payloads_uid_idx" ON "vrata"."oidc_payloads" USING btree ("realm_id","type","uid_hash");--> statement-breakpoint
+CREATE INDEX "oidc_payloads_user_code_idx" ON "vrata"."oidc_payloads" USING btree ("realm_id","type","user_code_hash");--> statement-breakpoint
 CREATE INDEX "oidc_payloads_expires_at_idx" ON "vrata"."oidc_payloads" USING btree ("expires_at");--> statement-breakpoint
-CREATE UNIQUE INDEX "signing_keys_one_per_state" ON "vrata"."signing_keys" USING btree ("realm_id","alg","state") WHERE "vrata"."signing_keys"."state" <> 'retired';--> statement-breakpoint
+CREATE UNIQUE INDEX "signing_keys_one_per_state" ON "vrata"."signing_keys" USING btree ("realm_id","alg","state") WHERE "vrata"."signing_keys"."state" IN ('next', 'active');--> statement-breakpoint
 CREATE INDEX "signing_keys_realm_idx" ON "vrata"."signing_keys" USING btree ("realm_id");
 --> statement-breakpoint
 -- Grants (SEC-DATA-02, docs/architecture/data-model.md#database-roles). The default is no right
 -- at all; src/migrator.test.ts compares the result with a full table of roles and tables.
+-- UPDATE is always limited to columns: no service can move a row to another realm or user.
+
+-- PostgreSQL lets everyone call a new function. Functions of later migrations start closed.
+ALTER DEFAULT PRIVILEGES REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC;--> statement-breakpoint
+
+-- vrata_idp
 GRANT SELECT ON "vrata"."realms", "vrata"."oidc_clients", "vrata"."signing_keys", "vrata"."roles", "vrata"."user_roles" TO "vrata_idp";--> statement-breakpoint
-GRANT SELECT, INSERT, UPDATE ON "vrata"."users", "vrata"."password_credentials" TO "vrata_idp";--> statement-breakpoint
-GRANT SELECT, INSERT, UPDATE, DELETE ON "vrata"."totp_credentials", "vrata"."oidc_payloads" TO "vrata_idp";--> statement-breakpoint
+GRANT SELECT, INSERT, UPDATE ("email_verified_at", "last_login_at") ON "vrata"."users" TO "vrata_idp";--> statement-breakpoint
+GRANT SELECT, INSERT, UPDATE ("hash", "must_change", "updated_at") ON "vrata"."password_credentials" TO "vrata_idp";--> statement-breakpoint
+GRANT SELECT, INSERT, DELETE, UPDATE ("confirmed_at", "last_used_step", "last_used_at", "label") ON "vrata"."totp_credentials" TO "vrata_idp";--> statement-breakpoint
+GRANT SELECT, INSERT, DELETE, UPDATE ("payload_enc", "user_id", "grant_id_hash", "uid_hash", "user_code_hash", "expires_at", "consumed_at") ON "vrata"."oidc_payloads" TO "vrata_idp";--> statement-breakpoint
 -- Redeeming a token only marks it as used. The worker mints tokens (ADR-0017).
 GRANT SELECT, UPDATE ("used_at") ON "vrata"."email_tokens" TO "vrata_idp";--> statement-breakpoint
-GRANT INSERT ON "vrata"."audit_events" TO "vrata_idp";--> statement-breakpoint
-GRANT SELECT, INSERT, UPDATE ON "vrata"."realms" TO "vrata_admin";--> statement-breakpoint
-GRANT SELECT, INSERT, UPDATE, DELETE ON "vrata"."users", "vrata"."oidc_clients", "vrata"."roles" TO "vrata_admin";--> statement-breakpoint
+-- Every column but "id": a service that could choose the highest ID would end the hash chain,
+-- and with it every audited write of the realm.
+GRANT INSERT ("realm_id", "occurred_at", "actor_type", "actor_id", "action", "target_type", "target_id", "ip", "user_agent", "request_id", "outcome", "details", "prev_hash", "hash") ON "vrata"."audit_events" TO "vrata_idp";--> statement-breakpoint
+
+-- vrata_admin. The slug is part of the issuer that admin-api trusts, so it cannot be changed.
+GRANT SELECT, UPDATE ("display_name", "settings", "branding", "updated_at") ON "vrata"."realms" TO "vrata_admin";--> statement-breakpoint
+GRANT SELECT, INSERT, DELETE, UPDATE ("status") ON "vrata"."users" TO "vrata_admin";--> statement-breakpoint
+GRANT SELECT, INSERT, DELETE, UPDATE ("metadata", "secret_enc", "first_party") ON "vrata"."oidc_clients" TO "vrata_admin";--> statement-breakpoint
+GRANT SELECT ON "vrata"."roles" TO "vrata_admin";--> statement-breakpoint
 GRANT SELECT, INSERT, DELETE ON "vrata"."user_roles" TO "vrata_admin";--> statement-breakpoint
-GRANT SELECT, INSERT ON "vrata"."audit_events" TO "vrata_admin";--> statement-breakpoint
+GRANT SELECT, INSERT ("realm_id", "occurred_at", "actor_type", "actor_id", "action", "target_type", "target_id", "ip", "user_agent", "request_id", "outcome", "details", "prev_hash", "hash") ON "vrata"."audit_events" TO "vrata_admin";--> statement-breakpoint
+
+-- vrata_worker
 GRANT SELECT ON "vrata"."realms", "vrata"."users" TO "vrata_worker";--> statement-breakpoint
-GRANT SELECT, INSERT, UPDATE, DELETE ON "vrata"."email_tokens" TO "vrata_worker";--> statement-breakpoint
+GRANT SELECT, INSERT, DELETE, UPDATE ("used_at") ON "vrata"."email_tokens" TO "vrata_worker";--> statement-breakpoint
 -- Purges expired records without being able to read them: only the expiry column is visible.
 GRANT SELECT ("expires_at"), DELETE ON "vrata"."oidc_payloads" TO "vrata_worker";

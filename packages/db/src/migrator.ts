@@ -6,7 +6,7 @@
 import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { sha256 } from '@vrata/crypto';
-import type { ClientBase } from 'pg';
+import pg, { type ClientBase } from 'pg';
 
 export interface Migration {
   readonly tag: string;
@@ -23,6 +23,7 @@ export interface MigrationResult {
 const OWNER = 'vrata_owner';
 /** Any constant works, as long as every migration job uses the same one. */
 const ADVISORY_LOCK = 7_246_318_001;
+const JOB_LOCK_TIMEOUT_S = 120;
 
 /** Reads 0000_name.sql, 0001_name.sql, …; a gap or a stray file is an error. */
 export async function readMigrations(folder: string): Promise<readonly Migration[]> {
@@ -55,9 +56,14 @@ export async function migrate(
   // Another role would own the new tables, and its grants would not be the reviewed ones.
   if (rows[0]?.user !== OWNER) throw new Error(`migrations run as ${OWNER} only`);
 
-  await client.query('SELECT pg_advisory_lock($1)', [ADVISORY_LOCK]);
+  await client.query('SET search_path = vrata');
+  // Long enough for another migration job to finish, but not forever: any role can take this
+  // lock, and must not be able to hold up a deployment without a word.
+  await client.query(`SET lock_timeout = '${String(JOB_LOCK_TIMEOUT_S)}s'`);
+  await client.query('SELECT pg_advisory_lock($1)', [ADVISORY_LOCK]).catch((error: unknown) => {
+    throw failure('another session holds the migration lock', error);
+  });
   try {
-    await client.query('SET search_path = vrata');
     // A migration that cannot get its lock fails, instead of queueing every query behind it.
     await client.query("SET lock_timeout = '10s'");
     await client.query(
@@ -82,21 +88,41 @@ export async function migrate(
       unknown: done.rows.slice(migrations.length).map(({ tag }) => tag),
     };
   } finally {
-    await client.query('SELECT pg_advisory_unlock($1)', [ADVISORY_LOCK]);
+    // Best effort: the lock ends with the session anyway, and the first error must survive.
+    await client.query('SELECT pg_advisory_unlock($1)', [ADVISORY_LOCK]).catch(() => undefined);
   }
 }
 
 async function apply(client: ClientBase, { tag, sql, hash }: Migration): Promise<void> {
   await client.query('BEGIN');
   try {
+    const before = await transactionId(client);
     await client.query(sql);
+    if ((await transactionId(client)) !== before) {
+      throw new Error('the file ends its own transaction (COMMIT or ROLLBACK)');
+    }
     await client.query('INSERT INTO vrata.schema_migrations (tag, hash) VALUES ($1, $2)', [
       tag,
       hash,
     ]);
     await client.query('COMMIT');
   } catch (error) {
-    await client.query('ROLLBACK');
-    throw new Error(`migration ${tag} failed and was rolled back`, { cause: error });
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw failure(`migration ${tag} failed and was rolled back`, error);
   }
+}
+
+async function transactionId(client: ClientBase): Promise<string | undefined> {
+  const { rows } = await client.query<{ id: string }>('SELECT pg_current_xact_id()::text AS id');
+  return rows[0]?.id;
+}
+
+/**
+ * Puts PostgreSQL's reason into the message, because the logger does not print `cause`. Its
+ * `detail` is left out on purpose: it can quote row values such as e-mail addresses.
+ */
+function failure(what: string, cause: unknown): Error {
+  const state = cause instanceof pg.DatabaseError ? `SQLSTATE ${String(cause.code)}, ` : '';
+  const reason = cause instanceof Error ? cause.message : 'unknown error';
+  return new Error(`${what}: ${state}${reason}`, { cause });
 }

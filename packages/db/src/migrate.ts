@@ -20,6 +20,12 @@ const client = new pg.Client({
   connectionTimeoutMillis: 10_000,
 });
 
+// Without a listener a lost connection would end the process outside the logger. The query that
+// was running fails as well and is reported below.
+client.on('error', (error) => {
+  logger.error({ err: error }, 'database connection lost');
+});
+
 try {
   await client.connect();
   const folder = fileURLToPath(new URL('../migrations', import.meta.url));
