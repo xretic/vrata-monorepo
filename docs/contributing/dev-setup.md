@@ -14,6 +14,7 @@ Updated 2026-12-11 (after B0.4b). Tick items off here as their steps land
 | All checks before a PR | `pnpm verify` | nothing else (no Docker) |
 | Tests, security tests | `pnpm test`, `pnpm test -t SEC-` | Docker for the PostgreSQL and Valkey tests; without it they are skipped with a warning and only CI runs them |
 | One package | `pnpm --filter @vrata/idp test` | — |
+| New migration from a schema change (red zone) | `pnpm db:generate` | no database; read the SQL before you commit it |
 | Local files | `pnpm dev:setup` | mkcert (without it the script writes everything except the certificates and exits 1) |
 
 | Not yet | Arrives with |
@@ -21,7 +22,8 @@ Updated 2026-12-11 (after B0.4b). Tick items off here as their steps land
 | `pnpm docker:up` / `docker:down` (the Next.js apps and the Dockerfiles do not exist yet) | B0.6 |
 | `docker compose up -d` (infrastructure only): written, not yet verified on a clean machine | B0.6, B0.8 |
 | `pnpm dev` (no app has a `dev` script yet) | F0.1 (Next.js apps), B0.6 (host-mode NestJS) |
-| `pnpm db:migrate`, `pnpm db:generate`, `pnpm db:seed` (no `packages/db` yet) | B1.2, B1.3 |
+| `pnpm db:migrate` (runs after `pnpm build`, but nothing starts PostgreSQL and passes the settings of `vrata_owner` on the host yet; the `migrate` container does) | B0.6 |
+| `pnpm db:seed` | B1.3 |
 | `pnpm e2e` (no `e2e/` package yet) | F0.5 |
 | `pnpm vrata admin bootstrap` | B1.21 |
 | `pnpm dev:reset` | B0.6 |

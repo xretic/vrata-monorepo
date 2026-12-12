@@ -148,7 +148,7 @@ describe.skipIf(!dockerAvailable())('migrations', () => {
     );
     const ending = { ...broken, sql: 'SELECT 1; COMMIT; SELECT 2' };
     await expect(migrate(owner, [...migrations, ending])).rejects.toThrow(
-      /ends its own transaction/,
+      /contains COMMIT or ROLLBACK: part of it may be applied/,
     );
     const { rows } = await owner.query("SELECT to_regclass('vrata.half_done') AS found");
     expect(rows).toEqual([{ found: null }]);
