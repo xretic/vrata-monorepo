@@ -7,6 +7,9 @@ import { execFile, spawnSync } from 'node:child_process';
 import { setTimeout as delay } from 'node:timers/promises';
 
 const START_TIMEOUT_MS = 60_000;
+/** `docker run` may have to pull the image first. */
+const RUN_TIMEOUT_MS = 150_000;
+const COMMAND_TIMEOUT_MS = 30_000;
 const POLL_INTERVAL_MS = 200;
 
 export interface CommandResult {
@@ -35,27 +38,43 @@ export interface ContainerOptions {
   readonly ready: readonly string[];
 }
 
+/**
+ * Whether container tests run. scripts/test.mjs asks Docker once per `pnpm test` and passes the
+ * answer on as VRATA_TEST_DOCKER, so an engine that dies later makes the tests fail instead of
+ * skipping them. Without that answer (Vitest started directly) Docker is asked here; in CI "no"
+ * is an error, so a green CI run always includes the container tests.
+ */
+export function decideDocker(
+  env: { readonly answer: string | undefined; readonly ci: string | undefined },
+  probe: () => boolean,
+): boolean {
+  if (env.answer !== undefined) return env.answer === '1';
+  if (probe()) return true;
+  if (env.ci !== undefined && env.ci !== '') {
+    throw new Error('No Docker engine in CI: the container tests cannot run.');
+  }
+  return false;
+}
+
 let available: boolean | undefined;
 
-/**
- * Whether a Docker engine answers. Container tests use `describe.skipIf(!dockerAvailable())`,
- * so a laptop without Docker can still run the rest; `pnpm test` then prints a warning, and
- * fails instead when it runs in CI (scripts/test.mjs).
- */
+/** For `describe.skipIf(!dockerAvailable())`, the only allowed way to skip a container test. */
 export function dockerAvailable(): boolean {
-  available ??=
-    spawnSync('docker', ['version', '--format', '{{.Server.Version}}'], {
-      stdio: 'ignore',
-      timeout: 10_000,
-    }).status === 0;
+  available ??= decideDocker(
+    { answer: process.env['VRATA_TEST_DOCKER'], ci: process.env['CI'] },
+    () =>
+      spawnSync('docker', ['version', '--format', '{{.Server.Version}}'], {
+        stdio: 'ignore',
+        timeout: 10_000,
+      }).status === 0,
+  );
   return available;
 }
 
 export async function startContainer(options: ContainerOptions): Promise<Container> {
-  const started = await docker([
+  const run = [
     'run',
     '--detach',
-    '--rm',
     '--label=org.vrata.test=1',
     `--publish=127.0.0.1::${String(options.port)}`,
     ...Object.entries(options.mounts).map(
@@ -64,13 +83,15 @@ export async function startContainer(options: ContainerOptions): Promise<Contain
     ...Object.entries(options.env ?? {}).map(([name, value]) => `--env=${name}=${value}`),
     options.image,
     ...(options.command ?? []),
-  ]);
+  ];
+  const started = await docker(run, RUN_TIMEOUT_MS);
   if (!started.ok) throw new Error(`docker run ${options.image} failed: ${started.stderr}`);
   const id = started.stdout.trim();
 
   const exec = (command: readonly string[]) => docker(['exec', id, ...command]);
   const stop = async () => {
-    await docker(['rm', '--force', '--volumes', id]);
+    const removed = await docker(['rm', '--force', '--volumes', id]);
+    if (!removed.ok) throw new Error(`docker rm ${id} failed: ${removed.stderr}`);
   };
   try {
     await waitUntilReady(id, options, exec);
@@ -91,7 +112,9 @@ async function waitUntilReady(
 ): Promise<void> {
   const deadline = Date.now() + START_TIMEOUT_MS;
   while (!(await exec(ready)).ok) {
-    if (Date.now() > deadline) {
+    // A container that already exited (a broken init script) will never become ready.
+    const state = await docker(['inspect', '--format={{.State.Running}}', id]);
+    if (state.stdout.trim() !== 'true' || Date.now() > deadline) {
       const { stdout, stderr } = await docker(['logs', '--tail=50', id]);
       throw new Error(`${image} did not become ready:\n${stdout}${stderr}`);
     }
@@ -99,9 +122,9 @@ async function waitUntilReady(
   }
 }
 
-function docker(args: readonly string[]): Promise<CommandResult> {
+function docker(args: readonly string[], timeout = COMMAND_TIMEOUT_MS): Promise<CommandResult> {
   return new Promise((resolve) => {
-    execFile('docker', args, { encoding: 'utf8' }, (error, stdout, stderr) => {
+    execFile('docker', args, { encoding: 'utf8', timeout }, (error, stdout, stderr) => {
       resolve({ ok: error === null, stdout, stderr });
     });
   });

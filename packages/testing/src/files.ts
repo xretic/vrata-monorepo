@@ -16,18 +16,28 @@ export interface SecretsFolder {
 }
 
 /**
- * Writes files for a read-only mount at /run/secrets. Readable by every user on the machine,
- * because the container's service user has another UID: only for values generated for one run.
+ * Writes files for a read-only mount at /run/secrets. The folder and files are readable by any
+ * UID, because the container's service user has another one; their parent folder is private to
+ * the current user. Only for values generated for one run.
  */
 export async function secretsFolder(
   files: Readonly<Record<string, string>>,
 ): Promise<SecretsFolder> {
   const parent = await mkdtemp(path.join(tmpdir(), 'vrata-test-'));
-  const folder = path.join(parent, 'secrets');
-  await mkdir(folder);
-  await Promise.all(
-    Object.entries(files).map(([name, content]) => writeFile(path.join(folder, name), content)),
-  );
-  await chmod(folder, 0o755);
-  return { path: folder, remove: () => rm(parent, { recursive: true, force: true }) };
+  const remove = () => rm(parent, { recursive: true, force: true });
+  try {
+    const folder = path.join(parent, 'secrets');
+    await mkdir(folder);
+    for (const [name, content] of Object.entries(files)) {
+      const file = path.join(folder, name);
+      await writeFile(file, content);
+      // Not left to the umask.
+      await chmod(file, 0o644);
+    }
+    await chmod(folder, 0o755);
+    return { path: folder, remove };
+  } catch (error) {
+    await remove();
+    throw error;
+  }
 }

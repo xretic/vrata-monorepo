@@ -6,6 +6,9 @@ import { randomToken } from '@vrata/crypto';
 import { startContainer } from './docker.js';
 import { infra, secretsFolder } from './files.js';
 
+/** As in compose.yaml and compose.prod.yaml; files.test.ts fails when they differ. */
+export const POSTGRES_IMAGE = 'postgres:18-alpine';
+export const POSTGRES_AUTH = '--auth-host=scram-sha-256';
 const DATABASE = 'vrata';
 const PORT = 5432;
 
@@ -47,7 +50,7 @@ export async function startPostgres(): Promise<TestPostgres> {
   });
   try {
     const container = await startContainer({
-      image: 'postgres:18-alpine',
+      image: POSTGRES_IMAGE,
       port: PORT,
       mounts: {
         [secrets.path]: '/run/secrets',
@@ -57,7 +60,7 @@ export async function startPostgres(): Promise<TestPostgres> {
         POSTGRES_DB: DATABASE,
         POSTGRES_USER: 'vrata_superuser',
         POSTGRES_PASSWORD_FILE: '/run/secrets/pg_superuser',
-        POSTGRES_INITDB_ARGS: '--auth-host=scram-sha-256',
+        POSTGRES_INITDB_ARGS: POSTGRES_AUTH,
       },
       // Data is thrown away with the container.
       command: ['postgres', '-c', 'fsync=off', '-c', 'full_page_writes=off'],
@@ -89,8 +92,11 @@ export async function startPostgres(): Promise<TestPostgres> {
         return { ok, sqlState: /ERROR:\s+([0-9A-Z]{5}):/.exec(stderr)?.[1], message: stderr };
       },
       stop: async () => {
-        await container.stop();
-        await secrets.remove();
+        try {
+          await container.stop();
+        } finally {
+          await secrets.remove();
+        }
       },
     };
   } catch (error) {

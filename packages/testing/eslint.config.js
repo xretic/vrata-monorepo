@@ -2,4 +2,9 @@
 import { base } from '@vrata/eslint-config/base';
 import { node } from '@vrata/eslint-config/node';
 
-export default [{ ignores: ['dist/**', 'coverage/**'] }, ...base, ...node()];
+// Reads CI and VRATA_TEST_DOCKER (src/docker.ts). Test-only code, never part of a service.
+export default [
+  { ignores: ['dist/**', 'coverage/**'] },
+  ...base,
+  ...node({ allowProcessEnv: true }),
+];
