@@ -5,6 +5,7 @@
 
 import { execFile, spawnSync } from 'node:child_process';
 import { setTimeout as delay } from 'node:timers/promises';
+import { randomToken } from '@vrata/crypto';
 
 const START_TIMEOUT_MS = 60_000;
 /** `docker run` may have to pull the image first. */
@@ -72,9 +73,12 @@ export function dockerAvailable(): boolean {
 }
 
 export async function startContainer(options: ContainerOptions): Promise<Container> {
+  // Chosen before the start, so a container that was created but never started can be removed.
+  const name = `vrata-test-${randomToken()}`;
   const run = [
     'run',
     '--detach',
+    `--name=${name}`,
     '--label=org.vrata.test=1',
     `--publish=127.0.0.1::${String(options.port)}`,
     ...Object.entries(options.mounts).map(
@@ -84,38 +88,38 @@ export async function startContainer(options: ContainerOptions): Promise<Contain
     options.image,
     ...(options.command ?? []),
   ];
-  const started = await docker(run, RUN_TIMEOUT_MS);
-  if (!started.ok) throw new Error(`docker run ${options.image} failed: ${started.stderr}`);
-  const id = started.stdout.trim();
-
-  const exec = (command: readonly string[]) => docker(['exec', id, ...command]);
-  const stop = async () => {
-    const removed = await docker(['rm', '--force', '--volumes', id]);
-    if (!removed.ok) throw new Error(`docker rm ${id} failed: ${removed.stderr}`);
-  };
+  const remove = () => docker(['rm', '--force', '--volumes', name]);
+  const exec = (command: readonly string[]) => docker(['exec', name, ...command]);
   try {
-    await waitUntilReady(id, options, exec);
-    const published = await docker(['port', id, String(options.port)]);
+    const started = await docker(run, RUN_TIMEOUT_MS);
+    if (!started.ok) throw new Error(`docker run ${options.image} failed: ${started.stderr}`);
+    await waitUntilReady(name, options, exec);
+    const published = await docker(['port', name, String(options.port)]);
     const port = Number(/^127\.0\.0\.1:(\d+)$/m.exec(published.stdout)?.[1]);
     if (!Number.isInteger(port)) throw new Error(`no published port: ${published.stdout}`);
+    const stop = async () => {
+      const removed = await remove();
+      if (!removed.ok) throw new Error(`docker rm ${name} failed: ${removed.stderr}`);
+    };
     return { port, exec, stop };
   } catch (error) {
-    await stop();
+    // Its result does not matter here: the first error says what went wrong.
+    await remove();
     throw error;
   }
 }
 
 async function waitUntilReady(
-  id: string,
+  name: string,
   { image, ready }: ContainerOptions,
   exec: Container['exec'],
 ): Promise<void> {
   const deadline = Date.now() + START_TIMEOUT_MS;
   while (!(await exec(ready)).ok) {
     // A container that already exited (a broken init script) will never become ready.
-    const state = await docker(['inspect', '--format={{.State.Running}}', id]);
+    const state = await docker(['inspect', '--format={{.State.Running}}', name]);
     if (state.stdout.trim() !== 'true' || Date.now() > deadline) {
-      const { stdout, stderr } = await docker(['logs', '--tail=50', id]);
+      const { stdout, stderr } = await docker(['logs', '--tail=50', name]);
       throw new Error(`${image} did not become ready:\n${stdout}${stderr}`);
     }
     await delay(POLL_INTERVAL_MS);

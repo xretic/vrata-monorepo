@@ -63,10 +63,11 @@ Later phases add: `webhooks`, `webhook_deliveries` (Phase 3), `organizations`, `
 
 ## Valkey keys
 
-The Valkey ACL (`infra/valkey/users.acl.template`; `pnpm dev:setup` writes it to
-`.secrets/valkey.acl` with a random password, and in production the operator replaces
-`{{password}}` and saves it as `/etc/vrata/secrets/valkey.acl`) lets the application user touch **only keys that start with `vrata:`**
-(`~vrata:*`). A client that uses a library's default prefix gets
+The Valkey ACL lets the application user touch **only keys that start with `vrata:`**
+(`~vrata:*`). The rules are in `infra/valkey/users.acl.template`: `pnpm dev:setup` writes them
+to `.secrets/valkey.acl` with a random password, and in production the operator replaces
+`{{password}}` and saves the file as `/etc/vrata/secrets/valkey.acl`. A client that uses a
+library's default prefix gets
 `NOPERM this user has no permissions to access one of the keys`. Every Valkey client must set
 its prefix explicitly:
 
