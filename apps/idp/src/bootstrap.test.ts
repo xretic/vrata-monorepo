@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
 import { Writable } from 'node:stream';
-import { Controller, Get, Module } from '@nestjs/common';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import {
   ExtensionBootstrapError,
@@ -11,8 +10,8 @@ import {
   type VrataExtension,
 } from '@vrata/extensions';
 import { createLogger, type Logger } from '@vrata/logger';
-import { afterEach, describe, expect, it } from 'vitest';
-import { createApp, createIdpApps, startIdp, type IdpApps } from './bootstrap.js';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { bootstrapIdp, createIdpApps, startIdp, type IdpApps } from './bootstrap.js';
 
 const HEALTH_PATHS = ['/healthz', '/readyz', '/metrics'] as const;
 
@@ -152,34 +151,7 @@ describe('HTTP hardening', () => {
   );
 });
 
-@Controller()
-class FailingController {
-  @Get('boom')
-  boom(): never {
-    throw new Error('internal-detail-marker at /srv/app/src/internal.ts:42');
-  }
-}
-
-@Module({ controllers: [FailingController] })
-class FailingModule {}
-
 describe('error responses', () => {
-  it('SEC-DATA-03: unexpected errors return a bare code, no message or stack', async () => {
-    const { logger, lines } = memoryLogger();
-    const app = await createApp(FailingModule, { trustedProxyCidrs: [] }, logger);
-    try {
-      const response = await inject(app, '/boom');
-      expect(response.statusCode).toBe(500);
-      expect(response.json()).toEqual({ error: 'server_error' });
-      expect(response.body).not.toContain('internal-detail-marker');
-      expect(response.body).not.toContain('internal.ts');
-      expect(lines()).toContain('request failed');
-      expect(lines()).toContain('"route":"/boom"');
-    } finally {
-      await app.close();
-    }
-  });
-
   it('SEC-DATA-03: unmatched paths are not logged verbatim', async () => {
     const { logger, lines } = memoryLogger();
     apps = await createIdpApps({ trustedProxyCidrs: [] }, logger, { extensions: [] });
@@ -217,5 +189,38 @@ describe('startIdp', () => {
     // A second signal during shutdown is ignored.
     await running.stop('SIGINT');
     expect(lines().match(/idp shutting down/g)).toHaveLength(1);
+  });
+});
+
+describe('bootstrapIdp', () => {
+  function proc(config: Parameters<typeof startIdp>[0] | undefined) {
+    const exits: number[] = [];
+    return {
+      exits,
+      port: {
+        loadConfig: () =>
+          config === undefined
+            ? undefined
+            : ({ ...config, logLevel: 'silent', otlpEndpoint: undefined } as never),
+        exit: (code: number) => exits.push(code),
+        setExitCode: vi.fn(),
+        onceSignal: vi.fn(),
+      },
+    };
+  }
+
+  it('SEC-DATA-04: exits with 1 when the configuration is invalid', async () => {
+    const fake = proc(undefined);
+    expect(await bootstrapIdp({ extensions: [] }, fake.port)).toBeUndefined();
+    expect(fake.exits).toEqual([1]);
+  });
+
+  it('starts with a valid configuration and stops on request', async () => {
+    const fake = proc({ trustedProxyCidrs: [], listeners: { public: 0, internal: 0 } });
+    const running = await bootstrapIdp({ extensions: [] }, fake.port);
+    expect(running).toBeDefined();
+    expect(fake.port.onceSignal).toHaveBeenCalledWith('SIGTERM', expect.any(Function));
+    await running?.stop('SIGTERM');
+    expect(fake.exits).toEqual([]);
   });
 });

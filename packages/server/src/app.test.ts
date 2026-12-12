@@ -1,0 +1,169 @@
+// SPDX-License-Identifier: Apache-2.0
+import { Writable } from 'node:stream';
+import { Controller, Get, Module } from '@nestjs/common';
+import type { NestFastifyApplication } from '@nestjs/platform-fastify';
+import type { HealthContributor } from '@vrata/extensions';
+import { createLogger, type Logger } from '@vrata/logger';
+import { afterEach, describe, expect, it } from 'vitest';
+import { createServiceApp } from './app.js';
+import { HealthModule } from './health.js';
+
+function memoryLogger(): { readonly logger: Logger; readonly lines: () => string } {
+  const chunks: string[] = [];
+  const destination = new Writable({
+    write(chunk: Buffer, _encoding, callback) {
+      chunks.push(chunk.toString('utf8'));
+      callback();
+    },
+  });
+  return {
+    logger: createLogger({ service: 'server-test', level: 'info', destination }),
+    lines: () => chunks.join(''),
+  };
+}
+
+@Controller()
+class FailingController {
+  @Get('boom')
+  boom(): never {
+    throw new Error('internal-detail-marker at /srv/app/src/internal.ts:42');
+  }
+}
+
+@Module({ controllers: [FailingController] })
+class FailingModule {}
+
+const contributor = (name: string, status: 'up' | 'down'): HealthContributor => ({
+  name,
+  check: () => Promise.resolve({ status, detail: 'postgres://user@db:5432' }),
+});
+
+let app: NestFastifyApplication | undefined;
+
+async function create(
+  module: Parameters<typeof createServiceApp>[0],
+  logger: Logger = memoryLogger().logger,
+): Promise<NestFastifyApplication> {
+  app = await createServiceApp(module, { trustedProxyCidrs: [] }, logger);
+  return app;
+}
+
+function inject(target: NestFastifyApplication, url: string, method: 'GET' | 'POST' = 'GET') {
+  return target.getHttpAdapter().getInstance().inject({ method, url });
+}
+
+afterEach(async () => {
+  await app?.close();
+  app = undefined;
+});
+
+describe('HealthModule', () => {
+  it('answers liveness', async () => {
+    const response = await inject(await create(HealthModule.forRoot([])), '/healthz');
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toEqual({ status: 'up' });
+  });
+
+  it('readiness is up with no contributors', async () => {
+    const response = await inject(await create(HealthModule.forRoot([])), '/readyz');
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toEqual({ status: 'up', checks: [] });
+  });
+
+  it('SEC-DATA-03: readiness is 503 when a contributor is down and never shows its detail', async () => {
+    const target = await create(
+      HealthModule.forRoot([contributor('db', 'down'), contributor('cache', 'up')]),
+    );
+    const response = await inject(target, '/readyz');
+    expect(response.statusCode).toBe(503);
+    expect(response.json()).toEqual({
+      status: 'down',
+      checks: [
+        { name: 'db', status: 'down' },
+        { name: 'cache', status: 'up' },
+      ],
+    });
+    expect(response.body).not.toContain('postgres://');
+  });
+
+  it('metrics is not implemented yet', async () => {
+    const response = await inject(await create(HealthModule.forRoot([])), '/metrics');
+    expect(response.statusCode).toBe(501);
+    expect(response.json()).toEqual({ error: 'not_implemented' });
+  });
+});
+
+describe('HTTP hardening', () => {
+  it('SEC-WEB-02/03: sends security headers and no-store', async () => {
+    const response = await inject(await create(HealthModule.forRoot([])), '/healthz');
+    const headers = response.headers;
+    expect(headers['cache-control']).toBe('no-store');
+    expect(headers['strict-transport-security']).toBe(
+      'max-age=63072000; includeSubDomains; preload',
+    );
+    expect(headers['x-content-type-options']).toBe('nosniff');
+    expect(headers['referrer-policy']).toBe('no-referrer');
+    expect(headers['cross-origin-opener-policy']).toBe('same-origin');
+    expect(headers['cross-origin-resource-policy']).toBe('same-origin');
+    expect(headers['x-frame-options']).toBe('DENY');
+    expect(headers['content-security-policy']).toContain("default-src 'none'");
+    expect(headers['content-security-policy']).toContain("frame-ancestors 'none'");
+    expect(headers['x-powered-by']).toBeUndefined();
+  });
+
+  it('SEC-WEB-03: error responses are no-store too', async () => {
+    const response = await inject(await create(HealthModule.forRoot([])), '/nope');
+    expect(response.headers['cache-control']).toBe('no-store');
+  });
+});
+
+@Controller('things')
+class ThingsController {
+  @Get()
+  list(): readonly string[] {
+    return [];
+  }
+}
+
+@Module({ imports: [HealthModule.forRoot([])], controllers: [ThingsController] })
+class VersionedModule {}
+
+describe('route prefix', () => {
+  it('puts API routes under the prefix and keeps health paths unprefixed', async () => {
+    app = await createServiceApp(
+      VersionedModule,
+      { trustedProxyCidrs: [], routePrefix: 'v1' },
+      memoryLogger().logger,
+    );
+    expect((await inject(app, '/v1/things')).statusCode).toBe(200);
+    expect((await inject(app, '/things')).statusCode).toBe(404);
+    expect((await inject(app, '/healthz')).statusCode).toBe(200);
+    expect((await inject(app, '/v1/healthz')).statusCode).toBe(404);
+  });
+});
+
+describe('error responses', () => {
+  it('SEC-DATA-03: unexpected errors return a bare code, no message or stack', async () => {
+    const { logger, lines } = memoryLogger();
+    const response = await inject(await create(FailingModule, logger), '/boom');
+    expect(response.statusCode).toBe(500);
+    expect(response.json()).toEqual({ error: 'server_error' });
+    expect(response.body).not.toContain('internal-detail-marker');
+    expect(response.body).not.toContain('internal.ts');
+    expect(lines()).toContain('request failed');
+    expect(lines()).toContain('"route":"/boom"');
+  });
+
+  it('SEC-DATA-03: unmatched paths are not logged verbatim', async () => {
+    const { logger, lines } = memoryLogger();
+    await inject(await create(HealthModule.forRoot([]), logger), '/realms/x/token?code=abc123');
+    expect(lines()).toContain('"route":"(unmatched)"');
+    expect(lines()).not.toContain('abc123');
+  });
+
+  it('wrong method on a known path returns a bare code', async () => {
+    const response = await inject(await create(HealthModule.forRoot([])), '/healthz', 'POST');
+    expect(response.statusCode).toBe(404);
+    expect(response.json()).toEqual({ error: 'not_found' });
+  });
+});

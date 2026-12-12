@@ -1,20 +1,23 @@
 // SPDX-License-Identifier: Apache-2.0
-// Liveness, readiness and metrics. Registered on the internal listener only (SEC-NET-02); the
-// public listener has no such routes and Caddy blocks the paths at the edge as well.
+// Liveness, readiness and metrics. Only ever registered on a listener the edge cannot reach
+// (SEC-NET-02); Caddy blocks the paths at the edge as well.
 
-import { Controller, Get, HttpCode, Inject, Res } from '@nestjs/common';
+import { Controller, Get, HttpCode, Inject, Module, Res, type DynamicModule } from '@nestjs/common';
 import type { HealthContributor } from '@vrata/extensions';
 import type { FastifyReply } from 'fastify';
-import { PublicRoute } from '../http/public-route.js';
+import { PublicRoute } from './public-route.js';
 import { checkReadiness, type ReadinessReport } from './readiness.js';
 
-export const HEALTH_CONTRIBUTORS = Symbol('HEALTH_CONTRIBUTORS');
+const HEALTH_CONTRIBUTORS = Symbol('HEALTH_CONTRIBUTORS');
+
+/** Paths served by HealthController; never behind an API version prefix. */
+export const HEALTH_PATHS = ['healthz', 'readyz', 'metrics'] as const;
 
 // No guard: probes come from Docker and Prometheus on the internal network, which the edge
 // cannot reach (SEC-NET-02). The bodies carry no configuration or infrastructure detail.
 @PublicRoute()
 @Controller()
-export class HealthController {
+class HealthController {
   readonly #contributors: readonly HealthContributor[];
 
   constructor(@Inject(HEALTH_CONTRIBUTORS) contributors: readonly HealthContributor[]) {
@@ -45,5 +48,17 @@ export class HealthController {
   metrics(@Res({ passthrough: true }) reply: FastifyReply): { readonly error: string } {
     void reply.status(501);
     return { error: 'not_implemented' };
+  }
+}
+
+/** Health routes for an internal listener; contributors come from the extension registry. */
+@Module({})
+export class HealthModule {
+  static forRoot(contributors: readonly HealthContributor[]): DynamicModule {
+    return {
+      module: HealthModule,
+      controllers: [HealthController],
+      providers: [{ provide: HEALTH_CONTRIBUTORS, useValue: contributors }],
+    };
   }
 }

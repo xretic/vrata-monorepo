@@ -27,6 +27,7 @@ apps/console      admin UI, backend-for-frontend (Next.js 16)                  �
 apps/demo-rp      example relying party for e2e tests (Next.js)                🟢
 packages/crypto   hashing, envelope encryption, tokens                         🔴
 packages/egress   SSRF-safe outbound HTTP client                               🔴
+packages/server   shared NestJS/Fastify runtime: hardening, health, shutdown  🔴
 packages/db       Drizzle schema, migrations, repositories                     🔴
 packages/domain   business rules, no I/O                                       🔴
 packages/contracts Zod schemas shared by front and back                        🟡
