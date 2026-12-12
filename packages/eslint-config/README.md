@@ -25,6 +25,7 @@ JSX accessibility rules run through `oxlint --jsx-a11y-plugin` in each app's `li
 | Who | Option | Why |
 |---|---|---|
 | `packages/config` | `node({ allowProcessEnv: true })` | the only package that reads the environment |
+| `packages/testing` | `node({ allowProcessEnv: true })` | test-only code that asks whether it runs in CI |
 | `packages/crypto` | `node({ allowNodeCrypto: true })` | the only package that uses `node:crypto` |
 | `packages/egress` | `node({ allowOutboundHttp: true })` | the only package that opens outbound connections |
 | repository root (scripts, hooks) | `allowProcessEnv`, `allowNodeCrypto` | tooling that never runs inside a service |
