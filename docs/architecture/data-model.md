@@ -77,7 +77,7 @@ its prefix explicitly:
 | Provider cache invalidation | pub/sub | channels `vrata:*` by convention (the ACL allows all channels) |
 
 Build the prefixes in one place (a constant exported next to the Valkey connection factory) and
-never hard-code them in callers. Integration tests (Testcontainers, B0.5) start Valkey with
+never hard-code them in callers. Integration tests (`@vrata/testing`) start Valkey with
 the same ACL, so a missing prefix fails in tests, not in production.
 
 ## Database roles
