@@ -61,6 +61,10 @@ src/client.ts   createEgressClient: guarded lookup, redirects, limits, typed res
   name itself, around the guard. A test proves the client ignores a process-wide proxy.
 - The block list is data in `ranges.ts` with a test row per range; `policy.test.ts` fails if
   a range has no row.
+- ESLint (`@vrata/eslint-config`, B1.5c) refuses `fetch`, `node:http(s)` clients, `net`/`tls`
+  connections and `undici` everywhere else; only this package sets `allowOutboundHttp`. Test
+  files are exempt. It cannot see HTTP clients inside npm packages (e-mail, OIDC client,
+  OTLP): those are judged when the dependency is approved.
 - Never log full URLs that may contain secrets in query strings; log host and path only.
 - `trustedPrivateHosts` and `allowHttpHosts` must stay empty in production:
   `createEgressClient` throws if they are set with `environment: 'production'` (which comes

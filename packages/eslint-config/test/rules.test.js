@@ -366,6 +366,201 @@ describe('node: cryptography only through @vrata/crypto', () => {
   });
 });
 
+describe('node: outbound HTTP only through @vrata/egress (SEC-NET-01)', () => {
+  const reported = [
+    ['the global fetch', 'export const r = await fetch(input);', 'x.js', 'no-restricted-globals'],
+    [
+      'globalThis.fetch',
+      'export const r = await globalThis.fetch(input);',
+      'x.js',
+      'no-restricted-properties',
+    ],
+    [
+      "globalThis['fetch']",
+      "export const r = await globalThis['fetch'](input);",
+      'x.js',
+      'no-restricted-properties',
+    ],
+    [
+      'destructuring fetch from globalThis',
+      'export const { fetch: f } = globalThis;',
+      'x.js',
+      'no-restricted-properties',
+    ],
+    [
+      "export { request } from 'node:http'",
+      "export { request } from 'node:http';",
+      'x.js',
+      'no-restricted-imports',
+    ],
+    ["export * from 'node:https'", "export * from 'node:https';", 'x.js', 'no-restricted-imports'],
+    [
+      "a createRequire() result loading 'http'",
+      "import { createRequire } from 'node:module';\nconst load = createRequire(import.meta.url);\nexport const h = load('http');",
+      'x.js',
+      'no-restricted-syntax',
+    ],
+    [
+      "module.require('https')",
+      "module.exports = module.require('https');",
+      'x.cjs',
+      'no-restricted-syntax',
+    ],
+    [
+      'the global WebSocket',
+      "export const w = new WebSocket('wss://x.example');",
+      'x.js',
+      'no-restricted-globals',
+    ],
+    [
+      "import { request } from 'node:http'",
+      "import { request } from 'node:http';\nexport const r = request;",
+      'x.js',
+      'no-restricted-imports',
+    ],
+    [
+      "import { get } from 'https'",
+      "import { get } from 'https';\nexport const g = get;",
+      'x.js',
+      'no-restricted-imports',
+    ],
+    [
+      "a default import of 'node:https'",
+      "import https from 'node:https';\nexport const r = https.request;",
+      'x.js',
+      'no-restricted-imports',
+    ],
+    [
+      "a namespace import of 'node:http'",
+      "import * as http from 'node:http';\nexport const r = http.request;",
+      'x.js',
+      'no-restricted-imports',
+    ],
+    [
+      "import { Agent } from 'node:http'",
+      "import { Agent } from 'node:http';\nexport const a = new Agent();",
+      'x.js',
+      'no-restricted-imports',
+    ],
+    [
+      "import { connect } from 'node:http2'",
+      "import { connect } from 'node:http2';\nexport const c = connect;",
+      'x.js',
+      'no-restricted-imports',
+    ],
+    [
+      "import { connect } from 'node:net'",
+      "import { connect } from 'node:net';\nexport const c = connect;",
+      'x.js',
+      'no-restricted-imports',
+    ],
+    [
+      "import { createConnection } from 'net'",
+      "import { createConnection } from 'net';\nexport const c = createConnection;",
+      'x.js',
+      'no-restricted-imports',
+    ],
+    [
+      "import { connect } from 'node:tls'",
+      "import { connect } from 'node:tls';\nexport const c = connect;",
+      'x.js',
+      'no-restricted-imports',
+    ],
+    [
+      "import { fetch } from 'undici'",
+      "import { fetch } from 'undici';\nexport const f = fetch;",
+      'x.js',
+      'no-restricted-imports',
+    ],
+    [
+      "dynamic import('node:https')",
+      "export const h = await import('node:https');",
+      'x.js',
+      'no-restricted-syntax',
+    ],
+    [
+      "require('http')",
+      "const h = require('http');\nmodule.exports = h;",
+      'x.cjs',
+      'no-restricted-syntax',
+    ],
+    [
+      "process.getBuiltinModule('node:net')",
+      "export const n = process.getBuiltinModule('node:net');",
+      'x.js',
+      'no-restricted-syntax',
+    ],
+  ];
+
+  for (const [name, code, file, rule] of reported) {
+    test(`SEC-NET-01: ${name} is an error`, async () => {
+      await assertError(nodeConfig, code, file, rule);
+    });
+  }
+
+  test('types and address helpers from node:http and node:net stay allowed', async () => {
+    for (const code of [
+      "import { isIP } from 'node:net';\nexport const v = isIP('::1');",
+      "import { createServer } from 'node:http';\nexport const s = createServer();",
+    ]) {
+      await assertNotReported(nodeConfig, code, 'x.js', 'no-restricted-imports');
+    }
+  });
+
+  test('protocol names as ordinary strings are not module loads', async () => {
+    for (const code of [
+      "export const s = z.literal('https');",
+      "export const p = ports.get('http');",
+      "export const t = label('tls', 1);",
+    ]) {
+      await assertNotReported(nodeConfig, code, 'x.js', 'no-restricted-syntax');
+    }
+  });
+
+  test('tests may call local servers, but keep every other ban', async () => {
+    await assertNotReported(
+      nodeConfig,
+      'export const r = await fetch(input);',
+      'x.test.js',
+      'no-restricted-globals',
+    );
+    await assertNotReported(
+      nodeConfig,
+      "import { request } from 'node:http';\nexport const r = request;",
+      'test/x.js',
+      'no-restricted-imports',
+    );
+    await assertError(
+      nodeConfig,
+      "import { randomBytes } from 'node:crypto';\nexport const b = randomBytes(1);",
+      'x.test.js',
+      'no-restricted-imports',
+    );
+    await assertError(
+      nodeConfig,
+      'export const v = process.env.X;',
+      'x.test.js',
+      'no-restricted-properties',
+    );
+  });
+
+  test('allowOutboundHttp permits node:https but keeps node:crypto banned', async () => {
+    const config = [...base, ...node({ allowOutboundHttp: true })];
+    await assertNotReported(
+      config,
+      "import { request } from 'node:https';\nexport const r = request;",
+      'x.js',
+      'no-restricted-imports',
+    );
+    await assertError(
+      config,
+      "import { randomBytes } from 'node:crypto';\nexport const b = randomBytes(1);",
+      'x.js',
+      'no-restricted-imports',
+    );
+  });
+});
+
 describe('react', () => {
   const config = [...base, ...react];
 
