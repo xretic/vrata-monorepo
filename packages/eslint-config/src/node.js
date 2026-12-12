@@ -9,6 +9,7 @@
 // Those three packages opt out with the options below; nothing else should.
 
 import globals from 'globals';
+import tseslint from 'typescript-eslint';
 import { restrictedProperties, restrictedSyntax } from './base.js';
 
 const CRYPTO_MESSAGE = 'Use @vrata/crypto (only packages/crypto may use node:crypto).';
@@ -18,30 +19,44 @@ const PROCESS_IMPORT_MESSAGE =
   'Use the global `process`; importing the module object would let code read process.env unseen. Configuration comes from @vrata/config.';
 const OUTBOUND_MESSAGE =
   'Use the @vrata/egress client (only packages/egress opens outbound connections, SEC-NET-01).';
+const OUTBOUND_LOAD_MESSAGE = `${OUTBOUND_MESSAGE} This call looks like it loads a network module by name.`;
 const CRYPTO_MODULE = '/^(node:)?crypto$/';
 const PROCESS_MODULE = '/^(node:)?process$/';
 const OUTBOUND_MODULE = '/^((node:)?(http|https|http2|net|tls)|undici)$/';
 const OUTBOUND_GLOBALS = ['fetch', 'WebSocket', 'EventSource'];
 
 /**
- * Names that open a connection, per module. Everything else stays importable: types, server
- * functions, `isIP`. A default import would reach them all; a namespace import is reported by
- * no-restricted-imports as soon as any name of the module is restricted.
+ * Names that open a connection, per module. Server functions and helpers such as `isIP` stay
+ * importable, and so does any type (`allowTypeImports`). A default import would reach every
+ * name; a namespace import is reported as soon as one name of the module is restricted.
  */
 const OUTBOUND_IMPORTS = {
-  http: ['request', 'get', 'Agent', 'globalAgent', 'ClientRequest', 'setGlobalProxyFromEnv'],
+  http: [
+    'request',
+    'get',
+    'Agent',
+    'globalAgent',
+    'ClientRequest',
+    'setGlobalProxyFromEnv',
+    'WebSocket',
+  ],
   https: ['request', 'get', 'Agent', 'globalAgent'],
   http2: ['connect'],
   net: ['connect', 'createConnection', 'Socket', 'Stream'],
   tls: ['connect', 'TLSSocket'],
 };
 
-const TEST_FILES = ['**/*.test.*', '**/test/**', '**/test-support/**'];
+/**
+ * Only files that no build ships: tsconfig.build.json leaves them out of dist, and
+ * dependency-cruiser (test-code-not-in-production) stops other code from importing them.
+ * `test/` is the folder next to src/, so src/test/ is not exempt.
+ */
+const TEST_FILES = ['**/*.test.{ts,tsx,js,mjs,cjs}', 'test/**', 'src/test-support/**'];
 
 /**
  * @typedef {{
  *   properties: object[],
- *   paths: Array<{ name: string, message: string, importNames?: string[] }>,
+ *   paths: Array<{ name: string, message: string, importNames?: string[], allowTypeImports?: boolean }>,
  *   syntax: Array<{ selector: string, message: string }>,
  *   globals: Array<{ name: string, message: string }>,
  * }} Bans
@@ -73,18 +88,28 @@ export function node({
     { name: 'vrata/node', languageOptions: { globals: globals.node }, rules: rules(bans) },
   ];
   if (!allowOutboundHttp) {
-    /** @type {Bans} */
-    const withOutbound = {
-      properties: [...bans.properties],
-      paths: [...bans.paths],
-      syntax: [...bans.syntax],
-      globals: [...bans.globals],
-    };
-    add(withOutbound, outboundBans());
+    const outbound = outboundBans();
     configs.push(
-      { name: 'vrata/node-outbound', rules: rules(withOutbound) },
-      // The same bans without the outbound ones: a test must not lose the others.
-      { name: 'vrata/node-outbound-tests', files: TEST_FILES, rules: rules(bans) },
+      {
+        name: 'vrata/node-outbound',
+        plugins: { '@typescript-eslint': tseslint.plugin },
+        rules: {
+          ...rules({
+            properties: [...bans.properties, ...outbound.properties],
+            paths: bans.paths,
+            syntax: [...bans.syntax, ...outbound.syntax],
+            globals: [...bans.globals, ...outbound.globals],
+          }),
+          // Its own rule: unlike ESLint's, it can let type imports through.
+          '@typescript-eslint/no-restricted-imports': ['error', { paths: outbound.paths }],
+        },
+      },
+      {
+        // The same bans without the outbound ones: a test must not lose the others.
+        name: 'vrata/node-outbound-tests',
+        files: TEST_FILES,
+        rules: { ...rules(bans), '@typescript-eslint/no-restricted-imports': 'off' },
+      },
     );
   }
   configs.push({
@@ -183,25 +208,27 @@ function outboundBans() {
         [module, `node:${module}`].map((name) => ({
           name,
           importNames: ['default', ...names],
+          allowTypeImports: true,
           message: OUTBOUND_MESSAGE,
         })),
       ),
-      { name: 'undici', message: OUTBOUND_MESSAGE },
+      { name: 'undici', allowTypeImports: true, message: OUTBOUND_MESSAGE },
     ],
+    // Unlike 'crypto', the bare names ('http', 'tls') are ordinary strings too, so only calls
+    // that can load a module count: a plain function with one argument (require, a
+    // createRequire() result, also called directly), module.require(), getBuiltinModule().
     syntax: [
-      { selector: `ImportExpression[source.value=${OUTBOUND_MODULE}]`, message: OUTBOUND_MESSAGE },
-      // Unlike 'crypto', the bare names ('http', 'tls') are ordinary strings too, so only calls
-      // that can load a module count: require() or a createRequire() result (a plain function
-      // with one argument), module.require() and process.getBuiltinModule().
+      'ImportExpression[source',
+      'CallExpression[callee.type=/^(Identifier|CallExpression)$/][arguments.length=1][arguments.0',
+      'CallExpression[callee.property.name=/^(require|getBuiltinModule)$/][arguments.0',
+    ].flatMap((load) => [
+      { selector: `${load}.value=${OUTBOUND_MODULE}]`, message: OUTBOUND_LOAD_MESSAGE },
+      // The same name in backticks.
       {
-        selector: `CallExpression[callee.type='Identifier'][arguments.length=1][arguments.0.value=${OUTBOUND_MODULE}]`,
-        message: OUTBOUND_MESSAGE,
+        selector: `${load}.quasis.0.value.cooked=${OUTBOUND_MODULE}]`,
+        message: OUTBOUND_LOAD_MESSAGE,
       },
-      {
-        selector: `CallExpression[callee.property.name=/^(require|getBuiltinModule)$/][arguments.0.value=${OUTBOUND_MODULE}]`,
-        message: OUTBOUND_MESSAGE,
-      },
-    ],
+    ]),
     globals: OUTBOUND_GLOBALS.map((name) => ({ name, message: OUTBOUND_MESSAGE })),
   };
 }
