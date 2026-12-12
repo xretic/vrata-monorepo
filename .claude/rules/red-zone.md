@@ -4,6 +4,7 @@ paths:
   - "packages/egress/**"
   - "packages/db/**"
   - "packages/domain/**"
+  - "packages/server/**"
   - "apps/idp/**"
   - "apps/admin-api/src/auth/**"
   - "apps/console/src/server/auth/**"

@@ -10,7 +10,8 @@ Read first: `docs/architecture/services.md#appsadmin-api--management-api-interna
 ## Layout
 
 ```
-src/main.ts         listener :3001 (internal network only)
+src/main.ts         open-source entry: bootstrapAdminApi({ extensions: [] })
+src/bootstrap.ts    listener :3001 (internal network only), routes under /v1, health unprefixed
 src/auth/           🔴 JWT guard (system realm, aud, acr), permission guard
 src/realms/ src/clients/ src/users/ src/identity-providers/ src/keys/ src/audit/
 src/cli/            bootstrap and maintenance commands (`vrata admin …`)
