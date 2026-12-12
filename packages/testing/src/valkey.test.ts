@@ -55,7 +55,8 @@ describe.skipIf(!dockerAvailable())('startValkey', () => {
       'KEYS *',
     ];
     for (const command of commands) {
-      expect(await answer(...command.split(' ')), command).toContain('NOPERM');
+      // The server turns DEBUG and MODULE off itself, before it looks at the ACL.
+      expect(await answer(...command.split(' ')), command).toMatch(/NOPERM|command not allowed/);
     }
     // Every denied command of the template is in the list above.
     const template = await readFile(infra('valkey/users.acl.template'), 'utf8');
