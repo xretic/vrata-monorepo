@@ -17,29 +17,67 @@ import * as schema from './schema/index.js';
 const FOLDER = fileURLToPath(new URL('../migrations', import.meta.url));
 const SERVICES = ['vrata_admin', 'vrata_idp', 'vrata_worker'] as const;
 
+/** Every column but `id`, see the migration. */
+const AUDIT_COLUMNS =
+  'realm_id,occurred_at,actor_type,actor_id,action,target_type,target_id,ip,user_agent,request_id,outcome,details,prev_hash,hash';
+
 /**
  * Every table right of every service role (docs/architecture/data-model.md#database-roles).
- * S, I, U, D = SELECT, INSERT, UPDATE, DELETE; `S(column)` is a right on that column only.
+ * S, I, U, D = SELECT, INSERT, UPDATE, DELETE; `U(a,b)` is a right on those columns only.
  * Adding a table or a grant without a row here fails the test.
  */
 const RIGHTS: Readonly<Record<string, Readonly<Record<(typeof SERVICES)[number], string>>>> = {
-  audit_events: { vrata_admin: 'S I', vrata_idp: 'I', vrata_worker: '' },
-  email_tokens: { vrata_admin: '', vrata_idp: 'S U(used_at)', vrata_worker: 'S I U D' },
-  oidc_clients: { vrata_admin: 'S I U D', vrata_idp: 'S', vrata_worker: '' },
-  oidc_payloads: { vrata_admin: '', vrata_idp: 'S I U D', vrata_worker: 'D S(expires_at)' },
-  password_credentials: { vrata_admin: '', vrata_idp: 'S I U', vrata_worker: '' },
-  realms: { vrata_admin: 'S I U', vrata_idp: 'S', vrata_worker: 'S' },
-  roles: { vrata_admin: 'S I U D', vrata_idp: 'S', vrata_worker: '' },
+  audit_events: {
+    vrata_admin: `S I(${AUDIT_COLUMNS})`,
+    vrata_idp: `I(${AUDIT_COLUMNS})`,
+    vrata_worker: '',
+  },
+  email_tokens: {
+    vrata_admin: '',
+    vrata_idp: 'S U(used_at)',
+    vrata_worker: 'S I D U(used_at)',
+  },
+  oidc_clients: {
+    vrata_admin: 'S I D U(metadata,secret_enc,first_party)',
+    vrata_idp: 'S',
+    vrata_worker: '',
+  },
+  oidc_payloads: {
+    vrata_admin: '',
+    vrata_idp:
+      'S I D U(payload_enc,user_id,grant_id_hash,uid_hash,user_code_hash,expires_at,consumed_at)',
+    vrata_worker: 'D S(expires_at)',
+  },
+  password_credentials: {
+    vrata_admin: '',
+    vrata_idp: 'S I U(hash,must_change,updated_at)',
+    vrata_worker: '',
+  },
+  realms: {
+    vrata_admin: 'S U(display_name,settings,branding,updated_at)',
+    vrata_idp: 'S',
+    vrata_worker: 'S',
+  },
+  roles: { vrata_admin: 'S', vrata_idp: 'S', vrata_worker: '' },
   schema_migrations: { vrata_admin: '', vrata_idp: '', vrata_worker: '' },
   signing_keys: { vrata_admin: '', vrata_idp: 'S', vrata_worker: '' },
-  totp_credentials: { vrata_admin: '', vrata_idp: 'S I U D', vrata_worker: '' },
+  totp_credentials: {
+    vrata_admin: '',
+    vrata_idp: 'S I D U(confirmed_at,last_used_step,label,last_used_at)',
+    vrata_worker: '',
+  },
   user_roles: { vrata_admin: 'S I D', vrata_idp: 'S', vrata_worker: '' },
-  users: { vrata_admin: 'S I U D', vrata_idp: 'S I U', vrata_worker: 'S' },
+  users: {
+    vrata_admin: 'S I D U(status)',
+    vrata_idp: 'S I U(email_verified_at,last_login_at)',
+    vrata_worker: 'S',
+  },
 };
 
 const INSUFFICIENT_PRIVILEGE = { code: '42501' };
 const FOREIGN_KEY_VIOLATION = { code: '23503' };
 const UNIQUE_VIOLATION = { code: '23505' };
+const CHECK_VIOLATION = { code: '23514' };
 
 describe.skipIf(!dockerAvailable())('migrations', () => {
   let server: TestPostgres | undefined;
@@ -105,7 +143,13 @@ describe.skipIf(!dockerAvailable())('migrations', () => {
       sql: 'CREATE TABLE half_done (id int); SELECT no_such_column;',
       hash: 'x',
     };
-    await expect(migrate(owner, [...migrations, broken])).rejects.toThrow(/9999_broken failed/);
+    await expect(migrate(owner, [...migrations, broken])).rejects.toThrow(
+      /9999_broken failed and was rolled back: SQLSTATE 42703, .*no_such_column/,
+    );
+    const ending = { ...broken, sql: 'SELECT 1; COMMIT; SELECT 2' };
+    await expect(migrate(owner, [...migrations, ending])).rejects.toThrow(
+      /ends its own transaction/,
+    );
     const { rows } = await owner.query("SELECT to_regclass('vrata.half_done') AS found");
     expect(rows).toEqual([{ found: null }]);
   });
@@ -125,10 +169,11 @@ describe.skipIf(!dockerAvailable())('migrations', () => {
                  FROM unnest(ARRAY['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE', 'REFERENCES', 'TRIGGER', 'MAINTAIN'])
                       WITH ORDINALITY AS p (name, position)
                  WHERE has_table_privilege(r.role, c.oid, p.name)),
-                (SELECT string_agg(format('%s(%s)', left(acl.privilege_type, 1), a.attname), ' '
-                                   ORDER BY a.attnum, acl.privilege_type)
-                 FROM pg_attribute a, aclexplode(a.attacl) acl
-                 WHERE a.attrelid = c.oid AND acl.grantee = r.role::regrole)) AS rights
+                (SELECT string_agg(format('%s(%s)', right_name, columns), ' ' ORDER BY right_name)
+                 FROM (SELECT left(acl.privilege_type, 1), string_agg(a.attname, ',' ORDER BY a.attnum)
+                       FROM pg_attribute a, aclexplode(a.attacl) acl
+                       WHERE a.attrelid = c.oid AND acl.grantee = r.role::regrole
+                       GROUP BY acl.privilege_type) AS g (right_name, columns))) AS rights
        FROM pg_class c, unnest($1::text[]) AS r (role)
        WHERE c.relnamespace = 'vrata'::regnamespace AND c.relkind IN ('r', 'p', 'v', 'm', 'f')`,
       [SERVICES],
@@ -136,13 +181,93 @@ describe.skipIf(!dockerAvailable())('migrations', () => {
     const actual: Record<string, Record<string, string>> = {};
     for (const { table, role, rights } of rows) (actual[table] ??= {})[role] = rights;
     expect(actual).toEqual(RIGHTS);
+  });
 
-    const open = await owner.query(
-      `SELECT relname FROM pg_class c, aclexplode(c.relacl) acl
-       WHERE c.relnamespace = 'vrata'::regnamespace AND (acl.grantee = 0 OR acl.is_grantable)
-         AND acl.grantee <> c.relowner`,
+  it('SEC-DATA-02: nothing else is granted: PUBLIC, grant options, sequences, functions, schemas', async () => {
+    // citext's own functions live in the schema too; they belong to the superuser.
+    const { rows } = await owner.query<{ granted: string }>(
+      `WITH acls (name, owner, acl) AS (
+         SELECT relname::text, relowner, relacl FROM pg_class
+           WHERE relnamespace = 'vrata'::regnamespace
+         UNION ALL SELECT c.relname || '.' || a.attname, c.relowner, a.attacl
+           FROM pg_attribute a JOIN pg_class c ON c.oid = a.attrelid
+           WHERE c.relnamespace = 'vrata'::regnamespace
+         UNION ALL SELECT proname || '()', proowner, coalesce(proacl, acldefault('f', proowner))
+           FROM pg_proc WHERE proowner = 'vrata_owner'::regrole
+         UNION ALL SELECT nspname::text, nspowner, nspacl FROM pg_namespace WHERE nspname = 'vrata'
+       )
+       SELECT format('%s: %s to %s', name, g.privilege_type,
+                     CASE g.grantee WHEN 0 THEN 'PUBLIC' ELSE g.grantee::regrole::text END) AS granted
+       FROM acls, aclexplode(acl) g JOIN pg_roles r ON true
+       WHERE r.rolname = 'vrata_owner' AND g.grantee <> owner
+         AND (g.grantee = 0 OR g.is_grantable OR name IN ('vrata', 'audit_events_id_seq')
+              OR name LIKE '%()')
+       ORDER BY 1`,
     );
-    expect(open.rows, 'rights for PUBLIC or with GRANT OPTION').toEqual([]);
+    expect(rows.map(({ granted }) => granted)).toEqual(
+      SERVICES.map((role) => `vrata: USAGE to ${role}`),
+    );
+
+    const members = await owner.query(
+      `SELECT 1 FROM pg_auth_members m JOIN pg_roles r ON r.oid = m.member
+       WHERE r.rolname LIKE 'vrata\\_%'`,
+    );
+    expect(members.rowCount).toBe(0);
+  });
+
+  it('SEC-DATA-02: a function of a later migration is closed to every service', async () => {
+    await owner.query('CREATE FUNCTION later() RETURNS int LANGUAGE sql AS $$ SELECT 1 $$');
+    const { rows } = await owner.query(
+      "SELECT bool_or(has_function_privilege(role, 'later()', 'EXECUTE')) AS open FROM unnest($1::text[]) role",
+      [SERVICES],
+    );
+    expect(rows).toEqual([{ open: false }]);
+    await owner.query('DROP FUNCTION later()');
+  });
+
+  it('SEC-DATA-02: no service can move a row to another realm or user, or rename a realm', async () => {
+    const idp = await connect('vrata_idp');
+    const admin = await connect('vrata_admin');
+    for (const [client, statement] of [
+      [idp, "UPDATE users SET status = 'active'"],
+      [idp, 'UPDATE users SET realm_id = realm_id'],
+      [idp, 'UPDATE password_credentials SET user_id = user_id'],
+      [idp, 'UPDATE totp_credentials SET user_id = user_id'],
+      [idp, 'UPDATE oidc_payloads SET realm_id = realm_id'],
+      [admin, 'UPDATE realms SET slug = slug'],
+      [admin, 'UPDATE users SET email = email'],
+      [admin, 'UPDATE oidc_clients SET realm_id = realm_id'],
+    ] as const) {
+      await expect(client.query(statement), statement).rejects.toMatchObject(
+        INSUFFICIENT_PRIVILEGE,
+      );
+    }
+  });
+
+  it('refuses secrets in public columns, unknown algorithms and unknown token purposes', async () => {
+    const realmId = await realm('checks');
+    const userId = await user(realmId, 'checks@example.test');
+    const key = `INSERT INTO signing_keys (realm_id, alg, private_jwk_enc, public_jwk, state)
+                 VALUES ($1, $2, '\\x00', $3, 'next')`;
+    const token = `INSERT INTO email_tokens (realm_id, user_id, purpose, email, token_hash, expires_at)
+                   VALUES ($1, $2, $3, 'checks@example.test', $4, now())`;
+    for (const [statement, values] of [
+      [key, [realmId, 'ES256', { kty: 'EC', d: 'private' }]],
+      [key, [realmId, 'HS256', { kty: 'oct' }]],
+      [
+        'INSERT INTO oidc_clients (realm_id, client_id, metadata) VALUES ($1, $2, $3)',
+        [realmId, 'app', { client_secret: 'plain' }],
+      ],
+      [token, [realmId, userId, 'anything', Buffer.alloc(32, 7)]],
+      ['INSERT INTO users (realm_id, email) VALUES ($1, $2)', [realmId, `${'x'.repeat(320)}@x`]],
+    ] as const) {
+      await expect(
+        owner.query(statement, [...values]),
+        JSON.stringify(values),
+      ).rejects.toMatchObject(CHECK_VIOLATION);
+    }
+    await owner.query(key, [realmId, 'ES256', { kty: 'EC', x: 'public' }]);
+    await owner.query(token, [realmId, userId, 'verify_email', Buffer.alloc(32, 7)]);
   });
 
   it('SEC-DATA-02: no service can change or delete an audit event', async () => {
@@ -169,6 +294,16 @@ describe.skipIf(!dockerAvailable())('migrations', () => {
       INSUFFICIENT_PRIVILEGE,
     );
 
+    // The highest ID would end the chain of every realm.
+    await expect(
+      idp.query(
+        insert
+          .replace('(realm_id', '(id, realm_id')
+          .replace('VALUES ($1', 'OVERRIDING SYSTEM VALUE VALUES (9223372036854775807, $1'),
+        [realmId, null, hash],
+      ),
+    ).rejects.toMatchObject(INSUFFICIENT_PRIVILEGE);
+
     // The chain cannot fork: one first event per realm, one successor per event.
     await idp.query(insert, [realmId, hash, Buffer.alloc(32, 2)]);
     for (const previous of [null, hash]) {
@@ -194,8 +329,12 @@ describe.skipIf(!dockerAvailable())('migrations', () => {
         [token, 'phone'],
       ],
       [
-        'INSERT INTO email_tokens (realm_id, user_id, purpose, token_hash, expires_at) VALUES ($1, $2, $3, $4, $5)',
-        ['verify', token, soon],
+        "INSERT INTO email_tokens (realm_id, user_id, purpose, token_hash, expires_at, email) VALUES ($1, $2, $3, $4, $5, 'alice@example.test')",
+        ['verify_email', token, soon],
+      ],
+      [
+        "INSERT INTO oidc_payloads (realm_id, user_id, type, id_hash, payload_enc) VALUES ($1, $2, 'Session', $3, '')",
+        [token],
       ],
       ['INSERT INTO user_roles (realm_id, user_id, role_id) VALUES ($1, $2, $3)', [roleB]],
     ];
@@ -233,21 +372,22 @@ describe.skipIf(!dockerAvailable())('migrations', () => {
 
   it('lets the worker purge expired payloads without reading them', async () => {
     const realmId = await realm('purge');
+    const [old, current] = [Buffer.alloc(32, 1), Buffer.alloc(32, 2)];
     await owner.query(
-      `INSERT INTO oidc_payloads (realm_id, type, id, payload, expires_at)
-       VALUES ($1, 'Session', 'old', '{}', now() - interval '1 minute'),
-              ($1, 'Session', 'new', '{}', now() + interval '1 minute')`,
-      [realmId],
+      `INSERT INTO oidc_payloads (realm_id, type, id_hash, payload_enc, expires_at)
+       VALUES ($1, 'Session', $2, '', now() - interval '1 minute'),
+              ($1, 'Session', $3, '', now() + interval '1 minute')`,
+      [realmId, old, current],
     );
     const worker = await connect('vrata_worker');
-    await expect(worker.query('SELECT payload FROM oidc_payloads')).rejects.toMatchObject(
+    await expect(worker.query('SELECT payload_enc FROM oidc_payloads')).rejects.toMatchObject(
       INSUFFICIENT_PRIVILEGE,
     );
     await worker.query('DELETE FROM oidc_payloads WHERE expires_at < now()');
-    const { rows } = await owner.query('SELECT id FROM oidc_payloads WHERE realm_id = $1', [
+    const { rows } = await owner.query('SELECT id_hash FROM oidc_payloads WHERE realm_id = $1', [
       realmId,
     ]);
-    expect(rows).toEqual([{ id: 'new' }]);
+    expect(rows).toEqual([{ id_hash: current }]);
   });
 
   it('reads and writes binary columns as bytes', async () => {
@@ -294,6 +434,30 @@ describe.skipIf(!dockerAvailable())('migrations', () => {
           FROM unnest($2) WITH ORDINALITY AS n (attnum, position)
                JOIN pg_attribute a ON a.attrelid = $1 AND a.attnum = n.attnum)`,
       ),
+    );
+    expect(rows.map(({ line }) => line).sort()).toEqual(expected.sort());
+  });
+
+  it('has every constraint and index of the Drizzle schema, and no other', async () => {
+    const expected = tables.flatMap((table) => {
+      const config = getTableConfig(table);
+      const named = [
+        ...config.checks.map((check) => check.name),
+        ...config.uniqueConstraints.map((constraint) => constraint.getName()),
+        ...config.primaryKeys.map((key) => key.getName()),
+        ...config.indexes.map((index) => index.config.name),
+        ...config.columns.filter((c) => c.primary).map(() => `${config.name}_pkey`),
+        ...config.columns.filter((c) => c.isUnique).map((c) => c.uniqueName),
+      ];
+      return named.map((name) => `${config.name}.${String(name)}`);
+    });
+    const { rows } = await owner.query<{ line: string }>(
+      `SELECT c.relname || '.' || k.conname AS line FROM pg_constraint k JOIN pg_class c ON c.oid = k.conrelid
+         WHERE k.connamespace = 'vrata'::regnamespace AND k.contype IN ('c', 'u', 'p')
+           AND c.relname <> 'schema_migrations'
+       UNION
+       SELECT tablename || '.' || indexname FROM pg_indexes
+         WHERE schemaname = 'vrata' AND tablename <> 'schema_migrations'`,
     );
     expect(rows.map(({ line }) => line).sort()).toEqual(expected.sort());
   });

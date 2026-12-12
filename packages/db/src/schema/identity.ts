@@ -53,6 +53,7 @@ export const users = vrata.table(
   (t) => [
     unique('users_realm_id_id_key').on(t.realm_id, t.id),
     unique('users_realm_id_email_key').on(t.realm_id, t.email),
+    check('users_email_length', sql`char_length(${t.email}::text) <= 320`),
     check('users_status_known', sql`${t.status} IN ('active', 'disabled')`),
   ],
 );
@@ -87,6 +88,8 @@ export const totpCredentials = vrata.table(
     realm_id: uuid().notNull(),
     user_id: uuid().notNull(),
     secret_enc: bytea().notNull(),
+    /** Null until the user has entered a first code: an unconfirmed secret protects nothing. */
+    confirmed_at: at(),
     /** The last accepted time step: a code is never accepted twice. */
     last_used_step: bigint({ mode: 'bigint' }),
     label: text().notNull(),
@@ -110,6 +113,11 @@ export const emailTokens = vrata.table(
     realm_id: uuid().notNull(),
     user_id: uuid().notNull(),
     purpose: text().notNull(),
+    /**
+     * The address the mail goes to. Redeeming compares it with the user's address, so a link
+     * for an old address never verifies a new one.
+     */
+    email: citext().notNull(),
     /** SHA-256 of the token; the token itself exists only in the mail (ADR-0017). */
     token_hash: bytea().notNull().unique(),
     expires_at: at().notNull(),
@@ -122,6 +130,8 @@ export const emailTokens = vrata.table(
       columns: [t.realm_id, t.user_id],
       foreignColumns: [users.realm_id, users.id],
     }).onDelete(userInRealm.onDelete),
+    // A 24 h verification link must never pass as a password reset.
+    check('email_tokens_purpose_known', sql`${t.purpose} IN ('verify_email', 'reset_password')`),
     check('email_tokens_hash_is_sha256', sql`octet_length(${t.token_hash}) = 32`),
     index('email_tokens_realm_user_idx').on(t.realm_id, t.user_id, t.purpose),
     index('email_tokens_expires_at_idx').on(t.expires_at),
