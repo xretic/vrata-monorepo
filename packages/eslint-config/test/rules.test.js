@@ -391,9 +391,14 @@ describe('node: outbound HTTP only through @vrata/egress (SEC-NET-01)', () => {
       "export { request } from 'node:http'",
       "export { request } from 'node:http';",
       'x.js',
-      'no-restricted-imports',
+      '@typescript-eslint/no-restricted-imports',
     ],
-    ["export * from 'node:https'", "export * from 'node:https';", 'x.js', 'no-restricted-imports'],
+    [
+      "export * from 'node:https'",
+      "export * from 'node:https';",
+      'x.js',
+      '@typescript-eslint/no-restricted-imports',
+    ],
     [
       "a createRequire() result loading 'http'",
       "import { createRequire } from 'node:module';\nconst load = createRequire(import.meta.url);\nexport const h = load('http');",
@@ -416,61 +421,61 @@ describe('node: outbound HTTP only through @vrata/egress (SEC-NET-01)', () => {
       "import { request } from 'node:http'",
       "import { request } from 'node:http';\nexport const r = request;",
       'x.js',
-      'no-restricted-imports',
+      '@typescript-eslint/no-restricted-imports',
     ],
     [
       "import { get } from 'https'",
       "import { get } from 'https';\nexport const g = get;",
       'x.js',
-      'no-restricted-imports',
+      '@typescript-eslint/no-restricted-imports',
     ],
     [
       "a default import of 'node:https'",
       "import https from 'node:https';\nexport const r = https.request;",
       'x.js',
-      'no-restricted-imports',
+      '@typescript-eslint/no-restricted-imports',
     ],
     [
       "a namespace import of 'node:http'",
       "import * as http from 'node:http';\nexport const r = http.request;",
       'x.js',
-      'no-restricted-imports',
+      '@typescript-eslint/no-restricted-imports',
     ],
     [
       "import { Agent } from 'node:http'",
       "import { Agent } from 'node:http';\nexport const a = new Agent();",
       'x.js',
-      'no-restricted-imports',
+      '@typescript-eslint/no-restricted-imports',
     ],
     [
       "import { connect } from 'node:http2'",
       "import { connect } from 'node:http2';\nexport const c = connect;",
       'x.js',
-      'no-restricted-imports',
+      '@typescript-eslint/no-restricted-imports',
     ],
     [
       "import { connect } from 'node:net'",
       "import { connect } from 'node:net';\nexport const c = connect;",
       'x.js',
-      'no-restricted-imports',
+      '@typescript-eslint/no-restricted-imports',
     ],
     [
       "import { createConnection } from 'net'",
       "import { createConnection } from 'net';\nexport const c = createConnection;",
       'x.js',
-      'no-restricted-imports',
+      '@typescript-eslint/no-restricted-imports',
     ],
     [
       "import { connect } from 'node:tls'",
       "import { connect } from 'node:tls';\nexport const c = connect;",
       'x.js',
-      'no-restricted-imports',
+      '@typescript-eslint/no-restricted-imports',
     ],
     [
       "import { fetch } from 'undici'",
       "import { fetch } from 'undici';\nexport const f = fetch;",
       'x.js',
-      'no-restricted-imports',
+      '@typescript-eslint/no-restricted-imports',
     ],
     [
       "dynamic import('node:https')",
@@ -490,6 +495,54 @@ describe('node: outbound HTTP only through @vrata/egress (SEC-NET-01)', () => {
       'x.js',
       'no-restricted-syntax',
     ],
+    [
+      "import { WebSocket } from 'node:http'",
+      "import { WebSocket } from 'node:http';\nexport const w = WebSocket;",
+      'x.js',
+      '@typescript-eslint/no-restricted-imports',
+    ],
+    [
+      "import http = require('node:http')",
+      "import http = require('node:http');\nexport const r = http.request;",
+      'sample.ts',
+      '@typescript-eslint/no-restricted-imports',
+    ],
+    [
+      'a value import next to a type import',
+      "import { type IncomingMessage, request } from 'node:http';\nexport const r: (m: IncomingMessage) => unknown = request as never;",
+      'sample.ts',
+      '@typescript-eslint/no-restricted-imports',
+    ],
+    [
+      "createRequire(…)('node:https') without a variable",
+      "import { createRequire } from 'node:module';\nexport const h = createRequire(import.meta.url)('node:https');",
+      'x.js',
+      'no-restricted-syntax',
+    ],
+    [
+      'import() with a template literal',
+      'export const h = await import(`node:https`);',
+      'x.js',
+      'no-restricted-syntax',
+    ],
+    [
+      'require() with a template literal',
+      'module.exports = require(`http`);',
+      'x.cjs',
+      'no-restricted-syntax',
+    ],
+    [
+      'fetch in src/test/, which is compiled into dist',
+      'export const r = await fetch(input);',
+      'src/test/x.js',
+      'no-restricted-globals',
+    ],
+    [
+      'fetch in x.test.helper.js, which is compiled into dist',
+      'export const r = await fetch(input);',
+      'src/x.test.helper.js',
+      'no-restricted-globals',
+    ],
   ];
 
   for (const [name, code, file, rule] of reported) {
@@ -498,12 +551,20 @@ describe('node: outbound HTTP only through @vrata/egress (SEC-NET-01)', () => {
     });
   }
 
-  test('types and address helpers from node:http and node:net stay allowed', async () => {
-    for (const code of [
-      "import { isIP } from 'node:net';\nexport const v = isIP('::1');",
-      "import { createServer } from 'node:http';\nexport const s = createServer();",
+  test('types, server functions and address helpers stay allowed', async () => {
+    for (const [code, file] of [
+      ["import { isIP } from 'node:net';\nexport const v = isIP('::1');", 'x.js'],
+      ["import { createServer } from 'node:http';\nexport const s = createServer();", 'x.js'],
+      ["import type { Socket } from 'node:net';\nexport type S = Socket;", 'sample.ts'],
+      [
+        "import { type ClientRequest } from 'node:http';\nexport type R = ClientRequest;",
+        'sample.ts',
+      ],
+      ["import type * as http from 'node:http';\nexport type A = http.Agent;", 'sample.ts'],
+      ["import type { Dispatcher } from 'undici';\nexport type D = Dispatcher;", 'sample.ts'],
     ]) {
-      await assertNotReported(nodeConfig, code, 'x.js', 'no-restricted-imports');
+      await assertNotReported(nodeConfig, code, file, '@typescript-eslint/no-restricted-imports');
+      await assertNotReported(nodeConfig, code, file, 'no-restricted-imports');
     }
   });
 
@@ -528,7 +589,7 @@ describe('node: outbound HTTP only through @vrata/egress (SEC-NET-01)', () => {
       nodeConfig,
       "import { request } from 'node:http';\nexport const r = request;",
       'test/x.js',
-      'no-restricted-imports',
+      '@typescript-eslint/no-restricted-imports',
     );
     await assertError(
       nodeConfig,
@@ -550,7 +611,7 @@ describe('node: outbound HTTP only through @vrata/egress (SEC-NET-01)', () => {
       config,
       "import { request } from 'node:https';\nexport const r = request;",
       'x.js',
-      'no-restricted-imports',
+      '@typescript-eslint/no-restricted-imports',
     );
     await assertError(
       config,
