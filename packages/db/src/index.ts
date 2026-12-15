@@ -55,6 +55,14 @@ export {
   type ResetResult,
 } from './repositories/password-reset.js';
 export {
+  attemptTotp,
+  hasConfirmedTotp,
+  startTotpEnrollment,
+  type EnrollmentStart,
+  type TotpAttempt,
+  type TotpAttemptOptions,
+} from './repositories/totp.js';
+export {
   registerUser,
   verifyEmail,
   type RegistrationInput,

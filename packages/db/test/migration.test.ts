@@ -102,6 +102,7 @@ describe('migration', () => {
         'audit_events',
         'domain_events',
         'email_tokens',
+        'mfa_failures',
         'oidc_clients',
         'oidc_payloads',
         'password_credentials',
@@ -142,6 +143,7 @@ describe('SEC-DATA-02: least-privilege grants', () => {
       vrata_admin: 'DELETE',
       vrata_worker: '',
     },
+    mfa_failures: { vrata_idp: 'SELECT,INSERT,UPDATE,DELETE', vrata_admin: '', vrata_worker: '' },
     email_tokens: {
       vrata_idp: 'SELECT',
       vrata_admin: '',
@@ -226,6 +228,13 @@ describe('SEC-DATA-02: least-privilege grants', () => {
       false,
     );
     expect(await columnPrivilege('vrata_admin', 'totp_credentials', 'label', 'SELECT')).toBe(true);
+    expect(await columnPrivilege('vrata_admin', 'totp_credentials', 'confirmed_at', 'SELECT')).toBe(
+      true,
+    );
+    expect(await columnPrivilege('vrata_admin', 'totp_credentials', 'confirmed_at', 'UPDATE')).toBe(
+      false,
+    );
+    expect(await columnPrivilege('vrata_worker', 'mfa_failures', 'failures', 'SELECT')).toBe(false);
     expect(await attempt('vrata_admin', 'SELECT secret_enc FROM totp_credentials')).toBe('denied');
   });
 

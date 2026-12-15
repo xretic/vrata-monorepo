@@ -21,6 +21,8 @@ export const EVENT_CATALOG = {
   /** The worker mints the reset token and sends the mail. */
   'user.password_reset_requested': { version: 1, payload: userOnly },
   'user.password_changed': { version: 1, payload: userOnly },
+  /** A second factor was confirmed (B1.16): the worker sends the "MFA changed" notice. */
+  'user.mfa_enrolled': { version: 1, payload: userOnly },
   'session.revoked': {
     version: 1,
     payload: z.strictObject({ userId: id, reason: z.enum(SESSION_REVOKED_REASONS) }),
