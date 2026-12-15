@@ -15,6 +15,8 @@ type RequestHandler = (req: IncomingMessage, res: ServerResponse) => Promise<voi
 
 export interface RealmProvider {
   readonly realm: string;
+  /** realms.id: repositories are scoped by it. */
+  readonly realmId: string;
   readonly provider: Provider;
   readonly handle: RequestHandler;
 }
@@ -27,7 +29,7 @@ const REALM_SLUG = /^[a-z0-9-]{2,32}$/;
  * the mount (mount.ts) rewrites every forwarded header from configuration and the trusted-proxy
  * client address before oidc-provider sees the request; nothing client-supplied reaches it.
  */
-export function createRealmProvider(input: RealmProviderInput): RealmProvider {
+export function createRealmProvider(input: RealmProviderInput, realmId: string): RealmProvider {
   const provider = new Provider(
     realmIssuer(input.publicAuthUrl, input.realm),
     buildProviderConfiguration(input),
@@ -36,6 +38,7 @@ export function createRealmProvider(input: RealmProviderInput): RealmProvider {
   const callback = provider.callback();
   return {
     realm: input.realm,
+    realmId,
     provider,
     handle: async (req, res) => {
       await callback(req, res);

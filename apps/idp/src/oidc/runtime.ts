@@ -11,11 +11,16 @@ import {
   ensureSigningKeys,
   findAccount,
   findClient,
+  findPasswordLogin,
   findRealmBySlug,
   loadSigningKeys,
+  recordLogin,
+  updatePasswordHash,
 } from '@vrata/db';
 import type { Logger } from '@vrata/logger';
 import type { AdapterFactory } from 'oidc-provider';
+import { createPasswordAuthenticator } from '../authn/password.js';
+import type { InteractionServices, LoginEvent } from '../interaction/services.js';
 import type { TokenReuse } from './configuration.js';
 import { createRealmLoader } from './realm-loader.js';
 import { createProviderRegistry, type ProviderRegistry } from './registry.js';
@@ -23,6 +28,7 @@ import { createProviderRegistry, type ProviderRegistry } from './registry.js';
 export interface OidcRuntime {
   readonly registry: ProviderRegistry;
   readonly publicAuthUrl: string;
+  readonly interaction?: InteractionServices;
   close(): Promise<void>;
 }
 
@@ -45,7 +51,30 @@ export function tokenReuseAudit(realmId: string, event: TokenReuse) {
   };
 }
 
-export function createOidcRuntime(config: OidcRuntimeConfig, logger: Logger): OidcRuntime {
+/** Every sign-in attempt (SEC-LOG): the e-mail typed is never recorded, only the outcome. */
+export function loginAudit(event: LoginEvent) {
+  return {
+    realmId: event.realmId,
+    actorType: 'user' as const,
+    ...(event.userId === undefined
+      ? {}
+      : { actorId: event.userId, targetType: 'user', targetId: event.userId }),
+    action: 'user.login',
+    outcome: event.outcome,
+    ...(event.ip === undefined ? {} : { ip: event.ip }),
+    ...(event.userAgent === undefined ? {} : { userAgent: event.userAgent.slice(0, 512) }),
+    details: {
+      method: 'password',
+      ...(event.clientId === undefined ? {} : { client_id: event.clientId }),
+      ...(event.reason === undefined ? {} : { reason: event.reason }),
+    },
+  };
+}
+
+export async function createOidcRuntime(
+  config: OidcRuntimeConfig,
+  logger: Logger,
+): Promise<OidcRuntime> {
   const keyring = loadKeyringFile(config.kekFile);
   const database = createDatabase(config.database, { applicationName: 'vrata-idp' });
   const { db } = database;
@@ -69,9 +98,23 @@ export function createOidcRuntime(config: OidcRuntimeConfig, logger: Logger): Oi
       },
     }),
   });
+  const passwords = await createPasswordAuthenticator({
+    findLogin: (realmId, email) => findPasswordLogin(db, realmId, email),
+    rehash: (userId, hash) => updatePasswordHash(db, userId, hash),
+  });
   return {
     registry,
     publicAuthUrl: config.publicAuthUrl,
+    interaction: {
+      passwords,
+      login: (event) =>
+        db.transaction(async (tx) => {
+          if (event.outcome === 'success' && event.userId !== undefined) {
+            await recordLogin(tx, event.realmId, event.userId);
+          }
+          await appendAuditEvent(tx, loginAudit(event));
+        }),
+    },
     async close() {
       registry.close();
       await database.close();

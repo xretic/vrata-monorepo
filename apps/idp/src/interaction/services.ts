@@ -1,0 +1,30 @@
+// SPDX-License-Identifier: Apache-2.0
+// What the interaction controllers need, injected by bootstrap (runtime.ts in production).
+
+import type { PasswordAuthenticator } from '../authn/password.js';
+import type { ProviderRegistry } from '../oidc/registry.js';
+
+export interface LoginEvent {
+  readonly realmId: string;
+  readonly outcome: 'success' | 'failure';
+  /** Known only when the e-mail matched an account. The e-mail itself is never recorded. */
+  readonly userId?: string;
+  readonly reason?: string;
+  readonly clientId?: string;
+  readonly ip?: string;
+  readonly userAgent?: string;
+}
+
+export interface InteractionServices {
+  readonly passwords: PasswordAuthenticator;
+  /** Audit event; on success also records the login, in one transaction. */
+  login(event: LoginEvent): Promise<void>;
+}
+
+export interface InteractionDeps extends InteractionServices {
+  readonly registry: ProviderRegistry;
+  /** VRATA_PUBLIC_AUTH_URL: the only accepted Origin (SEC-SESS-03). */
+  readonly publicAuthUrl: string;
+}
+
+export const INTERACTION_DEPS = Symbol('INTERACTION_DEPS');

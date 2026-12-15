@@ -62,4 +62,10 @@ suite (B0.5) and is still open.
 - `findRealmBySlug` (B1.7), `findClient` / `insertClient` (B1.9: secret envelope-encrypted with
   AAD oidc_clients/secret_enc/client_id, metadata may not carry `client_id`, `client_secret` or
   `first_party`), `findAccount` (B1.9: active users of the realm only, non-UUID subs refused).
+- `findPasswordLogin`, `updatePasswordHash`, `recordLogin` (B1.11).
 - `createDatabase(config)`: a node-postgres pool for one service role.
+
+e-mail columns are `citext`, which lives in schema `vrata`: case-insensitive comparison works
+because every service role has `search_path = vrata` (init script). Tests of such lookups must
+run inside `t.as(role, …)`; as the PGlite superuser without that search_path they compare as
+text.

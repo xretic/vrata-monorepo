@@ -1,0 +1,256 @@
+// SPDX-License-Identifier: Apache-2.0
+// Interaction API on the public listener (B1.11): /realms/{realm}/interaction/{uid}/api/*.
+// oidc-provider owns the interaction state; these handlers only record results. Failures are
+// typed results with one of the contract's error codes, never exceptions with messages.
+
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  Inject,
+  Param,
+  Post,
+  Req,
+  Res,
+  UseGuards,
+} from '@nestjs/common';
+import {
+  emptyRequest,
+  passwordLoginRequest,
+  type InteractionDetails,
+  type InteractionError,
+  type InteractionErrorCode,
+  type InteractionRedirect,
+} from '@vrata/contracts/interaction';
+import type { FastifyReply, FastifyRequest } from 'fastify';
+import { errors, type InteractionResults } from 'oidc-provider';
+import type { RealmProvider } from '../oidc/registry.js';
+import { JsonOriginGuard } from './json-origin.guard.js';
+import { INTERACTION_DEPS, type InteractionDeps } from './services.js';
+
+type Details = Awaited<ReturnType<RealmProvider['provider']['interactionDetails']>>;
+interface Loaded {
+  readonly realm: RealmProvider;
+  readonly details: Details;
+}
+interface Failure {
+  readonly status: number;
+  readonly error: InteractionErrorCode;
+}
+
+function fail(reply: FastifyReply, failure: Failure): InteractionError {
+  void reply.status(failure.status);
+  return { error: failure.error };
+}
+
+function stringList(value: unknown): string[] {
+  return Array.isArray(value)
+    ? value.filter((item): item is string => typeof item === 'string')
+    : [];
+}
+
+/** Loads the interaction named by the cookie and checks it is the one in the path. */
+async function loadInteraction(
+  deps: InteractionDeps,
+  realmSlug: string,
+  uid: string,
+  request: FastifyRequest,
+  reply: FastifyReply,
+): Promise<Loaded | Failure> {
+  const realm = await deps.registry.get(realmSlug);
+  if (realm === undefined) return { status: 404, error: 'not_found' };
+  let details: Details;
+  try {
+    details = await realm.provider.interactionDetails(request.raw, reply.raw);
+  } catch (error) {
+    // Missing, expired or tampered interaction cookie. Anything else is a real failure.
+    if (error instanceof errors.SessionNotFound)
+      return { status: 400, error: 'interaction_expired' };
+    throw error;
+  }
+  if (details.uid !== uid) return { status: 400, error: 'interaction_expired' };
+  return { realm, details };
+}
+
+async function finish(
+  loaded: Loaded,
+  request: FastifyRequest,
+  reply: FastifyReply,
+  result: InteractionResults,
+  merge: boolean,
+): Promise<InteractionRedirect> {
+  const redirectTo = await loaded.realm.provider.interactionResult(request.raw, reply.raw, result, {
+    mergeWithLastSubmission: merge,
+  });
+  return { redirectTo };
+}
+
+@Controller('realms/:realm/interaction/:uid/api')
+@UseGuards(JsonOriginGuard)
+export class InteractionController {
+  readonly #deps: InteractionDeps;
+
+  constructor(@Inject(INTERACTION_DEPS) deps: InteractionDeps) {
+    this.#deps = deps;
+  }
+
+  @Post('password')
+  @HttpCode(200)
+  async password(
+    @Param('realm') realm: string,
+    @Param('uid') uid: string,
+    @Body() body: unknown,
+    @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+  ): Promise<InteractionRedirect | InteractionError> {
+    const input = passwordLoginRequest.safeParse(body);
+    if (!input.success) return fail(reply, { status: 400, error: 'invalid_request' });
+    const loaded = await loadInteraction(this.#deps, realm, uid, request, reply);
+    if ('error' in loaded) return fail(reply, loaded);
+    if (loaded.details.prompt.name !== 'login')
+      return fail(reply, { status: 400, error: 'invalid_request' });
+
+    const realmId = loaded.realm.realmId;
+    const context = {
+      realmId,
+      clientId: String(loaded.details.params['client_id']),
+      ip: request.ip,
+      ...(request.headers['user-agent'] === undefined
+        ? {}
+        : { userAgent: request.headers['user-agent'] }),
+    };
+    const result = await this.#deps.passwords.authenticate(
+      realmId,
+      input.data.email,
+      input.data.password,
+    );
+    if (!result.ok) {
+      await this.#deps.login({
+        ...context,
+        outcome: 'failure',
+        reason: result.reason,
+        ...(result.userId === undefined ? {} : { userId: result.userId }),
+      });
+      // SEC-AUTH-03: one status and body for every reason.
+      return fail(reply, { status: 401, error: 'invalid_credentials' });
+    }
+    await this.#deps.login({ ...context, outcome: 'success', userId: result.userId });
+    return finish(
+      loaded,
+      request,
+      reply,
+      { login: { accountId: result.userId, amr: ['pwd'] } },
+      false,
+    );
+  }
+
+  @Post('consent')
+  @HttpCode(200)
+  async consent(
+    @Param('realm') realm: string,
+    @Param('uid') uid: string,
+    @Body() body: unknown,
+    @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+  ): Promise<InteractionRedirect | InteractionError> {
+    if (!emptyRequest.safeParse(body).success)
+      return fail(reply, { status: 400, error: 'invalid_request' });
+    const loaded = await loadInteraction(this.#deps, realm, uid, request, reply);
+    if ('error' in loaded) return fail(reply, loaded);
+    const { details } = loaded;
+    const accountId = details.session?.accountId;
+    if (details.prompt.name !== 'consent' || accountId === undefined) {
+      return fail(reply, { status: 400, error: 'invalid_request' });
+    }
+    const { Grant } = loaded.realm.provider;
+    const grant =
+      details.grantId === undefined
+        ? new Grant({ accountId, clientId: String(details.params['client_id']) })
+        : await Grant.find(details.grantId);
+    if (grant === undefined) return fail(reply, { status: 400, error: 'interaction_expired' });
+    // Grant exactly what the prompt says is missing, nothing more.
+    const missing = details.prompt.details;
+    const scopes = stringList(missing['missingOIDCScope']);
+    if (scopes.length > 0) grant.addOIDCScope(scopes.join(' '));
+    const claims = stringList(missing['missingOIDCClaims']);
+    if (claims.length > 0) grant.addOIDCClaims(claims);
+    const resources = missing['missingResourceScopes'];
+    if (typeof resources === 'object' && resources !== null) {
+      for (const [indicator, resourceScopes] of Object.entries(resources)) {
+        const list = stringList(resourceScopes);
+        if (list.length > 0) grant.addResourceScope(indicator, list.join(' '));
+      }
+    }
+    const grantId = await grant.save();
+    return finish(loaded, request, reply, { consent: { grantId } }, true);
+  }
+
+  @Post('abort')
+  @HttpCode(200)
+  async abort(
+    @Param('realm') realm: string,
+    @Param('uid') uid: string,
+    @Body() body: unknown,
+    @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+  ): Promise<InteractionRedirect | InteractionError> {
+    if (!emptyRequest.safeParse(body).success)
+      return fail(reply, { status: 400, error: 'invalid_request' });
+    const loaded = await loadInteraction(this.#deps, realm, uid, request, reply);
+    if ('error' in loaded) return fail(reply, loaded);
+    return finish(
+      loaded,
+      request,
+      reply,
+      { error: 'access_denied', error_description: 'End-User aborted interaction' },
+      false,
+    );
+  }
+}
+
+/**
+ * Internal listener only (SEC-NET-02): the login app's server fetches what to render,
+ * forwarding the browser's interaction cookie.
+ */
+@Controller('realms/:realm/interaction/:uid')
+export class InteractionDetailsController {
+  readonly #deps: InteractionDeps;
+
+  constructor(@Inject(INTERACTION_DEPS) deps: InteractionDeps) {
+    this.#deps = deps;
+  }
+
+  @Get()
+  async details(
+    @Param('realm') realm: string,
+    @Param('uid') uid: string,
+    @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+  ): Promise<InteractionDetails | InteractionError> {
+    const loaded = await loadInteraction(this.#deps, realm, uid, request, reply);
+    if ('error' in loaded) return fail(reply, loaded);
+    const { details } = loaded;
+    const clientId = String(details.params['client_id']);
+    const client = await loaded.realm.provider.Client.find(clientId);
+    const scope = details.params['scope'];
+    const loginHint = details.params['login_hint'];
+    return {
+      uid: details.uid,
+      prompt: {
+        name: details.prompt.name,
+        reasons: details.prompt.reasons,
+        missingScopes: stringList(details.prompt.details['missingOIDCScope']),
+        missingClaims: stringList(details.prompt.details['missingOIDCClaims']),
+      },
+      client: {
+        clientId,
+        ...(typeof client?.clientName === 'string' ? { clientName: client.clientName } : {}),
+      },
+      params: {
+        ...(typeof scope === 'string' ? { scope } : {}),
+        ...(typeof loginHint === 'string' ? { loginHint } : {}),
+      },
+    };
+  }
+}

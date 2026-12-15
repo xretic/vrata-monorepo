@@ -67,21 +67,26 @@ export async function testRealmProvider(
   const keys = await Promise.all([generateSigningKey('RS256'), generateSigningKey('ES256')]);
   const adapters = new Map<string, Adapter>();
   const clients = clientAdapter((clientId) => Promise.resolve(TEST_CLIENTS[clientId]));
-  return createRealmProvider({
-    realm,
-    publicAuthUrl: PUBLIC_AUTH_URL,
-    cookieKeys: ['test-cookie-key-generated-at-runtime-0123456789'],
-    jwks: keys.map((key) => key.privateJwk),
-    adapter: (model) => {
-      if (model === 'Client') return clients;
-      let adapter = adapters.get(model);
-      if (adapter === undefined) {
-        adapter = memoryAdapter();
-        adapters.set(model, adapter);
-      }
-      return adapter;
+  return createRealmProvider(
+    {
+      realm,
+      publicAuthUrl: PUBLIC_AUTH_URL,
+      cookieKeys: ['test-cookie-key-generated-at-runtime-0123456789'],
+      jwks: keys.map((key) => key.privateJwk),
+      adapter: (model) => {
+        if (model === 'Client') return clients;
+        let adapter = adapters.get(model);
+        if (adapter === undefined) {
+          adapter = memoryAdapter();
+          adapters.set(model, adapter);
+        }
+        return adapter;
+      },
+      ...(events === undefined ? {} : { events }),
+      findAccount: accountFinder((sub) =>
+        Promise.resolve(sub === ACCOUNT.id ? ACCOUNT : undefined),
+      ),
     },
-    ...(events === undefined ? {} : { events }),
-    findAccount: accountFinder((sub) => Promise.resolve(sub === ACCOUNT.id ? ACCOUNT : undefined)),
-  });
+    `${realm}-id`,
+  );
 }

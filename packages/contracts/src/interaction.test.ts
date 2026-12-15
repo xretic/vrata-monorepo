@@ -1,0 +1,30 @@
+// SPDX-License-Identifier: Apache-2.0
+import { describe, expect, it } from 'vitest';
+import { interactionError, passwordLoginRequest } from './interaction.js';
+
+describe('passwordLoginRequest', () => {
+  it('trims the e-mail and keeps the password as typed', () => {
+    expect(passwordLoginRequest.parse({ email: ' a@example.test ', password: ' pw ' })).toEqual({
+      email: 'a@example.test',
+      password: ' pw ',
+    });
+  });
+
+  it.each([
+    {},
+    { email: 'a@example.test' },
+    { email: '', password: 'x' },
+    { email: 'a@example.test', password: '' },
+    { email: 'a@example.test', password: 'x'.repeat(4_097) },
+    { email: 'a@example.test', password: 'x', extra: true },
+  ])('refuses %j', (body) => {
+    expect(passwordLoginRequest.safeParse(body).success).toBe(false);
+  });
+});
+
+describe('interactionError', () => {
+  it('only knows the fixed codes', () => {
+    expect(interactionError.safeParse({ error: 'invalid_credentials' }).success).toBe(true);
+    expect(interactionError.safeParse({ error: 'user_not_found' }).success).toBe(false);
+  });
+});

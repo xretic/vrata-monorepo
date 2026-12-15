@@ -1,0 +1,90 @@
+// SPDX-License-Identifier: Apache-2.0
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import {
+  findPasswordLogin,
+  recordLogin,
+  updatePasswordHash,
+} from '../src/repositories/credentials.js';
+import { createTestDatabase, type TestDatabase } from './pglite.js';
+
+let t: TestDatabase;
+let acme: string;
+let beta: string;
+let ada: string;
+
+/** As in production: the idp role, whose search_path = vrata makes e-mail comparison citext. */
+const idp = <T>(work: () => Promise<T>) => t.as('vrata_idp', work);
+
+// Not a real hash of anything: only the PHC prefix matters to the check constraint.
+const HASH = '$argon2id$v=19$m=65536,t=3,p=1$c2FsdHNhbHQ$aGFzaGhhc2g';
+
+beforeAll(async () => {
+  t = await createTestDatabase();
+  acme = await t.scalar<string>(
+    `insert into vrata.realms (slug, display_name) values ('acme', 'A') returning id as value`,
+  );
+  beta = await t.scalar<string>(
+    `insert into vrata.realms (slug, display_name) values ('beta', 'B') returning id as value`,
+  );
+  ada = await t.scalar<string>(
+    `insert into vrata.users (realm_id, email) values ($1, 'Ada@Example.test') returning id as value`,
+    [acme],
+  );
+  await t.pg.query(`insert into vrata.password_credentials (user_id, hash) values ($1, $2)`, [
+    ada,
+    HASH,
+  ]);
+  const off = await t.scalar<string>(
+    `insert into vrata.users (realm_id, email, status) values ($1, 'off@example.test', 'disabled') returning id as value`,
+    [acme],
+  );
+  await t.pg.query(`insert into vrata.password_credentials (user_id, hash) values ($1, $2)`, [
+    off,
+    HASH,
+  ]);
+  await t.pg.query(`insert into vrata.users (realm_id, email) values ($1, 'nopass@example.test')`, [
+    acme,
+  ]);
+}, 60_000);
+
+afterAll(async () => {
+  await t.close();
+});
+
+describe('findPasswordLogin', () => {
+  it('finds the user case-insensitively within the realm', async () => {
+    expect(
+      await t.as('vrata_idp', () => findPasswordLogin(t.db, acme, 'ada@example.TEST')),
+    ).toEqual({
+      userId: ada,
+      hash: HASH,
+      active: true,
+    });
+    expect(await idp(() => findPasswordLogin(t.db, beta, 'ada@example.test'))).toBeUndefined();
+  });
+
+  it('reports disabled users as inactive and users without a password as unknown', async () => {
+    expect(await idp(() => findPasswordLogin(t.db, acme, 'off@example.test'))).toMatchObject({
+      active: false,
+    });
+    expect(await idp(() => findPasswordLogin(t.db, acme, 'nopass@example.test'))).toBeUndefined();
+    expect(await idp(() => findPasswordLogin(t.db, acme, 'nobody@example.test'))).toBeUndefined();
+  });
+});
+
+describe('updatePasswordHash and recordLogin', () => {
+  it('replace the hash and set last_login_at as the idp role', async () => {
+    const newer = `${HASH}x`;
+    await t.as('vrata_idp', async () => {
+      await updatePasswordHash(t.db, ada, newer);
+      await recordLogin(t.db, acme, ada);
+    });
+    expect((await idp(() => findPasswordLogin(t.db, acme, 'ada@example.test')))?.hash).toBe(newer);
+    expect(
+      await t.scalar<boolean>(
+        `select last_login_at is not null as value from vrata.users where id = $1`,
+        [ada],
+      ),
+    ).toBe(true);
+  });
+});
