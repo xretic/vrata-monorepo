@@ -2,7 +2,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createRealmLoader } from './realm-loader.js';
 import { createProviderRegistry, type InvalidationSource, type RealmProvider } from './registry.js';
-import { PUBLIC_AUTH_URL, memoryAdapter, testRealmProvider } from './test-support.js';
+import { PUBLIC_AUTH_URL, memoryAdapter } from './test-support.js';
 
 const fake = (realm: string) => ({ realm }) as unknown as RealmProvider;
 
@@ -89,17 +89,16 @@ describe('createProviderRegistry', () => {
 });
 
 describe('createRealmLoader', () => {
-  const keys = testRealmProvider();
-
-  it('loads keys for the realm and builds its provider; unknown realms load nothing', async () => {
-    const jwks = (await keys).provider;
-    expect(jwks).toBeDefined();
-    const realmKeys = { privateJwks: [] as Readonly<Record<string, string>>[] };
+  it('loads keys, clients and accounts of the realm only; unknown realms load nothing', async () => {
     const { generateSigningKey } = await import('@vrata/crypto');
-    realmKeys.privateJwks.push((await generateSigningKey('ES256')).privateJwk);
+    const realmKeys = { privateJwks: [(await generateSigningKey('ES256')).privateJwk] };
     const ensureKeys = vi.fn(() => Promise.resolve([]));
     const loadKeys = vi.fn(() => Promise.resolve(realmKeys));
-    const adapterFor = vi.fn(() => memoryAdapter);
+    const storage = memoryAdapter();
+    const adapterFor = vi.fn(() => () => storage);
+    const findClient = vi.fn(() => Promise.resolve(undefined));
+    const findAccount = vi.fn(() => Promise.resolve(undefined));
+    // findAccount is exercised end to end in provider.test.ts.
     const load = createRealmLoader({
       publicAuthUrl: PUBLIC_AUTH_URL,
       cookieKeys: ['test-cookie-key-generated-at-runtime-0123456789'],
@@ -107,15 +106,17 @@ describe('createRealmLoader', () => {
       ensureKeys,
       loadKeys,
       adapterFor,
-      findAccount: () => undefined,
+      findClient,
+      findAccount,
     });
     expect(await load('nobody')).toBeUndefined();
     expect(ensureKeys).not.toHaveBeenCalled();
     const loaded = await load('acme');
-    expect(loaded?.realm).toBe('acme');
     expect(loaded?.provider.issuer).toBe(`${PUBLIC_AUTH_URL}/realms/acme`);
     expect(ensureKeys).toHaveBeenCalledWith('realm-1');
     expect(loadKeys).toHaveBeenCalledWith('realm-1');
     expect(adapterFor).toHaveBeenCalledWith('realm-1');
-  }, 30_000);
+    expect(await loaded?.provider.Client.find('web')).toBeUndefined();
+    expect(findClient).toHaveBeenCalledWith('realm-1', 'web');
+  });
 });

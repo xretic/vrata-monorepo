@@ -1,27 +1,41 @@
 // SPDX-License-Identifier: Apache-2.0
-// Test helpers for the OIDC layer: an in-memory adapter and a realm provider with one public
-// client. Imported by tests only (excluded from coverage and from the build output).
+// Test helpers for the OIDC layer: an in-memory adapter and a realm provider with two public
+// clients and one account. Imported by tests only (excluded from coverage and from the build).
 
 import { generateSigningKey } from '@vrata/crypto';
 import type { Adapter, AdapterPayload } from 'oidc-provider';
+import { accountFinder, clientAdapter, type AccountView } from './accounts.js';
 import { createRealmProvider, type RealmProvider } from './registry.js';
 
 export const PUBLIC_AUTH_URL = 'https://auth.example.test';
 export const REDIRECT_URI = 'https://app.example.test/callback';
 
-const CLIENT: AdapterPayload = {
-  client_id: 'demo',
+export const ACCOUNT: AccountView = {
+  id: '6f1c2b4e-0d6a-4f7e-9a51-3c2d1e0f4a5b',
+  email: 'ada@example.test',
+  emailVerified: true,
+  displayName: 'Ada',
+};
+
+const publicClient = (clientId: string, firstParty: boolean): AdapterPayload => ({
+  client_id: clientId,
   token_endpoint_auth_method: 'none',
   redirect_uris: [REDIRECT_URI],
   grant_types: ['authorization_code'],
   response_types: ['code'],
+  first_party: firstParty,
+});
+
+/** `demo` is a third-party client (consent required); `web` is first-party. */
+const TEST_CLIENTS: Readonly<Record<string, AdapterPayload>> = {
+  demo: publicClient('demo', false),
+  web: publicClient('web', true),
 };
 
-export function memoryAdapter(model: string): Adapter {
+export function memoryAdapter(): Adapter {
   const store = new Map<string, AdapterPayload>();
   return {
-    find: (id) =>
-      Promise.resolve(model === 'Client' && id === 'demo' ? { ...CLIENT } : store.get(id)),
+    find: (id) => Promise.resolve(store.get(id)),
     findByUid: (uid) => Promise.resolve([...store.values()].find((payload) => payload.uid === uid)),
     findByUserCode: () => Promise.resolve(undefined),
     upsert: (id, payload) => {
@@ -44,12 +58,22 @@ export function memoryAdapter(model: string): Adapter {
 export async function testRealmProvider(realm = 'acme'): Promise<RealmProvider> {
   // Both algorithms, as ensureSigningKeys provides them (B1.8); RS256 is the client default.
   const keys = await Promise.all([generateSigningKey('RS256'), generateSigningKey('ES256')]);
+  const adapters = new Map<string, Adapter>();
+  const clients = clientAdapter((clientId) => Promise.resolve(TEST_CLIENTS[clientId]));
   return createRealmProvider({
     realm,
     publicAuthUrl: PUBLIC_AUTH_URL,
     cookieKeys: ['test-cookie-key-generated-at-runtime-0123456789'],
     jwks: keys.map((key) => key.privateJwk),
-    adapter: memoryAdapter,
-    findAccount: () => undefined,
+    adapter: (model) => {
+      if (model === 'Client') return clients;
+      let adapter = adapters.get(model);
+      if (adapter === undefined) {
+        adapter = memoryAdapter();
+        adapters.set(model, adapter);
+      }
+      return adapter;
+    },
+    findAccount: accountFinder((sub) => Promise.resolve(sub === ACCOUNT.id ? ACCOUNT : undefined)),
   });
 }

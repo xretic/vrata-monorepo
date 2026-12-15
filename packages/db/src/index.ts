@@ -34,6 +34,13 @@ export {
   type OidcPayload,
   type OidcPayloadStoreOptions,
 } from './repositories/oidc-payloads.js';
+export { findAccount, type AccountClaims } from './repositories/accounts.js';
+export {
+  findClient,
+  insertClient,
+  type ClientMetadata,
+  type NewClient,
+} from './repositories/clients.js';
 export { findRealmBySlug, type RealmRef } from './repositories/realms.js';
 export {
   ensureSigningKeys,
