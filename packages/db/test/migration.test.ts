@@ -3,43 +3,23 @@
 // in-process, no Docker) and checks the schema and every grant. PGlite runs a newer PostgreSQL
 // major than production (18); the Testcontainers suite (B0.5) repeats this on PostgreSQL 18.
 
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
-import { PGlite } from '@electric-sql/pglite';
-import { citext } from '@electric-sql/pglite/contrib/citext';
 import { eq } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/pglite';
-import { migrate } from 'drizzle-orm/pglite/migrator';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import * as schema from '../src/schema/index.js';
+import {
+  APP_ROLES as ROLES,
+  createTestDatabase,
+  type AppRole as Role,
+  type TestDatabase,
+} from './pglite.js';
 
-const ROLES = ['vrata_idp', 'vrata_admin', 'vrata_worker'] as const;
-type Role = (typeof ROLES)[number];
 const PRIVILEGES = ['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE'] as const;
 
-let db: PGlite;
-
-/** The SQL part of infra/postgres/init/10-roles.sh, with roles that cannot log in. */
-function initSql(database: string): string {
-  const script = readFileSync(
-    new URL('../../../infra/postgres/init/10-roles.sh', import.meta.url),
-    'utf8',
-  );
-  const match = /<<'SQL'\n([\s\S]*?)\nSQL\n/.exec(script);
-  if (match?.[1] === undefined) throw new Error('init script: SQL block not found');
-  return match[1]
-    .replaceAll(/LOGIN PASSWORD :'\w+'/g, 'NOLOGIN')
-    .replaceAll(':"dbname"', `"${database}"`);
-}
-
-async function as<T>(role: Role | 'vrata_owner', work: () => Promise<T>): Promise<T> {
-  await db.exec(`SET ROLE ${role}; SET search_path = vrata;`);
-  try {
-    return await work();
-  } finally {
-    await db.exec('RESET ROLE; RESET search_path;');
-  }
-}
+let t: TestDatabase;
+const as = <T>(role: Role | 'vrata_owner', work: () => Promise<T>) => t.as(role, work);
+let db: TestDatabase['pg'];
+const scalar = <T>(query: string, params: unknown[] = []) => t.scalar<T>(query, params);
 
 async function attempt(role: Role, statement: string): Promise<'ok' | 'denied'> {
   return as(role, async () => {
@@ -53,13 +33,6 @@ async function attempt(role: Role, statement: string): Promise<'ok' | 'denied'> 
       throw error;
     }
   });
-}
-
-async function scalar<T>(query: string, params: unknown[] = []): Promise<T> {
-  const result = await db.query<{ value: T }>(query, params);
-  const row = result.rows[0];
-  if (row === undefined) throw new Error(`no row: ${query}`);
-  return row.value;
 }
 
 /** Table privileges of a role as `SELECT,INSERT…` (table-wide grants only). */
@@ -94,16 +67,8 @@ async function columnPrivilege(
 }
 
 beforeAll(async () => {
-  db = await PGlite.create({ extensions: { citext } });
-  const database = await scalar<string>('select current_database() as value');
-  await db.exec(initSql(database));
-  await as('vrata_owner', () =>
-    migrate(drizzle({ client: db }), {
-      migrationsFolder: fileURLToPath(new URL('../migrations', import.meta.url)),
-      migrationsSchema: 'vrata',
-      migrationsTable: '__drizzle_migrations',
-    }),
-  );
+  t = await createTestDatabase();
+  db = t.pg;
   // Fixtures, inserted by the owner.
   await db.exec(`
     SET search_path = vrata;
@@ -403,7 +368,11 @@ describe('Drizzle schema matches the migrated database', () => {
           hash,
         })
         .returning();
-      expect(event?.hash).toEqual(hash);
+      // The trigger computes the chain: the supplied hash is ignored.
+      expect(event?.chainSeq).toBe(1n);
+      expect(event?.prevHash).toBeNull();
+      expect(event?.hash).toHaveLength(32);
+      expect(event?.hash).not.toEqual(hash);
       expect(typeof event?.id).toBe('bigint');
       const found = await orm
         .select({ email: schema.users.email })

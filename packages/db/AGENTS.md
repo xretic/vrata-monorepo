@@ -27,8 +27,18 @@ test/                repository tests with Testcontainers
 
 ## Tests without Docker (B1.2)
 
-`test/migration.test.ts` runs the SQL block of `infra/postgres/init/10-roles.sh` (roles made
-`NOLOGIN`) and the real migrations in **PGlite** (PostgreSQL compiled to WASM, in-process), then
-pins the complete grant matrix (SEC-DATA-02), column-level grants and constraints. PGlite is a
+`test/pglite.ts` builds a fresh database per test file: it runs the SQL block of `infra/postgres/init/10-roles.sh` (roles made
+`NOLOGIN`) and the real migrations in **PGlite** (PostgreSQL compiled to WASM, in-process).
+`test/migration.test.ts` pins the complete grant matrix (SEC-DATA-02), column-level grants and constraints. PGlite is a
 newer major than production; the Testcontainers suite (B0.5) repeats the checks on
 PostgreSQL 18. Any grant change must change the matrix in that test.
+
+PGlite has a single connection, so **concurrent** writers cannot be tested there: the B1.4
+criterion "concurrent inserts keep the chain valid" (advisory lock) needs the Testcontainers
+suite (B0.5) and is still open.
+
+## Repositories
+
+- `appendAuditEvent(db, event)` / `verifyAuditChain(db, realmId)` /
+  `verifyAllAuditChains(db)` (B1.4): see docs/architecture/data-model.md#audit-hash-chain.
+- `createDatabase(config)`: a node-postgres pool for one service role.

@@ -55,7 +55,7 @@ erDiagram
 | `oidc_payloads` | `realm_id`, `type`, `id` (primary key together), `payload jsonb`, `grant_id`, `uid`, `user_code`, `expires_at`, `consumed_at` | Generic `oidc-provider` adapter storage. Every lookup is scoped by `realm_id`, so an opaque token of one realm is never found by another realm's provider. Indexes on `(realm_id, type, grant_id)`, `(realm_id, type, uid)`, `(realm_id, type, user_code)`, `expires_at`. Purged by the worker. |
 | `email_tokens` | `id`, `user_id`, `purpose`, `token_hash`, `expires_at`, `used_at` | Single use. Created by the **worker** when it sends the mail ([ADR-0017](../adr/0017-domain-events-outbox.md)); a new token invalidates older ones of the same purpose. |
 | `roles`, `user_roles` | `roles(id, realm_id, name)`, `user_roles(realm_id, user_id, role_id)` | Composite foreign keys `(realm_id, user_id)` and `(realm_id, role_id)` make a cross-realm role assignment impossible. Phase 1 has fixed admin roles in the `system` realm; full RBAC in Phase 3. |
-| `audit_events` | `id bigint`, `realm_id`, `occurred_at`, `actor_type`, `actor_id`, `action`, `target_type`, `target_id`, `ip inet`, `user_agent`, `request_id`, `outcome`, `details jsonb`, `prev_hash bytea`, `hash bytea` | Append-only, hash-chained per realm. |
+| `audit_events` | `id bigint`, `realm_id`, `chain_seq`, `occurred_at`, `actor_type`, `actor_id`, `action`, `target_type`, `target_id`, `ip inet`, `user_agent`, `request_id`, `outcome`, `details jsonb`, `prev_hash bytea`, `hash bytea` | Append-only, hash-chained per realm. |
 | `domain_events` | `id` (UUIDv7, idempotency key), `realm_id`, `type`, `version`, `occurred_at`, `payload jsonb`, `trace_context`, `dispatched_at`, `attempts` | Transactional outbox ([ADR-0017](../adr/0017-domain-events-outbox.md)): written in the same transaction as the change and its audit event; payload holds IDs and non-sensitive attributes only. Index on undispatched rows. Dispatched rows purged after retention (B3.12). |
 
 Later phases add: `webhooks`, `webhook_deliveries` (Phase 3), `organizations`, `actions`,
@@ -104,10 +104,26 @@ transaction (`SET LOCAL vrata.realm_id = …`), so a bug in a query cannot leak 
 
 ## Audit hash chain
 
-Each row stores `hash = SHA-256(prev_hash || canonical_json(row_without_hashes))`. A periodic
-job and a CLI command verify the chain. This detects tampering by anyone who can write to the
-table but cannot also recompute every later hash without being noticed by an exported anchor
-(daily anchor hashes are exported to the log pipeline).
+The chain is computed **by the database**, so a service cannot forge it and the idp needs no
+`SELECT` on the table (migration `0001_audit_chain.sql`, B1.4):
+
+- A `BEFORE INSERT` trigger (`SECURITY DEFINER`, owned by `vrata_owner`) takes a per-realm
+  advisory lock, then sets `chain_seq` (1, 2, … per realm, unique with `realm_id`),
+  `prev_hash` (the realm's previous `hash`, null for the first event) and
+  `hash = SHA-256(prev_hash || vrata.audit_canonical(row))`. Values a caller supplies for these
+  columns are overwritten.
+- `vrata.audit_canonical(row)` is the canonical form: the UTF-8 text of a JSON array
+  `[1, id, realm_id, chain_seq, occurred_at (UTC, microseconds), actor_type, actor_id, action,
+  target_type, target_id, ip, user_agent, request_id, outcome, details]`. The leading `1` is
+  the format version.
+- Triggers refuse `UPDATE` and `TRUNCATE` for everyone, the owner included; application
+  roles also lack the grants (SEC-DATA-02).
+- `vrata audit verify` (admin-api CLI, as `vrata_admin`) and the periodic job walk each
+  realm's chain, recompute every hash with `@vrata/crypto` and report `hash_mismatch` (edited
+  row), `broken_link` (edited row whose hash was recomputed) or `sequence_gap` (deleted row).
+  Deleting or rewriting the newest events is detected only against an exported anchor: the
+  verifier prints each realm's `head` hash, and daily anchors are exported to the log
+  pipeline.
 
 ## Migrations policy
 
