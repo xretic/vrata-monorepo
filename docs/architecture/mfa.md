@@ -10,7 +10,7 @@ abuse.
 | Factor | Standard | Library | Phishing-resistant | Phase |
 |---|---|---|---|---|
 | Passkey / security key (as second factor or passwordless) | WebAuthn Level 3 | `@simplewebauthn/server`, `@simplewebauthn/browser` | **yes** | 2 |
-| Authenticator app (TOTP) | RFC 6238 | `otpauth` | no | 1 (`system` realm), 2 (all realms) |
+| Authenticator app (TOTP) | RFC 6238 | `packages/crypto` | no | 1 (`system` realm), 2 (all realms) |
 | Recovery codes | — | `packages/crypto` | no | 2 |
 | E-mail one-time code (fallback, optional per realm) | — | `packages/crypto` | no | 2 |
 | SMS | — | — | no | **not planned** (SIM-swap risk; NIST classifies it as restricted) |

@@ -18,6 +18,7 @@ and `jose`.
 | Constant-time comparison | `crypto.timingSafeEqual` on equal-length buffers (hash both sides first) | `node:crypto` |
 | Envelope encryption of recoverable secrets | AES-256-GCM, 96-bit random IV, per-record 256-bit data key wrapped by the KEK (also AES-256-GCM) | `node:crypto` |
 | Token signing | RS256 (default, widest client support), ES256, PS256, EdDSA (Ed25519) available per realm | `oidc-provider` / `jose` |
+| TOTP (RFC 6238) | HMAC-SHA-1, 6 digits, 30 s, window ±1 step, 160-bit secret envelope-encrypted at rest; all window candidates compared in constant time | `node:crypto` in `packages/crypto/src/totp.ts`, pinned by the RFC 6238 and RFC 4648 test vectors |
 | Webhook signatures | HMAC-SHA256 over `timestamp.body`, secret per webhook | `node:crypto` |
 | BFF session data in Valkey | AES-256-GCM with a dedicated session key | `node:crypto` |
 
