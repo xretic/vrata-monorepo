@@ -29,3 +29,15 @@ export const ENVELOPE = Object.freeze({
   ivLength: 12,
   tagLength: 16,
 });
+
+/**
+ * JWS signing keys (SEC-PROT-08, docs/security/cryptography.md#signing-key-lifecycle): RS256 with
+ * a 3072-bit modulus (beyond NIST's 2030 horizon for 2048) and ES256 on P-256. Keys rotate every
+ * 90 days.
+ */
+export const SIGNING_KEYS = Object.freeze({
+  algorithms: Object.freeze(['RS256', 'ES256'] as const),
+  rsaModulusBits: 3_072,
+  rsaPublicExponent: 0x10001,
+  ecCurve: 'P-256',
+});
