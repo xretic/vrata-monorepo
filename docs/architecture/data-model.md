@@ -52,9 +52,9 @@ erDiagram
 | `federated_identities` | `id`, `user_id`, `identity_provider_id`, `subject`, `linked_at`, `last_login_at` | Unique `(identity_provider_id, subject)`. **Never keyed by e-mail.** |
 | `oidc_clients` | `id` (= `client_id`), `realm_id`, `metadata jsonb`, `secret_enc`, `first_party bool`, `created_at` | Metadata validated by `oidc-provider` on load. |
 | `signing_keys` | `kid`, `realm_id`, `alg`, `private_jwk_enc`, `public_jwk jsonb`, `state` (`next`/`active`/`retired`), timestamps | See rotation in [cryptography.md](../security/cryptography.md). |
-| `oidc_payloads` | `id`, `type`, `payload jsonb`, `grant_id`, `uid`, `user_code`, `expires_at`, `consumed_at` | Generic `oidc-provider` adapter storage. Indexes on `(type, grant_id)`, `(type, uid)`, `expires_at`. Purged by the worker. |
+| `oidc_payloads` | `realm_id`, `type`, `id` (primary key together), `payload jsonb`, `grant_id`, `uid`, `user_code`, `expires_at`, `consumed_at` | Generic `oidc-provider` adapter storage. Every lookup is scoped by `realm_id`, so an opaque token of one realm is never found by another realm's provider. Indexes on `(realm_id, type, grant_id)`, `(realm_id, type, uid)`, `(realm_id, type, user_code)`, `expires_at`. Purged by the worker. |
 | `email_tokens` | `id`, `user_id`, `purpose`, `token_hash`, `expires_at`, `used_at` | Single use. Created by the **worker** when it sends the mail ([ADR-0017](../adr/0017-domain-events-outbox.md)); a new token invalidates older ones of the same purpose. |
-| `roles`, `user_roles` | `roles(id, realm_id, name)`, `user_roles(user_id, role_id)` | Phase 1 has fixed admin roles in the `system` realm; full RBAC in Phase 3. |
+| `roles`, `user_roles` | `roles(id, realm_id, name)`, `user_roles(realm_id, user_id, role_id)` | Composite foreign keys `(realm_id, user_id)` and `(realm_id, role_id)` make a cross-realm role assignment impossible. Phase 1 has fixed admin roles in the `system` realm; full RBAC in Phase 3. |
 | `audit_events` | `id bigint`, `realm_id`, `occurred_at`, `actor_type`, `actor_id`, `action`, `target_type`, `target_id`, `ip inet`, `user_agent`, `request_id`, `outcome`, `details jsonb`, `prev_hash bytea`, `hash bytea` | Append-only, hash-chained per realm. |
 | `domain_events` | `id` (UUIDv7, idempotency key), `realm_id`, `type`, `version`, `occurred_at`, `payload jsonb`, `trace_context`, `dispatched_at`, `attempts` | Transactional outbox ([ADR-0017](../adr/0017-domain-events-outbox.md)): written in the same transaction as the change and its audit event; payload holds IDs and non-sensitive attributes only. Index on undispatched rows. Dispatched rows purged after retention (B3.12). |
 
@@ -82,7 +82,13 @@ the same ACL, so a missing prefix fails in tests, not in production.
 
 ## Database roles
 
-Created by `infra/postgres/init/` and enforced by migrations. Applications never connect as
+Created by `infra/postgres/init/` and enforced by migrations. The exact grants are in
+`packages/db/migrations/0000_init.sql` and pinned by `packages/db/test/migration.test.ts`, which
+applies the real init script and migrations to PGlite. Column-level grants keep secrets away from
+roles that do not need them: `vrata_admin` cannot read `password_credentials.hash` or
+`totp_credentials.secret_enc`, `vrata_worker` cannot read `oidc_payloads.payload`, and
+`vrata_idp` may update only `email_tokens.used_at`. `vrata_owner` also has `CREATE` on the
+database, because the migrator runs `CREATE SCHEMA IF NOT EXISTS vrata` on every run. Applications never connect as
 the owner/superuser. All tables live in the `vrata` schema (owned by `vrata_owner`); the
 `public` schema is locked down, and extensions such as `citext` are installed into `vrata`.
 
