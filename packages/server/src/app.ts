@@ -5,6 +5,7 @@
 import { Logger as NestLogger } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
+import type { FastifyInstance } from 'fastify';
 import type { Logger } from '@vrata/logger';
 import { PublicErrorFilter } from './exception.filter.js';
 import { HEALTH_PATHS } from './health.js';
@@ -20,6 +21,11 @@ export interface ServiceAppOptions {
   readonly bodyLimitBytes?: number;
   /** Version prefix for API routes, for example `v1` (admin-api). Health paths stay unprefixed. */
   readonly routePrefix?: string;
+  /**
+   * Adds Fastify hooks after the hardening hooks and before initialisation, for handlers that
+   * must run ahead of body parsing (the idp mounts oidc-provider this way).
+   */
+  readonly configure?: (fastify: FastifyInstance) => void;
 }
 
 export type ServiceModule = Parameters<typeof NestFactory.create>[0];
@@ -48,6 +54,7 @@ export async function createServiceApp(
   }
   app.useGlobalFilters(new PublicErrorFilter(logger));
   await applyHttpSecurity(app, logger);
+  options.configure?.(app.getHttpAdapter().getInstance());
   await app.init();
   return app;
 }

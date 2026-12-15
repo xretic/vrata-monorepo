@@ -5,8 +5,9 @@ idp's HTTP hardening, so it is red zone: every change needs the lead maintainer'
 
 ## Public API
 
-- `createServiceApp(module, { trustedProxyCidrs, bodyLimitBytes? }, logger)`: one Nest app on
-  Fastify, initialised but not listening. Applies:
+- `createServiceApp(module, { trustedProxyCidrs, bodyLimitBytes?, routePrefix?, configure? }, logger)`:
+  one Nest app on Fastify, initialised but not listening. `configure(fastify)` adds hooks after
+  the hardening hooks and before body parsing (the idp mounts `oidc-provider` there). Applies:
   - framework logs through the redacting pino logger (SEC-DATA-03);
   - a global exception filter that returns `{ "error": "<code>" }` and nothing else;
   - helmet headers (SEC-WEB-02): HSTS 2 years with preload, CSP `default-src 'none'` with

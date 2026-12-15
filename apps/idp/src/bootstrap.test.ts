@@ -12,6 +12,7 @@ import {
 import { createLogger, type Logger } from '@vrata/logger';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { bootstrapIdp, createIdpApps, startIdp, type IdpApps } from './bootstrap.js';
+import { createProviderRegistry } from './oidc/registry.js';
 
 const HEALTH_PATHS = ['/healthz', '/readyz', '/metrics'] as const;
 
@@ -217,10 +218,17 @@ describe('bootstrapIdp', () => {
 
   it('starts with a valid configuration and stops on request', async () => {
     const fake = proc({ trustedProxyCidrs: [], listeners: { public: 0, internal: 0 } });
-    const running = await bootstrapIdp({ extensions: [] }, fake.port);
+    const runtime = {
+      registry: createProviderRegistry({ load: () => Promise.resolve(undefined) }),
+      publicAuthUrl: 'https://auth.example.test',
+      close: vi.fn(() => Promise.resolve()),
+    };
+    const running = await bootstrapIdp({ extensions: [] }, fake.port, () => runtime);
     expect(running).toBeDefined();
     expect(fake.port.onceSignal).toHaveBeenCalledWith('SIGTERM', expect.any(Function));
     await running?.stop('SIGTERM');
     expect(fake.exits).toEqual([]);
+    // The database pool behind the OIDC layer closes after the listeners.
+    expect(runtime.close).toHaveBeenCalledOnce();
   });
 });

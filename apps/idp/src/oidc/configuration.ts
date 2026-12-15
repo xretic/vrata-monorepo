@@ -1,0 +1,230 @@
+// SPDX-License-Identifier: Apache-2.0
+// oidc-provider configuration for one realm (B1.7). Every option here was checked against the
+// installed oidc-provider 9.16.1 (lib/helpers/defaults.js) and @types/oidc-provider 9.16.1.
+// Options pinned by apps/idp/AGENTS.md (response types, PKCE, dev interactions, registration,
+// algorithms, issuer, cookie names) change only with an ADR.
+
+import type {
+  AdapterFactory,
+  ClientAuthMethod,
+  Configuration,
+  ErrorOut,
+  FindAccount,
+  JWK,
+  KoaContextWithOIDC,
+  SigningAlgorithm,
+} from 'oidc-provider';
+
+/** SEC-PROT-08: the only JWS algorithms Vrata accepts or produces. */
+export const SIGNING_ALG_ALLOW_LIST: readonly SigningAlgorithm[] = Object.freeze([
+  'RS256',
+  'PS256',
+  'ES256',
+  'EdDSA',
+]);
+
+/**
+ * Client authentication without shared-secret JWTs: `client_secret_jwt` would need HS256,
+ * which SEC-PROT-08 excludes. `none` is for public clients, which must use PKCE (SEC-PROT-02).
+ */
+const CLIENT_AUTH_METHODS: readonly ClientAuthMethod[] = Object.freeze([
+  'client_secret_basic',
+  'client_secret_post',
+  'private_key_jwt',
+  'none',
+]);
+
+/** Keycloak-compatible paths under the issuer (docs/architecture/routing-and-origins.md). */
+const ROUTES = Object.freeze({
+  authorization: '/protocol/openid-connect/auth',
+  token: '/protocol/openid-connect/token',
+  userinfo: '/protocol/openid-connect/userinfo',
+  jwks: '/protocol/openid-connect/certs',
+  end_session: '/protocol/openid-connect/logout',
+  revocation: '/protocol/openid-connect/revoke',
+  introspection: '/protocol/openid-connect/token/introspect',
+  pushed_authorization_request: '/protocol/openid-connect/ext/par/request',
+});
+
+const MINUTE = 60;
+const DAY = 24 * 60 * MINUTE;
+
+/** Seconds. Signed tokens live ≤ 24 h so a retired key's 2-day grace covers them (B1.8). */
+export const DEFAULT_TTL = Object.freeze({
+  /** SEC-PROT-06: ≤ 10 minutes. */
+  AccessToken: 5 * MINUTE,
+  /** SEC-PROT-04: ≤ 60 seconds. */
+  AuthorizationCode: 60,
+  ClientCredentials: 5 * MINUTE,
+  IdToken: 60 * MINUTE,
+  Interaction: 10 * MINUTE,
+  /** SEC-SESS-05 default absolute timeout for end users. */
+  Session: 14 * DAY,
+  Grant: 14 * DAY,
+  RefreshToken: 14 * DAY,
+});
+
+/** Cookie names (routing-and-origins.md#cookies). The session cookie is pinned to the host. */
+export function cookieNames(realm: string): {
+  session: string;
+  interaction: string;
+  resume: string;
+} {
+  return {
+    session: `__Host-vrata-${realm}-session`,
+    // Path-scoped by the library, so `__Host-` is impossible: plain names, Secure + HttpOnly.
+    interaction: `vrata-${realm}-interaction`,
+    resume: `vrata-${realm}-resume`,
+  };
+}
+
+const HTML_ESCAPES: Readonly<Record<string, string>> = {
+  '&': '&amp;',
+  '<': '&lt;',
+  '>': '&gt;',
+  '"': '&quot;',
+  "'": '&#39;',
+};
+
+function escapeHtml(value: string): string {
+  return value.replace(/[&<>"']/g, (char) => HTML_ESCAPES[char] ?? char);
+}
+
+/** Only the error code is shown: descriptions can echo request input. */
+const ERROR_CODE = /^[a-z_]{1,64}$/;
+
+/**
+ * Error page for browser-facing endpoints: no external resources, no scripts, no description
+ * (it may echo request parameters), the error code only when it is a plain OAuth code.
+ */
+export function renderError(ctx: KoaContextWithOIDC, out: ErrorOut): void {
+  const code =
+    typeof out.error === 'string' && ERROR_CODE.test(out.error) ? out.error : 'server_error';
+  ctx.type = 'html';
+  ctx.body = `<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Sign-in error</title><meta name="viewport" content="width=device-width, initial-scale=1"></head>
+<body>
+<h1>Sign-in error</h1>
+<p>The request could not be completed. Return to the application and try again.</p>
+<p>Error code: <code>${escapeHtml(code)}</code></p>
+</body>
+</html>`;
+}
+
+/**
+ * CORS for browser-based clients (token, userinfo, revocation…): only the exact origins of the
+ * client's registered redirect URIs. No wildcard, no prefix match (SEC-PROT-03).
+ */
+export function clientBasedCORS(
+  _ctx: KoaContextWithOIDC,
+  origin: string,
+  client: { readonly redirectUris?: readonly string[] | undefined },
+): boolean {
+  for (const uri of client.redirectUris ?? []) {
+    let url: URL;
+    try {
+      url = new URL(uri);
+    } catch {
+      // A redirect URI that is not a URL can never match an origin.
+      continue;
+    }
+    // Custom-scheme URIs (native apps) have the opaque origin "null", which sandboxed frames and
+    // file: pages also send: only web origins can be allowed.
+    if ((url.protocol === 'https:' || url.protocol === 'http:') && url.origin === origin)
+      return true;
+  }
+  return false;
+}
+
+export interface RealmProviderInput {
+  /** Realm slug; it is part of the issuer, the routes and the cookie names. */
+  readonly realm: string;
+  /** VRATA_PUBLIC_AUTH_URL (origin, no trailing slash). The issuer never comes from headers. */
+  readonly publicAuthUrl: string;
+  /** Cookie signing keys, newest first. */
+  readonly cookieKeys: readonly string[];
+  /** Private JWKs, active key of each algorithm first (loadSigningKeys, B1.8). */
+  readonly jwks: readonly Readonly<Record<string, string>>[];
+  readonly adapter: AdapterFactory;
+  readonly findAccount: FindAccount;
+  /** Overrides per realm (SEC-SESS-05); defaults to DEFAULT_TTL. */
+  readonly ttl?: Partial<Record<keyof typeof DEFAULT_TTL, number>>;
+}
+
+/** SEC-PROT-09: issuer = `${VRATA_PUBLIC_AUTH_URL}/realms/{realm}`. */
+export function realmIssuer(publicAuthUrl: string, realm: string): string {
+  return `${publicAuthUrl}/realms/${realm}`;
+}
+
+export function buildProviderConfiguration(input: RealmProviderInput): Configuration {
+  const cookieKeys = [...input.cookieKeys];
+  if (cookieKeys.length === 0)
+    throw new TypeError('buildProviderConfiguration: cookie keys are required');
+  if (input.jwks.length === 0)
+    throw new TypeError('buildProviderConfiguration: signing keys are required');
+  for (const jwk of input.jwks) {
+    if (!SIGNING_ALG_ALLOW_LIST.some((alg) => alg === jwk['alg'])) {
+      throw new TypeError('buildProviderConfiguration: signing key algorithm is not allowed');
+    }
+  }
+  const ttl = { ...DEFAULT_TTL, ...input.ttl };
+  const algorithms = [...SIGNING_ALG_ALLOW_LIST];
+  const cookieOptions = { httpOnly: true, secure: true, sameSite: 'lax' as const };
+
+  return {
+    adapter: input.adapter,
+    findAccount: input.findAccount,
+    jwks: { keys: input.jwks.map((jwk): JWK => ({ ...jwk })) },
+    // Clients come from the database through the adapter (B1.9), never from configuration.
+    clients: [],
+    // SEC-PROT-01: authorization code flow only; implicit and hybrid do not exist.
+    responseTypes: ['code'],
+    // SEC-PROT-02: PKCE for every client. oidc-provider 9 only implements S256.
+    pkce: { required: () => true },
+    // SEC-PROT-03: redirect_uri is always sent and compared exactly.
+    allowOmittingSingleRegisteredRedirectUri: false,
+    clientAuthMethods: [...CLIENT_AUTH_METHODS],
+    routes: { ...ROUTES },
+    ttl,
+    cookies: {
+      names: cookieNames(input.realm),
+      long: { ...cookieOptions },
+      short: { ...cookieOptions },
+      keys: cookieKeys,
+    },
+    enabledJWA: {
+      clientAuthSigningAlgValues: algorithms,
+      idTokenSigningAlgValues: algorithms,
+      userinfoSigningAlgValues: algorithms,
+      introspectionSigningAlgValues: algorithms,
+      authorizationSigningAlgValues: algorithms,
+      requestObjectSigningAlgValues: algorithms,
+      // Proofs signed by clients; the library default adds the fully-specified `Ed25519`.
+      dPoPSigningAlgValues: ['ES256', 'EdDSA'],
+      attestSigningAlgValues: ['ES256', 'EdDSA'],
+    },
+    clientBasedCORS,
+    renderError,
+    interactions: {
+      url: (_ctx, interaction) => `/realms/${input.realm}/interaction/${interaction.uid}`,
+    },
+    features: {
+      // The login app renders interactions; the built-in pages must never be reachable.
+      devInteractions: { enabled: false },
+      // SEC-PROT-10: clients are created by admins only.
+      registration: { enabled: false },
+      registrationManagement: { enabled: false },
+      // SEC-PROT-11: both require client authentication (oidc-provider's default policy).
+      introspection: { enabled: true },
+      revocation: { enabled: true },
+      rpInitiatedLogout: { enabled: true },
+      userinfo: { enabled: true },
+      // Resource indicators and JWT access tokens arrive with B1.10.
+      resourceIndicators: { enabled: false },
+      encryption: { enabled: false },
+      requestObjects: { enabled: false },
+      claimsParameter: { enabled: false },
+    },
+  };
+}

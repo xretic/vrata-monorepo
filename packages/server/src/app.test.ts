@@ -142,6 +142,37 @@ describe('route prefix', () => {
   });
 });
 
+describe('configure', () => {
+  it('runs hooks after the hardening hooks and before body parsing', async () => {
+    app = await createServiceApp(
+      VersionedModule,
+      {
+        trustedProxyCidrs: [],
+        configure: (fastify) => {
+          fastify.addHook('onRequest', async (request, reply) => {
+            if (request.url !== '/raw') return;
+            void reply.hijack();
+            reply.raw.writeHead(200, { 'content-type': 'text/plain' });
+            reply.raw.end(String(reply.raw.getHeader('x-frame-options')));
+            await Promise.resolve();
+          });
+        },
+      },
+      memoryLogger().logger,
+    );
+    // A form post that Fastify itself would refuse (415) reaches the hook untouched, and the
+    // helmet headers set before it are already on the raw response.
+    const response = await app.inject({
+      method: 'POST',
+      url: '/raw',
+      headers: { 'content-type': 'application/x-www-form-urlencoded' },
+      payload: 'a=1',
+    });
+    expect(response.statusCode).toBe(200);
+    expect(response.body).toBe('DENY');
+  });
+});
+
 describe('error responses', () => {
   it('SEC-DATA-03: unexpected errors return a bare code, no message or stack', async () => {
     const { logger, lines } = memoryLogger();
