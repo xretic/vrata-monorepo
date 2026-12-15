@@ -31,11 +31,25 @@ AAD        = "vrata:v1:" + table + ":" + column + ":" + row_id
 
 - Binding the AAD to table, column and row ID prevents copying an encrypted value from one row
   or column to another (a "cut-and-paste" attack by someone with DB write access).
+- Both GCM operations authenticate more than the record AAD: wrapping the data key uses
+  `version || kek_id || AAD`, and encrypting the value uses
+  `version || kek_id || wrapped_dek || AAD`. A value therefore cannot be re-labelled with
+  another KEK id or given another record's wrapped data key.
+- Table and column are lower-case SQL identifiers (`[a-z][a-z0-9_]*`, so no `:`); the row ID
+  is any non-empty string and comes last, which keeps the AAD unambiguous.
+- Decryption pins the GCM tag length to 16 bytes (Node would otherwise accept truncated tags)
+  and throws one generic `DecryptionError` for every failure: short input, unknown version,
+  unknown KEK, wrong AAD, tampered bytes.
 - `kek_id` allows KEK rotation: new writes use the newest KEK; a background job re-wraps old
   data keys; old KEKs stay loaded until nothing references them.
-- KEK source by deployment: file (`VRATA_KEK_FILE`, 32 random bytes, base64) in Phase 1;
-  external KMS (OpenBao/Vault transit, AWS KMS, GCP KMS) via a pluggable `KeyProvider`
-  interface in Phase 5.
+- KEK source by deployment: file (`VRATA_KEK_FILE`) in Phase 1; external KMS (OpenBao/Vault
+  transit, AWS KMS, GCP KMS) via a pluggable `KeyProvider` interface in Phase 5.
+- KEK file format: one base64 key of 32 random bytes per line, newest first, blank lines
+  ignored (the same rotation model as cookie keys). Rotation: prepend a new key, let the
+  re-wrap job finish, then remove the old line.
+- `kek_id` is a fingerprint, not configuration: the first 16 bytes of
+  `SHA-256("vrata:kek-id:v1" || key)`. The file needs no metadata and ids cannot drift from
+  keys; a truncated SHA-256 of a 256-bit random key reveals nothing usable about it.
 
 ## Signing key lifecycle (per realm)
 
