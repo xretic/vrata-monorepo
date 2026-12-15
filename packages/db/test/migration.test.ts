@@ -152,7 +152,11 @@ describe('SEC-DATA-02: least-privilege grants', () => {
       vrata_admin: 'SELECT,INSERT,UPDATE,DELETE',
       vrata_worker: '',
     },
-    signing_keys: { vrata_idp: 'SELECT', vrata_admin: 'SELECT,INSERT,UPDATE', vrata_worker: '' },
+    signing_keys: {
+      vrata_idp: 'SELECT,INSERT',
+      vrata_admin: 'SELECT,INSERT,UPDATE',
+      vrata_worker: 'DELETE',
+    },
     oidc_payloads: {
       vrata_idp: 'SELECT,INSERT,UPDATE,DELETE',
       vrata_admin: '',

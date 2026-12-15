@@ -34,4 +34,12 @@ export {
   type OidcPayload,
   type OidcPayloadStoreOptions,
 } from './repositories/oidc-payloads.js';
+export {
+  ensureSigningKeys,
+  loadSigningKeys,
+  rotateAllSigningKeys,
+  rotateSigningKeys,
+  type EnsureKeysOptions,
+  type RealmSigningKeys,
+} from './repositories/signing-keys.js';
 export * as schema from './schema/index.js';

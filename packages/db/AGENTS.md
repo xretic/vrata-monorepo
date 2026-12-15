@@ -54,4 +54,9 @@ suite (B0.5) and is still open.
   (B1.18) schedules it in the worker.
 - `mintEmailToken` (worker) / `redeemEmailToken` (idp) (SEC-AUTH-06): hash-only storage,
   newest token wins, single-use redemption in one UPDATE.
+- Signing keys (B1.8): `ensureSigningKeys` (idp: generates missing active/next keys, encrypts
+  the private JWK with AAD signing_keys/private_jwk_enc/kid), `loadSigningKeys` (idp: private
+  JWKs active first for `oidc-provider`, plus the public JWKS), `rotateSigningKeys` /
+  `rotateAllSigningKeys` (worker: applies `planRotation` from @vrata/domain, never reads
+  private material).
 - `createDatabase(config)`: a node-postgres pool for one service role.

@@ -12,3 +12,10 @@ export {
 } from './keyring.js';
 export { hashPassword, needsRehash, verifyPassword } from './password.js';
 export { randomToken } from './random.js';
+export {
+  generateSigningKey,
+  jwkThumbprint,
+  type GeneratedSigningKey,
+  type Jwk,
+  type SigningAlgorithm,
+} from './signing-keys.js';

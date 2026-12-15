@@ -18,3 +18,15 @@ export {
   type PolicyResult,
   type RealmPasswordSettings,
 } from './password/policy.js';
+export {
+  DEFAULT_ROTATION_POLICY,
+  SIGNING_ALGORITHMS,
+  keysToGenerate,
+  planRotation,
+  type KeyState,
+  type KeyToGenerate,
+  type RotationAction,
+  type RotationPolicy,
+  type SigningAlgorithm,
+  type SigningKeyInfo,
+} from './keys/rotation.js';

@@ -48,5 +48,9 @@ export const signingKeys = vrata.table(
     uniqueIndex('signing_keys_one_active')
       .on(table.realmId, table.alg)
       .where(sql`state = 'active'`),
+    // At most one next key per realm and algorithm: concurrent idp instances cannot both add one.
+    uniqueIndex('signing_keys_one_next')
+      .on(table.realmId, table.alg)
+      .where(sql`state = 'next'`),
   ],
 );

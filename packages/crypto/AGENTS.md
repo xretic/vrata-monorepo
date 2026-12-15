@@ -18,6 +18,8 @@ parseKeyring(text: string): Keyring                 // KEK file format: base64 k
 loadKeyringFile(path: string): Keyring              // reads VRATA_KEK_FILE
 encrypt(keyring, plaintext: Uint8Array, aad: AadParts): Uint8Array    // envelope format v1
 decrypt(keyring, ciphertext: Uint8Array, aad: AadParts): Uint8Array   // throws DecryptionError
+generateSigningKey(alg: 'RS256' | 'ES256'): Promise<GeneratedSigningKey> // B1.8: kid, private + public JWK
+jwkThumbprint(jwk): string                          // RFC 7638, used as the kid
 ```
 
 A `Keyring` exposes ids only; key bytes stay inside the package and `JSON.stringify` shows

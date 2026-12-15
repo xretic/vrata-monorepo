@@ -467,6 +467,9 @@ importers:
       '@vrata/crypto':
         specifier: workspace:*
         version: link:../crypto
+      '@vrata/domain':
+        specifier: workspace:*
+        version: link:../domain
       '@vrata/extensions':
         specifier: workspace:*
         version: link:../extensions
@@ -501,6 +504,9 @@ importers:
       eslint:
         specifier: ^10.16.0
         version: 10.16.0(jiti@2.7.0)(supports-color@7.2.0)
+      jose:
+        specifier: ^6.3.1
+        version: 6.3.1
       oidc-provider:
         specifier: ^9.16.1
         version: 9.16.1(supports-color@7.2.0)

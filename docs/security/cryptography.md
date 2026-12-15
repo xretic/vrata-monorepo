@@ -66,7 +66,14 @@ stateDiagram-v2
 - JWKS always publishes `next` + `active` + `retired` public keys, so clients that cache
   JWKS do not break during rotation.
 - Default rotation: every 90 days (worker job), plus on demand from the console.
-- Private JWKs are stored `_enc` and decrypted only inside the idp process.
+- Private JWKs are stored `_enc` (AAD `signing_keys` / `private_jwk_enc` / `kid`) and exist in
+  clear only inside the idp process, which also generates them. The worker's rotation job
+  changes states and removes retired keys without being able to read private material.
+- Algorithms and sizes (`packages/crypto/src/params.ts`, B1.8): RS256 with a 3072-bit modulus
+  and ES256 on P-256, one active and one next key per algorithm and realm. The `kid` is the
+  RFC 7638 thumbprint of the public key.
+- Timing (`DEFAULT_ROTATION_POLICY` in `@vrata/domain`): rotate after 90 days, publish a next
+  key ≥ 24 h before it signs, keep a retired key for 2 days (max signed-token TTL + 24 h).
 
 ## Cookie keys
 
