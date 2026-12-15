@@ -6,7 +6,9 @@ import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { hashPassword, randomToken } from '@vrata/crypto';
 import { createLogger } from '@vrata/logger';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { createBlocklist } from '@vrata/domain';
 import { createPasswordAuthenticator } from '../authn/password.js';
+import { createRegistration } from '../registration/registration.js';
 import { createIdpApps, type IdpApps } from '../bootstrap.js';
 import { createProviderRegistry } from '../oidc/registry.js';
 import { ACCOUNT, PUBLIC_AUTH_URL, REDIRECT_URI, testRealmProvider } from '../oidc/test-support.js';
@@ -20,11 +22,17 @@ let apps: IdpApps;
 let app: NestFastifyApplication;
 let internal: NestFastifyApplication;
 const events: LoginEvent[] = [];
+const registered: { email: string; passwordHash: string }[] = [];
+const VERIFY_TOKEN = randomToken();
 
 beforeAll(async () => {
-  const realmProvider = await testRealmProvider();
+  // acme allows registration; beta does not (test-support).
+  const providers = new Map([
+    ['acme', await testRealmProvider()],
+    ['beta', await testRealmProvider('beta')],
+  ]);
   const registry = createProviderRegistry({
-    load: (realm) => Promise.resolve(realm === 'acme' ? realmProvider : undefined),
+    load: (realm) => Promise.resolve(providers.get(realm)),
   });
   const hash = await hashPassword(PASSWORD);
   const passwords = await createPasswordAuthenticator({
@@ -56,6 +64,15 @@ beforeAll(async () => {
           events.push(event);
           return Promise.resolve();
         },
+        registration: createRegistration({
+          blocklist: createBlocklist([]),
+          register: (input) => {
+            registered.push(input);
+            return Promise.resolve();
+          },
+        }),
+        verifyEmail: (realmId, token) =>
+          Promise.resolve({ ok: realmId === 'acme-id' && token === VERIFY_TOKEN }),
       },
     },
   );
@@ -87,7 +104,7 @@ function mergeCookies(...headers: string[]): string {
 }
 
 /** Starts an authorization request; returns the interaction uid and its cookies. */
-async function start(clientId = 'web', scope = 'openid email') {
+async function start(clientId = 'web', scope = 'openid email', realm = 'acme') {
   const query = new URLSearchParams({
     client_id: clientId,
     redirect_uri: REDIRECT_URI,
@@ -97,7 +114,10 @@ async function start(clientId = 'web', scope = 'openid email') {
     code_challenge: CHALLENGE,
     code_challenge_method: 'S256',
   });
-  const response = await app.inject({ method: 'GET', url: `${AUTH}?${query.toString()}` });
+  const response = await app.inject({
+    method: 'GET',
+    url: `/realms/${realm}/protocol/openid-connect/auth?${query.toString()}`,
+  });
   const uid = /\/interaction\/([\w-]+)$/.exec(response.headers.location ?? '')?.[1] ?? '';
   return { uid, cookie: cookieHeader(response.headers['set-cookie']) };
 }
@@ -108,10 +128,11 @@ function post(
   body: unknown,
   cookie: string,
   headers: Record<string, string> = {},
+  realm = 'acme',
 ) {
   return app.inject({
     method: 'POST',
-    url: `/realms/acme/interaction/${uid}/api/${step}`,
+    url: `/realms/${realm}/interaction/${uid}/api/${step}`,
     headers: { origin: PUBLIC_AUTH_URL, 'content-type': 'application/json', cookie, ...headers },
     payload: JSON.stringify(body),
   });
@@ -307,5 +328,95 @@ describe('interaction details', () => {
       url: `/realms/acme/interaction/${uid}`,
     });
     expect(noCookie.json()).toEqual({ error: 'interaction_expired' });
+  });
+});
+
+describe('POST register (B1.14)', () => {
+  const strong = 'correct horse battery staple';
+
+  it('SEC-AUTH-03: answers check_inbox for any acceptable request, new or taken e-mail', async () => {
+    registered.length = 0;
+    const first = await start();
+    const fresh = await post(
+      first.uid,
+      'register',
+      { email: 'new@example.test', password: strong },
+      first.cookie,
+    );
+    const second = await start();
+    const taken = await post(
+      second.uid,
+      'register',
+      { email: ACCOUNT.email, password: strong },
+      second.cookie,
+    );
+    expect(fresh.statusCode).toBe(200);
+    expect(taken.statusCode).toBe(200);
+    expect(fresh.body).toBe(taken.body);
+    expect(fresh.json()).toEqual({ result: 'check_inbox' });
+    expect(registered.map((input) => input.email)).toEqual(['new@example.test', ACCOUNT.email]);
+    expect(registered[0]?.passwordHash).toMatch(/^\$argon2id\$/);
+  });
+
+  it('SEC-AUTH-02: tells why a password is too weak', async () => {
+    const { uid, cookie } = await start();
+    const response = await post(
+      uid,
+      'register',
+      { email: 'new@example.test', password: 'short' },
+      cookie,
+    );
+    expect(response.statusCode).toBe(400);
+    expect(response.json()).toEqual({ error: 'weak_password', reason: 'too_short' });
+  });
+
+  it('does not exist in a realm that does not allow registration', async () => {
+    const { uid, cookie } = await start('web', 'openid', 'beta');
+    const response = await post(
+      uid,
+      'register',
+      { email: 'new@example.test', password: strong },
+      cookie,
+      {},
+      'beta',
+    );
+    expect(response.statusCode).toBe(404);
+    expect(response.json()).toEqual({ error: 'not_found' });
+  });
+
+  it('refuses malformed bodies and needs the interaction', async () => {
+    const { uid, cookie } = await start();
+    expect((await post(uid, 'register', { email: 'a@example.test' }, cookie)).json()).toEqual({
+      error: 'invalid_request',
+    });
+    expect(
+      (await post(uid, 'register', { email: 'a@example.test', password: strong }, '')).json(),
+    ).toEqual({
+      error: 'interaction_expired',
+    });
+  });
+});
+
+describe('POST account/verify-email (internal listener)', () => {
+  function verify(token: unknown, realm = 'acme', target = internal) {
+    return target.inject({
+      method: 'POST',
+      url: `/realms/${realm}/account/verify-email`,
+      headers: { 'content-type': 'application/json' },
+      payload: JSON.stringify({ token }),
+    });
+  }
+
+  it('SEC-AUTH-06: verifies with a valid token, answers invalid_token otherwise', async () => {
+    expect((await verify(VERIFY_TOKEN)).json()).toEqual({ result: 'email_verified' });
+    const bad = await verify(randomToken());
+    expect(bad.statusCode).toBe(400);
+    expect(bad.json()).toEqual({ error: 'invalid_token' });
+  });
+
+  it('refuses malformed bodies and unknown realms, and is not on the public listener', async () => {
+    expect((await verify(42)).json()).toEqual({ error: 'invalid_request' });
+    expect((await verify(VERIFY_TOKEN, 'nobody')).statusCode).toBe(404);
+    expect((await verify(VERIFY_TOKEN, 'acme', app)).statusCode).not.toBe(200);
   });
 });

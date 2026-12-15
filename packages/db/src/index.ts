@@ -49,6 +49,12 @@ export {
 } from './repositories/clients.js';
 export { findRealmBySlug, type RealmRef } from './repositories/realms.js';
 export {
+  registerUser,
+  verifyEmail,
+  type RegistrationInput,
+  type RegistrationResult,
+} from './repositories/registration.js';
+export {
   ensureSigningKeys,
   loadSigningKeys,
   rotateAllSigningKeys,

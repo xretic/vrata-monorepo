@@ -9,11 +9,18 @@ export interface RealmRef {
   readonly id: string;
   readonly slug: string;
   readonly displayName: string;
+  /** Raw `settings` JSON; parse with `realmSettings` from @vrata/contracts. */
+  readonly settings: unknown;
 }
 
 export async function findRealmBySlug(db: Database, slug: string): Promise<RealmRef | undefined> {
   const [row] = await db
-    .select({ id: realms.id, slug: realms.slug, displayName: realms.displayName })
+    .select({
+      id: realms.id,
+      slug: realms.slug,
+      displayName: realms.displayName,
+      settings: realms.settings,
+    })
     .from(realms)
     .where(eq(realms.slug, slug))
     .limit(1);

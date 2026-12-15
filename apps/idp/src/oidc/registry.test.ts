@@ -102,7 +102,8 @@ describe('createRealmLoader', () => {
     const load = createRealmLoader({
       publicAuthUrl: PUBLIC_AUTH_URL,
       cookieKeys: ['test-cookie-key-generated-at-runtime-0123456789'],
-      findRealm: (slug) => Promise.resolve(slug === 'acme' ? { id: 'realm-1', slug } : undefined),
+      findRealm: (slug) =>
+        Promise.resolve(slug === 'acme' ? { id: 'realm-1', slug, settings: {} } : undefined),
       ensureKeys,
       loadKeys,
       adapterFor,

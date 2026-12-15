@@ -17,6 +17,10 @@
     "./interaction": {
       "types": "./dist/interaction.d.ts",
       "default": "./dist/interaction.js"
+    },
+    "./realm-settings": {
+      "types": "./dist/realm-settings.d.ts",
+      "default": "./dist/realm-settings.js"
     }
   },
   "files": [

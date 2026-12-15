@@ -4,6 +4,7 @@
 // it through an InvalidationSource (Valkey pub/sub in production).
 
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { realmSettings, type RealmSettings } from '@vrata/contracts/realm-settings';
 import Provider from 'oidc-provider';
 import {
   buildProviderConfiguration,
@@ -17,6 +18,8 @@ export interface RealmProvider {
   readonly realm: string;
   /** realms.id: repositories are scoped by it. */
   readonly realmId: string;
+  /** realms.settings, parsed (registration, password policy, MFA). */
+  readonly settings: RealmSettings;
   readonly provider: Provider;
   readonly handle: RequestHandler;
 }
@@ -29,7 +32,11 @@ const REALM_SLUG = /^[a-z0-9-]{2,32}$/;
  * the mount (mount.ts) rewrites every forwarded header from configuration and the trusted-proxy
  * client address before oidc-provider sees the request; nothing client-supplied reaches it.
  */
-export function createRealmProvider(input: RealmProviderInput, realmId: string): RealmProvider {
+export function createRealmProvider(
+  input: RealmProviderInput,
+  realmId: string,
+  settings: RealmSettings = realmSettings.parse({}),
+): RealmProvider {
   const provider = new Provider(
     realmIssuer(input.publicAuthUrl, input.realm),
     buildProviderConfiguration(input),
@@ -39,6 +46,7 @@ export function createRealmProvider(input: RealmProviderInput, realmId: string):
   return {
     realm: input.realm,
     realmId,
+    settings,
     provider,
     handle: async (req, res) => {
       await callback(req, res);

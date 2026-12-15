@@ -2,6 +2,7 @@
 // Test helpers for the OIDC layer: an in-memory adapter and a realm provider with two public
 // clients and one account. Imported by tests only (excluded from coverage and from the build).
 
+import { realmSettings } from '@vrata/contracts/realm-settings';
 import { generateSigningKey } from '@vrata/crypto';
 import type { Adapter, AdapterPayload } from 'oidc-provider';
 import { accountFinder, clientAdapter, type AccountView } from './accounts.js';
@@ -88,5 +89,6 @@ export async function testRealmProvider(
       ),
     },
     `${realm}-id`,
+    realmSettings.parse({ registration: { enabled: realm === 'acme' } }),
   );
 }
