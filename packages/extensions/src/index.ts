@@ -10,6 +10,11 @@ export {
   type VrataExtension,
 } from './define.js';
 export {
+  eventsSubscriberPoint,
+  type DispatchedEvent,
+  type EventSubscriber,
+} from './points/events-subscriber.js';
+export {
   healthContributorPoint,
   type HealthContributor,
   type HealthResult,

@@ -100,6 +100,7 @@ describe('migration', () => {
       [
         '__drizzle_migrations',
         'audit_events',
+        'domain_events',
         'email_tokens',
         'oidc_clients',
         'oidc_payloads',
@@ -164,6 +165,7 @@ describe('SEC-DATA-02: least-privilege grants', () => {
       vrata_worker: '',
     },
     audit_events: { vrata_idp: 'INSERT', vrata_admin: 'SELECT,INSERT', vrata_worker: '' },
+    domain_events: { vrata_idp: 'INSERT', vrata_admin: 'INSERT', vrata_worker: 'SELECT,DELETE' },
     __drizzle_migrations: { vrata_idp: '', vrata_admin: '', vrata_worker: '' },
   };
 

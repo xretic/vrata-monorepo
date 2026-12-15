@@ -13,6 +13,22 @@ export {
   type RealmChainReport,
 } from './repositories/audit.js';
 export {
+  EMAIL_TOKEN_TTL_MS,
+  mintEmailToken,
+  redeemEmailToken,
+  type EmailTokenPurpose,
+  type RedeemResult,
+} from './repositories/email-tokens.js';
+export {
+  InvalidDomainEventError,
+  RELAY_DEFAULTS,
+  relayOnce,
+  withEvents,
+  type Change,
+  type RelayOptions,
+  type RelayResult,
+} from './repositories/outbox.js';
+export {
   createOidcPayloadStore,
   type OidcAdapter,
   type OidcPayload,

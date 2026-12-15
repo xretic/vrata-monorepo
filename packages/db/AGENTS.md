@@ -46,4 +46,12 @@ suite (B0.5) and is still open.
   as `adapter`. Semantics follow upstream's reference MemoryAdapter:
   `test/oidc-payloads.test.ts` runs one contract suite against both. Every record must expire
   (a missing TTL is refused), expired records are not found, and every query is scoped by realm.
+- `withEvents(db, work)` (B1.25, ADR-0017): runs `work(tx)`, which returns
+  `{ result, audit, events }`, and writes the audit event and the catalog-validated domain
+  events in the same transaction. Every state-changing command uses it.
+- `relayOnce(db, subscribers, { batchSize, maxAttempts, signal })` (B1.25): one relay pass
+  (`FOR UPDATE SKIP LOCKED`, at least once, dead after `maxAttempts`). The maintenance queue
+  (B1.18) schedules it in the worker.
+- `mintEmailToken` (worker) / `redeemEmailToken` (idp) (SEC-AUTH-06): hash-only storage,
+  newest token wins, single-use redemption in one UPDATE.
 - `createDatabase(config)`: a node-postgres pool for one service role.

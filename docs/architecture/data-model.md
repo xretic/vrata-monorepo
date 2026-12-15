@@ -97,7 +97,7 @@ the owner/superuser. All tables live in the `vrata` schema (owned by `vrata_owne
 | `vrata_owner` | migrations only (one-off `migrate` job) | owns the schema; its password is given to no long-running service |
 | `vrata_idp` | idp | DML on auth tables; on `email_tokens` only `SELECT` and `UPDATE` (redeem), no `INSERT`; `INSERT` only on `audit_events` and `domain_events`; `SELECT` on config tables |
 | `vrata_admin` | admin-api | DML on config tables and users; `INSERT, SELECT` on `audit_events`; `INSERT` on `domain_events`; no direct access to `oidc_payloads` (uses `SECURITY DEFINER` function `revoke_grants(user_id)`) |
-| `vrata_worker` | worker | `SELECT` what jobs need; `INSERT, UPDATE` on `email_tokens` (mints tokens, [ADR-0017](../adr/0017-domain-events-outbox.md)); `SELECT, UPDATE` on `domain_events` (relay) and `DELETE` of dispatched rows; `DELETE` expired rows in `oidc_payloads`, `email_tokens` |
+| `vrata_worker` | worker | `SELECT` what jobs need; `INSERT, UPDATE` on `email_tokens` (mints tokens, [ADR-0017](../adr/0017-domain-events-outbox.md)); `SELECT`, `UPDATE (dispatched_at, attempts)` on `domain_events` (relay) and `DELETE` of dispatched rows; `DELETE` expired rows in `oidc_payloads`, `email_tokens` |
 
 Phase 3 adds **row-level security** on `realm_id` for `vrata_admin`, with the realm set per
 transaction (`SET LOCAL vrata.realm_id = …`), so a bug in a query cannot leak across realms.
