@@ -11,6 +11,9 @@
     "packages/*": {},
     "packages/config": {
       "entry": ["src/index.ts", "src/public.ts"]
+    },
+    "apps/admin-api": {
+      "entry": ["src/main.ts", "src/cli/main.ts"]
     }
   }
 }

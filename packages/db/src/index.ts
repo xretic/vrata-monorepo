@@ -12,4 +12,10 @@ export {
   type Database,
   type RealmChainReport,
 } from './repositories/audit.js';
+export {
+  createOidcPayloadStore,
+  type OidcAdapter,
+  type OidcPayload,
+  type OidcPayloadStoreOptions,
+} from './repositories/oidc-payloads.js';
 export * as schema from './schema/index.js';
