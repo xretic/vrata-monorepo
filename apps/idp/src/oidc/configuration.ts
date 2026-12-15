@@ -5,6 +5,7 @@
 // algorithms, issuer, cookie names) change only with an ADR.
 
 import { errors } from 'oidc-provider';
+import { ACR, interactionPolicyWith, type MfaPolicy } from './mfa.js';
 import type {
   AdapterFactory,
   ClientAuthMethod,
@@ -142,10 +143,13 @@ export function clientBasedCORS(
 /** Standard claims by scope (OIDC Core §5.4); the provider releases only granted ones. */
 const CLAIMS = Object.freeze({
   acr: null,
+  amr: null,
   auth_time: null,
   iss: null,
   sid: null,
-  openid: ['sub'],
+  // B1.16: every ID token says how the user signed in (docs/architecture/mfa.md); oidc-provider
+  // releases `acr` and `amr` only for claims in a granted scope or the `claims` parameter.
+  openid: ['sub', 'acr', 'amr'],
   profile: ['name'],
   email: ['email', 'email_verified'],
 });
@@ -241,6 +245,8 @@ export interface RealmProviderInput {
   /** Resource indicator → server; defaults to resourceServersFor(realm). */
   readonly resourceServers?: Readonly<Record<string, ResourceServerSpec>>;
   readonly events?: ProviderEvents;
+  /** Second factor (B1.16). Required for the `system` realm (SEC-AUTH-11). */
+  readonly mfa?: MfaPolicy;
 }
 
 /** SEC-PROT-09: issuer = `${VRATA_PUBLIC_AUTH_URL}/realms/{realm}`. */
@@ -295,6 +301,9 @@ export function buildProviderConfiguration(input: RealmProviderInput): Configura
       throw new TypeError('buildProviderConfiguration: signing key algorithm is not allowed');
     }
   }
+  if (input.realm === 'system' && input.mfa?.required !== true) {
+    throw new TypeError('buildProviderConfiguration: the system realm requires MFA');
+  }
   const ttl = { ...DEFAULT_TTL, ...input.ttl };
   const resourceServers = input.resourceServers ?? resourceServersFor(input.realm);
   const algorithms = [...SIGNING_ALG_ALLOW_LIST];
@@ -346,7 +355,10 @@ export function buildProviderConfiguration(input: RealmProviderInput): Configura
     },
     clientBasedCORS,
     renderError,
+    // B1.16: `amr`/`acr` come from the interaction result and reach the ID token unchanged.
+    acrValues: [ACR.singleFactor, ACR.mfa],
     interactions: {
+      policy: interactionPolicyWith(input.mfa),
       url: (_ctx, interaction) => `/realms/${input.realm}/interaction/${interaction.uid}`,
     },
     features: {

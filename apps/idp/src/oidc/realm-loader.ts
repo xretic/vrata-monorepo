@@ -25,6 +25,8 @@ export interface RealmLoaderDeps {
   adapterFor(realmId: string): AdapterFactory;
   findClient(realmId: string, clientId: string): Promise<AdapterPayload | undefined>;
   findAccount(realmId: string, sub: string): Promise<AccountView | undefined>;
+  /** Whether the user has a confirmed second factor (B1.16). */
+  hasTotp(realmId: string, userId: string): Promise<boolean>;
   /** Audit of a reused refresh token or authorization code (SEC-PROT-04/05). */
   auditTokenReuse(realmId: string, event: TokenReuse): Promise<void>;
   /** Logs a failed event handler; never throws. */
@@ -40,6 +42,8 @@ export function createRealmLoader(
     await deps.ensureKeys(realm.id);
     const { privateJwks } = await deps.loadKeys(realm.id);
     const storage = deps.adapterFor(realm.id);
+    // Invalid stored settings stop the realm from loading rather than opening it by default.
+    const settings = realmSettings.parse(realm.settings);
     const clients = clientAdapter((clientId) => deps.findClient(realm.id, clientId));
     return createRealmProvider(
       {
@@ -55,10 +59,14 @@ export function createRealmLoader(
           },
         },
         findAccount: accountFinder((sub) => deps.findAccount(realm.id, sub)),
+        mfa: {
+          // SEC-AUTH-11: the system realm always requires a second factor.
+          required: realm.slug === 'system' || settings.mfa.required,
+          hasFactor: (accountId) => deps.hasTotp(realm.id, accountId),
+        },
       },
       realm.id,
-      // Invalid stored settings stop the realm from loading rather than opening it by default.
-      realmSettings.parse(realm.settings),
+      settings,
     );
   };
 }

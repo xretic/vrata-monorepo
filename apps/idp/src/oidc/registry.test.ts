@@ -103,12 +103,17 @@ describe('createRealmLoader', () => {
       publicAuthUrl: PUBLIC_AUTH_URL,
       cookieKeys: ['test-cookie-key-generated-at-runtime-0123456789'],
       findRealm: (slug) =>
-        Promise.resolve(slug === 'acme' ? { id: 'realm-1', slug, settings: {} } : undefined),
+        Promise.resolve(
+          slug === 'acme' || slug === 'system'
+            ? { id: slug === 'acme' ? 'realm-1' : 'realm-0', slug, settings: {} }
+            : undefined,
+        ),
       ensureKeys,
       loadKeys,
       adapterFor,
       findClient,
       findAccount,
+      hasTotp: () => Promise.resolve(false),
       auditTokenReuse: () => Promise.resolve(),
       reportError: () => undefined,
     });
@@ -121,5 +126,7 @@ describe('createRealmLoader', () => {
     expect(adapterFor).toHaveBeenCalledWith('realm-1');
     expect(await loaded?.provider.Client.find('web')).toBeUndefined();
     expect(findClient).toHaveBeenCalledWith('realm-1', 'web');
+    // SEC-AUTH-11: the system realm loads with MFA required even though its settings omit it.
+    expect((await load('system'))?.provider.issuer).toBe(`${PUBLIC_AUTH_URL}/realms/system`);
   });
 });
