@@ -1,0 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
+// API bodies, error codes and settings come with the endpoints that use them; the event
+// catalog is also available as `@vrata/contracts/events`.
+export * from './events.js';

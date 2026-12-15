@@ -1,0 +1,262 @@
+// SPDX-License-Identifier: Apache-2.0
+// B1.25 acceptance: rolled-back transactions emit nothing, a crash mid-batch loses nothing,
+// redelivery carries the same id, and no secret or raw token reaches an event (ADR-0017).
+
+import type { DispatchedEvent, EventSubscriber } from '@vrata/extensions';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import {
+  EMAIL_TOKEN_TTL_MS,
+  mintEmailToken,
+  redeemEmailToken,
+} from '../src/repositories/email-tokens.js';
+import { InvalidDomainEventError, relayOnce, withEvents } from '../src/repositories/outbox.js';
+import { users } from '../src/schema/index.js';
+import { createTestDatabase, type TestDatabase } from './pglite.js';
+
+let t: TestDatabase;
+let realmId = '';
+
+const count = (table: string, where = 'true') =>
+  t.as('vrata_owner', () =>
+    t.scalar<number>(`select count(*)::int as value from ${table} where ${where}`),
+  );
+
+/** Registers a user the way the idp will: user row + audit event + user.created, atomically. */
+function register(email: string, extraPayload: Record<string, unknown> = {}) {
+  return t.as('vrata_idp', () =>
+    withEvents(t.db, async (tx) => {
+      const [user] = await tx.insert(users).values({ realmId, email }).returning({ id: users.id });
+      if (user === undefined) throw new Error('insert returned nothing');
+      return {
+        result: user.id,
+        audit: {
+          realmId,
+          actorType: 'user',
+          actorId: user.id,
+          action: 'user.register',
+          outcome: 'success',
+        },
+        events: [{ type: 'user.created', payload: { userId: user.id, ...extraPayload } }],
+      } as const;
+    }),
+  );
+}
+
+function recorder(handles: readonly string[] = ['user.created']) {
+  const seen: DispatchedEvent[] = [];
+  const subscriber: EventSubscriber = {
+    name: 'recorder',
+    handles,
+    handle: (event) => {
+      seen.push(event);
+      return Promise.resolve();
+    },
+  };
+  return { seen, subscriber };
+}
+
+const relay = (subscribers: readonly EventSubscriber[], options = {}) =>
+  t.as('vrata_worker', () => relayOnce(t.db, subscribers, options));
+
+beforeAll(async () => {
+  t = await createTestDatabase();
+  realmId = await t.scalar<string>(
+    `insert into vrata.realms (slug, display_name) values ('outbox', 'Outbox') returning id as value`,
+  );
+}, 60_000);
+
+afterAll(async () => {
+  await t.close();
+});
+
+beforeEach(async () => {
+  await t.pg.exec('delete from vrata.domain_events');
+});
+
+describe('withEvents', () => {
+  it('writes the change, its audit event and its domain event together', async () => {
+    const userId = await register('one@example.test');
+    expect(await count('vrata.users', `id = '${userId}'`)).toBe(1);
+    expect(await count('vrata.audit_events', `actor_id = '${userId}'`)).toBe(1);
+    const rows = await t.pg.query<{ type: string; version: number; payload: unknown }>(
+      'select type, version, payload from vrata.domain_events',
+    );
+    expect(rows.rows).toEqual([{ type: 'user.created', version: 1, payload: { userId } }]);
+  });
+
+  it('emits no event when the transaction rolls back', async () => {
+    await expect(
+      t.as('vrata_idp', () =>
+        withEvents(t.db, async (tx) => {
+          await tx.insert(users).values({ realmId, email: 'rollback@example.test' });
+          throw new Error('business rule failed');
+        }),
+      ),
+    ).rejects.toThrow('business rule failed');
+    expect(await count('vrata.users', `email = 'rollback@example.test'`)).toBe(0);
+    expect(await count('vrata.domain_events')).toBe(0);
+  });
+
+  it('SEC-DATA-03: refuses an event carrying a raw token, and writes nothing', async () => {
+    await expect(register('leak@example.test', { token: 'raw-token-value' })).rejects.toThrow(
+      new InvalidDomainEventError('user.created', 'invalid_payload'),
+    );
+    expect(await count('vrata.users', `email = 'leak@example.test'`)).toBe(0);
+    expect(
+      await count(
+        'vrata.audit_events',
+        `action = 'user.register' and outcome = 'success' and actor_id is null`,
+      ),
+    ).toBe(0);
+    expect(await count('vrata.domain_events')).toBe(0);
+  });
+});
+
+describe('relayOnce', () => {
+  it('delivers each event to interested subscribers and marks it dispatched', async () => {
+    const userId = await register('relay@example.test');
+    const interested = recorder();
+    const other = recorder(['session.revoked']);
+    expect(await relay([interested.subscriber, other.subscriber])).toEqual({
+      dispatched: 1,
+      failed: 0,
+    });
+    expect(interested.seen).toMatchObject([
+      { realmId, type: 'user.created', version: 1, payload: { userId } },
+    ]);
+    expect(other.seen).toEqual([]);
+    expect(await relay([interested.subscriber])).toEqual({ dispatched: 0, failed: 0 });
+    expect(interested.seen).toHaveLength(1);
+  });
+
+  it('dispatches an event that no subscriber handles', async () => {
+    await register('nobody@example.test');
+    expect(await relay([])).toEqual({ dispatched: 1, failed: 0 });
+  });
+
+  it('counts a failed attempt, retries later, and leaves a dead event alone', async () => {
+    await register('flaky@example.test');
+    const failing: EventSubscriber = {
+      name: 'failing',
+      handles: ['user.created'],
+      handle: () => Promise.reject(new Error('smtp down')),
+    };
+    expect(await relay([failing], { maxAttempts: 2 })).toEqual({ dispatched: 0, failed: 1 });
+    expect(await relay([failing], { maxAttempts: 2 })).toEqual({ dispatched: 0, failed: 1 });
+    expect(await relay([failing], { maxAttempts: 2 })).toEqual({ dispatched: 0, failed: 0 });
+    expect(await count('vrata.domain_events', 'attempts = 2 and dispatched_at is null')).toBe(1);
+    const healthy = recorder();
+    expect(await relay([healthy.subscriber], { maxAttempts: 3 })).toEqual({
+      dispatched: 1,
+      failed: 0,
+    });
+  });
+
+  it('loses nothing when the relay dies mid-batch, and redelivers with the same id', async () => {
+    await register('crash-1@example.test');
+    await register('crash-2@example.test');
+    await register('crash-3@example.test');
+    const controller = new AbortController();
+    const first = recorder();
+    const crashing: EventSubscriber = {
+      ...first.subscriber,
+      handle: async (event) => {
+        await first.subscriber.handle(event);
+        if (first.seen.length === 2) controller.abort(new Error('process killed'));
+      },
+    };
+    await expect(relay([crashing], { signal: controller.signal })).rejects.toThrow(
+      'process killed',
+    );
+    expect(first.seen).toHaveLength(2);
+    expect(await count('vrata.domain_events', 'dispatched_at is null')).toBe(3);
+
+    const second = recorder();
+    expect(await relay([second.subscriber])).toEqual({ dispatched: 3, failed: 0 });
+    expect(second.seen.map((event) => event.id)).toEqual(
+      expect.arrayContaining(first.seen.map((event) => event.id)),
+    );
+  });
+
+  it('the worker may change only dispatched_at and attempts', async () => {
+    await register('columns@example.test');
+    const denied = await t.as('vrata_worker', async () => {
+      try {
+        await t.pg.exec(`update domain_events set payload = '{}'`);
+        return false;
+      } catch (error: unknown) {
+        return error instanceof Error && error.message.startsWith('permission denied');
+      }
+    });
+    expect(denied).toBe(true);
+  });
+});
+
+describe('SEC-AUTH-06: e-mail tokens', () => {
+  let userId = '';
+  beforeAll(async () => {
+    userId = await register('tokens@example.test');
+  });
+
+  const mint = (purpose: 'verify_email' | 'reset_password', now?: Date) =>
+    t.as('vrata_worker', () => mintEmailToken(t.db, userId, purpose, now));
+  const redeem = (token: string, purpose: 'verify_email' | 'reset_password', now?: Date) =>
+    t.as('vrata_idp', () => redeemEmailToken(t.db, token, purpose, now));
+
+  it('mints a 256-bit token and stores only its SHA-256', async () => {
+    const token = await mint('verify_email');
+    expect(token).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    expect(
+      await count('vrata.email_tokens', `token_hash = sha256(convert_to('${token}', 'UTF8'))`),
+    ).toBe(1);
+    const stored = await t.pg.query<{ text: string }>(
+      `select encode(token_hash, 'escape') as text from vrata.email_tokens`,
+    );
+    expect(stored.rows.some((row) => row.text.includes(token))).toBe(false);
+  });
+
+  it('redeems once, for the right purpose only', async () => {
+    const token = await mint('verify_email');
+    expect(await redeem(token, 'reset_password')).toEqual({ ok: false });
+    expect(await redeem(token, 'verify_email')).toEqual({ ok: true, userId });
+    expect(await redeem(token, 'verify_email')).toEqual({ ok: false });
+  });
+
+  it('a new token invalidates the older one of the same purpose', async () => {
+    const older = await mint('reset_password');
+    const newer = await mint('reset_password');
+    expect(await redeem(older, 'reset_password')).toEqual({ ok: false });
+    expect(await redeem(newer, 'reset_password')).toEqual({ ok: true, userId });
+  });
+
+  it('expires after 24 h (verification) and 30 min (reset)', async () => {
+    const start = new Date('2026-12-15T12:00:00Z');
+    for (const purpose of ['verify_email', 'reset_password'] as const) {
+      const ttl = EMAIL_TOKEN_TTL_MS[purpose];
+      const token = await mint(purpose, start);
+      expect(await redeem(token, purpose, new Date(start.getTime() + ttl + 1))).toEqual({
+        ok: false,
+      });
+      const fresh = await mint(purpose, start);
+      expect(await redeem(fresh, purpose, new Date(start.getTime() + ttl - 1))).toEqual({
+        ok: true,
+        userId,
+      });
+    }
+    expect(EMAIL_TOKEN_TTL_MS).toEqual({ verify_email: 86_400_000, reset_password: 1_800_000 });
+  });
+
+  it('refuses malformed tokens without touching the database', async () => {
+    for (const token of ['', 'short', 'x'.repeat(10_000), `${'a'.repeat(42)}=`]) {
+      expect(await redeem(token, 'verify_email')).toEqual({ ok: false });
+    }
+  });
+
+  it('the idp cannot mint tokens', async () => {
+    await expect(
+      t.as('vrata_idp', () => mintEmailToken(t.db, userId, 'verify_email')),
+    ).rejects.toMatchObject({
+      cause: { message: expect.stringMatching(/^permission denied/) as unknown },
+    });
+  });
+});

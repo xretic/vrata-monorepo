@@ -15,6 +15,13 @@
       "when": 1797361647951,
       "tag": "0001_audit_chain",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797362471996,
+      "tag": "0002_domain_events",
+      "breakpoints": true
     }
   ]
 }
