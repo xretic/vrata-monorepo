@@ -5,7 +5,8 @@
 
 import type { RealmSettings } from '@vrata/contracts/realm-settings';
 import { hashPassword } from '@vrata/crypto';
-import { checkNewPassword, passwordPolicyFor, type PasswordBlocklist } from '@vrata/domain';
+import { checkNewPassword, type PasswordBlocklist } from '@vrata/domain';
+import { realmPasswordPolicy } from './policy.js';
 
 interface RegistrationRequest {
   readonly realmId: string;
@@ -44,12 +45,7 @@ export function createRegistration(deps: RegistrationDeps): Registration {
   return {
     async register(request) {
       if (!request.settings.registration.enabled) return { ok: false, reason: 'disabled' };
-      const policy = passwordPolicyFor({
-        mfaRequired: request.settings.mfa.required,
-        ...(request.settings.password.minLength === undefined
-          ? {}
-          : { minLength: request.settings.password.minLength }),
-      });
+      const policy = realmPasswordPolicy(request.settings);
       if (!policy.ok) return { ok: false, reason: 'misconfigured' };
       const check = checkNewPassword(request.password, policy.policy, deps.blocklist);
       if (!check.ok) return { ok: false, reason: 'weak_password', detail: check.reason };

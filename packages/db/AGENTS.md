@@ -66,6 +66,10 @@ suite (B0.5) and is still open.
 - `registerUser`, `verifyEmail` (B1.14): both through `withEvents`; a taken e-mail commits only
   an audit event and `user.registration_attempted` (the unique index settles races with
   `ON CONFLICT DO NOTHING`); `findRealmBySlug` also returns raw `settings`.
+- `requestPasswordReset`, `completePasswordReset` (B1.15): the reset is one transaction (token,
+  hash, verified flag, deletion of the user's `oidc_payloads`, audit, `user.password_changed`,
+  `session.revoked`); the idp's `choose(currentHash)` callback can refuse, which rolls it all
+  back.
 - `createDatabase(config)`: a node-postgres pool for one service role.
 
 e-mail columns are `citext`, which lives in schema `vrata`: case-insensitive comparison works

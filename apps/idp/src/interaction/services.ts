@@ -2,6 +2,7 @@
 // What the interaction controllers need, injected by bootstrap (runtime.ts in production).
 
 import type { PasswordAuthenticator } from '../authn/password.js';
+import type { PasswordReset } from '../registration/password-reset.js';
 import type { Registration } from '../registration/registration.js';
 import type { ProviderRegistry } from '../oidc/registry.js';
 
@@ -21,6 +22,7 @@ export interface InteractionServices {
   /** Audit event; on success also records the login, in one transaction. */
   login(event: LoginEvent): Promise<void>;
   readonly registration: Registration;
+  readonly passwordReset: PasswordReset;
   /** Redeems an e-mail verification token of the realm (B1.14). */
   verifyEmail(realmId: string, token: string): Promise<{ readonly ok: boolean }>;
 }

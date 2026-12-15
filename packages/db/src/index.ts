@@ -49,6 +49,12 @@ export {
 } from './repositories/clients.js';
 export { findRealmBySlug, type RealmRef } from './repositories/realms.js';
 export {
+  completePasswordReset,
+  requestPasswordReset,
+  type NewPassword,
+  type ResetResult,
+} from './repositories/password-reset.js';
+export {
   registerUser,
   verifyEmail,
   type RegistrationInput,
