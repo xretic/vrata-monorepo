@@ -41,4 +41,9 @@ suite (B0.5) and is still open.
 
 - `appendAuditEvent(db, event)` / `verifyAuditChain(db, realmId)` /
   `verifyAllAuditChains(db)` (B1.4): see docs/architecture/data-model.md#audit-hash-chain.
+- `createOidcPayloadStore(db, realmId, model)` (B1.6): the `oidc-provider` adapter for one realm
+  and model; the provider factory (B1.7) passes `(model) => createOidcPayloadStore(db, realm, model)`
+  as `adapter`. Semantics follow upstream's reference MemoryAdapter:
+  `test/oidc-payloads.test.ts` runs one contract suite against both. Every record must expire
+  (a missing TTL is refused), expired records are not found, and every query is scoped by realm.
 - `createDatabase(config)`: a node-postgres pool for one service role.
