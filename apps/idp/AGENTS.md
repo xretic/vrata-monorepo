@@ -58,8 +58,12 @@ test/                 integration tests (Testcontainers)
   trusted-proxy client address, so `provider.proxy = true` trusts nothing client-supplied
   (SEC-PROT-09). Everything else under `/realms` stays with Nest.
 - `src/oidc/runtime.ts`: production wiring (idp database role, KEK keyring, `findRealmBySlug`,
-  `ensureSigningKeys` + `loadSigningKeys`, `createOidcPayloadStore`). Clients and accounts are
-  empty until B1.9.
+  `ensureSigningKeys` + `loadSigningKeys`, `createOidcPayloadStore`, `findClient`, `findAccount`).
+- `src/oidc/accounts.ts` (B1.9): `accountFinder` (claims `sub`, `email`, `email_verified`,
+  `name`; the provider releases them by scope: `openid`, `email`, `profile`) and the read-only
+  `Client` adapter. First-party clients (`oidc_clients.first_party`) get an implicit grant of
+  exactly the requested scopes in `loadExistingGrant`, so they skip consent; third-party clients
+  always go to the consent prompt.
 - Open: the Valkey implementation of `InvalidationSource` needs a Valkey client dependency
   (decision pending); until then each instance picks up realm changes only on restart. Provider
   pages that need scripts or cross-origin form posts (`form_post` response mode) are limited by

@@ -8,26 +8,14 @@ import {
   createDatabase,
   createOidcPayloadStore,
   ensureSigningKeys,
+  findAccount,
+  findClient,
   findRealmBySlug,
   loadSigningKeys,
 } from '@vrata/db';
-import type { Adapter, AdapterFactory, FindAccount } from 'oidc-provider';
+import type { AdapterFactory } from 'oidc-provider';
 import { createRealmLoader } from './realm-loader.js';
 import { createProviderRegistry, type ProviderRegistry } from './registry.js';
-
-/** Until clients are read from the database (B1.9), no client exists. */
-const NO_CLIENTS: Adapter = {
-  find: () => Promise.resolve(undefined),
-  findByUid: () => Promise.resolve(undefined),
-  findByUserCode: () => Promise.resolve(undefined),
-  upsert: () => Promise.reject(new Error('clients are managed by admin-api')),
-  consume: () => Promise.reject(new Error('clients are managed by admin-api')),
-  destroy: () => Promise.reject(new Error('clients are managed by admin-api')),
-  revokeByGrantId: () => Promise.reject(new Error('clients are managed by admin-api')),
-};
-
-/** Until accounts are wired (B1.9), no account is found. */
-const findNoAccount: FindAccount = () => undefined;
 
 export interface OidcRuntime {
   readonly registry: ProviderRegistry;
@@ -48,7 +36,7 @@ export function createOidcRuntime(config: OidcRuntimeConfig): OidcRuntime {
   const adapterFor =
     (realmId: string): AdapterFactory =>
     (model) =>
-      model === 'Client' ? NO_CLIENTS : createOidcPayloadStore(db, realmId, model);
+      createOidcPayloadStore(db, realmId, model);
   const registry = createProviderRegistry({
     load: createRealmLoader({
       publicAuthUrl: config.publicAuthUrl,
@@ -57,7 +45,8 @@ export function createOidcRuntime(config: OidcRuntimeConfig): OidcRuntime {
       ensureKeys: (realmId) => ensureSigningKeys(db, keyring, realmId),
       loadKeys: (realmId) => loadSigningKeys(db, keyring, realmId),
       adapterFor,
-      findAccount: findNoAccount,
+      findClient: (realmId, clientId) => findClient(db, keyring, realmId, clientId),
+      findAccount: (realmId, sub) => findAccount(db, realmId, sub),
     }),
   });
   return {

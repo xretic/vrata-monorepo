@@ -4,12 +4,14 @@
 // Options pinned by apps/idp/AGENTS.md (response types, PKCE, dev interactions, registration,
 // algorithms, issuer, cookie names) change only with an ADR.
 
+import { errors } from 'oidc-provider';
 import type {
   AdapterFactory,
   ClientAuthMethod,
   Configuration,
   ErrorOut,
   FindAccount,
+  Grant,
   JWK,
   KoaContextWithOIDC,
   SigningAlgorithm,
@@ -137,6 +139,47 @@ export function clientBasedCORS(
   return false;
 }
 
+/** Standard claims by scope (OIDC Core §5.4); the provider releases only granted ones. */
+const CLAIMS = Object.freeze({
+  acr: null,
+  auth_time: null,
+  iss: null,
+  sid: null,
+  openid: ['sub'],
+  profile: ['name'],
+  email: ['email', 'email_verified'],
+});
+
+/** First-party clients (oidc_clients.first_party) get an implicit grant: no consent screen. */
+export function validateExtraClientMetadata(_ctx: unknown, key: string, value: unknown): void {
+  if (key === 'first_party' && value !== undefined && typeof value !== 'boolean') {
+    throw new errors.InvalidClientMetadata('first_party must be a boolean');
+  }
+}
+
+/**
+ * Loads the session's grant for the client. For first-party clients without one, grants
+ * exactly the requested OIDC scopes and claims, so the user is not asked for consent.
+ */
+async function loadExistingGrant(ctx: KoaContextWithOIDC): Promise<Grant | undefined> {
+  const { oidc } = ctx;
+  const client = oidc.client;
+  const session = oidc.session;
+  if (client === undefined || session === undefined) return undefined;
+  const grantId = oidc.result?.consent?.grantId ?? session.grantIdFor(client.clientId);
+  if (typeof grantId === 'string') return oidc.provider.Grant.find(grantId);
+  if (client.metadata()['first_party'] !== true || session.accountId === undefined)
+    return undefined;
+  const grant = new oidc.provider.Grant({
+    clientId: client.clientId,
+    accountId: session.accountId,
+  });
+  grant.addOIDCScope([...oidc.requestParamOIDCScopes]);
+  grant.addOIDCClaims([...oidc.requestParamClaims]);
+  await grant.save();
+  return grant;
+}
+
 export interface RealmProviderInput {
   /** Realm slug; it is part of the issuer, the routes and the cookie names. */
   readonly realm: string;
@@ -185,6 +228,15 @@ export function buildProviderConfiguration(input: RealmProviderInput): Configura
     // SEC-PROT-03: redirect_uri is always sent and compared exactly.
     allowOmittingSingleRegisteredRedirectUri: false,
     clientAuthMethods: [...CLIENT_AUTH_METHODS],
+    scopes: ['openid', 'offline_access', 'profile', 'email'],
+    claims: {
+      ...CLAIMS,
+      openid: [...CLAIMS.openid],
+      profile: [...CLAIMS.profile],
+      email: [...CLAIMS.email],
+    },
+    extraClientMetadata: { properties: ['first_party'], validator: validateExtraClientMetadata },
+    loadExistingGrant,
     routes: { ...ROUTES },
     ttl,
     cookies: {

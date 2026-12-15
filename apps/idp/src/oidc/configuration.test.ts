@@ -8,6 +8,7 @@ import {
   realmIssuer,
   renderError,
   type RealmProviderInput,
+  validateExtraClientMetadata,
 } from './configuration.js';
 import { memoryAdapter } from './test-support.js';
 
@@ -101,4 +102,18 @@ describe('renderError', () => {
       expect(ctx.body).not.toContain('<script>');
     },
   );
+});
+
+describe('validateExtraClientMetadata', () => {
+  it('accepts a boolean first_party and refuses anything else', () => {
+    expect(() => {
+      validateExtraClientMetadata(undefined, 'first_party', true);
+    }).not.toThrow();
+    expect(() => {
+      validateExtraClientMetadata(undefined, 'first_party', undefined);
+    }).not.toThrow();
+    expect(() => {
+      validateExtraClientMetadata(undefined, 'first_party', 'yes');
+    }).toThrow(expect.objectContaining({ error_description: 'first_party must be a boolean' }));
+  });
 });

@@ -59,4 +59,7 @@ suite (B0.5) and is still open.
   JWKs active first for `oidc-provider`, plus the public JWKS), `rotateSigningKeys` /
   `rotateAllSigningKeys` (worker: applies `planRotation` from @vrata/domain, never reads
   private material).
+- `findRealmBySlug` (B1.7), `findClient` / `insertClient` (B1.9: secret envelope-encrypted with
+  AAD oidc_clients/secret_enc/client_id, metadata may not carry `client_id`, `client_secret` or
+  `first_party`), `findAccount` (B1.9: active users of the realm only, non-UUID subs refused).
 - `createDatabase(config)`: a node-postgres pool for one service role.
