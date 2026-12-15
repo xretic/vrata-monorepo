@@ -115,6 +115,27 @@ test/                 integration tests (Testcontainers)
 - Open: the breached-password blocklist is empty until its data source and licence are decided;
   the length policy applies. Registration has no rate limit or ALTCHA yet (B1.12).
 
+## Password reset (B1.15)
+
+Internal listener, called by the login app's server:
+
+- `POST /realms/{realm}/account/password-reset/request` `{ email }`: always
+  `200 { result: 'check_inbox' }` (SEC-AUTH-03). For an active user, `requestPasswordReset`
+  emits `user.password_reset_requested` and the worker mints the 30-minute token (a newer
+  request invalidates the older link); unknown and disabled addresses leave only a failure audit
+  event, without the typed e-mail.
+- `POST /realms/{realm}/account/password-reset/complete` `{ token, password }`: the realm policy
+  is checked first (`400 weak_password`, without spending the token); then
+  `completePasswordReset` redeems the token once (SEC-AUTH-06), refuses the current password
+  (`weak_password` / `same_as_previous`, rolled back so the link still works), stores the new
+  hash, marks the address verified, deletes every `oidc_payloads` row of the user in the realm
+  (sessions, grants, codes, access and refresh tokens) and emits `user.password_changed` (the
+  worker sends the notice) and `session.revoked` (SEC-AUTH-07). MFA factors stay.
+- Limits: JWT access tokens for admin-api (5 minutes) cannot be recalled and expire on their own.
+  Client IP and user agent are not recorded for these calls until the login app forwards them.
+  The revocation scans the realm's `oidc_payloads` by `payload->>'accountId'`; an index on it
+  is a follow-up if resets get slow.
+
 ## Commands
 
 ```bash

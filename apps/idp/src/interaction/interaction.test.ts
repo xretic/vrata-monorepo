@@ -8,6 +8,7 @@ import { createLogger } from '@vrata/logger';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createBlocklist } from '@vrata/domain';
 import { createPasswordAuthenticator } from '../authn/password.js';
+import { createPasswordReset } from '../registration/password-reset.js';
 import { createRegistration } from '../registration/registration.js';
 import { createIdpApps, type IdpApps } from '../bootstrap.js';
 import { createProviderRegistry } from '../oidc/registry.js';
@@ -24,6 +25,9 @@ let internal: NestFastifyApplication;
 const events: LoginEvent[] = [];
 const registered: { email: string; passwordHash: string }[] = [];
 const VERIFY_TOKEN = randomToken();
+const RESET_TOKEN = randomToken();
+const resetRequests: string[] = [];
+let storedHash = '';
 
 beforeAll(async () => {
   // acme allows registration; beta does not (test-support).
@@ -35,6 +39,7 @@ beforeAll(async () => {
     load: (realm) => Promise.resolve(providers.get(realm)),
   });
   const hash = await hashPassword(PASSWORD);
+  storedHash = hash;
   const passwords = await createPasswordAuthenticator({
     findLogin: (_realmId, email) =>
       Promise.resolve(
@@ -73,6 +78,22 @@ beforeAll(async () => {
         }),
         verifyEmail: (realmId, token) =>
           Promise.resolve({ ok: realmId === 'acme-id' && token === VERIFY_TOKEN }),
+        passwordReset: createPasswordReset({
+          blocklist: createBlocklist([]),
+          request: (_realmId, email) => {
+            resetRequests.push(email);
+            return Promise.resolve();
+          },
+          complete: async (realmId, token, choose) => {
+            if (realmId !== 'acme-id' || token !== RESET_TOKEN) {
+              return { ok: false, reason: 'invalid_token' };
+            }
+            const chosen = await choose(storedHash);
+            if (!chosen.ok) return chosen;
+            storedHash = chosen.hash;
+            return { ok: true, userId: ACCOUNT.id };
+          },
+        }),
       },
     },
   );
@@ -418,5 +439,60 @@ describe('POST account/verify-email (internal listener)', () => {
     expect((await verify(42)).json()).toEqual({ error: 'invalid_request' });
     expect((await verify(VERIFY_TOKEN, 'nobody')).statusCode).toBe(404);
     expect((await verify(VERIFY_TOKEN, 'acme', app)).statusCode).not.toBe(200);
+  });
+});
+
+describe('POST account/password-reset (internal listener, B1.15)', () => {
+  function call(step: string, body: unknown, realm = 'acme', target = internal) {
+    return target.inject({
+      method: 'POST',
+      url: `/realms/${realm}/account/password-reset/${step}`,
+      headers: { 'content-type': 'application/json' },
+      payload: JSON.stringify(body),
+    });
+  }
+
+  it('SEC-AUTH-03: a request answers check_inbox for known and unknown addresses alike', async () => {
+    const known = await call('request', { email: ACCOUNT.email });
+    const unknown = await call('request', { email: 'ghost@example.test' });
+    expect(known.statusCode).toBe(200);
+    expect(known.body).toBe(unknown.body);
+    expect(known.json()).toEqual({ result: 'check_inbox' });
+    expect(resetRequests).toEqual([ACCOUNT.email, 'ghost@example.test']);
+  });
+
+  it('completes with a valid token and an acceptable, different password', async () => {
+    expect((await call('complete', { token: RESET_TOKEN, password: PASSWORD })).json()).toEqual({
+      error: 'weak_password',
+      reason: 'same_as_previous',
+    });
+    expect((await call('complete', { token: RESET_TOKEN, password: 'short' })).json()).toEqual({
+      error: 'weak_password',
+      reason: 'too_short',
+    });
+    const bad = await call('complete', {
+      token: randomToken(),
+      password: 'a brand new passphrase here',
+    });
+    expect(bad.statusCode).toBe(400);
+    expect(bad.json()).toEqual({ error: 'invalid_token' });
+    const done = await call('complete', {
+      token: RESET_TOKEN,
+      password: 'a brand new passphrase here',
+    });
+    expect(done.statusCode).toBe(200);
+    expect(done.json()).toEqual({ result: 'password_changed' });
+  });
+
+  it('refuses malformed bodies and unknown realms, and is not on the public listener', async () => {
+    expect((await call('request', {})).json()).toEqual({ error: 'invalid_request' });
+    expect((await call('complete', { token: RESET_TOKEN })).json()).toEqual({
+      error: 'invalid_request',
+    });
+    expect((await call('request', { email: ACCOUNT.email }, 'nobody')).statusCode).toBe(404);
+    expect(
+      (await call('complete', { token: RESET_TOKEN, password: 'x' }, 'nobody')).statusCode,
+    ).toBe(404);
+    expect((await call('request', { email: ACCOUNT.email }, 'acme', app)).statusCode).not.toBe(200);
   });
 });

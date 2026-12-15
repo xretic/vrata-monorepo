@@ -15,7 +15,9 @@ import {
   findRealmBySlug,
   loadSigningKeys,
   recordLogin,
+  completePasswordReset,
   registerUser,
+  requestPasswordReset,
   updatePasswordHash,
   verifyEmail,
 } from '@vrata/db';
@@ -23,6 +25,7 @@ import { createBlocklist } from '@vrata/domain';
 import type { Logger } from '@vrata/logger';
 import type { AdapterFactory } from 'oidc-provider';
 import { createPasswordAuthenticator } from '../authn/password.js';
+import { createPasswordReset } from '../registration/password-reset.js';
 import { createRegistration } from '../registration/registration.js';
 import type { InteractionServices, LoginEvent } from '../interaction/services.js';
 import type { TokenReuse } from './configuration.js';
@@ -102,6 +105,9 @@ export async function createOidcRuntime(
       },
     }),
   });
+  // The breached-password list is not shipped yet (data source and licence undecided): until
+  // then only the length policy applies.
+  const blocklist = createBlocklist([]);
   const passwords = await createPasswordAuthenticator({
     findLogin: (realmId, email) => findPasswordLogin(db, realmId, email),
     rehash: (userId, hash) => updatePasswordHash(db, userId, hash),
@@ -111,13 +117,16 @@ export async function createOidcRuntime(
     publicAuthUrl: config.publicAuthUrl,
     interaction: {
       passwords,
-      // The breached-password list is not shipped yet (data source and licence undecided): until
-      // then only the length policy applies.
       registration: createRegistration({
-        blocklist: createBlocklist([]),
+        blocklist,
         register: (input) => registerUser(db, input),
       }),
       verifyEmail: (realmId, token) => verifyEmail(db, realmId, token),
+      passwordReset: createPasswordReset({
+        blocklist,
+        request: (realmId, email) => requestPasswordReset(db, realmId, email),
+        complete: (realmId, token, choose) => completePasswordReset(db, realmId, token, choose),
+      }),
       login: (event) =>
         db.transaction(async (tx) => {
           if (event.outcome === 'success' && event.userId !== undefined) {

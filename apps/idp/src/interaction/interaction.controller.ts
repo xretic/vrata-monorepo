@@ -18,9 +18,12 @@ import {
 import {
   emptyRequest,
   passwordLoginRequest,
+  passwordResetComplete,
+  passwordResetRequest,
   registerRequest,
   verifyEmailRequest,
   type EmailVerified,
+  type PasswordChanged,
   type RegisterAccepted,
   type WeakPassword,
   type InteractionDetails,
@@ -321,5 +324,50 @@ export class AccountController {
     // Unknown, used, expired and foreign tokens look the same (SEC-AUTH-03).
     if (!result.ok) return fail(reply, { status: 400, error: 'invalid_token' });
     return { result: 'email_verified' };
+  }
+
+  /** B1.15: the same answer whether or not the address has an account (SEC-AUTH-03). */
+  @Post('password-reset/request')
+  @HttpCode(200)
+  async requestPasswordReset(
+    @Param('realm') realmSlug: string,
+    @Body() body: unknown,
+    @Res({ passthrough: true }) reply: FastifyReply,
+  ): Promise<RegisterAccepted | InteractionError> {
+    const input = passwordResetRequest.safeParse(body);
+    if (!input.success) return fail(reply, { status: 400, error: 'invalid_request' });
+    const realm = await this.#deps.registry.get(realmSlug);
+    if (realm === undefined) return fail(reply, { status: 404, error: 'not_found' });
+    await this.#deps.passwordReset.request(realm.realmId, input.data.email);
+    return { result: 'check_inbox' };
+  }
+
+  /** B1.15: SEC-AUTH-06 (single-use 30-minute token), SEC-AUTH-07 (revokes everything). */
+  @Post('password-reset/complete')
+  @HttpCode(200)
+  async completePasswordReset(
+    @Param('realm') realmSlug: string,
+    @Body() body: unknown,
+    @Res({ passthrough: true }) reply: FastifyReply,
+  ): Promise<PasswordChanged | WeakPassword | InteractionError> {
+    const input = passwordResetComplete.safeParse(body);
+    if (!input.success) return fail(reply, { status: 400, error: 'invalid_request' });
+    const realm = await this.#deps.registry.get(realmSlug);
+    if (realm === undefined) return fail(reply, { status: 404, error: 'not_found' });
+    const outcome = await this.#deps.passwordReset.complete({
+      realmId: realm.realmId,
+      settings: realm.settings,
+      token: input.data.token,
+      password: input.data.password,
+    });
+    if (outcome.ok) return { result: 'password_changed' };
+    if (outcome.reason === 'weak_password') {
+      void reply.status(400);
+      return { error: 'weak_password', reason: outcome.detail };
+    }
+    if (outcome.reason === 'invalid_token')
+      return fail(reply, { status: 400, error: 'invalid_token' });
+    // A realm policy an admin must fix: nothing the user can do.
+    return fail(reply, { status: 404, error: 'not_found' });
   }
 }
