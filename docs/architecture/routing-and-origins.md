@@ -92,9 +92,11 @@ to one exact host).
 Cookie names and options are set explicitly in config; **do not rely on library defaults**.
 Cookie signing keys are a rotating key list (newest first) loaded from secrets.
 
-> Verify during Phase 1: exact cookie names and paths that `oidc-provider` 9.x emits, and
-> whether per-realm session cookie names are configurable through `cookies.names`. Write a test
-> that asserts the `Set-Cookie` headers, so a library upgrade cannot silently change them.
+Verified for `oidc-provider` 9.16.1 (B1.7): `cookies.names` is per provider instance, so the
+names above are per realm; the interaction cookie path is `/realms/{realm}/interaction/{uid}` and
+the resume cookie path `/realms/{realm}/protocol/openid-connect/auth/{uid}`. Each cookie has a
+`.sig` companion (Keygrip signature with `VRATA_COOKIE_KEYS`). `apps/idp/src/oidc/provider.test.ts`
+asserts the `Set-Cookie` headers, so a library upgrade cannot silently change them.
 
 ## CSRF strategy
 

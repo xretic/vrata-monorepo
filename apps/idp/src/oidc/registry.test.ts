@@ -1,0 +1,121 @@
+// SPDX-License-Identifier: Apache-2.0
+import { describe, expect, it, vi } from 'vitest';
+import { createRealmLoader } from './realm-loader.js';
+import { createProviderRegistry, type InvalidationSource, type RealmProvider } from './registry.js';
+import { PUBLIC_AUTH_URL, memoryAdapter, testRealmProvider } from './test-support.js';
+
+const fake = (realm: string) => ({ realm }) as unknown as RealmProvider;
+
+describe('createProviderRegistry', () => {
+  it('loads a realm once, also for concurrent requests', async () => {
+    const load = vi.fn((realm: string) => Promise.resolve(fake(realm)));
+    const registry = createProviderRegistry({ load });
+    const [a, b] = await Promise.all([registry.get('acme'), registry.get('acme')]);
+    expect(a).toBe(b);
+    expect(await registry.get('acme')).toBe(a);
+    expect(load).toHaveBeenCalledOnce();
+  });
+
+  it('never loads a malformed slug', async () => {
+    const load = vi.fn((realm: string) => Promise.resolve(fake(realm)));
+    const registry = createProviderRegistry({ load });
+    for (const slug of ['', 'a', 'UPPER', 'x'.repeat(33), 'a/b', '../x']) {
+      expect(await registry.get(slug)).toBeUndefined();
+    }
+    expect(load).not.toHaveBeenCalled();
+  });
+
+  it('does not cache unknown realms or failed loads', async () => {
+    const load = vi
+      .fn<(realm: string) => Promise<RealmProvider | undefined>>()
+      .mockResolvedValueOnce(undefined)
+      .mockRejectedValueOnce(new Error('database down'))
+      .mockImplementation((realm) => Promise.resolve(fake(realm)));
+    const registry = createProviderRegistry({ load });
+    expect(await registry.get('acme')).toBeUndefined();
+    await expect(registry.get('acme')).rejects.toThrow('database down');
+    expect(await registry.get('acme')).toEqual(fake('acme'));
+    expect(load).toHaveBeenCalledTimes(3);
+  });
+
+  it('reloads after invalidation of one realm or of all, also from an invalidation source', async () => {
+    let listener: ((realm: string | undefined) => void) | undefined;
+    const unsubscribe = vi.fn();
+    const source: InvalidationSource = {
+      subscribe: (callback) => {
+        listener = callback;
+        return unsubscribe;
+      },
+    };
+    const load = vi.fn((realm: string) => Promise.resolve(fake(realm)));
+    const registry = createProviderRegistry({ load, invalidations: source });
+    await registry.get('acme');
+    await registry.get('beta');
+    registry.invalidate('acme');
+    await registry.get('acme');
+    await registry.get('beta');
+    expect(load).toHaveBeenCalledTimes(3);
+    listener?.(undefined);
+    await registry.get('acme');
+    await registry.get('beta');
+    expect(load).toHaveBeenCalledTimes(5);
+    listener?.('beta');
+    await registry.get('beta');
+    expect(load).toHaveBeenCalledTimes(6);
+    registry.close();
+    expect(unsubscribe).toHaveBeenCalledOnce();
+  });
+
+  it('a stale load does not evict a newer entry', async () => {
+    let resolveFirst: (value: RealmProvider | undefined) => void = () => undefined;
+    const load = vi
+      .fn<(realm: string) => Promise<RealmProvider | undefined>>()
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            resolveFirst = resolve;
+          }),
+      )
+      .mockImplementation((realm) => Promise.resolve(fake(realm)));
+    const registry = createProviderRegistry({ load });
+    const first = registry.get('acme');
+    registry.invalidate('acme');
+    const second = await registry.get('acme');
+    resolveFirst(undefined);
+    await first;
+    expect(await registry.get('acme')).toBe(second);
+    expect(load).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('createRealmLoader', () => {
+  const keys = testRealmProvider();
+
+  it('loads keys for the realm and builds its provider; unknown realms load nothing', async () => {
+    const jwks = (await keys).provider;
+    expect(jwks).toBeDefined();
+    const realmKeys = { privateJwks: [] as Readonly<Record<string, string>>[] };
+    const { generateSigningKey } = await import('@vrata/crypto');
+    realmKeys.privateJwks.push((await generateSigningKey('ES256')).privateJwk);
+    const ensureKeys = vi.fn(() => Promise.resolve([]));
+    const loadKeys = vi.fn(() => Promise.resolve(realmKeys));
+    const adapterFor = vi.fn(() => memoryAdapter);
+    const load = createRealmLoader({
+      publicAuthUrl: PUBLIC_AUTH_URL,
+      cookieKeys: ['test-cookie-key-generated-at-runtime-0123456789'],
+      findRealm: (slug) => Promise.resolve(slug === 'acme' ? { id: 'realm-1', slug } : undefined),
+      ensureKeys,
+      loadKeys,
+      adapterFor,
+      findAccount: () => undefined,
+    });
+    expect(await load('nobody')).toBeUndefined();
+    expect(ensureKeys).not.toHaveBeenCalled();
+    const loaded = await load('acme');
+    expect(loaded?.realm).toBe('acme');
+    expect(loaded?.provider.issuer).toBe(`${PUBLIC_AUTH_URL}/realms/acme`);
+    expect(ensureKeys).toHaveBeenCalledWith('realm-1');
+    expect(loadKeys).toHaveBeenCalledWith('realm-1');
+    expect(adapterFor).toHaveBeenCalledWith('realm-1');
+  }, 30_000);
+});

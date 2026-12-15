@@ -22,6 +22,8 @@ import {
   type Stoppable,
 } from '@vrata/server';
 import { InternalModule, PublicModule } from './modules.js';
+import { mountRealmProviders, type MountOptions } from './oidc/mount.js';
+import { createOidcRuntime, type OidcRuntime } from './oidc/runtime.js';
 
 const SERVICE = 'idp';
 
@@ -29,6 +31,9 @@ export interface BootstrapOptions {
   /** Fixed in source code at build time (ADR-0014 rule 1). Empty in the open-source build. */
   readonly extensions: readonly VrataExtension[];
 }
+
+/** The OIDC layer of the public listener; absent in tests that only exercise the shell. */
+export type OidcMount = MountOptions;
 
 /** What `createIdpApps` needs from the configuration; tests pass just this. */
 export type IdpAppsConfig = Pick<IdpConfig, 'trustedProxyCidrs'>;
@@ -49,13 +54,27 @@ export async function createIdpApps(
   config: IdpAppsConfig,
   logger: Logger,
   options: BootstrapOptions,
+  oidc?: OidcMount,
 ): Promise<IdpApps> {
   const registry = createRegistry({
     points: [healthContributorPoint],
     extensions: options.extensions,
   });
   const appOptions = { trustedProxyCidrs: config.trustedProxyCidrs };
-  const publicApp = await createServiceApp(PublicModule, appOptions, logger);
+  const publicApp = await createServiceApp(
+    PublicModule,
+    {
+      ...appOptions,
+      ...(oidc === undefined
+        ? {}
+        : {
+            configure: (fastify) => {
+              mountRealmProviders(fastify, oidc);
+            },
+          }),
+    },
+    logger,
+  );
   const internalApp = await createServiceApp(
     InternalModule.forRoot(registry.resolveAll(healthContributorPoint)),
     appOptions,
@@ -83,8 +102,9 @@ export async function startIdp(
   config: IdpStartConfig,
   logger: Logger,
   options: BootstrapOptions,
+  oidc?: OidcMount & { close(): Promise<void> },
 ): Promise<RunningIdp> {
-  const apps = await createIdpApps(config, logger, options);
+  const apps = await createIdpApps(config, logger, options, oidc);
   await apps.internalApp.listen({ port: config.listeners.internal, host: '0.0.0.0' });
   await apps.publicApp.listen({ port: config.listeners.public, host: '0.0.0.0' });
   logger.info(
@@ -96,7 +116,13 @@ export async function startIdp(
     },
     'idp started',
   );
-  return { apps, stop: onceStop(logger, SERVICE, () => apps.close()) };
+  return {
+    apps,
+    stop: onceStop(logger, SERVICE, async () => {
+      await apps.close();
+      await oidc?.close();
+    }),
+  };
 }
 
 /**
@@ -106,10 +132,11 @@ export async function startIdp(
 export function bootstrapIdp(
   options: BootstrapOptions,
   proc: ProcessPort<Readonly<IdpConfig>> = nodeProcess(() => loadConfigOrExit(idpConfig)),
+  oidcRuntime: (config: IdpConfig) => OidcRuntime = createOidcRuntime,
 ): Promise<RunningIdp | undefined> {
   return runService({
     service: SERVICE,
     proc,
-    start: (config, logger) => startIdp(config, logger, options),
+    start: (config, logger) => startIdp(config, logger, options, oidcRuntime(config)),
   });
 }

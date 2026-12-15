@@ -34,6 +34,7 @@ export {
   type OidcPayload,
   type OidcPayloadStoreOptions,
 } from './repositories/oidc-payloads.js';
+export { findRealmBySlug, type RealmRef } from './repositories/realms.js';
 export {
   ensureSigningKeys,
   loadSigningKeys,

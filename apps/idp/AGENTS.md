@@ -44,6 +44,28 @@ test/                 integration tests (Testcontainers)
   writes an audit event.
 - No health/metrics/account routes on the public listener.
 
+## OIDC layer (B1.7)
+
+- `src/oidc/configuration.ts`: `buildProviderConfiguration` (the pinned options above, Keycloak
+  routes, TTLs, cookie names, algorithm allow-list, `clientBasedCORS` with exact web origins of
+  registered redirect URIs, a script-free `renderError` that shows the error code only).
+- `src/oidc/registry.ts`: one provider per realm, cached; concurrent requests share one load;
+  unknown realms and failed loads are not cached; `invalidate(realm?)` and an
+  `InvalidationSource` for cross-instance invalidation.
+- `src/oidc/mount.ts`: an `onRequest` hook (before body parsing) hands
+  `/realms/{realm}/.well-known/*` and `/realms/{realm}/protocol/openid-connect/*` to the realm's
+  provider. It overwrites `Host` and every forwarded header from `VRATA_PUBLIC_AUTH_URL` and the
+  trusted-proxy client address, so `provider.proxy = true` trusts nothing client-supplied
+  (SEC-PROT-09). Everything else under `/realms` stays with Nest.
+- `src/oidc/runtime.ts`: production wiring (idp database role, KEK keyring, `findRealmBySlug`,
+  `ensureSigningKeys` + `loadSigningKeys`, `createOidcPayloadStore`). Clients and accounts are
+  empty until B1.9.
+- Open: the Valkey implementation of `InvalidationSource` needs a Valkey client dependency
+  (decision pending); until then each instance picks up realm changes only on restart. Provider
+  pages that need scripts or cross-origin form posts (`form_post` response mode) are limited by
+  the shared CSP `default-src 'none'; form-action 'self'`; relaxing it for those responses needs
+  a reviewed decision.
+
 ## Commands
 
 ```bash

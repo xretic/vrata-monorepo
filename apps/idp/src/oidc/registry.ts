@@ -1,0 +1,97 @@
+// SPDX-License-Identifier: Apache-2.0
+// One oidc-provider instance per realm, built on first use and cached (B1.7). A realm change
+// (signing keys rotated, settings edited) invalidates the entry; every idp instance hears about
+// it through an InvalidationSource (Valkey pub/sub in production).
+
+import type { IncomingMessage, ServerResponse } from 'node:http';
+import Provider from 'oidc-provider';
+import {
+  buildProviderConfiguration,
+  realmIssuer,
+  type RealmProviderInput,
+} from './configuration.js';
+
+type RequestHandler = (req: IncomingMessage, res: ServerResponse) => Promise<void>;
+
+export interface RealmProvider {
+  readonly realm: string;
+  readonly provider: Provider;
+  readonly handle: RequestHandler;
+}
+
+/** Matches the realm slug check in the database (realms_slug_format). */
+const REALM_SLUG = /^[a-z0-9-]{2,32}$/;
+
+/**
+ * Builds a provider whose issuer comes from configuration (SEC-PROT-09). `proxy` is on because
+ * the mount (mount.ts) rewrites every forwarded header from configuration and the trusted-proxy
+ * client address before oidc-provider sees the request; nothing client-supplied reaches it.
+ */
+export function createRealmProvider(input: RealmProviderInput): RealmProvider {
+  const provider = new Provider(
+    realmIssuer(input.publicAuthUrl, input.realm),
+    buildProviderConfiguration(input),
+  );
+  provider.proxy = true;
+  const callback = provider.callback();
+  return {
+    realm: input.realm,
+    provider,
+    handle: async (req, res) => {
+      await callback(req, res);
+    },
+  };
+}
+
+export interface InvalidationSource {
+  /** Calls `listener` with a realm slug, or `undefined` for "every realm". Returns unsubscribe. */
+  subscribe(listener: (realm: string | undefined) => void): () => void;
+}
+
+export interface ProviderRegistry {
+  /** The realm's provider, or `undefined` for an unknown realm (never cached). */
+  get(realm: string): Promise<RealmProvider | undefined>;
+  invalidate(realm?: string): void;
+  /** Stops listening to invalidations. */
+  close(): void;
+}
+
+export interface ProviderRegistryOptions {
+  readonly load: (realm: string) => Promise<RealmProvider | undefined>;
+  readonly invalidations?: InvalidationSource;
+}
+
+export function createProviderRegistry(options: ProviderRegistryOptions): ProviderRegistry {
+  const cache = new Map<string, Promise<RealmProvider | undefined>>();
+
+  const invalidate = (realm?: string): void => {
+    if (realm === undefined) cache.clear();
+    else cache.delete(realm);
+  };
+  const unsubscribe = options.invalidations?.subscribe(invalidate);
+
+  return {
+    async get(realm) {
+      if (!REALM_SLUG.test(realm)) return undefined;
+      let entry = cache.get(realm);
+      if (entry === undefined) {
+        // Concurrent requests share one load; failures and unknown realms are not cached.
+        entry = options.load(realm);
+        cache.set(realm, entry);
+        entry.then(
+          (loaded) => {
+            if (loaded === undefined && cache.get(realm) === entry) cache.delete(realm);
+          },
+          () => {
+            if (cache.get(realm) === entry) cache.delete(realm);
+          },
+        );
+      }
+      return entry;
+    },
+    invalidate,
+    close() {
+      unsubscribe?.();
+    },
+  };
+}
