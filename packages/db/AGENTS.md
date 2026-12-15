@@ -70,6 +70,11 @@ suite (B0.5) and is still open.
   hash, verified flag, deletion of the user's `oidc_payloads`, audit, `user.password_changed`,
   `session.revoked`); the idp's `choose(currentHash)` callback can refuse, which rolls it all
   back.
+- `startTotpEnrollment`, `attemptTotp`, `hasConfirmedTotp` (B1.16): seeds encrypted with AAD
+  totp_credentials/secret_enc/id; a factor is pending until its first valid code (which emits
+  `user.mfa_enrolled`); each attempt locks the user's `mfa_failures` row and factor, applies
+  the 5-per-15-minutes limit from @vrata/domain, stores the accepted step (no replay) and
+  audits the outcome.
 - `createDatabase(config)`: a node-postgres pool for one service role.
 
 e-mail columns are `citext`, which lives in schema `vrata`: case-insensitive comparison works

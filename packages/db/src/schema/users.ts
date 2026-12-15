@@ -5,6 +5,7 @@ import {
   boolean,
   check,
   index,
+  integer,
   text,
   unique,
   uniqueIndex,
@@ -64,8 +65,26 @@ export const totpCredentials = vrata.table(
     label: text('label'),
     createdAt: createdAt(),
     lastUsedAt: timestamptz('last_used_at'),
+    /** Null while enrollment waits for the first valid code; only confirmed factors count. */
+    confirmedAt: timestamptz('confirmed_at'),
   },
   (table) => [index('totp_credentials_user_idx').on(table.userId)],
+);
+
+/**
+ * Failed second-factor attempts per user in the current window (docs/architecture/mfa.md: 5 per
+ * 15 minutes, counted per user, not per IP). One row per user, reset when a window ends.
+ */
+export const mfaFailures = vrata.table(
+  'mfa_failures',
+  {
+    userId: uuid('user_id')
+      .primaryKey()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    windowStartedAt: timestamptz('window_started_at').notNull(),
+    failures: integer('failures').notNull().default(0),
+  },
+  () => [check('mfa_failures_non_negative', sql`failures >= 0`)],
 );
 
 /** One-time e-mail tokens (SEC-AUTH-06): only the SHA-256 of the token is stored. */

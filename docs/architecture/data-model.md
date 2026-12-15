@@ -32,6 +32,7 @@ erDiagram
     users ||--o| password_credentials : has
     users ||--o{ webauthn_credentials : has
     users ||--o{ totp_credentials : has
+    users ||--o| mfa_failures : has
     users ||--o{ recovery_codes : has
     users ||--o{ federated_identities : has
     users ||--o{ email_tokens : has
@@ -45,7 +46,8 @@ erDiagram
 | `realms` | `id`, `slug` (unique, `[a-z0-9-]{2,32}`), `display_name`, `settings jsonb`, `branding jsonb` | `settings` validated by a Zod schema in `contracts` (password policy, MFA policy, token TTLs, registration enabled). |
 | `users` | `id`, `realm_id`, `email`, `email_verified_at`, `display_name`, `status` (`active`/`disabled`), `created_at`, `last_login_at` | No password here. |
 | `password_credentials` | `user_id` (PK), `hash` (PHC string), `updated_at`, `must_change` | PHC string records algorithm and parameters, enabling rehash on login. |
-| `totp_credentials` | `id`, `user_id`, `secret_enc`, `last_used_step bigint`, `label`, `created_at`, `last_used_at` | `last_used_step` prevents code replay. |
+| `totp_credentials` | `id`, `user_id`, `secret_enc`, `last_used_step bigint`, `label`, `created_at`, `last_used_at`, `confirmed_at` | `last_used_step` prevents code replay. `confirmed_at` is null while enrollment waits for the first valid code (B1.16). |
+| `mfa_failures` | `user_id` (PK), `window_started_at`, `failures` | Second-factor attempt limit per user: 5 failures per 15 minutes (B1.16). idp only. |
 | `webauthn_credentials` | `id`, `user_id`, `credential_id bytea unique`, `public_key bytea`, `sign_count bigint`, `transports text[]`, `aaguid uuid`, `backup_eligible`, `backed_up`, `name`, `created_at`, `last_used_at` | Passkeys and security keys. |
 | `recovery_codes` | `id`, `user_id`, `code_hash`, `used_at` | 10 codes, 80-bit each, SHA-256 hash. |
 | `identity_providers` | `id`, `realm_id`, `alias`, `kind` (`google`/`github`/`microsoft`/`apple`/`oidc`), `client_id`, `client_secret_enc`, `config jsonb`, `enabled`, `link_policy` | Alias appears in the callback URL. |

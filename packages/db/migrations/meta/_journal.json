@@ -29,6 +29,13 @@
       "when": 1797362811102,
       "tag": "0003_signing_key_rotation",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797367627237,
+      "tag": "0004_mfa_totp",
+      "breakpoints": true
     }
   ]
 }

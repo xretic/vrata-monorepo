@@ -30,3 +30,10 @@ export {
   type SigningAlgorithm,
   type SigningKeyInfo,
 } from './keys/rotation.js';
+export {
+  DEFAULT_MFA_THROTTLE,
+  afterMfaFailure,
+  mfaAttemptAllowed,
+  type MfaFailureState,
+  type MfaThrottlePolicy,
+} from './mfa/throttle.js';

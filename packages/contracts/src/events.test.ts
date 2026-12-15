@@ -13,11 +13,12 @@ describe('domain event catalog', () => {
     }
   });
 
-  it('contains the v1 events of ADR-0017', () => {
+  it('contains the v1 events of ADR-0017 and later tasks', () => {
     expect([...EVENT_TYPES].sort()).toEqual([
       'session.revoked',
       'user.created',
       'user.email_verified',
+      'user.mfa_enrolled',
       'user.password_changed',
       'user.password_reset_requested',
       'user.registration_attempted',

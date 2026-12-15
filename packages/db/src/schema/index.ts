@@ -2,7 +2,7 @@
 // Entry point for drizzle-kit and for repositories. One file per aggregate.
 export { vrata } from './common.js';
 export { realms } from './realms.js';
-export { emailTokens, passwordCredentials, totpCredentials, users } from './users.js';
+export { emailTokens, mfaFailures, passwordCredentials, totpCredentials, users } from './users.js';
 export { oidcClients, signingKeys } from './clients.js';
 export { oidcPayloads } from './oidc.js';
 export { roles, userRoles } from './roles.js';
