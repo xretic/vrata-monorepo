@@ -41,3 +41,13 @@ export const SIGNING_KEYS = Object.freeze({
   rsaPublicExponent: 0x10001,
   ecCurve: 'P-256',
 });
+
+/** TOTP (RFC 6238) as every authenticator app supports it; docs/architecture/mfa.md. */
+export const TOTP = Object.freeze({
+  /** 160-bit secret, the RFC 4226 recommendation for HMAC-SHA-1. */
+  secretBytes: 20,
+  digits: 6,
+  periodSeconds: 30,
+  /** Accepted steps around the current one: clock drift of up to one period either way. */
+  window: 1,
+});

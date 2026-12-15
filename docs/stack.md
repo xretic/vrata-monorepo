@@ -35,7 +35,7 @@ lockfile; Renovate keeps them current. "Why" links to the ADR where the choice w
 | Cache / queues | Valkey 8, BullMQ, `rate-limiter-flexible` | |
 | Password hashing | `argon2` (argon2id) | [ADR-0011](adr/0011-password-and-key-crypto.md) |
 | WebAuthn | `@simplewebauthn/server` | passkeys |
-| TOTP | `otpauth` | RFC 6238 |
+| TOTP | own code in `packages/crypto` (`node:crypto` HMAC) | RFC 6238; no dependency for a dozen lines pinned by the RFC test vectors (B1.16) |
 | Bot protection | ALTCHA (self-hosted proof-of-work) | no third-party tracking |
 | E-mail | Nodemailer + React Email templates | Mailpit in dev |
 | SAML (Phase 4) | `samlify` | |

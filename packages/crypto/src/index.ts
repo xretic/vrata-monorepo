@@ -19,3 +19,11 @@ export {
   type Jwk,
   type SigningAlgorithm,
 } from './signing-keys.js';
+export {
+  base32Encode,
+  generateTotpSecret,
+  totpCode,
+  totpStep,
+  totpUri,
+  verifyTotp,
+} from './totp.js';
