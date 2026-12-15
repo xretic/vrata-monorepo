@@ -64,6 +64,13 @@ test/                 integration tests (Testcontainers)
   `Client` adapter. First-party clients (`oidc_clients.first_party`) get an implicit grant of
   exactly the requested scopes in `loadExistingGrant`, so they skip consent; third-party clients
   always go to the consent prompt.
+- Tokens (B1.10): resource indicators are on; `resourceServersFor(realm)` gives the `system`
+  realm one server, `urn:vrata:admin-api` → JWT access tokens (`typ: at+jwt`, ES256,
+  `aud: vrata-admin-api`, scope `admin`, 5 minutes). Other realms have none, so any resource
+  is `invalid_target`; without a resource the access token is opaque (userinfo only). Refresh
+  tokens rotate on every use. A reused refresh token or authorization code revokes the whole
+  grant (`revokeGrantPolicy`) after an audit event `token.reuse_detected`; an audit failure is
+  logged and never stops the revocation.
 - Open: the Valkey implementation of `InvalidationSource` needs a Valkey client dependency
   (decision pending); until then each instance picks up realm changes only on restart. Provider
   pages that need scripts or cross-origin form posts (`form_post` response mode) are limited by

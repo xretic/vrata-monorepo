@@ -108,6 +108,8 @@ describe('createRealmLoader', () => {
       adapterFor,
       findClient,
       findAccount,
+      auditTokenReuse: () => Promise.resolve(),
+      reportError: () => undefined,
     });
     expect(await load('nobody')).toBeUndefined();
     expect(ensureKeys).not.toHaveBeenCalled();

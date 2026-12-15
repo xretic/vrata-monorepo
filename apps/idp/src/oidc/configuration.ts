@@ -176,8 +176,53 @@ async function loadExistingGrant(ctx: KoaContextWithOIDC): Promise<Grant | undef
   });
   grant.addOIDCScope([...oidc.requestParamOIDCScopes]);
   grant.addOIDCClaims([...oidc.requestParamClaims]);
+  const resources = oidc.params?.['resource'];
+  const otherScopes = [...oidc.requestParamScopes].filter(
+    (scope) => !oidc.requestParamOIDCScopes.has(scope),
+  );
+  const requested =
+    typeof resources === 'string' ? [resources] : Array.isArray(resources) ? resources : [];
+  // Each resource was already checked by getResourceServerInfo (unknown → invalid_target).
+  for (const resource of requested.filter((value): value is string => typeof value === 'string')) {
+    if (otherScopes.length > 0) grant.addResourceScope(resource, otherScopes.join(' '));
+  }
   await grant.save();
   return grant;
+}
+
+/** A resource server that receives JWT access tokens (RFC 8707, RFC 9068; SEC-PROT-06). */
+interface ResourceServerSpec {
+  /** The token's `aud`. */
+  readonly audience: string;
+  /** Space-separated scopes this server accepts; other requested scopes are dropped. */
+  readonly scope: string;
+}
+
+/**
+ * admin-api (docs/architecture/services.md): resource indicators must be absolute URIs, so the
+ * indicator is a URN while the audience stays `vrata-admin-api`.
+ */
+export const ADMIN_API_RESOURCE = 'urn:vrata:admin-api';
+
+/** admin-api accepts tokens of the `system` realm only. */
+function resourceServersFor(realm: string): Readonly<Record<string, ResourceServerSpec>> {
+  return realm === 'system'
+    ? { [ADMIN_API_RESOURCE]: { audience: 'vrata-admin-api', scope: 'admin' } }
+    : {};
+}
+
+/** A refresh token or authorization code presented a second time (SEC-PROT-04/05). */
+export interface TokenReuse {
+  readonly grantType: 'refresh_token' | 'authorization_code';
+  readonly clientId: string | undefined;
+  readonly accountId: string | undefined;
+}
+
+export interface ProviderEvents {
+  /** Writes the audit event. Must not throw past this point: revocation happens regardless. */
+  tokenReuse(event: TokenReuse): Promise<void>;
+  /** Reports a failure of an event handler (logging). */
+  failed(error: unknown): void;
 }
 
 export interface RealmProviderInput {
@@ -193,11 +238,50 @@ export interface RealmProviderInput {
   readonly findAccount: FindAccount;
   /** Overrides per realm (SEC-SESS-05); defaults to DEFAULT_TTL. */
   readonly ttl?: Partial<Record<keyof typeof DEFAULT_TTL, number>>;
+  /** Resource indicator → server; defaults to resourceServersFor(realm). */
+  readonly resourceServers?: Readonly<Record<string, ResourceServerSpec>>;
+  readonly events?: ProviderEvents;
 }
 
 /** SEC-PROT-09: issuer = `${VRATA_PUBLIC_AUTH_URL}/realms/{realm}`. */
 export function realmIssuer(publicAuthUrl: string, realm: string): string {
   return `${publicAuthUrl}/realms/${realm}`;
+}
+
+/**
+ * Revokes the whole grant whenever oidc-provider calls it from the token endpoint: there it is
+ * only called on reuse of a consumed refresh token or authorization code. The reuse is audited
+ * first; an audit failure is reported and never stops the revocation.
+ */
+function revokeGrantPolicy(events: ProviderEvents | undefined) {
+  return async (ctx: KoaContextWithOIDC): Promise<boolean> => {
+    const { oidc } = ctx;
+    if (oidc.route === 'token') {
+      const grantType =
+        oidc.params?.['grant_type'] === 'refresh_token' ? 'refresh_token' : 'authorization_code';
+      const code = oidc.params?.['code'];
+      try {
+        // On code reuse oidc-provider has not stored the code as an entity yet: read it back
+        // (a consumed code is still found) for the account it was issued to.
+        const source =
+          oidc.entities.RefreshToken ??
+          oidc.entities.AuthorizationCode ??
+          (grantType === 'authorization_code' && typeof code === 'string'
+            ? await oidc.provider.AuthorizationCode.find(code, { ignoreExpiration: true })
+            : undefined);
+        await events?.tokenReuse({
+          grantType,
+          clientId: oidc.client?.clientId,
+          accountId: source?.accountId,
+        });
+      } catch (error) {
+        events?.failed(error);
+      }
+      return true;
+    }
+    // oidc-provider's default: revoking an access token alone keeps the grant.
+    return !(oidc.route === 'revocation' && oidc.entities.AccessToken !== undefined);
+  };
 }
 
 export function buildProviderConfiguration(input: RealmProviderInput): Configuration {
@@ -212,6 +296,7 @@ export function buildProviderConfiguration(input: RealmProviderInput): Configura
     }
   }
   const ttl = { ...DEFAULT_TTL, ...input.ttl };
+  const resourceServers = input.resourceServers ?? resourceServersFor(input.realm);
   const algorithms = [...SIGNING_ALG_ALLOW_LIST];
   const cookieOptions = { httpOnly: true, secure: true, sameSite: 'lax' as const };
 
@@ -237,6 +322,9 @@ export function buildProviderConfiguration(input: RealmProviderInput): Configura
     },
     extraClientMetadata: { properties: ['first_party'], validator: validateExtraClientMetadata },
     loadExistingGrant,
+    // SEC-PROT-05: every refresh returns a new refresh token; reuse revokes the grant.
+    rotateRefreshToken: true,
+    revokeGrantPolicy: revokeGrantPolicy(input.events),
     routes: { ...ROUTES },
     ttl,
     cookies: {
@@ -272,8 +360,26 @@ export function buildProviderConfiguration(input: RealmProviderInput): Configura
       revocation: { enabled: true },
       rpInitiatedLogout: { enabled: true },
       userinfo: { enabled: true },
-      // Resource indicators and JWT access tokens arrive with B1.10.
-      resourceIndicators: { enabled: false },
+      // SEC-PROT-06: access tokens for a resource server are JWTs with its `aud`, 5 minutes.
+      // Without a resource, the access token is opaque and only good for userinfo.
+      resourceIndicators: {
+        enabled: true,
+        defaultResource: () => undefined,
+        useGrantedResource: () => false,
+        getResourceServerInfo: (_ctx, resourceIndicator) => {
+          const server = Object.hasOwn(resourceServers, resourceIndicator)
+            ? resourceServers[resourceIndicator]
+            : undefined;
+          if (server === undefined) throw new errors.InvalidTarget();
+          return {
+            audience: server.audience,
+            scope: server.scope,
+            accessTokenTTL: ttl.AccessToken,
+            accessTokenFormat: 'jwt',
+            jwt: { sign: { alg: 'ES256' } },
+          };
+        },
+      },
       encryption: { enabled: false },
       requestObjects: { enabled: false },
       claimsParameter: { enabled: false },
