@@ -21,3 +21,21 @@ SSRF-safe outbound HTTP client used by `idp` (upstream IdPs, client `jwks_uri`, 
 - The block list is data in one file with a test per range. Parsing of IP literals must handle
   decimal, octal, hex and shortened IPv4 forms.
 - Never log full URLs that may contain secrets in query strings; log host and path only.
+
+## Layout (B1.5)
+
+- `src/ranges.ts`: the block list (IANA special-purpose IPv4 ranges; IPv6 allowed only inside
+  global unicast `2000::/3`, minus Teredo, documentation and 6to4) and `isPublicAddress`.
+  Anything that is not a canonical IP literal is refused.
+- `src/client.ts`: `createEgressClient(options)` → `{ request(url, init), close() }`. An undici
+  `Agent` whose `connect.lookup` resolves the host, refuses the connection when **any** resolved
+  address is not public, and hands the checked address to the socket (no second lookup, so no
+  rebinding window). IP-literal hosts are checked before connecting; the WHATWG URL parser has
+  already turned `127.1`, `0x7f.0.0.1`, `0177.0.0.1` and `2130706433` into dotted quads.
+  Redirects are followed by hand (max 3), re-checked each hop, and `authorization`, `cookie`
+  and `proxy-authorization` are dropped when the origin changes.
+- Results are typed: `{ ok: true, response }` or `{ ok: false, error }` with `invalid_url`,
+  `blocked_destination`, `too_many_redirects`, `timeout`, `too_large`, `bad_status`,
+  `bad_content_type`, `network_error`. Nothing is logged here; callers log host and path only.
+- `allowHttpHosts` and `allowedPrivateAddresses` exist for development and tests; services must
+  only set them from validated operator config, never from tenant input.
