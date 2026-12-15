@@ -24,3 +24,11 @@ test/                repository tests with Testcontainers
 - Migrations: forward-only, expand/contract, grants included, `CONCURRENTLY` for big indexes,
   never edited after merge (a Claude Code hook blocks it).
 - Drizzle is pinned to the 0.45 line until 1.0 is GA (ADR-0007).
+
+## Tests without Docker (B1.2)
+
+`test/migration.test.ts` runs the SQL block of `infra/postgres/init/10-roles.sh` (roles made
+`NOLOGIN`) and the real migrations in **PGlite** (PostgreSQL compiled to WASM, in-process), then
+pins the complete grant matrix (SEC-DATA-02), column-level grants and constraints. PGlite is a
+newer major than production; the Testcontainers suite (B0.5) repeats the checks on
+PostgreSQL 18. Any grant change must change the matrix in that test.
