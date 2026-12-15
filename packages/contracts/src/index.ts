@@ -3,3 +3,4 @@
 // catalog is also available as `@vrata/contracts/events`.
 export * from './events.js';
 export * from './interaction.js';
+export * from './realm-settings.js';

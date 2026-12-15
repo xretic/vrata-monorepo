@@ -97,6 +97,24 @@ test/                 integration tests (Testcontainers)
 - Not yet: rate limits, backoff, ALTCHA and the argon2 concurrency limit (B1.12, needs the
   Valkey client and `rate-limiter-flexible` approved); `select-account`; MFA (B1.16).
 
+## Registration and e-mail verification (B1.14)
+
+- `POST /realms/{realm}/interaction/{uid}/api/register` (public, same guard as sign-in): only
+  when `realms.settings.registration.enabled` (closed by default, `@vrata/contracts/realm-settings`);
+  otherwise `404 not_found`. The password must pass the realm policy (SEC-AUTH-02, length from
+  `@vrata/domain`): `400 { error: 'weak_password', reason }`. Then it is hashed in every case
+  and `registerUser` (`@vrata/db`) either creates an unverified user
+  (`user.created` + `user.verification_requested`) or, for a taken e-mail, only records
+  `user.registration_attempted` so the worker can tell the owner. Both answer
+  `200 { result: 'check_inbox' }` (SEC-AUTH-03).
+- `POST /realms/{realm}/account/verify-email` (internal listener, called by the login app with
+  the token from the link in the body): `verifyEmail` redeems the token once and sets
+  `email_verified_at` with `user.email_verified`; any bad token answers `400 invalid_token`.
+- Realm settings are parsed when the realm loads; invalid stored settings stop the realm from
+  loading instead of falling back to defaults.
+- Open: the breached-password blocklist is empty until its data source and licence are decided;
+  the length policy applies. Registration has no rate limit or ALTCHA yet (B1.12).
+
 ## Commands
 
 ```bash

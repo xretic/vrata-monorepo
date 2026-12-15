@@ -6,6 +6,7 @@ import { Module, type DynamicModule } from '@nestjs/common';
 import type { HealthContributor } from '@vrata/extensions';
 import { HealthModule } from '@vrata/server';
 import {
+  AccountController,
   InteractionController,
   InteractionDetailsController,
 } from './interaction/interaction.controller.js';
@@ -41,7 +42,7 @@ export class InternalModule {
       ...(interaction === undefined
         ? {}
         : {
-            controllers: [InteractionDetailsController],
+            controllers: [InteractionDetailsController, AccountController],
             providers: [{ provide: INTERACTION_DEPS, useValue: interaction }],
           }),
     };

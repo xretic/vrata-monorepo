@@ -16,4 +16,6 @@ bodies, error codes, realm settings, branding, interaction step payloads.
 
 - `@vrata/contracts/events` (B1.25): domain event catalog v1, strict schemas.
 - `@vrata/contracts/interaction` (B1.11): interaction API bodies, the `{ redirectTo }` answer,
-  the fixed error codes and the details returned to the login app.
+  the fixed error codes and the details returned to the login app; registration and e-mail
+  verification bodies (B1.14).
+- `@vrata/contracts/realm-settings` (B1.14): `realms.settings`, closed by default.

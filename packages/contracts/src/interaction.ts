@@ -15,11 +15,13 @@ export type PasswordLoginRequest = z.infer<typeof passwordLoginRequest>;
 export const emptyRequest = z.strictObject({});
 
 /** Successful steps answer with where the browser goes next (`location.assign`). */
-export const interactionRedirect = z.strictObject({ redirectTo: z.string() });
+export const interactionRedirect = z.strictObject({ redirectTo: z.string().max(2_048) });
 export type InteractionRedirect = z.infer<typeof interactionRedirect>;
 
 export const INTERACTION_ERRORS = [
   'invalid_request',
+  'weak_password',
+  'invalid_token',
   'invalid_credentials',
   'interaction_expired',
   'rate_limited',
@@ -31,15 +33,52 @@ export const interactionError = z.strictObject({ error: z.enum(INTERACTION_ERROR
 export type InteractionError = z.infer<typeof interactionError>;
 
 /** GET details (internal listener): what the login page needs to render the step. */
+const name = z.string().max(64);
 export const interactionDetails = z.strictObject({
-  uid: z.string(),
+  uid: name,
   prompt: z.strictObject({
-    name: z.string(),
-    reasons: z.array(z.string()),
-    missingScopes: z.array(z.string()),
-    missingClaims: z.array(z.string()),
+    name,
+    reasons: z.array(name).max(16),
+    missingScopes: z.array(z.string().max(255)).max(64),
+    missingClaims: z.array(z.string().max(255)).max(64),
   }),
-  client: z.strictObject({ clientId: z.string(), clientName: z.string().optional() }),
-  params: z.strictObject({ scope: z.string().optional(), loginHint: z.string().optional() }),
+  client: z.strictObject({
+    clientId: z.string().max(255),
+    clientName: z.string().max(255).optional(),
+  }),
+  params: z.strictObject({
+    scope: z.string().max(2_048).optional(),
+    loginHint: z.string().max(254).optional(),
+  }),
 });
+
+/**
+ * POST …/api/register. Unlike sign-in, the e-mail must be a valid address, since mail will be
+ * sent to it; the password policy is checked server-side.
+ */
+export const registerRequest = z.strictObject({
+  email: z.string().trim().max(254).pipe(z.email()),
+  password: z.string().min(1).max(4_096),
+});
+export type RegisterRequest = z.infer<typeof registerRequest>;
+
+/**
+ * The only success answer to a registration, whether the e-mail was new or taken
+ * (SEC-AUTH-03): the mailbox owner learns which in the mail.
+ */
+export const registerAccepted = z.strictObject({ result: z.literal('check_inbox') });
+export type RegisterAccepted = z.infer<typeof registerAccepted>;
+
+/** Why a new password was refused; telling the user is safe (it says nothing about accounts). */
+export const WEAK_PASSWORD_REASONS = ['too_short', 'too_long', 'blocklisted'] as const;
+export const weakPassword = z.strictObject({
+  error: z.literal('weak_password'),
+  reason: z.enum(WEAK_PASSWORD_REASONS),
+});
+export type WeakPassword = z.infer<typeof weakPassword>;
+
+/** POST /realms/{realm}/account/verify-email (internal listener, called by the login app). */
+export const verifyEmailRequest = z.strictObject({ token: z.string().min(1).max(64) });
+export const emailVerified = z.strictObject({ result: z.literal('email_verified') });
+export type EmailVerified = z.infer<typeof emailVerified>;
 export type InteractionDetails = z.infer<typeof interactionDetails>;

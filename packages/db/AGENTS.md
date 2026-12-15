@@ -63,6 +63,9 @@ suite (B0.5) and is still open.
   AAD oidc_clients/secret_enc/client_id, metadata may not carry `client_id`, `client_secret` or
   `first_party`), `findAccount` (B1.9: active users of the realm only, non-UUID subs refused).
 - `findPasswordLogin`, `updatePasswordHash`, `recordLogin` (B1.11).
+- `registerUser`, `verifyEmail` (B1.14): both through `withEvents`; a taken e-mail commits only
+  an audit event and `user.registration_attempted` (the unique index settles races with
+  `ON CONFLICT DO NOTHING`); `findRealmBySlug` also returns raw `settings`.
 - `createDatabase(config)`: a node-postgres pool for one service role.
 
 e-mail columns are `citext`, which lives in schema `vrata`: case-insensitive comparison works

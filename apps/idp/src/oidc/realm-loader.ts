@@ -3,6 +3,7 @@
 // storage adapter (B1.6), clients and accounts of that realm only (B1.9). Dependencies are
 // injected so the wiring stays testable.
 
+import { realmSettings } from '@vrata/contracts/realm-settings';
 import type { AdapterFactory, AdapterPayload } from 'oidc-provider';
 import { accountFinder, clientAdapter, type AccountView } from './accounts.js';
 import type { TokenReuse } from './configuration.js';
@@ -13,7 +14,11 @@ type Jwk = Readonly<Record<string, string>>;
 export interface RealmLoaderDeps {
   readonly publicAuthUrl: string;
   readonly cookieKeys: readonly string[];
-  findRealm(slug: string): Promise<{ readonly id: string; readonly slug: string } | undefined>;
+  findRealm(
+    slug: string,
+  ): Promise<
+    { readonly id: string; readonly slug: string; readonly settings: unknown } | undefined
+  >;
   ensureKeys(realmId: string): Promise<unknown>;
   loadKeys(realmId: string): Promise<{ readonly privateJwks: readonly Jwk[] }>;
   /** Storage for every model except `Client`. */
@@ -52,6 +57,8 @@ export function createRealmLoader(
         findAccount: accountFinder((sub) => deps.findAccount(realm.id, sub)),
       },
       realm.id,
+      // Invalid stored settings stop the realm from loading rather than opening it by default.
+      realmSettings.parse(realm.settings),
     );
   };
 }

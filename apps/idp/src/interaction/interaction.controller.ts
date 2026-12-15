@@ -18,6 +18,11 @@ import {
 import {
   emptyRequest,
   passwordLoginRequest,
+  registerRequest,
+  verifyEmailRequest,
+  type EmailVerified,
+  type RegisterAccepted,
+  type WeakPassword,
   type InteractionDetails,
   type InteractionError,
   type InteractionErrorCode,
@@ -145,6 +150,40 @@ export class InteractionController {
     );
   }
 
+  @Post('register')
+  @HttpCode(200)
+  async register(
+    @Param('realm') realm: string,
+    @Param('uid') uid: string,
+    @Body() body: unknown,
+    @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+  ): Promise<RegisterAccepted | WeakPassword | InteractionError> {
+    const input = registerRequest.safeParse(body);
+    if (!input.success) return fail(reply, { status: 400, error: 'invalid_request' });
+    const loaded = await loadInteraction(this.#deps, realm, uid, request, reply);
+    if ('error' in loaded) return fail(reply, loaded);
+    if (loaded.details.prompt.name !== 'login')
+      return fail(reply, { status: 400, error: 'invalid_request' });
+    const outcome = await this.#deps.registration.register({
+      realmId: loaded.realm.realmId,
+      settings: loaded.realm.settings,
+      email: input.data.email,
+      password: input.data.password,
+      ip: request.ip,
+      ...(request.headers['user-agent'] === undefined
+        ? {}
+        : { userAgent: request.headers['user-agent'] }),
+    });
+    if (outcome.ok) return { result: 'check_inbox' };
+    if (outcome.reason === 'weak_password') {
+      void reply.status(400);
+      return { error: 'weak_password', reason: outcome.detail };
+    }
+    // Registration closed (or a realm policy an admin must fix): the step does not exist here.
+    return fail(reply, { status: 404, error: 'not_found' });
+  }
+
   @Post('consent')
   @HttpCode(200)
   async consent(
@@ -252,5 +291,35 @@ export class InteractionDetailsController {
         ...(typeof loginHint === 'string' ? { loginHint } : {}),
       },
     };
+  }
+}
+
+/**
+ * Internal listener: account actions the login app's server performs for links from e-mails
+ * (B1.14). The token arrives in the body, never in a URL this service logs.
+ */
+@Controller('realms/:realm/account')
+export class AccountController {
+  readonly #deps: InteractionDeps;
+
+  constructor(@Inject(INTERACTION_DEPS) deps: InteractionDeps) {
+    this.#deps = deps;
+  }
+
+  @Post('verify-email')
+  @HttpCode(200)
+  async verifyEmail(
+    @Param('realm') realmSlug: string,
+    @Body() body: unknown,
+    @Res({ passthrough: true }) reply: FastifyReply,
+  ): Promise<EmailVerified | InteractionError> {
+    const input = verifyEmailRequest.safeParse(body);
+    if (!input.success) return fail(reply, { status: 400, error: 'invalid_request' });
+    const realm = await this.#deps.registry.get(realmSlug);
+    if (realm === undefined) return fail(reply, { status: 404, error: 'not_found' });
+    const result = await this.#deps.verifyEmail(realm.realmId, input.data.token);
+    // Unknown, used, expired and foreign tokens look the same (SEC-AUTH-03).
+    if (!result.ok) return fail(reply, { status: 400, error: 'invalid_token' });
+    return { result: 'email_verified' };
   }
 }
