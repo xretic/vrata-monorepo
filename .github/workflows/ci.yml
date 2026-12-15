@@ -87,10 +87,13 @@ jobs:
       - name: Build
         run: pnpm build
 
-      # docs/contributing/testing.md: Stryker on packages/crypto, break below 90 % (about 30 s,
-      # so it runs on every PR rather than only on PRs that touch the package).
+      # docs/contributing/testing.md: Stryker on packages/crypto and the password policy, break below
+      # 90 % (under a minute together, so they run on every PR, not only on PRs touching them).
       - name: Mutation tests (packages/crypto)
         run: pnpm --filter @vrata/crypto mutation
+
+      - name: Mutation tests (password policy, packages/domain)
+        run: pnpm --filter @vrata/domain mutation
 
       - name: Committed migrations are immutable
         if: github.event_name == 'pull_request'
