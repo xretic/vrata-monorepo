@@ -77,6 +77,26 @@ test/                 integration tests (Testcontainers)
   the shared CSP `default-src 'none'; form-action 'self'`; relaxing it for those responses needs
   a reviewed decision.
 
+## Interaction API (B1.11)
+
+- Public listener, `/realms/{realm}/interaction/{uid}/api/*` (`src/interaction/`): `password`,
+  `consent`, `abort`. `JsonOriginGuard` requires `Origin` = `VRATA_PUBLIC_AUTH_URL` and
+  `application/json` (SEC-SESS-03); the interaction cookie must name the `uid` in the path.
+  Bodies and answers are the Zod contracts in `@vrata/contracts/interaction`: `{ redirectTo }` or
+  `{ error }` with a fixed code.
+- `password`: `src/authn/password.ts` verifies against a dummy argon2 hash when the account
+  is unknown, so unknown e-mail, wrong password and disabled account answer the same
+  `401 invalid_credentials` after the same work (SEC-AUTH-03); outdated hashes are rehashed
+  (SEC-AUTH-01); passwords over 128 characters are refused before hashing (SEC-AUTH-05). Every
+  attempt writes `user.login` (reason, client, address, never the typed e-mail); a success
+  also sets `last_login_at`, in the same transaction.
+- `consent` grants exactly what the prompt lists as missing; `abort` ends with
+  `access_denied`.
+- Internal listener: `GET /realms/{realm}/interaction/{uid}` returns the step to render
+  (`InteractionDetails`), with the browser's interaction cookie forwarded by the login app.
+- Not yet: rate limits, backoff, ALTCHA and the argon2 concurrency limit (B1.12, needs the
+  Valkey client and `rate-limiter-flexible` approved); `select-account`; MFA (B1.16).
+
 ## Commands
 
 ```bash

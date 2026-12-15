@@ -22,6 +22,7 @@ import {
   type Stoppable,
 } from '@vrata/server';
 import { InternalModule, PublicModule } from './modules.js';
+import type { InteractionServices } from './interaction/services.js';
 import { mountRealmProviders, type MountOptions } from './oidc/mount.js';
 import { createOidcRuntime, type OidcRuntime } from './oidc/runtime.js';
 
@@ -33,7 +34,10 @@ export interface BootstrapOptions {
 }
 
 /** The OIDC layer of the public listener; absent in tests that only exercise the shell. */
-export type OidcMount = MountOptions;
+export interface OidcMount extends MountOptions {
+  /** Adds the interaction API (public) and interaction details (internal). */
+  readonly interaction?: InteractionServices;
+}
 
 /** What `createIdpApps` needs from the configuration; tests pass just this. */
 export type IdpAppsConfig = Pick<IdpConfig, 'trustedProxyCidrs'>;
@@ -61,8 +65,12 @@ export async function createIdpApps(
     extensions: options.extensions,
   });
   const appOptions = { trustedProxyCidrs: config.trustedProxyCidrs };
+  const interaction =
+    oidc?.interaction === undefined
+      ? undefined
+      : { ...oidc.interaction, registry: oidc.registry, publicAuthUrl: oidc.publicAuthUrl };
   const publicApp = await createServiceApp(
-    PublicModule,
+    PublicModule.forRoot(interaction),
     {
       ...appOptions,
       ...(oidc === undefined
@@ -76,7 +84,7 @@ export async function createIdpApps(
     logger,
   );
   const internalApp = await createServiceApp(
-    InternalModule.forRoot(registry.resolveAll(healthContributorPoint)),
+    InternalModule.forRoot(registry.resolveAll(healthContributorPoint), interaction),
     appOptions,
     logger,
   );
@@ -132,11 +140,12 @@ export async function startIdp(
 export function bootstrapIdp(
   options: BootstrapOptions,
   proc: ProcessPort<Readonly<IdpConfig>> = nodeProcess(() => loadConfigOrExit(idpConfig)),
-  oidcRuntime: (config: IdpConfig, logger: Logger) => OidcRuntime = createOidcRuntime,
+  oidcRuntime: (config: IdpConfig, logger: Logger) => Promise<OidcRuntime> = createOidcRuntime,
 ): Promise<RunningIdp | undefined> {
   return runService({
     service: SERVICE,
     proc,
-    start: (config, logger) => startIdp(config, logger, options, oidcRuntime(config, logger)),
+    start: async (config, logger) =>
+      startIdp(config, logger, options, await oidcRuntime(config, logger)),
   });
 }

@@ -7,7 +7,12 @@ import { randomToken } from '@vrata/crypto';
 import { afterAll, describe, expect, it } from 'vitest';
 import { createLogger } from '@vrata/logger';
 import { Writable } from 'node:stream';
-import { createOidcRuntime, tokenReuseAudit, type OidcRuntimeConfig } from './runtime.js';
+import {
+  createOidcRuntime,
+  loginAudit,
+  tokenReuseAudit,
+  type OidcRuntimeConfig,
+} from './runtime.js';
 
 const logger = createLogger({
   service: 'idp-test',
@@ -46,18 +51,22 @@ function config(): OidcRuntimeConfig {
 
 describe('createOidcRuntime', () => {
   it('wires the registry to the database and closes the pool', async () => {
-    const runtime = createOidcRuntime(config(), logger);
+    const runtime = await createOidcRuntime(config(), logger);
     expect(runtime.publicAuthUrl).toBe('https://auth.example.test');
     await expect(runtime.registry.get('acme')).rejects.toThrow();
     // A malformed slug never reaches the database.
     expect(await runtime.registry.get('../x')).toBeUndefined();
+    // The interaction services exist and fail on the unreachable database like the registry.
+    await expect(
+      runtime.interaction?.login({ realmId: 'r', outcome: 'failure', reason: 'unknown_account' }),
+    ).rejects.toThrow();
     await runtime.close();
-  });
+  }, 30_000);
 
-  it('refuses to start without a readable key-encryption key', () => {
-    expect(() =>
+  it('refuses to start without a readable key-encryption key', async () => {
+    await expect(
       createOidcRuntime({ ...config(), kekFile: join(dir, 'missing') }, logger),
-    ).toThrow();
+    ).rejects.toThrow();
   });
 });
 
@@ -91,6 +100,39 @@ describe('tokenReuseAudit', () => {
       action: 'token.reuse_detected',
       outcome: 'failure',
       details: { grant_type: 'authorization_code', grant_revoked: true },
+    });
+  });
+});
+
+describe('loginAudit', () => {
+  it('records outcome, reason, client and address, never the typed e-mail', () => {
+    expect(
+      loginAudit({
+        realmId: 'r1',
+        outcome: 'failure',
+        reason: 'unknown_account',
+        clientId: 'web',
+        ip: '203.0.113.7',
+        userAgent: 'x'.repeat(600),
+      }),
+    ).toEqual({
+      realmId: 'r1',
+      actorType: 'user',
+      action: 'user.login',
+      outcome: 'failure',
+      ip: '203.0.113.7',
+      userAgent: 'x'.repeat(512),
+      details: { method: 'password', client_id: 'web', reason: 'unknown_account' },
+    });
+    expect(loginAudit({ realmId: 'r1', outcome: 'success', userId: 'u1' })).toEqual({
+      realmId: 'r1',
+      actorType: 'user',
+      actorId: 'u1',
+      targetType: 'user',
+      targetId: 'u1',
+      action: 'user.login',
+      outcome: 'success',
+      details: { method: 'password' },
     });
   });
 });

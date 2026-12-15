@@ -36,19 +36,22 @@ export function createRealmLoader(
     const { privateJwks } = await deps.loadKeys(realm.id);
     const storage = deps.adapterFor(realm.id);
     const clients = clientAdapter((clientId) => deps.findClient(realm.id, clientId));
-    return createRealmProvider({
-      realm: realm.slug,
-      publicAuthUrl: deps.publicAuthUrl,
-      cookieKeys: deps.cookieKeys,
-      jwks: privateJwks,
-      adapter: (model) => (model === 'Client' ? clients : storage(model)),
-      events: {
-        tokenReuse: (event) => deps.auditTokenReuse(realm.id, event),
-        failed: (error) => {
-          deps.reportError(error);
+    return createRealmProvider(
+      {
+        realm: realm.slug,
+        publicAuthUrl: deps.publicAuthUrl,
+        cookieKeys: deps.cookieKeys,
+        jwks: privateJwks,
+        adapter: (model) => (model === 'Client' ? clients : storage(model)),
+        events: {
+          tokenReuse: (event) => deps.auditTokenReuse(realm.id, event),
+          failed: (error) => {
+            deps.reportError(error);
+          },
         },
+        findAccount: accountFinder((sub) => deps.findAccount(realm.id, sub)),
       },
-      findAccount: accountFinder((sub) => deps.findAccount(realm.id, sub)),
-    });
+      realm.id,
+    );
   };
 }

@@ -36,6 +36,12 @@ export {
 } from './repositories/oidc-payloads.js';
 export { findAccount, type AccountClaims } from './repositories/accounts.js';
 export {
+  findPasswordLogin,
+  recordLogin,
+  updatePasswordHash,
+  type PasswordLogin,
+} from './repositories/credentials.js';
+export {
   findClient,
   insertClient,
   type ClientMetadata,

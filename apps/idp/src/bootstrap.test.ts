@@ -223,7 +223,9 @@ describe('bootstrapIdp', () => {
       publicAuthUrl: 'https://auth.example.test',
       close: vi.fn(() => Promise.resolve()),
     };
-    const running = await bootstrapIdp({ extensions: [] }, fake.port, () => runtime);
+    const running = await bootstrapIdp({ extensions: [] }, fake.port, () =>
+      Promise.resolve(runtime),
+    );
     expect(running).toBeDefined();
     expect(fake.port.onceSignal).toHaveBeenCalledWith('SIGTERM', expect.any(Function));
     await running?.stop('SIGTERM');

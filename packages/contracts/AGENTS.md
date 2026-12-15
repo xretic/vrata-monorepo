@@ -11,3 +11,9 @@ bodies, error codes, realm settings, branding, interaction step payloads.
 - Error codes are string-literal unions, stable once released.
 - No secrets, no server-only logic; this package is imported by browsers.
 - Breaking changes to schemas used by released API versions need a new API version.
+
+## Modules
+
+- `@vrata/contracts/events` (B1.25): domain event catalog v1, strict schemas.
+- `@vrata/contracts/interaction` (B1.11): interaction API bodies, the `{ redirectTo }` answer,
+  the fixed error codes and the details returned to the login app.
