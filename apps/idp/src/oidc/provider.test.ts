@@ -4,9 +4,9 @@
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { createLogger } from '@vrata/logger';
 import { Writable } from 'node:stream';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createIdpApps, type IdpApps } from '../bootstrap.js';
-import { SIGNING_ALG_ALLOW_LIST } from './configuration.js';
+import { ADMIN_API_RESOURCE, SIGNING_ALG_ALLOW_LIST, type TokenReuse } from './configuration.js';
 import { createProviderRegistry } from './registry.js';
 import { ACCOUNT, PUBLIC_AUTH_URL, REDIRECT_URI, testRealmProvider } from './test-support.js';
 import type { RealmProvider } from './registry.js';
@@ -20,12 +20,30 @@ const VERIFIER = 'dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk';
 let apps: IdpApps;
 let app: NestFastifyApplication;
 let realmProvider: RealmProvider;
+let systemProvider: RealmProvider;
+const reuses: TokenReuse[] = [];
+const failed = vi.fn();
+let failAudit = false;
 
 beforeAll(async () => {
   // RSA-3072 key generation takes a moment.
-  realmProvider = await testRealmProvider();
+  const events = {
+    tokenReuse: (event: TokenReuse) => {
+      if (failAudit) return Promise.reject(new Error('audit store down'));
+      reuses.push(event);
+      return Promise.resolve();
+    },
+    failed,
+  };
+  [realmProvider, systemProvider] = await Promise.all([
+    testRealmProvider('acme', events),
+    testRealmProvider('system'),
+  ]);
   const registry = createProviderRegistry({
-    load: (realm) => Promise.resolve(realm === 'acme' ? realmProvider : undefined),
+    load: (realm) =>
+      Promise.resolve(
+        realm === 'acme' ? realmProvider : realm === 'system' ? systemProvider : undefined,
+      ),
   });
   const logger = createLogger({
     service: 'idp-test',
@@ -273,42 +291,107 @@ function cookieHeader(setCookie: string | string[] | undefined): string {
     .join('; ');
 }
 
+interface SignInOptions {
+  readonly realm?: string;
+  readonly extra?: Record<string, string>;
+  /** Records consent for these OIDC scopes (and resource scopes) in the same interaction. */
+  readonly consent?: {
+    readonly scope: string;
+    readonly resource?: { readonly indicator: string; readonly scope: string };
+  };
+}
+
 /** Starts an authorization request, completes login for ACCOUNT and resumes it. */
-async function signIn(clientId: string, scope: string) {
-  const start = await authorize({
+async function signIn(clientId: string, scope: string, options: SignInOptions = {}) {
+  const realm = options.realm ?? 'acme';
+  const provider = realm === 'system' ? systemProvider.provider : realmProvider.provider;
+  const query = new URLSearchParams({
     client_id: clientId,
+    redirect_uri: REDIRECT_URI,
     scope,
+    state: 'state-1',
     response_type: 'code',
     code_challenge: CHALLENGE,
     code_challenge_method: 'S256',
+    ...options.extra,
+  });
+  const start = await app.inject({
+    method: 'GET',
+    url: `/realms/${realm}/protocol/openid-connect/auth?${query.toString()}`,
   });
   const uid = /\/interaction\/([\w-]+)$/.exec(start.headers.location ?? '')?.[1] ?? '';
-  const interaction = await realmProvider.provider.Interaction.find(uid);
+  const interaction = await provider.Interaction.find(uid);
   if (interaction === undefined) throw new Error('no interaction');
   // What the interaction API (B1.11) records after a successful password check.
   interaction.result = { login: { accountId: ACCOUNT.id } };
+  if (options.consent !== undefined) {
+    const grant = new provider.Grant({ clientId, accountId: ACCOUNT.id });
+    grant.addOIDCScope(options.consent.scope);
+    if (options.consent.resource !== undefined) {
+      grant.addResourceScope(options.consent.resource.indicator, options.consent.resource.scope);
+    }
+    interaction.result = { ...interaction.result, consent: { grantId: await grant.save() } };
+  }
   await interaction.save(interaction.exp - Math.floor(Date.now() / 1000));
   return app.inject({
     method: 'GET',
-    url: `${AUTH}/${uid}`,
+    url: `/realms/${realm}/protocol/openid-connect/auth/${uid}`,
     headers: { cookie: cookieHeader(start.headers['set-cookie']) },
   });
 }
 
-async function tokens(code: string, clientId = 'web') {
-  const response = await app.inject({
+function tokenRequest(params: Record<string, string>, realm = 'acme') {
+  return app.inject({
     method: 'POST',
-    url: '/realms/acme/protocol/openid-connect/token',
+    url: `/realms/${realm}/protocol/openid-connect/token`,
     headers: { 'content-type': 'application/x-www-form-urlencoded' },
-    payload: new URLSearchParams({
+    payload: new URLSearchParams(params).toString(),
+  });
+}
+
+function tokens(
+  code: string,
+  clientId = 'web',
+  extra: Record<string, string> = {},
+  realm = 'acme',
+) {
+  return tokenRequest(
+    {
       grant_type: 'authorization_code',
       code,
       redirect_uri: REDIRECT_URI,
       client_id: clientId,
       code_verifier: VERIFIER,
-    }).toString(),
+      ...extra,
+    },
+    realm,
+  );
+}
+
+function refresh(refreshToken: string) {
+  return tokenRequest({
+    grant_type: 'refresh_token',
+    refresh_token: refreshToken,
+    client_id: 'web',
   });
-  return response;
+}
+
+function userinfo(accessToken: string) {
+  return app.inject({
+    method: 'GET',
+    url: '/realms/acme/protocol/openid-connect/userinfo',
+    headers: { authorization: `Bearer ${accessToken}` },
+  });
+}
+
+function decodeJwt(jwt: string): {
+  header: Record<string, unknown>;
+  payload: Record<string, unknown>;
+} {
+  const [header = '', payload = ''] = jwt.split('.');
+  const parse = (part: string) =>
+    JSON.parse(Buffer.from(part, 'base64url').toString()) as Record<string, unknown>;
+  return { header: parse(header), payload: parse(payload) };
 }
 
 describe('code flow with clients and accounts (B1.9)', () => {
@@ -359,13 +442,21 @@ describe('code flow with clients and accounts (B1.9)', () => {
     expect(resumed.headers.location).not.toContain('code=');
   });
 
-  it('SEC-PROT-04: an authorization code is single use', async () => {
+  it('SEC-PROT-04: a reused authorization code fails, revokes its tokens and is audited', async () => {
+    reuses.length = 0;
     const resumed = await signIn('web', 'openid');
     const code = redirectParams(resumed.headers.location).get('code') ?? '';
-    expect((await tokens(code)).statusCode).toBe(200);
+    const first = await tokens(code);
+    expect(first.statusCode).toBe(200);
+    const { access_token: accessToken } = first.json<{ access_token: string }>();
+    expect((await userinfo(accessToken)).statusCode).toBe(200);
     const reused = await tokens(code);
     expect(reused.statusCode).toBe(400);
     expect(reused.json()).toMatchObject({ error: 'invalid_grant' });
+    expect((await userinfo(accessToken)).statusCode).toBe(401);
+    expect(reuses).toEqual([
+      { grantType: 'authorization_code', clientId: 'web', accountId: ACCOUNT.id },
+    ]);
   });
 
   it('an unknown client gets invalid_client without detail', async () => {
@@ -374,5 +465,117 @@ describe('code flow with clients and accounts (B1.9)', () => {
     const body = response.json<Record<string, string>>();
     expect(body['error']).toBe('invalid_client');
     expect(JSON.stringify(body)).not.toMatch(/nobody|not found|unknown/i);
+  });
+});
+
+describe('reuse when the audit store fails', () => {
+  it('still revokes the grant and reports the failure', async () => {
+    const resumed = await signIn('web', 'openid');
+    const code = redirectParams(resumed.headers.location).get('code') ?? '';
+    const { access_token: accessToken } = (await tokens(code)).json<{ access_token: string }>();
+    failAudit = true;
+    try {
+      expect((await tokens(code)).statusCode).toBe(400);
+    } finally {
+      failAudit = false;
+    }
+    expect((await userinfo(accessToken)).statusCode).toBe(401);
+    expect(failed).toHaveBeenCalledWith(new Error('audit store down'));
+    failed.mockClear();
+  });
+});
+
+describe('refresh tokens (SEC-PROT-05)', () => {
+  async function offlineTokens() {
+    const resumed = await signIn('web', 'openid offline_access', {
+      extra: { prompt: 'consent' },
+      consent: { scope: 'openid offline_access' },
+    });
+    const code = redirectParams(resumed.headers.location).get('code') ?? '';
+    const response = await tokens(code);
+    expect(response.statusCode).toBe(200);
+    return response.json<{ access_token: string; refresh_token: string }>();
+  }
+
+  it('rotates on every use', async () => {
+    const first = await offlineTokens();
+    expect(first.refresh_token).toEqual(expect.any(String));
+    const second = await refresh(first.refresh_token);
+    expect(second.statusCode).toBe(200);
+    const rotated = second.json<{ refresh_token: string }>().refresh_token;
+    expect(rotated).not.toBe(first.refresh_token);
+    expect((await refresh(rotated)).statusCode).toBe(200);
+  });
+
+  it('reusing a rotated refresh token revokes the whole grant and writes an audit event', async () => {
+    reuses.length = 0;
+    const first = await offlineTokens();
+    const second = (await refresh(first.refresh_token)).json<{
+      access_token: string;
+      refresh_token: string;
+    }>();
+    expect((await userinfo(second.access_token)).statusCode).toBe(200);
+
+    const replay = await refresh(first.refresh_token);
+    expect(replay.statusCode).toBe(400);
+    expect(replay.json()).toMatchObject({ error: 'invalid_grant' });
+    expect(reuses).toEqual([
+      { grantType: 'refresh_token', clientId: 'web', accountId: ACCOUNT.id },
+    ]);
+
+    // The legitimate holder's newer tokens die with the grant.
+    expect((await refresh(second.refresh_token)).statusCode).toBe(400);
+    expect((await userinfo(second.access_token)).statusCode).toBe(401);
+    expect(failed).not.toHaveBeenCalled();
+  });
+});
+
+describe('resource indicators (SEC-PROT-06)', () => {
+  it('admin-api tokens of the system realm are 5-minute JWTs with aud=vrata-admin-api', async () => {
+    const resumed = await signIn('web', 'openid admin', {
+      realm: 'system',
+      extra: { resource: ADMIN_API_RESOURCE },
+    });
+    const code = redirectParams(resumed.headers.location).get('code') ?? '';
+    const response = await tokens(code, 'web', { resource: ADMIN_API_RESOURCE }, 'system');
+    expect(response.statusCode).toBe(200);
+    const body = response.json<{ access_token: string; scope: string }>();
+    const { header, payload } = decodeJwt(body.access_token);
+    expect(header).toMatchObject({ typ: 'at+jwt', alg: 'ES256' });
+    expect(payload).toMatchObject({
+      iss: `${PUBLIC_AUTH_URL}/realms/system`,
+      aud: 'vrata-admin-api',
+      sub: ACCOUNT.id,
+      client_id: 'web',
+      scope: 'admin',
+    });
+    expect(Number(payload['exp']) - Number(payload['iat'])).toBe(300);
+    const jwks = (
+      await app.inject({ method: 'GET', url: '/realms/system/protocol/openid-connect/certs' })
+    ).json<{
+      keys: { kid: string }[];
+    }>();
+    expect(jwks.keys.map((key) => key.kid)).toContain(header['kid']);
+  });
+
+  it.each([
+    ['acme', ADMIN_API_RESOURCE],
+    ['system', 'https://evil.example/api'],
+    ['system', 'vrata-admin-api'],
+  ])('realm %s refuses resource %s', async (realm, resource) => {
+    const query = new URLSearchParams({
+      client_id: 'web',
+      redirect_uri: REDIRECT_URI,
+      scope: 'openid admin',
+      response_type: 'code',
+      code_challenge: CHALLENGE,
+      code_challenge_method: 'S256',
+      resource,
+    });
+    const response = await app.inject({
+      method: 'GET',
+      url: `/realms/${realm}/protocol/openid-connect/auth?${query.toString()}`,
+    });
+    expect(redirectParams(response.headers.location).get('error')).toBe('invalid_target');
   });
 });

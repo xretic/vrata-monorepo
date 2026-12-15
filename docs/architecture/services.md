@@ -71,7 +71,9 @@ for authentication steps; render HTML from realm configuration without sanitisin
 providers, signing keys, webhooks, audit queries. Bootstrap CLI for the first administrator.
 
 **AuthN/AuthZ.** Every request carries an access token from the `system` realm with
-`aud = vrata-admin-api`. The API validates signature (JWKS of the `system` realm, cached),
+`aud = vrata-admin-api` (requested with the resource indicator `urn:vrata:admin-api`, scope
+`admin`; RFC 8707 requires an absolute URI, so the indicator is a URN while the audience keeps
+the short name). The API validates signature (JWKS of the `system` realm, cached),
 `iss`, `aud`, `exp`, and requires `acr` to indicate MFA for any write. Permissions are
 checked per realm (`realm:{id}:clients:write`, …). In Phase 4 the permission checks can be
 delegated to OpenFGA.

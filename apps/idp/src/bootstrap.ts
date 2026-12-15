@@ -132,11 +132,11 @@ export async function startIdp(
 export function bootstrapIdp(
   options: BootstrapOptions,
   proc: ProcessPort<Readonly<IdpConfig>> = nodeProcess(() => loadConfigOrExit(idpConfig)),
-  oidcRuntime: (config: IdpConfig) => OidcRuntime = createOidcRuntime,
+  oidcRuntime: (config: IdpConfig, logger: Logger) => OidcRuntime = createOidcRuntime,
 ): Promise<RunningIdp | undefined> {
   return runService({
     service: SERVICE,
     proc,
-    start: (config, logger) => startIdp(config, logger, options, oidcRuntime(config)),
+    start: (config, logger) => startIdp(config, logger, options, oidcRuntime(config, logger)),
   });
 }

@@ -5,6 +5,7 @@
 import { generateSigningKey } from '@vrata/crypto';
 import type { Adapter, AdapterPayload } from 'oidc-provider';
 import { accountFinder, clientAdapter, type AccountView } from './accounts.js';
+import type { ProviderEvents } from './configuration.js';
 import { createRealmProvider, type RealmProvider } from './registry.js';
 
 export const PUBLIC_AUTH_URL = 'https://auth.example.test';
@@ -21,7 +22,7 @@ const publicClient = (clientId: string, firstParty: boolean): AdapterPayload => 
   client_id: clientId,
   token_endpoint_auth_method: 'none',
   redirect_uris: [REDIRECT_URI],
-  grant_types: ['authorization_code'],
+  grant_types: ['authorization_code', 'refresh_token'],
   response_types: ['code'],
   first_party: firstParty,
 });
@@ -51,11 +52,17 @@ export function memoryAdapter(): Adapter {
       store.delete(id);
       return Promise.resolve();
     },
-    revokeByGrantId: () => Promise.resolve(),
+    revokeByGrantId: (grantId) => {
+      for (const [id, payload] of store) if (payload.grantId === grantId) store.delete(id);
+      return Promise.resolve();
+    },
   };
 }
 
-export async function testRealmProvider(realm = 'acme'): Promise<RealmProvider> {
+export async function testRealmProvider(
+  realm = 'acme',
+  events?: ProviderEvents,
+): Promise<RealmProvider> {
   // Both algorithms, as ensureSigningKeys provides them (B1.8); RS256 is the client default.
   const keys = await Promise.all([generateSigningKey('RS256'), generateSigningKey('ES256')]);
   const adapters = new Map<string, Adapter>();
@@ -74,6 +81,7 @@ export async function testRealmProvider(realm = 'acme'): Promise<RealmProvider> 
       }
       return adapter;
     },
+    ...(events === undefined ? {} : { events }),
     findAccount: accountFinder((sub) => Promise.resolve(sub === ACCOUNT.id ? ACCOUNT : undefined)),
   });
 }

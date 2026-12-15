@@ -5,6 +5,7 @@
 
 import type { AdapterFactory, AdapterPayload } from 'oidc-provider';
 import { accountFinder, clientAdapter, type AccountView } from './accounts.js';
+import type { TokenReuse } from './configuration.js';
 import { createRealmProvider, type RealmProvider } from './registry.js';
 
 type Jwk = Readonly<Record<string, string>>;
@@ -19,6 +20,10 @@ export interface RealmLoaderDeps {
   adapterFor(realmId: string): AdapterFactory;
   findClient(realmId: string, clientId: string): Promise<AdapterPayload | undefined>;
   findAccount(realmId: string, sub: string): Promise<AccountView | undefined>;
+  /** Audit of a reused refresh token or authorization code (SEC-PROT-04/05). */
+  auditTokenReuse(realmId: string, event: TokenReuse): Promise<void>;
+  /** Logs a failed event handler; never throws. */
+  reportError(error: unknown): void;
 }
 
 export function createRealmLoader(
@@ -37,6 +42,12 @@ export function createRealmLoader(
       cookieKeys: deps.cookieKeys,
       jwks: privateJwks,
       adapter: (model) => (model === 'Client' ? clients : storage(model)),
+      events: {
+        tokenReuse: (event) => deps.auditTokenReuse(realm.id, event),
+        failed: (error) => {
+          deps.reportError(error);
+        },
+      },
       findAccount: accountFinder((sub) => deps.findAccount(realm.id, sub)),
     });
   };

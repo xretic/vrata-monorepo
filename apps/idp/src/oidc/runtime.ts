@@ -5,6 +5,7 @@
 import type { IdpConfig } from '@vrata/config';
 import { loadKeyringFile } from '@vrata/crypto';
 import {
+  appendAuditEvent,
   createDatabase,
   createOidcPayloadStore,
   ensureSigningKeys,
@@ -13,7 +14,9 @@ import {
   findRealmBySlug,
   loadSigningKeys,
 } from '@vrata/db';
+import type { Logger } from '@vrata/logger';
 import type { AdapterFactory } from 'oidc-provider';
+import type { TokenReuse } from './configuration.js';
 import { createRealmLoader } from './realm-loader.js';
 import { createProviderRegistry, type ProviderRegistry } from './registry.js';
 
@@ -29,7 +32,20 @@ export type OidcRuntimeConfig = Pick<
   'publicAuthUrl' | 'kekFile' | 'cookieKeys' | 'database'
 >;
 
-export function createOidcRuntime(config: OidcRuntimeConfig): OidcRuntime {
+/** SEC-PROT-04/05: who presented the token is the client; the account is the target. */
+export function tokenReuseAudit(realmId: string, event: TokenReuse) {
+  return {
+    realmId,
+    actorType: 'client' as const,
+    ...(event.clientId === undefined ? {} : { actorId: event.clientId }),
+    action: 'token.reuse_detected',
+    ...(event.accountId === undefined ? {} : { targetType: 'user', targetId: event.accountId }),
+    outcome: 'failure' as const,
+    details: { grant_type: event.grantType, grant_revoked: true },
+  };
+}
+
+export function createOidcRuntime(config: OidcRuntimeConfig, logger: Logger): OidcRuntime {
   const keyring = loadKeyringFile(config.kekFile);
   const database = createDatabase(config.database, { applicationName: 'vrata-idp' });
   const { db } = database;
@@ -47,6 +63,10 @@ export function createOidcRuntime(config: OidcRuntimeConfig): OidcRuntime {
       adapterFor,
       findClient: (realmId, clientId) => findClient(db, keyring, realmId, clientId),
       findAccount: (realmId, sub) => findAccount(db, realmId, sub),
+      auditTokenReuse: (realmId, event) => appendAuditEvent(db, tokenReuseAudit(realmId, event)),
+      reportError: (error) => {
+        logger.error({ err: error }, 'oidc event handler failed');
+      },
     }),
   });
   return {
