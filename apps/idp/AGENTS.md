@@ -95,7 +95,7 @@ test/                 integration tests (Testcontainers)
 - Internal listener: `GET /realms/{realm}/interaction/{uid}` returns the step to render
   (`InteractionDetails`), with the browser's interaction cookie forwarded by the login app.
 - Not yet: rate limits, backoff, ALTCHA and the argon2 concurrency limit (B1.12, needs the
-  Valkey client and `rate-limiter-flexible` approved); `select-account`; MFA (B1.16).
+  Valkey client and `rate-limiter-flexible` approved); `select-account`.
 
 ## Registration and e-mail verification (B1.14)
 
@@ -135,6 +135,29 @@ Internal listener, called by the login app's server:
   Client IP and user agent are not recorded for these calls until the login app forwards them.
   The revocation scans the realm's `oidc_payloads` by `payload->>'accountId'`; an index on it
   is a follow-up if resets get slow.
+
+## Second factor: TOTP (B1.16)
+
+- `src/oidc/mfa.ts`: an `mfa` prompt between `login` and `consent` (oidc-provider's
+  interaction policy). It is due when the session's `amr` has no `otp` and the user has a
+  confirmed factor (`mfa_required`), or has none while the realm requires MFA or the client
+  sent `acr_values=vrata:loa:2` (`mfa_enrollment_required`). The `system` realm always requires
+  it: the loader sets it and `buildProviderConfiguration` refuses a system realm without it
+  (SEC-AUTH-11).
+- Interaction API: `POST …/api/totp` `{ code }` (spaces dropped) checks the code for the account
+  the password step signed in, then records `login` with `amr: ['pwd', 'otp']`,
+  `acr: 'vrata:loa:2'`; wrong code `401 invalid_credentials`, locked `429 rate_limited`.
+  `POST …/api/totp/enroll` (only with `mfa_enrollment_required`) returns the new secret once,
+  as base32 and as an `otpauth://` URI for the QR code; the first valid code confirms it.
+  The password step records `amr: ['pwd']`, `acr: 'vrata:loa:1'`.
+- Codes: `@vrata/crypto` (RFC 6238, window ±1); storage, replay protection, the 5-per-15-minutes
+  limit per user and the audit events: `attemptTotp` in `@vrata/db`.
+- ID tokens always carry `acr` and `amr` (released with the `openid` scope).
+- Known limits: after the password step the provider session already names the account with
+  `amr: ['pwd']`; the `mfa` prompt stops every authorization from completing until a code is
+  given, but future account pages must check `acr` themselves. admin-api still has to require
+  `acr = vrata:loa:2` in its tokens (B1.19). Recovery codes and passkeys are Phase 2, so a user
+  who loses the authenticator needs an administrator.
 
 ## Commands
 

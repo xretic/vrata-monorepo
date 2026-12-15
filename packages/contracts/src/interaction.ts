@@ -101,3 +101,21 @@ export const passwordResetComplete = z.strictObject({
 });
 export const passwordChanged = z.strictObject({ result: z.literal('password_changed') });
 export type PasswordChanged = z.infer<typeof passwordChanged>;
+
+/**
+ * POST …/api/totp (B1.16): a code from the authenticator app. Spaces are dropped, since apps show
+ * codes as "123 456"; the server checks the format.
+ */
+export const totpRequest = z.strictObject({
+  code: z
+    .string()
+    .max(16)
+    .transform((code) => code.replace(/\s+/g, '')),
+});
+
+/** POST …/api/totp/enroll answer: the secret, shown once as a QR code (`uri`) and as text. */
+export const totpEnrollment = z.strictObject({
+  secret: z.string().max(64),
+  uri: z.string().max(1_024),
+});
+export type TotpEnrollment = z.infer<typeof totpEnrollment>;

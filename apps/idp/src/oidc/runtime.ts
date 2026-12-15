@@ -12,11 +12,14 @@ import {
   findAccount,
   findClient,
   findPasswordLogin,
+  hasConfirmedTotp,
   findRealmBySlug,
   loadSigningKeys,
   recordLogin,
   completePasswordReset,
   registerUser,
+  startTotpEnrollment,
+  attemptTotp,
   requestPasswordReset,
   updatePasswordHash,
   verifyEmail,
@@ -25,6 +28,7 @@ import { createBlocklist } from '@vrata/domain';
 import type { Logger } from '@vrata/logger';
 import type { AdapterFactory } from 'oidc-provider';
 import { createPasswordAuthenticator } from '../authn/password.js';
+import { createTotpService } from '../authn/totp.js';
 import { createPasswordReset } from '../registration/password-reset.js';
 import { createRegistration } from '../registration/registration.js';
 import type { InteractionServices, LoginEvent } from '../interaction/services.js';
@@ -99,6 +103,7 @@ export async function createOidcRuntime(
       adapterFor,
       findClient: (realmId, clientId) => findClient(db, keyring, realmId, clientId),
       findAccount: (realmId, sub) => findAccount(db, realmId, sub),
+      hasTotp: (realmId, userId) => hasConfirmedTotp(db, realmId, userId),
       auditTokenReuse: (realmId, event) => appendAuditEvent(db, tokenReuseAudit(realmId, event)),
       reportError: (error) => {
         logger.error({ err: error }, 'oidc event handler failed');
@@ -122,6 +127,13 @@ export async function createOidcRuntime(
         register: (input) => registerUser(db, input),
       }),
       verifyEmail: (realmId, token) => verifyEmail(db, realmId, token),
+      totp: createTotpService({
+        start: (realmId, userId, secret) =>
+          startTotpEnrollment(db, keyring, realmId, userId, secret),
+        attempt: (realmId, userId, code, request) =>
+          attemptTotp(db, keyring, realmId, userId, code, { request }),
+        accountLabel: async (realmId, userId) => (await findAccount(db, realmId, userId))?.email,
+      }),
       passwordReset: createPasswordReset({
         blocklist,
         request: (realmId, email) => requestPasswordReset(db, realmId, email),

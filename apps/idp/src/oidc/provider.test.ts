@@ -323,7 +323,13 @@ async function signIn(clientId: string, scope: string, options: SignInOptions = 
   const interaction = await provider.Interaction.find(uid);
   if (interaction === undefined) throw new Error('no interaction');
   // What the interaction API (B1.11) records after a successful password check.
-  interaction.result = { login: { accountId: ACCOUNT.id } };
+  interaction.result = {
+    login: {
+      accountId: ACCOUNT.id,
+      // The system realm requires the second factor (B1.16); acme does not.
+      ...(realm === 'system' ? { amr: ['pwd', 'otp'], acr: 'vrata:loa:2' } : {}),
+    },
+  };
   if (options.consent !== undefined) {
     const grant = new provider.Grant({ clientId, accountId: ACCOUNT.id });
     grant.addOIDCScope(options.consent.scope);

@@ -60,6 +60,31 @@ describe('buildProviderConfiguration', () => {
       new TypeError(message),
     );
   });
+
+  it('SEC-AUTH-11: the system realm cannot be configured without required MFA', () => {
+    const hasFactor = () => Promise.resolve(false);
+    for (const mfa of [undefined, { required: false, hasFactor }]) {
+      expect(() =>
+        buildProviderConfiguration({
+          ...input,
+          realm: 'system',
+          ...(mfa === undefined ? {} : { mfa }),
+        }),
+      ).toThrow(new TypeError('buildProviderConfiguration: the system realm requires MFA'));
+    }
+    const config = buildProviderConfiguration({
+      ...input,
+      realm: 'system',
+      mfa: { required: true, hasFactor },
+    });
+    expect(config.interactions?.policy?.map((prompt) => prompt.name)).toEqual([
+      'login',
+      'mfa',
+      'consent',
+    ]);
+    expect(config.acrValues).toEqual(['vrata:loa:1', 'vrata:loa:2']);
+    expect(config.claims?.['openid']).toEqual(['sub', 'acr', 'amr']);
+  });
 });
 
 describe('clientBasedCORS', () => {

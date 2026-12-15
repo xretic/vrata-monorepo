@@ -7,6 +7,7 @@ import { generateSigningKey } from '@vrata/crypto';
 import type { Adapter, AdapterPayload } from 'oidc-provider';
 import { accountFinder, clientAdapter, type AccountView } from './accounts.js';
 import type { ProviderEvents } from './configuration.js';
+import type { MfaPolicy } from './mfa.js';
 import { createRealmProvider, type RealmProvider } from './registry.js';
 
 export const PUBLIC_AUTH_URL = 'https://auth.example.test';
@@ -63,6 +64,10 @@ export function memoryAdapter(): Adapter {
 export async function testRealmProvider(
   realm = 'acme',
   events?: ProviderEvents,
+  // The system realm must require MFA; tests that sign in there record `otp` in `amr`.
+  mfa: MfaPolicy | undefined = realm === 'system'
+    ? { required: true, hasFactor: () => Promise.resolve(true) }
+    : undefined,
 ): Promise<RealmProvider> {
   // Both algorithms, as ensureSigningKeys provides them (B1.8); RS256 is the client default.
   const keys = await Promise.all([generateSigningKey('RS256'), generateSigningKey('ES256')]);
@@ -84,6 +89,7 @@ export async function testRealmProvider(
         return adapter;
       },
       ...(events === undefined ? {} : { events }),
+      ...(mfa === undefined ? {} : { mfa }),
       findAccount: accountFinder((sub) =>
         Promise.resolve(sub === ACCOUNT.id ? ACCOUNT : undefined),
       ),

@@ -21,10 +21,12 @@ import {
   passwordResetComplete,
   passwordResetRequest,
   registerRequest,
+  totpRequest,
   verifyEmailRequest,
   type EmailVerified,
   type PasswordChanged,
   type RegisterAccepted,
+  type TotpEnrollment,
   type WeakPassword,
   type InteractionDetails,
   type InteractionError,
@@ -33,6 +35,7 @@ import {
 } from '@vrata/contracts/interaction';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { errors, type InteractionResults } from 'oidc-provider';
+import { ACR, MFA_REASONS } from '../oidc/mfa.js';
 import type { RealmProvider } from '../oidc/registry.js';
 import { JsonOriginGuard } from './json-origin.guard.js';
 import { INTERACTION_DEPS, type InteractionDeps } from './services.js';
@@ -56,6 +59,11 @@ function stringList(value: unknown): string[] {
   return Array.isArray(value)
     ? value.filter((item): item is string => typeof item === 'string')
     : [];
+}
+
+/** The signed-in account of an `mfa` interaction, or undefined in any other step. */
+function mfaAccount(details: Details): string | undefined {
+  return details.prompt.name === 'mfa' ? details.session?.accountId : undefined;
 }
 
 /** Loads the interaction named by the cookie and checks it is the one in the path. */
@@ -148,9 +156,66 @@ export class InteractionController {
       loaded,
       request,
       reply,
-      { login: { accountId: result.userId, amr: ['pwd'] } },
+      { login: { accountId: result.userId, amr: ['pwd'], acr: ACR.singleFactor } },
       false,
     );
+  }
+
+  /** B1.16: the second step of a login; the account is the one the first step signed in. */
+  @Post('totp')
+  @HttpCode(200)
+  async totp(
+    @Param('realm') realm: string,
+    @Param('uid') uid: string,
+    @Body() body: unknown,
+    @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+  ): Promise<InteractionRedirect | InteractionError> {
+    const input = totpRequest.safeParse(body);
+    if (!input.success) return fail(reply, { status: 400, error: 'invalid_request' });
+    const loaded = await loadInteraction(this.#deps, realm, uid, request, reply);
+    if ('error' in loaded) return fail(reply, loaded);
+    const accountId = mfaAccount(loaded.details);
+    if (accountId === undefined) return fail(reply, { status: 400, error: 'invalid_request' });
+    const result = await this.#deps.totp.attempt(loaded.realm.realmId, accountId, input.data.code, {
+      ip: request.ip,
+      ...(request.headers['user-agent'] === undefined
+        ? {}
+        : { userAgent: request.headers['user-agent'] }),
+    });
+    if (!result.ok) {
+      if (result.reason === 'rate_limited')
+        return fail(reply, { status: 429, error: 'rate_limited' });
+      if (result.reason === 'not_enrolled')
+        return fail(reply, { status: 400, error: 'invalid_request' });
+      return fail(reply, { status: 401, error: 'invalid_credentials' });
+    }
+    const amr = [...new Set([...stringList(loaded.details.session?.amr ?? ['pwd']), 'otp'])];
+    return finish(loaded, request, reply, { login: { accountId, amr, acr: ACR.mfa } }, false);
+  }
+
+  /** B1.16: starts setting up an authenticator app when the realm requires one and none exists. */
+  @Post('totp/enroll')
+  @HttpCode(200)
+  async enrollTotp(
+    @Param('realm') realm: string,
+    @Param('uid') uid: string,
+    @Body() body: unknown,
+    @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+  ): Promise<TotpEnrollment | InteractionError> {
+    if (!emptyRequest.safeParse(body).success) {
+      return fail(reply, { status: 400, error: 'invalid_request' });
+    }
+    const loaded = await loadInteraction(this.#deps, realm, uid, request, reply);
+    if ('error' in loaded) return fail(reply, loaded);
+    const accountId = mfaAccount(loaded.details);
+    if (accountId === undefined || !loaded.details.prompt.reasons.includes(MFA_REASONS.enroll)) {
+      return fail(reply, { status: 400, error: 'invalid_request' });
+    }
+    const started = await this.#deps.totp.enroll(loaded.realm.realmId, realm, accountId);
+    if (!started.ok) return fail(reply, { status: 400, error: 'invalid_request' });
+    return { secret: started.secret, uri: started.uri };
   }
 
   @Post('register')

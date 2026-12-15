@@ -1,0 +1,72 @@
+// SPDX-License-Identifier: Apache-2.0
+// The `mfa` interaction prompt (B1.16, docs/architecture/mfa.md "Integration with oidc-provider").
+// It follows `login`: once a session has an account, a second factor is due when the session's
+// `amr` has no `otp` yet and either the user has a confirmed factor, the realm requires MFA (the
+// `system` realm always does, SEC-AUTH-11) or the client asked for `acr_values=vrata:loa:2`.
+
+import { interactionPolicy, type KoaContextWithOIDC } from 'oidc-provider';
+
+/** `acr` values (docs/architecture/mfa.md "Step-up and claims"). */
+export const ACR = Object.freeze({ singleFactor: 'vrata:loa:1', mfa: 'vrata:loa:2' });
+
+/** Reasons the login app sees in `prompt.reasons` of an `mfa` interaction. */
+export const MFA_REASONS = Object.freeze({
+  verify: 'mfa_required',
+  enroll: 'mfa_enrollment_required',
+});
+
+export interface MfaPolicy {
+  /** The realm requires a second factor for every user. */
+  readonly required: boolean;
+  /** Whether the account has a confirmed second factor. */
+  hasFactor(accountId: string): Promise<boolean>;
+}
+
+type Due = 'verify' | 'enroll' | undefined;
+
+function requestedMfa(ctx: KoaContextWithOIDC): boolean {
+  const values = ctx.oidc.params?.['acr_values'];
+  return typeof values === 'string' && values.split(' ').includes(ACR.mfa);
+}
+
+/** One lookup per request, shared by both checks. */
+function dueFor(policy: MfaPolicy) {
+  const cache = new WeakMap<KoaContextWithOIDC, Promise<Due>>();
+  return (ctx: KoaContextWithOIDC): Promise<Due> => {
+    let due = cache.get(ctx);
+    if (due === undefined) {
+      due = (async (): Promise<Due> => {
+        const { accountId, amr } = ctx.oidc.session ?? {};
+        // Without an account the login prompt runs first.
+        if (accountId === undefined || amr?.includes('otp') === true) return undefined;
+        if (await policy.hasFactor(accountId)) return 'verify';
+        return policy.required || requestedMfa(ctx) ? 'enroll' : undefined;
+      })();
+      cache.set(ctx, due);
+    }
+    return due;
+  };
+}
+
+export function mfaPrompt(policy: MfaPolicy): interactionPolicy.Prompt {
+  const due = dueFor(policy);
+  const { Check, Prompt } = interactionPolicy;
+  return new Prompt(
+    { name: 'mfa', requestable: false },
+    new Check(MFA_REASONS.verify, 'A second factor is required', async (ctx) =>
+      (await due(ctx)) === 'verify' ? Check.REQUEST_PROMPT : Check.NO_NEED_TO_PROMPT,
+    ),
+    new Check(MFA_REASONS.enroll, 'A second factor must be set up', async (ctx) =>
+      (await due(ctx)) === 'enroll' ? Check.REQUEST_PROMPT : Check.NO_NEED_TO_PROMPT,
+    ),
+  );
+}
+
+/** oidc-provider's login and consent prompts with `mfa` between them. */
+export function interactionPolicyWith(
+  policy: MfaPolicy | undefined,
+): interactionPolicy.DefaultPolicy {
+  const prompts = interactionPolicy.base();
+  if (policy !== undefined) prompts.add(mfaPrompt(policy), 1);
+  return prompts;
+}

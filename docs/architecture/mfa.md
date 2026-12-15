@@ -76,6 +76,10 @@ with `required` policy is not allowed.
 
 ## Integration with oidc-provider
 
+Implemented in B1.16: `apps/idp/src/oidc/mfa.ts` (prompt reasons `mfa_required` and
+`mfa_enrollment_required`), `POST …/api/totp` and `…/api/totp/enroll` in the interaction API.
+
+
 The interaction policy gets a custom `mfa` prompt after `login`. Its check returns "needs
 MFA" when the realm policy, the client's requested `acr_values`, or the user's enrollment
 requires it and the interaction result does not yet contain a second factor. The interaction

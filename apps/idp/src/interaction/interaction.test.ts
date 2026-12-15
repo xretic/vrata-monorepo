@@ -3,10 +3,16 @@
 
 import { Writable } from 'node:stream';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
-import { hashPassword, randomToken } from '@vrata/crypto';
+import { hashPassword, randomToken, totpCode, totpStep, verifyTotp } from '@vrata/crypto';
 import { createLogger } from '@vrata/logger';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { createBlocklist } from '@vrata/domain';
+import {
+  afterMfaFailure,
+  createBlocklist,
+  mfaAttemptAllowed,
+  type MfaFailureState,
+} from '@vrata/domain';
+import { createTotpService } from '../authn/totp.js';
 import { createPasswordAuthenticator } from '../authn/password.js';
 import { createPasswordReset } from '../registration/password-reset.js';
 import { createRegistration } from '../registration/registration.js';
@@ -29,11 +35,53 @@ const RESET_TOKEN = randomToken();
 const resetRequests: string[] = [];
 let storedHash = '';
 
+/** In-memory stand-in for the TOTP repository (the real one is tested in @vrata/db). */
+interface Factor {
+  secret: Uint8Array;
+  lastUsedStep?: number;
+  confirmed: boolean;
+}
+const factors = new Map<string, Factor>();
+const mfaFailures = new Map<string, MfaFailureState>();
+const totp = createTotpService({
+  start: (_realmId, userId, secret) => {
+    if (factors.get(userId)?.confirmed === true) return Promise.resolve({ ok: false });
+    factors.set(userId, { secret, confirmed: false });
+    return Promise.resolve({ ok: true });
+  },
+  attempt: (_realmId, userId, code) => {
+    const now = new Date();
+    if (!mfaAttemptAllowed(mfaFailures.get(userId), now).allowed) {
+      return Promise.resolve({ ok: false, reason: 'rate_limited' as const });
+    }
+    const factor = factors.get(userId);
+    if (factor === undefined)
+      return Promise.resolve({ ok: false, reason: 'not_enrolled' as const });
+    const step = verifyTotp(factor.secret, code, { now, lastUsedStep: factor.lastUsedStep });
+    if (step === undefined) {
+      mfaFailures.set(userId, afterMfaFailure(mfaFailures.get(userId), now));
+      return Promise.resolve({ ok: false, reason: 'invalid_code' as const });
+    }
+    const enrolled = !factor.confirmed;
+    factors.set(userId, { secret: factor.secret, lastUsedStep: step, confirmed: true });
+    mfaFailures.delete(userId);
+    return Promise.resolve({ ok: true, enrolled });
+  },
+  accountLabel: () => Promise.resolve(ACCOUNT.email),
+});
+
 beforeAll(async () => {
   // acme allows registration; beta does not (test-support).
   const providers = new Map([
     ['acme', await testRealmProvider()],
     ['beta', await testRealmProvider('beta')],
+    [
+      'system',
+      await testRealmProvider('system', undefined, {
+        required: true,
+        hasFactor: (accountId) => Promise.resolve(factors.get(accountId)?.confirmed === true),
+      }),
+    ],
   ]);
   const registry = createProviderRegistry({
     load: (realm) => Promise.resolve(providers.get(realm)),
@@ -78,6 +126,7 @@ beforeAll(async () => {
         }),
         verifyEmail: (realmId, token) =>
           Promise.resolve({ ok: realmId === 'acme-id' && token === VERIFY_TOKEN }),
+        totp,
         passwordReset: createPasswordReset({
           blocklist: createBlocklist([]),
           request: (_realmId, email) => {
@@ -494,5 +543,137 @@ describe('POST account/password-reset (internal listener, B1.15)', () => {
       (await call('complete', { token: RESET_TOKEN, password: 'x' }, 'nobody')).statusCode,
     ).toBe(404);
     expect((await call('request', { email: ACCOUNT.email }, 'acme', app)).statusCode).not.toBe(200);
+  });
+});
+
+describe('TOTP second factor in the system realm (B1.16)', () => {
+  /** Signs in with the password and follows the redirect to the next interaction. */
+  async function afterPassword() {
+    const first = await start('web', 'openid email', 'system');
+    const login = await post(
+      first.uid,
+      'password',
+      { email: ACCOUNT.email, password: PASSWORD },
+      first.cookie,
+      {},
+      'system',
+    );
+    expect(login.statusCode).toBe(200);
+    const resumed = await resume(login.json<{ redirectTo: string }>().redirectTo, first.cookie);
+    const uid = /\/interaction\/([\w-]+)$/.exec(resumed.headers.location ?? '')?.[1] ?? '';
+    return { uid, cookie: mergeCookies(first.cookie, cookieHeader(resumed.headers['set-cookie'])) };
+  }
+  const details = (uid: string, cookie: string) =>
+    internal.inject({
+      method: 'GET',
+      url: `/realms/system/interaction/${uid}`,
+      headers: { cookie },
+    });
+  const send = (uid: string, step: string, body: unknown, cookie: string) =>
+    post(uid, step, body, cookie, {}, 'system');
+  const now = () => totpStep(new Date());
+
+  async function idTokenClaims(location: string) {
+    const code = new URL(location).searchParams.get('code') ?? '';
+    const response = await app.inject({
+      method: 'POST',
+      url: '/realms/system/protocol/openid-connect/token',
+      headers: { 'content-type': 'application/x-www-form-urlencoded' },
+      payload: new URLSearchParams({
+        grant_type: 'authorization_code',
+        code,
+        redirect_uri: REDIRECT_URI,
+        client_id: 'web',
+        code_verifier: 'dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk',
+      }).toString(),
+    });
+    const idToken = response.json<{ id_token: string }>().id_token;
+    return JSON.parse(Buffer.from(idToken.split('.')[1] ?? '', 'base64url').toString()) as Record<
+      string,
+      unknown
+    >;
+  }
+
+  it('SEC-AUTH-11: a password alone never yields a code; enrollment, then a valid code, does', async () => {
+    factors.clear();
+    const { uid, cookie } = await afterPassword();
+    expect(uid).not.toBe('');
+    expect((await details(uid, cookie)).json()).toMatchObject({
+      prompt: { name: 'mfa', reasons: ['mfa_enrollment_required'] },
+    });
+    // Other steps are refused in the mfa interaction.
+    expect(
+      (await send(uid, 'password', { email: ACCOUNT.email, password: PASSWORD }, cookie))
+        .statusCode,
+    ).toBe(400);
+    expect((await send(uid, 'consent', {}, cookie)).statusCode).toBe(400);
+
+    const enrollment = await send(uid, 'totp/enroll', {}, cookie);
+    expect(enrollment.statusCode).toBe(200);
+    const { secret, uri } = enrollment.json<{ secret: string; uri: string }>();
+    expect(secret).toMatch(/^[A-Z2-7]{32}$/);
+    expect(uri).toContain(`secret=${secret}`);
+    const factor = factors.get(ACCOUNT.id);
+    if (factor === undefined) throw new Error('no factor');
+
+    expect((await send(uid, 'totp', { code: '000000' }, cookie)).json()).toEqual({
+      error: 'invalid_credentials',
+    });
+    const code = totpCode(factor.secret, now());
+    const done = await send(uid, 'totp', { code: `${code.slice(0, 3)} ${code.slice(3)}` }, cookie);
+    expect(done.statusCode).toBe(200);
+    const final = await resume(done.json<{ redirectTo: string }>().redirectTo, cookie);
+    expect(final.statusCode).toBe(303);
+    const claims = await idTokenClaims(final.headers.location ?? '');
+    expect(claims).toMatchObject({ sub: ACCOUNT.id, acr: 'vrata:loa:2', amr: ['pwd', 'otp'] });
+  });
+
+  it('SEC-AUTH-08: an enrolled user is asked for a code, which works once', async () => {
+    const factor = factors.get(ACCOUNT.id);
+    if (factor?.confirmed !== true) throw new Error('enroll first');
+    const { uid, cookie } = await afterPassword();
+    expect((await details(uid, cookie)).json()).toMatchObject({
+      prompt: { name: 'mfa', reasons: ['mfa_required'] },
+    });
+    // Enrollment is closed once a factor exists.
+    expect((await send(uid, 'totp/enroll', {}, cookie)).statusCode).toBe(400);
+    // The code used at enrollment (this step) is spent; the next step's code works once.
+    expect(
+      (await send(uid, 'totp', { code: totpCode(factor.secret, now()) }, cookie)).statusCode,
+    ).toBe(401);
+    const next = totpCode(factor.secret, now() + 1);
+    expect((await send(uid, 'totp', { code: next }, cookie)).statusCode).toBe(200);
+  });
+
+  it('SEC-AUTH-08: 5 wrong codes lock the second step, even for the right code', async () => {
+    const factor = factors.get(ACCOUNT.id);
+    if (factor === undefined) throw new Error('enroll first');
+    mfaFailures.clear();
+    const { uid, cookie } = await afterPassword();
+    for (let i = 0; i < 5; i += 1) {
+      expect((await send(uid, 'totp', { code: '000000' }, cookie)).statusCode).toBe(401);
+    }
+    const locked = await send(uid, 'totp', { code: totpCode(factor.secret, now()) }, cookie);
+    expect(locked.statusCode).toBe(429);
+    expect(locked.json()).toEqual({ error: 'rate_limited' });
+    mfaFailures.clear();
+  });
+
+  it('refuses TOTP calls outside an mfa step and malformed bodies', async () => {
+    const { uid, cookie } = await start();
+    expect((await post(uid, 'totp', { code: '123456' }, cookie)).statusCode).toBe(400);
+    expect((await post(uid, 'totp/enroll', {}, cookie)).statusCode).toBe(400);
+    expect((await post(uid, 'totp', { code: 123456 }, cookie)).json()).toEqual({
+      error: 'invalid_request',
+    });
+    expect((await post(uid, 'totp/enroll', { extra: 1 }, cookie)).json()).toEqual({
+      error: 'invalid_request',
+    });
+    expect((await post(uid, 'totp', { code: '123456' }, '')).json()).toEqual({
+      error: 'interaction_expired',
+    });
+    expect((await post(uid, 'totp/enroll', {}, '')).json()).toEqual({
+      error: 'interaction_expired',
+    });
   });
 });
