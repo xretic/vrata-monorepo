@@ -236,6 +236,12 @@ importers:
       '@vrata/config':
         specifier: workspace:*
         version: link:../../packages/config
+      '@vrata/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
+      '@vrata/crypto':
+        specifier: workspace:*
+        version: link:../../packages/crypto
       '@vrata/db':
         specifier: workspace:*
         version: link:../../packages/db
@@ -260,6 +266,9 @@ importers:
       rxjs:
         specifier: ^7.8.2
         version: 7.8.2
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
     devDependencies:
       '@types/node':
         specifier: ^26.6.11
@@ -267,9 +276,6 @@ importers:
       '@vitest/coverage-v8':
         specifier: ^5.1.2
         version: 5.1.2(vitest@5.1.2)
-      '@vrata/crypto':
-        specifier: workspace:*
-        version: link:../../packages/crypto
       '@vrata/eslint-config':
         specifier: workspace:*
         version: link:../../packages/eslint-config

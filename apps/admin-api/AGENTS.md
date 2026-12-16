@@ -49,3 +49,33 @@ src/cli/            operator CLI (`vrata …`, bin of this package): `audit veri
 - `GET /v1/me`: sub, roles, permissions and whether the token shows MFA.
 - Without auth dependencies `createAdminApiApp` serves health only: no /v1 route exists without
   its guard.
+
+## Management endpoints (B1.20)
+
+All under `/v1`, every one with `@AdminRoute`; bodies and queries are the Zod contracts in
+`@vrata/contracts/admin`, answers are mapped from storage types (never rows). Lists are pages
+`{ items, next }` (`limit` 1–100, default 50; `next` is null on the last page).
+
+| Route | Permission | Notes |
+|---|---|---|
+| `GET /v1/capabilities` | read | API version, features, license state, extensions (ADR-0014 §5) |
+| `GET /v1/realms/{realm}/clients` · `GET …/clients/{clientId}` | read | never contains a secret |
+| `POST /v1/realms/{realm}/clients` | write | `201 { client, clientSecret? }`: the secret is generated server-side and shown once; `409 conflict` for a taken `client_id` (unique across realms) |
+| `PUT …/clients/{clientId}` | write | replaces name, redirect URIs, grant types; type and secret stay |
+| `POST …/clients/{clientId}/secret` | write | `201 { clientSecret }`, the old secret stops working; `409` for public clients |
+| `GET /v1/realms/{realm}/users?email=&after=` · `GET …/users/{id}` | read | e-mail prefix search; details add `hasPassword`, `mfa` |
+| `POST …/users/{id}/disable` · `/enable` · `/revoke-sessions` | write | `{ revoked }`; disabling also revokes every session, grant and token |
+| `GET /v1/realms/{realm}/audit?before=&action=&targetType=&targetId=&actorId=` | read | newest first |
+
+- Clients are built from a spec, not raw metadata: `https` redirect URIs only, exact strings,
+  no fragment, credentials or wildcard (SEC-PROT-03); response type `code` only; public clients
+  use `token_endpoint_auth_method: none` (PKCE is enforced by the idp). Loopback `http` and
+  native schemes wait for a realm "development" flag.
+- Every write is audited in the target realm with the admin's `sub` and the request id, also
+  refusals such as a taken `client_id` (SEC-DATA-05). Revocation goes through the
+  `vrata.revoke_user_grants` function: vrata_admin has no access to `oidc_payloads`.
+- Storage: `src/manage/services.ts` binds the `@vrata/db` repositories to the admin pool and
+  the KEK keyring (`src/runtime.ts`). HTTP tests use `src/manage/test-services.ts`; storage
+  semantics are tested against PGlite in `@vrata/db`.
+- Not yet: the generated OpenAPI document and the CI check for breaking changes need a tool
+  (dependency approval pending); roles, realms, identity providers and signing keys come later.
