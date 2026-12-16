@@ -82,6 +82,8 @@ suite (B0.5) and is still open.
   `getUser`, `setUserStatus` (disabling revokes), `revokeUserSessions` (through
   `vrata.revoke_user_grants`); `queryAuditEvents`. Every write goes through `withEvents` with
   an `admin` audit event, refusals included.
+- `bootstrapOwner(db, email)` (B1.21, vrata_admin): first owner of the `system` realm with a
+  one-time 24-hour link; refuses once an owner has a password (SEC-AUTH-11).
 - `createDatabase(config)`: a node-postgres pool for one service role.
 
 e-mail columns are `citext`, which lives in schema `vrata`: case-insensitive comparison works

@@ -43,6 +43,13 @@
       "when": 1797458720428,
       "tag": "0005_admin_revoke_grants",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797460279593,
+      "tag": "0006_admin_enrollment_token",
+      "breakpoints": true
     }
   ]
 }
