@@ -4,4 +4,5 @@
 export * from './admin.js';
 export * from './events.js';
 export * from './interaction.js';
+export * from './links.js';
 export * from './realm-settings.js';

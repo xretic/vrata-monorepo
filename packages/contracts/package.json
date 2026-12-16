@@ -22,6 +22,10 @@
       "types": "./dist/interaction.d.ts",
       "default": "./dist/interaction.js"
     },
+    "./links": {
+      "types": "./dist/links.d.ts",
+      "default": "./dist/links.js"
+    },
     "./realm-settings": {
       "types": "./dist/realm-settings.d.ts",
       "default": "./dist/realm-settings.js"
