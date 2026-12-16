@@ -79,3 +79,27 @@ export {
 } from './repositories/signing-keys.js';
 export * as schema from './schema/index.js';
 export { ADMIN_ROLES, findAdminRoles, type AdminRole } from './repositories/admins.js';
+export {
+  createClient,
+  getClient,
+  listClients,
+  rotateClientSecret,
+  updateClient,
+  type AdminActor,
+  type ClientGrantType,
+  type ClientSpec,
+  type ClientSummary,
+  type ClientType,
+  type CreateClientResult,
+  type RotateSecretResult,
+} from './repositories/client-admin.js';
+export {
+  getUser,
+  revokeUserSessions,
+  searchUsers,
+  setUserStatus,
+  type UserCommandResult,
+  type UserDetails,
+  type UserSummary,
+} from './repositories/user-admin.js';
+export { queryAuditEvents, type AuditQuery, type AuditRecord } from './repositories/audit-query.js';

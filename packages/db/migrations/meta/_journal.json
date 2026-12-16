@@ -36,6 +36,13 @@
       "when": 1797367627237,
       "tag": "0004_mfa_totp",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797458720428,
+      "tag": "0005_admin_revoke_grants",
+      "breakpoints": true
     }
   ]
 }

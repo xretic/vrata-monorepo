@@ -77,6 +77,11 @@ suite (B0.5) and is still open.
   audits the outcome.
 - `loadPublicSigningKeys(db, realmSlug)`, `findAdminRoles(db, userId)` (B1.19, admin-api):
   public JWKs only; the fixed roles `owner`/`admin`/`viewer` of active `system` realm users.
+- Management for admin-api (B1.20): `listClients`, `getClient`, `createClient` (secret generated
+  and encrypted here, returned once), `updateClient`, `rotateClientSecret`; `searchUsers`,
+  `getUser`, `setUserStatus` (disabling revokes), `revokeUserSessions` (through
+  `vrata.revoke_user_grants`); `queryAuditEvents`. Every write goes through `withEvents` with
+  an `admin` audit event, refusals included.
 - `createDatabase(config)`: a node-postgres pool for one service role.
 
 e-mail columns are `citext`, which lives in schema `vrata`: case-insensitive comparison works
