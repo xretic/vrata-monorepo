@@ -103,3 +103,4 @@ export {
   type UserSummary,
 } from './repositories/user-admin.js';
 export { queryAuditEvents, type AuditQuery, type AuditRecord } from './repositories/audit-query.js';
+export { bootstrapOwner, type BootstrapResult } from './repositories/bootstrap.js';
