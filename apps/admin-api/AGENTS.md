@@ -79,3 +79,20 @@ All under `/v1`, every one with `@AdminRoute`; bodies and queries are the Zod co
   semantics are tested against PGlite in `@vrata/db`.
 - Not yet: the generated OpenAPI document and the CI check for breaking changes need a tool
   (dependency approval pending); roles, realms, identity providers and signing keys come later.
+
+## Bootstrap CLI (B1.21)
+
+`pnpm vrata admin bootstrap --email <address>` (`src/cli/admin-bootstrap.ts`, SEC-AUTH-11):
+
+- There is no default administrator anywhere. The command creates the `system` realm if it does
+  not exist (`mfa.required: true`), the roles `owner`, `admin`, `viewer`, and an owner
+  without password, then prints a one-time link valid 24 hours to stdout:
+  `…/realms/system/account/reset-password#token=…`. The token is never logged; only its SHA-256
+  is stored (through `vrata.issue_admin_enrollment_token`, migration 0006).
+- The link sets the password through the idp's password reset (single use); the system realm
+  then forces TOTP enrollment at the first sign-in, so the owner ends with password + TOTP.
+- Refused (exit 1) as soon as an owner has set a password, or while another address is pending.
+  For the same pending address it prints a new link and the old one stops working. An address
+  of a system account with a password or a disabled one is refused too. Every run is audited
+  (`admin.bootstrap`, actor `system`/`cli`). A lock serialises concurrent runs.
+- The link opens the login app's reset page (F1.5, not built yet).

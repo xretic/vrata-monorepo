@@ -46,6 +46,12 @@ only the host name.
 
 Everything else on the auth host (`/`, `/_next/*`, static assets, error pages) goes to `login`.
 
+Links with a one-time token (e-mails from the worker, `vrata admin bootstrap`) point at
+`/realms/{realm}/account/reset-password` or `/realms/{realm}/account/verify-email` and carry the
+token in the fragment: `…#token=<43 base64url characters>` (`accountLink` in
+`@vrata/contracts/links`). Browsers never send a fragment to a server, so the token stays out of
+access logs and `Referer`; the page posts it to the idp in a request body.
+
 The routes are set through `oidc-provider`'s `routes` configuration. The `interactions.url`
 function returns `/realms/{realm}/interaction/{uid}`.
 

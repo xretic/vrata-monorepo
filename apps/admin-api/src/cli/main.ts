@@ -1,16 +1,24 @@
 // SPDX-License-Identifier: Apache-2.0
 // `vrata` maintenance CLI for operators. Connects with the admin-api configuration (role
-// vrata_admin). Commands: `audit verify`.
+// vrata_admin). Commands: `audit verify`, `admin bootstrap --email <address>`.
 
 import { adminApiConfig, loadConfigOrExit } from '@vrata/config';
-import { createDatabase, verifyAllAuditChains } from '@vrata/db';
+import { bootstrapOwner, createDatabase, verifyAllAuditChains } from '@vrata/db';
+import { parseBootstrapArgs, runAdminBootstrap } from './admin-bootstrap.js';
 import { reportAuditChains } from './audit-verify.js';
 
-const USAGE = 'usage: vrata audit verify';
+const USAGE = 'usage: vrata audit verify | vrata admin bootstrap --email <address>';
+
+const out = (line: string) => process.stdout.write(`${line}\n`);
+const err = (line: string) => process.stderr.write(`${line}\n`);
 
 async function main(args: readonly string[]): Promise<number> {
-  if (args.join(' ') !== 'audit verify') {
-    process.stderr.write(`${USAGE}\n`);
+  const [group, command, ...rest] = args;
+  const audit = group === 'audit' && command === 'verify' && rest.length === 0;
+  const address =
+    group === 'admin' && command === 'bootstrap' ? parseBootstrapArgs(rest) : undefined;
+  if (!audit && address === undefined) {
+    err(USAGE);
     return 2;
   }
   const config = loadConfigOrExit(adminApiConfig);
@@ -19,8 +27,16 @@ async function main(args: readonly string[]): Promise<number> {
     applicationName: 'vrata-cli',
   });
   try {
+    if (address !== undefined) {
+      return await runAdminBootstrap(address, {
+        bootstrap: (email) => bootstrapOwner(database.db, email),
+        systemRealmUrl: config.adminIssuer,
+        out,
+        err,
+      });
+    }
     const reports = await verifyAllAuditChains(database.db);
-    return reportAuditChains(reports, (line) => process.stdout.write(`${line}\n`));
+    return reportAuditChains(reports, out);
   } finally {
     await database.close();
   }
