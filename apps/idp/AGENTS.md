@@ -155,8 +155,9 @@ Internal listener, called by the login app's server:
 - ID tokens always carry `acr` and `amr` (released with the `openid` scope).
 - Known limits: after the password step the provider session already names the account with
   `amr: ['pwd']`; the `mfa` prompt stops every authorization from completing until a code is
-  given, but future account pages must check `acr` themselves. admin-api still has to require
-  `acr = vrata:loa:2` in its tokens (B1.19). Recovery codes and passkeys are Phase 2, so a user
+  given, but future account pages must check `acr` themselves. JWT access tokens for a resource
+  server carry `acr` and `amr` (`extraTokenClaims`, B1.19); admin-api requires
+  `acr = vrata:loa:2` for writes. Recovery codes and passkeys are Phase 2, so a user
   who loses the authenticator needs an administrator.
 
 ## Commands

@@ -554,6 +554,9 @@ describe('resource indicators (SEC-PROT-06)', () => {
       sub: ACCOUNT.id,
       client_id: 'web',
       scope: 'admin',
+      // B1.19: admin-api requires MFA for writes from these.
+      acr: 'vrata:loa:2',
+      amr: ['pwd', 'otp'],
     });
     expect(Number(payload['exp']) - Number(payload['iat'])).toBe(300);
     const jwks = (

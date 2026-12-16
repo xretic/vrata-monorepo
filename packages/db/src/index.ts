@@ -70,6 +70,7 @@ export {
 } from './repositories/registration.js';
 export {
   ensureSigningKeys,
+  loadPublicSigningKeys,
   loadSigningKeys,
   rotateAllSigningKeys,
   rotateSigningKeys,
@@ -77,3 +78,4 @@ export {
   type RealmSigningKeys,
 } from './repositories/signing-keys.js';
 export * as schema from './schema/index.js';
+export { ADMIN_ROLES, findAdminRoles, type AdminRole } from './repositories/admins.js';

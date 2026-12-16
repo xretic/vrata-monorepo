@@ -9,6 +9,9 @@ import type { FastifyReply } from 'fastify';
 /** Error codes the skeleton can return. Feature modules extend this list as they land. */
 const CODES: Readonly<Record<number, string>> = {
   400: 'invalid_request',
+  // B1.19: admin-api authentication; the reason travels in WWW-Authenticate, never the body.
+  401: 'unauthorized',
+  403: 'forbidden',
   404: 'not_found',
   405: 'method_not_allowed',
   413: 'request_too_large',

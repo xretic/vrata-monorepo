@@ -19,6 +19,8 @@ import {
   type ProcessPort,
   type Stoppable,
 } from '@vrata/server';
+import type { AdminAuthDeps } from './auth/admin.guard.js';
+import { createAdminAuth, type AdminAuthRuntime } from './auth/runtime.js';
 import { AdminApiModule } from './modules.js';
 
 const SERVICE = 'admin-api';
@@ -37,13 +39,15 @@ export interface AdminApiApp {
 export async function createAdminApiApp(
   logger: Logger,
   options: BootstrapOptions,
+  /** The /v1 API exists only with its guard's dependencies (B1.19). */
+  auth?: AdminAuthDeps,
 ): Promise<AdminApiApp> {
   const registry = createRegistry({
     points: [healthContributorPoint],
     extensions: options.extensions,
   });
   const app = await createServiceApp(
-    AdminApiModule.forRoot(registry.resolveAll(healthContributorPoint)),
+    AdminApiModule.forRoot(registry.resolveAll(healthContributorPoint), auth),
     // Internal network only: no reverse proxy in front, so no forwarded headers are trusted.
     { trustedProxyCidrs: [], routePrefix: 'v1' },
     logger,
@@ -60,8 +64,9 @@ export async function startAdminApi(
   config: Pick<AdminApiConfig, 'port'>,
   logger: Logger,
   options: BootstrapOptions,
+  auth?: AdminAuthRuntime,
 ): Promise<RunningAdminApi> {
-  const service = await createAdminApiApp(logger, options);
+  const service = await createAdminApiApp(logger, options, auth?.auth);
   await service.app.listen({ port: config.port, host: '0.0.0.0' });
   logger.info(
     {
@@ -71,7 +76,13 @@ export async function startAdminApi(
     },
     'admin-api started',
   );
-  return { service, stop: onceStop(logger, SERVICE, () => service.app.close()) };
+  return {
+    service,
+    stop: onceStop(logger, SERVICE, async () => {
+      await service.app.close();
+      await auth?.close();
+    }),
+  };
 }
 
 /** Entry point used by `main.ts`. Returns undefined when the process is exiting. */
@@ -82,6 +93,6 @@ export function bootstrapAdminApi(
   return runService({
     service: SERVICE,
     proc,
-    start: (config, logger) => startAdminApi(config, logger, options),
+    start: (config, logger) => startAdminApi(config, logger, options, createAdminAuth(config)),
   });
 }
