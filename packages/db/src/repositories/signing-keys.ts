@@ -185,3 +185,21 @@ export async function rotateAllSigningKeys(
   }
   return results;
 }
+
+/**
+ * admin-api (B1.19): the public JWKs of a realm by slug, to verify the tokens it issued. Never
+ * touches private material; retired keys stay until the worker deletes them, so tokens signed
+ * just before a rotation still verify.
+ */
+export async function loadPublicSigningKeys(
+  db: Database,
+  realmSlug: string,
+): Promise<readonly Jwk[]> {
+  const rows = await db
+    .select({ publicJwk: signingKeys.publicJwk })
+    .from(signingKeys)
+    .innerJoin(realms, eq(realms.id, signingKeys.realmId))
+    .where(eq(realms.slug, realmSlug))
+    .orderBy(asc(signingKeys.createdAt));
+  return Object.freeze(rows.map((row) => Object.freeze(jwkSchema.parse(row.publicJwk))));
+}

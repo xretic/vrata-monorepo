@@ -5,14 +5,31 @@
 import { Module, type DynamicModule } from '@nestjs/common';
 import type { HealthContributor } from '@vrata/extensions';
 import { HealthModule } from '@vrata/server';
+import { ADMIN_AUTH, AdminGuard, type AdminAuthDeps } from './auth/admin.guard.js';
+import { MeController } from './me/me.controller.js';
 
-/** Versioned management API. Realms, clients, users and keys arrive with B1.19–B1.20. */
+/** Versioned management API; every controller uses AdminRoute (B1.19). */
 @Module({})
-class V1Module {}
+class V1Module {
+  static forRoot(auth: AdminAuthDeps): DynamicModule {
+    return {
+      module: V1Module,
+      controllers: [MeController],
+      providers: [AdminGuard, { provide: ADMIN_AUTH, useValue: auth }],
+    };
+  }
+}
 
 @Module({})
 export class AdminApiModule {
-  static forRoot(contributors: readonly HealthContributor[]): DynamicModule {
-    return { module: AdminApiModule, imports: [HealthModule.forRoot(contributors), V1Module] };
+  /** Without `auth` only health is served: no API route can exist without its guard. */
+  static forRoot(contributors: readonly HealthContributor[], auth?: AdminAuthDeps): DynamicModule {
+    return {
+      module: AdminApiModule,
+      imports: [
+        HealthModule.forRoot(contributors),
+        ...(auth === undefined ? [] : [V1Module.forRoot(auth)]),
+      ],
+    };
   }
 }

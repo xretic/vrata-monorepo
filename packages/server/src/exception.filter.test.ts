@@ -5,6 +5,8 @@ import { errorBody } from './exception.filter.js';
 describe('errorBody', () => {
   it.each([
     [400, 'invalid_request'],
+    [401, 'unauthorized'],
+    [403, 'forbidden'],
     [404, 'not_found'],
     [413, 'request_too_large'],
     [429, 'rate_limited'],

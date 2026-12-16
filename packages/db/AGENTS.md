@@ -75,6 +75,8 @@ suite (B0.5) and is still open.
   `user.mfa_enrolled`); each attempt locks the user's `mfa_failures` row and factor, applies
   the 5-per-15-minutes limit from @vrata/domain, stores the accepted step (no replay) and
   audits the outcome.
+- `loadPublicSigningKeys(db, realmSlug)`, `findAdminRoles(db, userId)` (B1.19, admin-api):
+  public JWKs only; the fixed roles `owner`/`admin`/`viewer` of active `system` realm users.
 - `createDatabase(config)`: a node-postgres pool for one service role.
 
 e-mail columns are `citext`, which lives in schema `vrata`: case-insensitive comparison works

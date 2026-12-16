@@ -290,6 +290,24 @@ function revokeGrantPolicy(events: ProviderEvents | undefined) {
   };
 }
 
+/**
+ * B1.19: JWT access tokens for a resource server carry `acr` and `amr` of the authentication
+ * they come from (the code, or the refresh token on refresh), so admin-api can require MFA for
+ * writes. Opaque tokens and client credentials get nothing extra.
+ */
+function extraTokenClaims(
+  ctx: KoaContextWithOIDC,
+  token: { readonly kind: string; readonly resourceServer?: unknown },
+): Record<string, unknown> | undefined {
+  if (token.kind !== 'AccessToken' || token.resourceServer === undefined) return undefined;
+  const source = ctx.oidc.entities.AuthorizationCode ?? ctx.oidc.entities.RefreshToken;
+  if (source === undefined) return undefined;
+  return {
+    ...(source.acr === undefined ? {} : { acr: source.acr }),
+    ...(source.amr === undefined ? {} : { amr: source.amr }),
+  };
+}
+
 export function buildProviderConfiguration(input: RealmProviderInput): Configuration {
   const cookieKeys = [...input.cookieKeys];
   if (cookieKeys.length === 0)
@@ -334,6 +352,7 @@ export function buildProviderConfiguration(input: RealmProviderInput): Configura
     // SEC-PROT-05: every refresh returns a new refresh token; reuse revokes the grant.
     rotateRefreshToken: true,
     revokeGrantPolicy: revokeGrantPolicy(input.events),
+    extraTokenClaims,
     routes: { ...ROUTES },
     ttl,
     cookies: {

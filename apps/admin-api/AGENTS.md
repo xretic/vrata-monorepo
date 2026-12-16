@@ -29,3 +29,23 @@ src/cli/            operator CLI (`vrata …`, bin of this package): `audit veri
 - Every write produces an audit event with actor, target and outcome (no secret values).
 - Versioned routes: `/v1/...`. Breaking changes need a new version.
 - The OpenAPI document is generated from the contracts and checked into CI artifacts.
+
+## Authentication and permissions (B1.19)
+
+- `src/auth/token.ts`: `createAdminTokenVerifier` (jose). Accepts only JWT access tokens of the
+  `system` realm (`iss = adminIssuer`), `aud = vrata-admin-api`, `typ = at+jwt`, ES256, with
+  `sub`, `exp`, `iat`, `jti`, `client_id`, `scope`. Keys: `loadPublicSigningKeys(db, 'system')`
+  (public JWKs only, no network), cached 60 s; an unknown `kid` reloads at most every 30 s.
+  Every JOSE failure is the same refusal; a key-store failure is an error (500), not a 401.
+- `src/auth/admin.guard.ts`: `@AdminRoute(permission)` on every route (guard + declared
+  permission; a guarded route without one is denied). Order: bearer token → verify → scope
+  `admin` (else 403 `insufficient_scope`) → MFA for writes: `acr = vrata:loa:2` for any
+  permission but `read` **and** for any method but GET/HEAD (else 401
+  `insufficient_user_authentication`, `acr_values="vrata:loa:2"`, RFC 9470) → roles from the
+  database on every request (`findAdminRoles`: active `system` users only), so disabling an
+  admin works at once. Bodies are `unauthorized` / `forbidden`; reasons go in `WWW-Authenticate`.
+- Permissions (`src/auth/permissions.ts`): `viewer` → read; `admin` → read, write;
+  `owner` → read, write, manage_admins. They apply to every realm until RBAC (Phase 3).
+- `GET /v1/me`: sub, roles, permissions and whether the token shows MFA.
+- Without auth dependencies `createAdminApiApp` serves health only: no /v1 route exists without
+  its guard.
