@@ -21,5 +21,28 @@ Read first: `docs/architecture/services.md#appsworker--background-jobs-internal`
 - E-mail templates live in `src/email/templates/` (React Email), translated in `en`, `cs`,
   `uk`, `ru`, with a plain-text alternative and no remote images or tracking pixels.
 - Links in e-mails are built from `VRATA_PUBLIC_AUTH_URL` only, never from data in the job.
-- Scheduled jobs (key rotation, purges, audit-chain verification) use BullMQ repeatable jobs
-  with a stable job ID so they are not duplicated across replicas.
+- Scheduled jobs (key rotation, purges) use BullMQ job schedulers with a stable id so they are
+  not duplicated across replicas. Audit-chain verification is **not** a worker job: the worker
+  role never reads audit events; operators schedule `vrata audit verify` (decision of 2026-12-17).
+
+## Maintenance queue (B1.18)
+
+- `src/maintenance/jobs.ts`: `outbox-relay` (every 5 s, up to 20 full batches per run),
+  `purge-expired` (every 15 min: expired `oidc_payloads` and `email_tokens`, dispatched
+  `domain_events` older than 7 days, in bounded batches via `purgeExpired` in `@vrata/db`),
+  `rotate-signing-keys` (hourly, `rotateAllSigningKeys`; the domain policy decides whether a
+  rotation is due). Job data is empty; logs and metrics carry counts only.
+- The relay is scheduled only when at least one `events.subscriber` is registered: with none,
+  every event would be marked dispatched without anyone handling it. The e-mail subscribers of
+  B1.17 will be core defaults, so the relay then always runs.
+- `src/maintenance/queue.ts`: queue `maintenance`, prefix `vrata:bull`, one scheduler per job
+  (`upsertJobScheduler`), concurrency 1 per replica, `attempts: 1` (the next tick retries),
+  `removeOnComplete`, last 100 failures kept. A scheduler for a job this version does not know
+  fails its jobs; removing stale schedulers is manual for now.
+- Metrics (OpenTelemetry, exported over OTLP when configured): `vrata.maintenance.runs`
+  (job, outcome), `vrata.maintenance.duration` (ms), `vrata.maintenance.items` (job, kind).
+- `src/runtime.ts`: the `vrata_worker` pool and one `ioredis` connection
+  (`maxRetriesPerRequest: null`, as BullMQ workers require). Stop order: worker (finishes the
+  running job), queue, HTTP, connections.
+- Tests fake the BullMQ ports; nothing here has run against a real Valkey yet (needs the
+  docker stack).

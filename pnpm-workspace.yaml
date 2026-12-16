@@ -27,6 +27,8 @@ allowBuilds:
   sharp: true
   lefthook: true
   unrs-resolver: true
+  # Optional native speed-up of msgpackr (via bullmq); the pure JS path is used instead.
+  msgpackr-extract: false
 
 # Transitive dependencies may not come from git repositories or tarball URLs.
 blockExoticSubdeps: true

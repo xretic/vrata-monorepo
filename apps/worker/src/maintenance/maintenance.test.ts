@@ -1,0 +1,187 @@
+// SPDX-License-Identifier: Apache-2.0
+// B1.18: maintenance jobs, the BullMQ processor and scheduling, without Valkey (ports faked).
+import { Writable } from 'node:stream';
+import { createLogger } from '@vrata/logger';
+import { describe, expect, it, vi } from 'vitest';
+import { maintenanceJobs, SCHEDULE, type MaintenanceDeps } from './jobs.js';
+import { otelJobMetrics, type JobMetrics } from './metrics.js';
+import { maintenanceProcessor, startMaintenance, type Processor, type QueuePort } from './queue.js';
+
+function logger() {
+  const chunks: string[] = [];
+  const destination = new Writable({
+    write(chunk: Buffer, _encoding, done) {
+      chunks.push(chunk.toString('utf8'));
+      done();
+    },
+  });
+  return {
+    logger: createLogger({ service: 'worker-test', level: 'debug', destination }),
+    text: () => chunks.join(''),
+  };
+}
+
+function deps(overrides: Partial<MaintenanceDeps> = {}): MaintenanceDeps {
+  return {
+    relay: () => Promise.resolve({ dispatched: 0, failed: 0 }),
+    purge: () => Promise.resolve({ oidcPayloads: 3, emailTokens: 1, domainEvents: 0 }),
+    rotateKeys: () => Promise.resolve([{ actions: ['a', 'b'] }, { actions: [] }]),
+    hasSubscribers: true,
+    relayBatchSize: 10,
+    ...overrides,
+  };
+}
+
+function recordingMetrics() {
+  const runs: [string, string][] = [];
+  const items: [string, Readonly<Record<string, number>>][] = [];
+  const metrics: JobMetrics = {
+    run: (job, outcome) => runs.push([job, outcome]),
+    items: (job, counts) => items.push([job, counts]),
+  };
+  return { metrics, runs, items };
+}
+
+const signal = new AbortController().signal;
+
+describe('maintenanceJobs', () => {
+  it('schedules relay, purge and key rotation with stable names', () => {
+    expect(maintenanceJobs(deps()).map((job) => [job.name, job.everyMs])).toEqual([
+      ['outbox-relay', SCHEDULE['outbox-relay']],
+      ['purge-expired', 15 * 60_000],
+      ['rotate-signing-keys', 60 * 60_000],
+    ]);
+  });
+
+  it('runs no relay without subscribers, so no event is marked dispatched unhandled', () => {
+    expect(maintenanceJobs(deps({ hasSubscribers: false })).map((job) => job.name)).toEqual([
+      'purge-expired',
+      'rotate-signing-keys',
+    ]);
+  });
+
+  it('relays while batches are full, up to a bound', async () => {
+    const full = vi.fn(() => Promise.resolve({ dispatched: 8, failed: 2 }));
+    const [relay] = maintenanceJobs(deps({ relay: full }));
+    expect(await relay?.run(signal)).toEqual({ dispatched: 160, failed: 40 });
+    expect(full).toHaveBeenCalledTimes(20);
+
+    const results = [
+      { dispatched: 10, failed: 0 },
+      { dispatched: 3, failed: 0 },
+    ];
+    const draining = vi.fn(() => Promise.resolve(results.shift() ?? { dispatched: 0, failed: 0 }));
+    const [again] = maintenanceJobs(deps({ relay: draining }));
+    expect(await again?.run(signal)).toEqual({ dispatched: 13, failed: 0 });
+    expect(draining).toHaveBeenCalledTimes(2);
+  });
+
+  it('reports purge and rotation counts', async () => {
+    const [, purge, rotate] = maintenanceJobs(deps());
+    expect(await purge?.run(signal)).toEqual({ oidcPayloads: 3, emailTokens: 1, domainEvents: 0 });
+    expect(await rotate?.run(signal)).toEqual({ realms: 2, actions: 2 });
+  });
+});
+
+describe('maintenanceProcessor', () => {
+  it('runs the named job, records metrics and logs counts only', async () => {
+    const log = logger();
+    const { metrics, runs, items } = recordingMetrics();
+    const process = maintenanceProcessor(maintenanceJobs(deps()), log.logger, metrics);
+    expect(await process({ id: '1', name: 'purge-expired' })).toEqual({
+      oidcPayloads: 3,
+      emailTokens: 1,
+      domainEvents: 0,
+    });
+    expect(runs).toEqual([['purge-expired', 'success']]);
+    expect(items).toEqual([
+      ['purge-expired', { oidcPayloads: 3, emailTokens: 1, domainEvents: 0 }],
+    ]);
+    expect(log.text()).toContain('maintenance job done');
+  });
+
+  it('fails a job that throws or is unknown, and records the failure', async () => {
+    const log = logger();
+    const { metrics, runs } = recordingMetrics();
+    const process = maintenanceProcessor(
+      maintenanceJobs(deps({ purge: () => Promise.reject(new Error('db down')) })),
+      log.logger,
+      metrics,
+    );
+    await expect(process({ id: '2', name: 'purge-expired' })).rejects.toThrow('db down');
+    expect(runs).toEqual([['purge-expired', 'failure']]);
+    await expect(process({ id: '3', name: 'old-job' })).rejects.toThrow('unknown maintenance job');
+    expect(log.text()).toContain('maintenance job failed');
+  });
+});
+
+describe('startMaintenance', () => {
+  it('upserts one scheduler per job with empty data and closes worker before queue', async () => {
+    const order: string[] = [];
+    const upserts: unknown[][] = [];
+    let processor: Processor | undefined;
+    const queue: QueuePort = {
+      upsertJobScheduler: (...args) => {
+        upserts.push(args);
+        return Promise.resolve();
+      },
+      close: () => {
+        order.push('queue');
+        return Promise.resolve();
+      },
+    };
+    const running = await startMaintenance(
+      maintenanceJobs(deps({ hasSubscribers: false })),
+      {
+        queue: () => queue,
+        worker: (given) => {
+          processor = given;
+          return {
+            close: () => {
+              order.push('worker');
+              return Promise.resolve();
+            },
+          };
+        },
+      },
+      logger().logger,
+      recordingMetrics().metrics,
+    );
+    expect(upserts).toEqual([
+      [
+        'purge-expired',
+        { every: 15 * 60_000 },
+        {
+          name: 'purge-expired',
+          data: {},
+          opts: { attempts: 1, removeOnComplete: true, removeOnFail: 100 },
+        },
+      ],
+      [
+        'rotate-signing-keys',
+        { every: 60 * 60_000 },
+        {
+          name: 'rotate-signing-keys',
+          data: {},
+          opts: { attempts: 1, removeOnComplete: true, removeOnFail: 100 },
+        },
+      ],
+    ]);
+    expect(await processor?.({ id: 'x', name: 'rotate-signing-keys' })).toEqual({
+      realms: 2,
+      actions: 2,
+    });
+    await running.close();
+    expect(order).toEqual(['worker', 'queue']);
+  });
+});
+
+describe('otelJobMetrics', () => {
+  it('records through the global meter without throwing (no-op without an exporter)', () => {
+    const metrics = otelJobMetrics();
+    expect(() => {
+      metrics.run('purge-expired', 'success', 12);
+      metrics.items('purge-expired', { oidcPayloads: 2, emailTokens: 0 });
+    }).not.toThrow();
+  });
+});
