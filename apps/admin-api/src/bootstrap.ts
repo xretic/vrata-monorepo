@@ -19,9 +19,10 @@ import {
   type ProcessPort,
   type Stoppable,
 } from '@vrata/server';
-import type { AdminAuthDeps } from './auth/admin.guard.js';
-import { createAdminAuth, type AdminAuthRuntime } from './auth/runtime.js';
+import type { CapabilitiesResponse } from '@vrata/contracts/admin';
+import { CORE_FEATURES } from './manage/capabilities.controller.js';
 import { AdminApiModule } from './modules.js';
+import { createAdminRuntime, type AdminApiDeps, type AdminRuntime } from './runtime.js';
 
 const SERVICE = 'admin-api';
 
@@ -40,19 +41,38 @@ export async function createAdminApiApp(
   logger: Logger,
   options: BootstrapOptions,
   /** The /v1 API exists only with its guard's dependencies (B1.19). */
-  auth?: AdminAuthDeps,
+  deps?: AdminApiDeps,
 ): Promise<AdminApiApp> {
   const registry = createRegistry({
     points: [healthContributorPoint],
     extensions: options.extensions,
   });
   const app = await createServiceApp(
-    AdminApiModule.forRoot(registry.resolveAll(healthContributorPoint), auth),
+    AdminApiModule.forRoot(
+      registry.resolveAll(healthContributorPoint),
+      deps === undefined ? undefined : { deps, capabilities: capabilitiesOf(registry) },
+    ),
     // Internal network only: no reverse proxy in front, so no forwarded headers are trusted.
     { trustedProxyCidrs: [], routePrefix: 'v1' },
     logger,
   );
   return { registry, app };
+}
+
+/** ADR-0014 §5: fixed at bootstrap, like the registry it describes. */
+function capabilitiesOf(registry: ExtensionRegistry): CapabilitiesResponse {
+  return {
+    apiVersion: 'v1',
+    features: [...CORE_FEATURES],
+    license: {
+      state: registry.license.state,
+      entitlements: [...registry.license.entitlements],
+    },
+    extensions: {
+      active: [...registry.active],
+      inactive: registry.inactive.map((extension) => extension.name),
+    },
+  };
 }
 
 export interface RunningAdminApi extends Stoppable {
@@ -64,9 +84,9 @@ export async function startAdminApi(
   config: Pick<AdminApiConfig, 'port'>,
   logger: Logger,
   options: BootstrapOptions,
-  auth?: AdminAuthRuntime,
+  runtime?: AdminRuntime,
 ): Promise<RunningAdminApi> {
-  const service = await createAdminApiApp(logger, options, auth?.auth);
+  const service = await createAdminApiApp(logger, options, runtime);
   await service.app.listen({ port: config.port, host: '0.0.0.0' });
   logger.info(
     {
@@ -80,7 +100,7 @@ export async function startAdminApi(
     service,
     stop: onceStop(logger, SERVICE, async () => {
       await service.app.close();
-      await auth?.close();
+      await runtime?.close();
     }),
   };
 }
@@ -93,6 +113,6 @@ export function bootstrapAdminApi(
   return runService({
     service: SERVICE,
     proc,
-    start: (config, logger) => startAdminApi(config, logger, options, createAdminAuth(config)),
+    start: (config, logger) => startAdminApi(config, logger, options, createAdminRuntime(config)),
   });
 }

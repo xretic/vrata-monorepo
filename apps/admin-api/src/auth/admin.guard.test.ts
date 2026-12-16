@@ -8,6 +8,7 @@ import { createLogger } from '@vrata/logger';
 import { createServiceApp } from '@vrata/server';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createAdminApiApp } from '../bootstrap.js';
+import { fakeServices } from '../manage/test-services.js';
 import { MeController } from '../me/me.controller.js';
 import { ADMIN_AUTH, AdminGuard, AdminRoute, type AdminAuthDeps } from './admin.guard.js';
 import { ADMIN_ID, ISSUER, testKey } from './test-tokens.js';
@@ -193,7 +194,11 @@ describe('admin-api permissions (fixed roles)', () => {
 
 describe('createAdminApiApp', () => {
   it('serves /v1/me behind the guard, and no API at all without auth', async () => {
-    const withAuth = await createAdminApiApp(quiet(), { extensions: [] }, auth);
+    const withAuth = await createAdminApiApp(
+      quiet(),
+      { extensions: [] },
+      { auth, services: fakeServices().services },
+    );
     const without = await createAdminApiApp(quiet(), { extensions: [] });
     try {
       const inject = (target: NestFastifyApplication, headers = {}) =>

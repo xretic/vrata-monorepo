@@ -3,32 +3,53 @@
 // (ADR-0009, SEC-NET-02). API routes live under /v1; health paths stay unprefixed.
 
 import { Module, type DynamicModule } from '@nestjs/common';
+import type { CapabilitiesResponse } from '@vrata/contracts/admin';
 import type { HealthContributor } from '@vrata/extensions';
 import { HealthModule } from '@vrata/server';
-import { ADMIN_AUTH, AdminGuard, type AdminAuthDeps } from './auth/admin.guard.js';
+import { ADMIN_AUTH, AdminGuard } from './auth/admin.guard.js';
+import { AuditController } from './manage/audit.controller.js';
+import { CAPABILITIES, CapabilitiesController } from './manage/capabilities.controller.js';
+import { ClientsController } from './manage/clients.controller.js';
+import { ADMIN_SERVICES } from './manage/http.js';
+import { UsersController } from './manage/users.controller.js';
 import { MeController } from './me/me.controller.js';
+import type { AdminApiDeps } from './runtime.js';
 
 /** Versioned management API; every controller uses AdminRoute (B1.19). */
 @Module({})
 class V1Module {
-  static forRoot(auth: AdminAuthDeps): DynamicModule {
+  static forRoot(deps: AdminApiDeps, capabilities: CapabilitiesResponse): DynamicModule {
     return {
       module: V1Module,
-      controllers: [MeController],
-      providers: [AdminGuard, { provide: ADMIN_AUTH, useValue: auth }],
+      controllers: [
+        MeController,
+        CapabilitiesController,
+        ClientsController,
+        UsersController,
+        AuditController,
+      ],
+      providers: [
+        AdminGuard,
+        { provide: ADMIN_AUTH, useValue: deps.auth },
+        { provide: ADMIN_SERVICES, useValue: deps.services },
+        { provide: CAPABILITIES, useValue: capabilities },
+      ],
     };
   }
 }
 
 @Module({})
 export class AdminApiModule {
-  /** Without `auth` only health is served: no API route can exist without its guard. */
-  static forRoot(contributors: readonly HealthContributor[], auth?: AdminAuthDeps): DynamicModule {
+  /** Without `deps` only health is served: no API route can exist without its guard. */
+  static forRoot(
+    contributors: readonly HealthContributor[],
+    v1?: { readonly deps: AdminApiDeps; readonly capabilities: CapabilitiesResponse },
+  ): DynamicModule {
     return {
       module: AdminApiModule,
       imports: [
         HealthModule.forRoot(contributors),
-        ...(auth === undefined ? [] : [V1Module.forRoot(auth)]),
+        ...(v1 === undefined ? [] : [V1Module.forRoot(v1.deps, v1.capabilities)]),
       ],
     };
   }

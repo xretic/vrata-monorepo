@@ -1,0 +1,83 @@
+// SPDX-License-Identifier: Apache-2.0
+// Shared pieces of the v1 controllers: input parsing, realm lookup, the audit actor, and the
+// mapping from storage types to response bodies (never database rows, never secrets).
+
+import { BadRequestException, Inject, NotFoundException } from '@nestjs/common';
+import type { AdminActor, AuditRecord, ClientSummary, UserDetails, UserSummary } from '@vrata/db';
+import type { FastifyRequest } from 'fastify';
+import type { z } from 'zod';
+import type { AdminPrincipal } from '../auth/admin.guard.js';
+import type { AdminServices } from './services.js';
+
+export const ADMIN_SERVICES = Symbol('ADMIN_SERVICES');
+export const InjectServices = () => Inject(ADMIN_SERVICES);
+
+/** Zod at the boundary; the body says only `invalid_request` (the global filter). */
+export function parse<T extends z.ZodType>(schema: T, value: unknown): z.infer<T> {
+  const result = schema.safeParse(value);
+  if (!result.success) throw new BadRequestException();
+  return result.data;
+}
+
+export async function realmId(
+  services: AdminServices,
+  slug: unknown,
+  realmSlug: z.ZodType<string>,
+) {
+  const realm = await services.findRealm(parse(realmSlug, slug));
+  if (realm === undefined) throw new NotFoundException();
+  return realm.id;
+}
+
+export function actorOf(admin: AdminPrincipal, request: FastifyRequest): AdminActor {
+  return { adminId: admin.sub, requestId: request.id };
+}
+
+/** Next cursor: the last item's key when the page is full, otherwise null. */
+export function nextCursor<T>(items: readonly T[], limit: number, key: (item: T) => string) {
+  const last = items.at(-1);
+  return items.length === limit && last !== undefined ? key(last) : null;
+}
+
+export const clientBody = (client: ClientSummary) => ({
+  clientId: client.clientId,
+  name: client.name,
+  type: client.type,
+  firstParty: client.firstParty,
+  redirectUris: [...client.redirectUris],
+  postLogoutRedirectUris: [...client.postLogoutRedirectUris],
+  grantTypes: [...client.grantTypes],
+  createdAt: client.createdAt.toISOString(),
+  updatedAt: client.updatedAt.toISOString(),
+});
+
+export const userBody = (user: UserSummary) => ({
+  id: user.id,
+  email: user.email,
+  emailVerified: user.emailVerified,
+  displayName: user.displayName,
+  status: user.status,
+  createdAt: user.createdAt.toISOString(),
+  lastLoginAt: user.lastLoginAt?.toISOString() ?? null,
+});
+
+export const userDetailsBody = (user: UserDetails) => ({
+  ...userBody(user),
+  hasPassword: user.hasPassword,
+  mfa: user.mfa,
+});
+
+export const auditBody = (event: AuditRecord) => ({
+  id: event.id,
+  occurredAt: event.occurredAt.toISOString(),
+  actorType: event.actorType,
+  actorId: event.actorId,
+  action: event.action,
+  targetType: event.targetType,
+  targetId: event.targetId,
+  ip: event.ip,
+  userAgent: event.userAgent,
+  requestId: event.requestId,
+  outcome: event.outcome,
+  details: event.details,
+});

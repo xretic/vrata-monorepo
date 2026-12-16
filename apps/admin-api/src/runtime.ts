@@ -1,20 +1,29 @@
 // SPDX-License-Identifier: Apache-2.0
-// Production wiring of the admin-api guard (B1.19): admin database role, public keys of the
-// `system` realm, roles of the caller.
+// Production wiring of admin-api: one pool for the vrata_admin database role, the KEK keyring
+// (client secrets), the guard (B1.19: public keys of the `system` realm, roles of the caller)
+// and the v1 storage services (B1.20).
 
 import type { AdminApiConfig } from '@vrata/config';
+import { loadKeyringFile } from '@vrata/crypto';
 import { createDatabase, findAdminRoles, loadPublicSigningKeys } from '@vrata/db';
-import type { AdminAuthDeps } from './admin.guard.js';
-import { createAdminTokenVerifier } from './token.js';
+import type { AdminAuthDeps } from './auth/admin.guard.js';
+import { createAdminTokenVerifier } from './auth/token.js';
+import { createAdminServices, type AdminServices } from './manage/services.js';
 
-export interface AdminAuthRuntime {
+/** Everything the /v1 API needs; without it only health is served. */
+export interface AdminApiDeps {
   readonly auth: AdminAuthDeps;
+  readonly services: AdminServices;
+}
+
+export interface AdminRuntime extends AdminApiDeps {
   close(): Promise<void>;
 }
 
-export function createAdminAuth(
-  config: Pick<AdminApiConfig, 'database' | 'adminIssuer'>,
-): AdminAuthRuntime {
+export function createAdminRuntime(
+  config: Pick<AdminApiConfig, 'database' | 'adminIssuer' | 'kekFile'>,
+): AdminRuntime {
+  const keyring = loadKeyringFile(config.kekFile);
   const database = createDatabase(config.database, { applicationName: 'vrata-admin-api' });
   const { db } = database;
   return {
@@ -25,6 +34,7 @@ export function createAdminAuth(
       }),
       findRoles: (userId) => findAdminRoles(db, userId),
     },
+    services: createAdminServices(db, keyring),
     close: () => database.close(),
   };
 }
