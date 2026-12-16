@@ -8,6 +8,7 @@ describe('errorBody', () => {
     [401, 'unauthorized'],
     [403, 'forbidden'],
     [404, 'not_found'],
+    [409, 'conflict'],
     [413, 'request_too_large'],
     [429, 'rate_limited'],
     [503, 'service_unavailable'],
