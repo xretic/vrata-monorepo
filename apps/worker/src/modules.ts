@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // The worker's only HTTP surface is health on :3002 (internal network only, SEC-NET-02). Queue
-// consumers (BullMQ on Valkey) arrive with B1.17 and B1.18.
+// consumers (BullMQ on Valkey) start next to it: maintenance (B1.18), e-mail (B1.17).
 
 import { Module, type DynamicModule } from '@nestjs/common';
 import type { HealthContributor } from '@vrata/extensions';
