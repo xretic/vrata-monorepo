@@ -13,6 +13,8 @@ const CODES: Readonly<Record<number, string>> = {
   401: 'unauthorized',
   403: 'forbidden',
   404: 'not_found',
+  // B1.20: admin-api, for example a client_id that is already taken.
+  409: 'conflict',
   405: 'method_not_allowed',
   413: 'request_too_large',
   415: 'unsupported_media_type',
