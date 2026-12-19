@@ -1,6 +1,0 @@
-{
-  "$schema": "https://json.schemastore.org/tsconfig",
-  "extends": "../../packages/tsconfig/next.json",
-  "include": ["next-env.d.ts", "next.config.ts", "src", ".next/types/**/*.ts"],
-  "exclude": ["node_modules"]
-}
