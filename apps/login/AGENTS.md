@@ -35,4 +35,4 @@ messages/{en,cs,uk,ru}.json                   translations
 - Correct `autocomplete` attributes on every credential field; passkey autofill uses
   `autocomplete="username webauthn"`.
 - QR codes for TOTP are generated in the browser; the secret never goes to another origin.
-- All strings via next-intl; add keys to all four message files.
+- All strings via use-intl (`src/i18n/server.ts`); add keys to all four message files.
