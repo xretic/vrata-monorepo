@@ -16,7 +16,8 @@
     "@vrata/ui": "workspace:*",
     "next": "^16.5.2",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "use-intl": "^4.16.2"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4.3.5",

@@ -1,0 +1,15 @@
+{
+  "meta": {
+    "title": "Přihlášení · Vrata"
+  },
+  "common": {
+    "language": "Jazyk",
+    "footer": "Vrata · open-source poskytovatel identit"
+  },
+  "home": {
+    "heading": "Přihlašovací služba Vrata",
+    "cardTitle": "Hledáte přihlašovací stránku?",
+    "cardText": "Otevřete aplikaci, kterou chcete používat, a zvolte přihlášení. Ta vás přivede na správnou stránku.",
+    "hint": "Přihlašovací stránky najdete na adrese <code>/realms/'{realm}'</code>"
+  }
+}
