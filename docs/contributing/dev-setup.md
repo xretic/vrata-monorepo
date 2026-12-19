@@ -5,7 +5,7 @@
 
 ## Status today
 
-Updated 2026-12-19 (after F0.1). Tick items off here as their steps land
+Updated 2026-12-19 (frontend code removed, to be rebuilt from F0.1). Tick items off here as their steps land
 ([execution plan](../plan/execution.md)).
 
 | Works now | Command | Needs |
@@ -16,13 +16,12 @@ Updated 2026-12-19 (after F0.1). Tick items off here as their steps land
 | One package | `pnpm --filter @vrata/idp test` | — |
 | New migration from a schema change (red zone) | `pnpm db:generate` | no database; read the SQL before you commit it |
 | Local files | `pnpm dev:setup` | mkcert (without it the script writes everything except the certificates and exits 1) |
-| Frontend apps with hot reload | `pnpm dev` → http://localhost:3100 (login), :3200 (console), :3300 (demo-rp) | nothing else; placeholder pages until Phase 1 |
 
 | Not yet | Arrives with |
 |---|---|
-| `pnpm docker:up` / `docker:down` (the images are not verified yet) | B0.6 |
+| `pnpm docker:up` / `docker:down` (the Next.js apps and the Dockerfiles do not exist yet) | B0.6 |
 | `docker compose up -d` (infrastructure only): written, not yet verified on a clean machine | B0.6, B0.8 |
-| `pnpm dev` for the NestJS services (it starts only the Next.js apps today) | B0.6 (host-mode NestJS) |
+| `pnpm dev` (no app has a `dev` script yet) | F0.1 (Next.js apps), B0.6 (host-mode NestJS) |
 | `pnpm db:migrate` (runs after `pnpm build`, but nothing starts PostgreSQL and passes the settings of `vrata_owner` on the host yet; the `migrate` container does) | B0.6 |
 | `pnpm db:seed` | B1.3 |
 | `pnpm e2e` (no `e2e/` package yet) | F0.5 |
