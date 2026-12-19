@@ -1,0 +1,15 @@
+{
+  "meta": {
+    "title": "Sign in · Vrata"
+  },
+  "common": {
+    "language": "Language",
+    "footer": "Vrata · open-source identity provider"
+  },
+  "home": {
+    "heading": "Vrata sign-in service",
+    "cardTitle": "Looking for a sign-in page?",
+    "cardText": "Open the application you want to use and choose to sign in. It brings you to the right page here.",
+    "hint": "Sign-in pages live at <code>/realms/'{realm}'</code>"
+  }
+}

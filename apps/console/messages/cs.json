@@ -1,0 +1,17 @@
+{
+  "meta": {
+    "title": "Konzole Vrata"
+  },
+  "common": {
+    "language": "Jazyk",
+    "footer": "Vrata · open-source poskytovatel identit"
+  },
+  "home": {
+    "heading": "Přihlášení do konzole Vrata",
+    "cardTitle": "Pouze pro správce",
+    "cardText": "Spravujte realmy, aplikace a uživatele. Přihlásíte se heslem a jednorázovým kódem z ověřovací aplikace.",
+    "signIn": "Pokračovat k přihlášení",
+    "signInSoon": "Přihlášení zatím není k dispozici.",
+    "noAccount": "Nemáte účet? Obraťte se na vlastníka této instalace Vrata."
+  }
+}
