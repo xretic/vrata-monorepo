@@ -56,8 +56,13 @@ Realm branding (F1.2) overrides variables only, for example:
 | `Card` + `CardHeader`, `CardTitle`, `CardDescription`, `CardContent`, `CardFooter` | |
 | `Alert` | tones `info`, `success`, `warning`, `danger`; danger is `role="alert"` |
 | `VrataMark` | decorative unless given `aria-label` |
+| `Dialog` + `DialogTrigger`, `DialogContent`, `DialogHeader`, `DialogTitle`, `DialogDescription`, `DialogFooter`, `DialogClose` | Radix: focus trap, Escape, inert page; `closeLabel` is required (translated); destructive confirmations name the object in the title |
+| `ToastProvider`, `ToastViewport`, `Toast`, `ToastTitle`, `ToastDescription`, `ToastClose` | Radix: announced, pauses on hover, F8 jumps to it; `danger` interrupts the screen reader; never put a secret in a toast |
+| `LocaleSwitcher`, `negotiateLocale()` | language menu and the `ui_locales` → cookie → `Accept-Language` choice (F0.4) |
 
 `cn()` joins class names but does not resolve conflicting Tailwind utilities: add classes to a
 component, do not try to override its own.
 
-Coming next: Dialog, Toast and Form on Radix (F0.3b), stories with the a11y addon (F0.3c).
+See every component in its states at http://localhost:3200/dev/ui while `pnpm dev` runs (the console's development-only gallery; it is a 404 in production builds).
+
+Coming next: a Form wrapper when the first console form needs it (F1.11), stories with the a11y addon (F0.3c).

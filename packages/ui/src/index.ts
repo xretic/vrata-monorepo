@@ -18,7 +18,30 @@ export {
   CardHeader,
   CardTitle,
 } from './components/card.js';
+export {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+  type DialogContentProps,
+} from './components/dialog.js';
 export { Input, type InputProps } from './components/input.js';
+export {
+  Toast,
+  ToastClose,
+  ToastDescription,
+  ToastProvider,
+  ToastTitle,
+  ToastViewport,
+  type ToastCloseProps,
+  type ToastProps,
+  type ToastTone,
+  type ToastViewportProps,
+} from './components/toast.js';
 export { FieldHint, Label, type FieldHintProps, type LabelProps } from './components/label.js';
 export { VrataMark } from './components/vrata-mark.js';
 export { LocaleSwitcher, type LocaleSwitcherProps } from './i18n/locale-switcher.js';
