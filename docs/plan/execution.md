@@ -86,7 +86,7 @@ flowchart TD
 | F0.3 | 🟢 | P | M | B0.1b | `packages/ui`: Tailwind 4 preset, tokens as CSS variables, base components, Storybook/Ladle with a11y. Split into F0.3a (tokens, Tailwind in the apps, Button, Input, Label, Card, Alert), F0.3b (Radix-based Dialog, Toast, Form) and F0.3c (stories with the a11y addon). | stories render; a11y addon clean |
 | F0.6 | 🟡 | R | S | F0.1 | React lint rules (`dom/no-dangerously-set-innerhtml` = error, hooks, a11y via oxlint). | a test component with `dangerouslySetInnerHTML` fails CI |
 | F0.2 | 🔴 | R+P | M | F0.1 | `proxy.ts` in each app: CSP nonce + security headers (SEC-WEB-01/02). | header assertions |
-| F0.4 | 🟢 | P | S | F0.1 | next-intl with `en`, `cs`, `uk`, `ru`; locale from `ui_locales` → cookie → `Accept-Language`. | switching locale works |
+| F0.4 | 🟢 | P | S | F0.1 | use-intl (core of next-intl, see `docs/stack.md`) with `en`, `cs`, `uk`, `ru`; locale from `ui_locales` → cookie → `Accept-Language`. | switching locale works |
 | B0.6 | 🟡 | R+P | M | B0.4b, F0.2 | Full stack in Docker: Dockerfiles build every app, `pnpm docker:up` healthy, Caddy routes per [routing](../architecture/routing-and-origins.md). Adds `pnpm dev:reset` (stop the stack, delete dev volumes, start fresh) promised in [dev setup](../contributing/dev-setup.md). Caddy sets `X-Request-Id` on every proxied request (`header_up X-Request-Id {http.request.uuid}`, replacing a client's value) and the idp then trusts it from the proxy only (threat model TB2; deferred from B0.4a2). | clean clone → `pnpm dev:setup && pnpm docker:up` → all healthy on macOS/Linux/WSL2 |
 | F0.5 | 🟢 | P | M | B0.6 | Playwright in `e2e/` with axe-core; smoke test against the stack; CI e2e job activates. | e2e job green in CI |
 | B0.8 | 🟢 | P | S | F0.5 | Platon follows `docs/contributing/*` from a clean machine and fixes every gap. | doc-fix PR merged |
@@ -157,7 +157,7 @@ Tick a step when its PR is merged. Keep this list in the same PR as the step.
 
 - **Step 0:** [ ] S0.1 · [ ] S0.2 · [ ] S0.3 · [x] S0.4
 - **Phase 0:** [x] B0.1a · [x] B0.1b · [ ] B0.7a · [x] B0.2 · [x] B0.3 · [x] B0.9 · [ ] B0.5 ·
-  [x] B0.4a · [x] B0.4b · [x] F0.1 · [x] F0.3a · [ ] F0.3b · [ ] F0.3c · [ ] F0.6 · [ ] F0.2 · [ ] F0.4 · [ ] B0.6 ·
+  [x] B0.4a · [x] B0.4b · [x] F0.1 · [x] F0.3a · [ ] F0.3b · [ ] F0.3c · [ ] F0.6 · [ ] F0.2 · [x] F0.4 · [ ] B0.6 ·
   [ ] F0.5 · [ ] B0.8 · [ ] **Gate 0**
 - **Phase 1:** tracked on the GitHub Projects board (milestone "Phase 1"); this page keeps the
   order.

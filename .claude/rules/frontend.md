@@ -21,7 +21,7 @@ paths:
   third-party QR code services, `localStorage`/`sessionStorage` for anything sensitive.
 - Forms: React Hook Form + Zod schemas from `@vrata/contracts`. Use correct `autocomplete`
   values (`username`, `current-password`, `new-password`, `one-time-code`, `webauthn`).
-- Every visible string goes through next-intl (`en`, `cs`, `uk`, `ru`).
+- Every visible string goes through use-intl (`en`, `cs`, `uk`, `ru`; see `docs/stack.md`).
 - Accessibility (oxlint jsx-a11y rules + axe in e2e): labels for every input, visible focus, keyboard reachable, errors announced
   (`aria-live`), color contrast AA. Playwright + axe tests cover new pages.
 - Styling: Tailwind CSS 4 utility classes and tokens from `packages/ui`; realm branding only
