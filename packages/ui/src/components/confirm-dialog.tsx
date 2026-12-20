@@ -3,7 +3,9 @@
 
 import * as AlertDialog from '@radix-ui/react-alert-dialog';
 import type { ReactNode } from 'react';
+import { DangerIcon } from '../icons.js';
 import { buttonClasses } from './button.js';
+import { IconTile } from './icon-tile.js';
 
 export interface ConfirmDialogProps {
   readonly open: boolean;
@@ -34,7 +36,8 @@ export function ConfirmDialog({
       <AlertDialog.Portal>
         <AlertDialog.Overlay className="fixed inset-0 z-40 bg-black/45" />
         <AlertDialog.Content className="fixed top-1/2 left-1/2 z-50 max-h-[90dvh] w-[calc(100%-2rem)] max-w-xl -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-xl border border-border bg-background p-6">
-          <AlertDialog.Title className="wrap-anywhere">{title}</AlertDialog.Title>
+          <IconTile icon={DangerIcon} tone="rose" />
+          <AlertDialog.Title className="mt-3 wrap-anywhere">{title}</AlertDialog.Title>
           <AlertDialog.Description className="mt-2 text-muted-foreground">
             {description}
           </AlertDialog.Description>

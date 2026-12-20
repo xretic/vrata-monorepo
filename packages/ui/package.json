@@ -28,7 +28,8 @@
   },
   "dependencies": {
     "@radix-ui/react-alert-dialog": "^1.2.5",
-    "get-nonce": "^1.0.1"
+    "get-nonce": "^1.0.1",
+    "lucide-react": "^1.94.0"
   },
   "devDependencies": {
     "@types/react": "^19.3.4",

@@ -2,6 +2,7 @@
 'use client';
 
 import { useId, type ReactNode } from 'react';
+import { AlertIcon } from '../icons.js';
 
 /** Props that tie a control to its label, help text and error. Spread them on the control. */
 export interface FieldControl {
@@ -50,8 +51,9 @@ export interface FieldErrorProps {
 
 export function FieldError({ id, children }: FieldErrorProps) {
   return (
-    <p id={id} role="alert" className="text-sm text-destructive">
-      {children}
+    <p id={id} role="alert" className="flex gap-1.5 text-sm text-destructive">
+      <AlertIcon className="mt-[3px] size-4 flex-none" />
+      <span className="min-w-0 wrap-anywhere">{children}</span>
     </p>
   );
 }

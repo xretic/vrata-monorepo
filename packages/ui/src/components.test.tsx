@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
+import { initialsOf } from './components/avatar.js';
 import {
+  Avatar,
   Button,
   buttonClasses,
   Choice,
@@ -69,6 +71,20 @@ describe('OtpInput', () => {
     expect(html.match(/<input/g)).toHaveLength(1);
     expect(html).toContain('autoComplete="one-time-code"');
     expect(html).toContain('aria-hidden="true"');
+  });
+});
+
+describe('Avatar', () => {
+  it('shows initials, hidden from screen readers, in a colour that stays', () => {
+    expect(initialsOf('Alice Maria Novak')).toBe('AN');
+    expect(initialsOf('alice@example.test')).toBe('A');
+    expect(initialsOf('Žofie')).toBe('Ž');
+    expect(initialsOf('')).toBe('');
+    const html = renderToStaticMarkup(<Avatar id="1" name="Alice Novak" />);
+    expect(html).toContain('aria-hidden="true"');
+    expect(html).not.toContain('style=');
+    const renamed = renderToStaticMarkup(<Avatar id="1" name="Alice Horák" />);
+    expect(renamed.replace('>AH<', '>AN<')).toBe(html);
   });
 });
 

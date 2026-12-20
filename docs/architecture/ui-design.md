@@ -38,6 +38,11 @@ Names follow shadcn/ui. `leaf` tokens are ours.
 | `leaf` | `#14533f` | `#0f3e30` | the gate |
 | `leaf-seam` | `#0f4232` | `#0a2e23` | lines between boards |
 | `leaf-edge` | `#2b7a60` | `#24664f` | edge of the leaf |
+| `surface` | `#f7f9f8` | `#171d1a` | quiet panels |
+| `brass` | `#d9a441` | `#c9973a` | the handle of the gate, nothing else |
+
+Five soft pairs, `green`, `blue`, `amber`, `violet` and `rose`, each with a `-soft` background and a
+`-strong` text that has AA contrast on it, colour icon tiles, avatars and badges.
 
 Realm branding (F1.2) may replace `primary` and the `leaf` colours. Its contrast must be checked
 when it is saved, not in the browser.
@@ -71,6 +76,16 @@ when it is saved, not in the browser.
 | RadioGroup, Checkbox | new application |
 | AlertDialog | disabling a user, replacing a secret |
 | Table, Sonner | events, result of an action |
+
+### Icons and colour accents
+
+- Icons come from `lucide-react` through `packages/ui/src/icons.ts`: one thing has one icon
+  everywhere. They are decoration, and the text beside them says the same.
+- One large tile at the top of a page, small tiles in lists. No icon on every label, and no soft
+  colour on large areas: the page stays white and the main button stays the strongest thing on it.
+- In the audit log green lets in, blue is about accounts, amber about secrets, violet about
+  applications; rose is a failure or something that needs a look.
+- `Avatar` shows initials. No picture of a person is loaded from anywhere.
 
 ## Not settled yet
 

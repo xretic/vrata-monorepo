@@ -2,6 +2,7 @@
 'use client';
 
 import { useState } from 'react';
+import { PasswordIcon } from '../icons.js';
 import { Input, type InputProps } from './input.js';
 
 export interface PasswordInputProps extends Omit<InputProps, 'type' | 'autoComplete'> {
@@ -15,7 +16,7 @@ export function PasswordInput({ showLabel, hideLabel, ...props }: PasswordInputP
   const [shown, setShown] = useState(false);
   return (
     <div className="relative">
-      <Input {...props} type={shown ? 'text' : 'password'} className="pr-32" />
+      <Input {...props} icon={PasswordIcon} type={shown ? 'text' : 'password'} className="pr-32" />
       <button
         type="button"
         aria-controls={props.id}
