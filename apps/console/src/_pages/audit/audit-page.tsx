@@ -11,6 +11,7 @@ import {
   AuditAction,
   AuditDetails,
   AuditOutcome,
+  AuditPicture,
   groupByDay,
   type AuditEvent,
 } from '../../entities/audit-event';
@@ -88,20 +89,23 @@ export function AuditPage({ realm, initial }: AuditPageProps) {
                     <button
                       type="button"
                       aria-current={event.id === selected?.id ? 'true' : undefined}
-                      className="grid min-h-11 w-full grid-cols-[52px_minmax(0,1fr)_max-content] items-baseline gap-x-4 rounded-ui px-3 py-2.5 text-left hover:bg-muted aria-[current]:bg-muted sm:grid-cols-[52px_minmax(0,1.15fr)_minmax(0,1fr)_72px]"
+                      className="grid min-h-11 w-full grid-cols-[max-content_minmax(0,1fr)_max-content] items-center gap-x-3.5 rounded-ui px-3 py-2.5 text-left hover:bg-muted aria-[current]:bg-muted sm:grid-cols-[max-content_minmax(0,1.3fr)_minmax(0,1fr)_minmax(6.75rem,max-content)]"
                       onClick={() => {
                         setSelectedId(event.id);
                       }}
                     >
-                      <time dateTime={event.occurredAt} className="text-muted-foreground">
-                        {format.dateTime(new Date(event.occurredAt), {
-                          hour: '2-digit',
-                          minute: '2-digit',
-                          hourCycle: 'h23',
-                        })}
-                      </time>
-                      <span className="font-medium wrap-anywhere">
-                        <AuditAction action={event.action} />
+                      <AuditPicture action={event.action} outcome={event.outcome} />
+                      <span className="flex min-w-0 flex-col">
+                        <span className="font-medium wrap-anywhere">
+                          <AuditAction action={event.action} />
+                        </span>
+                        <time dateTime={event.occurredAt} className="text-sm text-muted-foreground">
+                          {format.dateTime(new Date(event.occurredAt), {
+                            hour: '2-digit',
+                            minute: '2-digit',
+                            hourCycle: 'h23',
+                          })}
+                        </time>
                       </span>
                       <span className="truncate font-mono text-sm text-muted-foreground max-sm:hidden">
                         {event.targetId}
@@ -135,9 +139,9 @@ export function AuditPage({ realm, initial }: AuditPageProps) {
           <section
             aria-live="polite"
             aria-label={t('selected')}
-            className="sticky top-8 min-w-0 max-lg:hidden"
+            className="sticky top-8 min-w-0 rounded-xl border border-border bg-surface p-6 max-lg:hidden"
           >
-            <h2>
+            <h2 className="mb-2">
               <AuditAction action={selected.action} />
             </h2>
             <AuditOutcome outcome={selected.outcome} />

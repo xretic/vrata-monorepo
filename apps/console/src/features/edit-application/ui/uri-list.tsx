@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 'use client';
 
-import { Button, FieldError, Input } from '@vrata/ui';
+import { AddIcon, Button, FieldError, Input, RemoveIcon } from '@vrata/ui';
 import { useId } from 'react';
 import { useTranslations } from 'use-intl';
 import { useDraft } from '../model/draft-context';
@@ -53,6 +53,7 @@ export function UriList({ readOnly }: UriListProps) {
                       draft.removeUri(key);
                     }}
                   >
+                    <RemoveIcon className="size-[18px]" />
                     {t('remove')}
                   </Button>
                 )}
@@ -71,6 +72,7 @@ export function UriList({ readOnly }: UriListProps) {
             draft.addUri('https://');
           }}
         >
+          <AddIcon className="size-5" />
           {t('addUri')}
         </Button>
       )}

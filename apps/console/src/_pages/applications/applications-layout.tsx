@@ -2,7 +2,7 @@
 'use client';
 
 import type { ClientResponse } from '@vrata/contracts/admin';
-import { buttonClasses } from '@vrata/ui';
+import { AddIcon, buttonClasses } from '@vrata/ui';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
@@ -37,6 +37,7 @@ export function ApplicationsLayout({
               href={newApplicationHref(realm)}
               className={buttonClasses({ className: 'mb-5 w-full' })}
             >
+              <AddIcon className="size-5" />
               {t('applications.add')}
             </Link>
           )}

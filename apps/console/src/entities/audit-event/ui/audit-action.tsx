@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 'use client';
 
-import { cn } from '@vrata/ui';
+import { Badge, FailureIcon, SuccessIcon } from '@vrata/ui';
 import { useTranslations } from 'use-intl';
 import { auditActionKey, type AuditEvent } from '../model/actions';
 
@@ -14,8 +14,11 @@ export function AuditAction({ action }: Pick<AuditEvent, 'action'>) {
 export function AuditOutcome({ outcome }: Pick<AuditEvent, 'outcome'>) {
   const t = useTranslations('audit');
   return (
-    <span className={cn(outcome === 'failure' && 'font-medium text-destructive')}>
+    <Badge
+      tone={outcome === 'failure' ? 'rose' : 'green'}
+      icon={outcome === 'failure' ? FailureIcon : SuccessIcon}
+    >
       {t(outcome)}
-    </span>
+    </Badge>
   );
 }

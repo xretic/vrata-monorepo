@@ -3,7 +3,15 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { userCommandResponse } from '@vrata/contracts/admin';
-import { Button, ConfirmDialog } from '@vrata/ui';
+import {
+  Button,
+  ConfirmDialog,
+  DisableIcon,
+  EnableIcon,
+  FailureIcon,
+  SignOutIcon,
+  SuccessIcon,
+} from '@vrata/ui';
 import { useRouter } from 'next/navigation';
 import { useId, useState } from 'react';
 import { useTranslations } from 'use-intl';
@@ -56,7 +64,14 @@ export function UserAccess({ realm, user, readOnly }: UserAccessProps) {
   ] as const;
   return (
     <section aria-labelledby={id}>
-      <h2 id={id}>{user.status === 'active' ? t('active') : t('disabled')}</h2>
+      <h2 id={id} className="flex items-center gap-2">
+        {user.status === 'active' ? (
+          <SuccessIcon className="size-6 flex-none text-green-strong" />
+        ) : (
+          <FailureIcon className="size-6 flex-none text-rose-strong" />
+        )}
+        {user.status === 'active' ? t('active') : t('disabled')}
+      </h2>
       {!readOnly && (
         <div className="mt-4 flex flex-wrap gap-2">
           {user.status === 'active' ? (
@@ -68,6 +83,7 @@ export function UserAccess({ realm, user, readOnly }: UserAccessProps) {
                   command.mutate('revoke-sessions');
                 }}
               >
+                <SignOutIcon className="size-[18px]" />
                 {t('endSessions')}
               </Button>
               <Button
@@ -77,6 +93,7 @@ export function UserAccess({ realm, user, readOnly }: UserAccessProps) {
                   setAsking(true);
                 }}
               >
+                <DisableIcon className="size-[18px]" />
                 {t('disable')}
               </Button>
             </>
@@ -87,6 +104,7 @@ export function UserAccess({ realm, user, readOnly }: UserAccessProps) {
                 command.mutate('enable');
               }}
             >
+              <EnableIcon className="size-[18px]" />
               {t('enable')}
             </Button>
           )}

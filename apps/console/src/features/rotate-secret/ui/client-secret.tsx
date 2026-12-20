@@ -2,7 +2,7 @@
 'use client';
 
 import { clientSecretResponse } from '@vrata/contracts/admin';
-import { Button, ConfirmDialog } from '@vrata/ui';
+import { Button, ConfirmDialog, KeyIcon, RefreshIcon } from '@vrata/ui';
 import { useId, useState } from 'react';
 import { useTranslations } from 'use-intl';
 import { bffPath, callBff } from '../../../shared/api/call-bff';
@@ -74,6 +74,7 @@ export function ClientSecret({ realm, clientId, appName, isPublic, readOnly }: C
               setAsking(true);
             }}
           >
+            <RefreshIcon className="size-[18px]" />
             {t('create')}
           </Button>
         )}
@@ -84,7 +85,8 @@ export function ClientSecret({ realm, clientId, appName, isPublic, readOnly }: C
 
   return (
     <section aria-labelledby={id}>
-      <h2 id={id} className="mb-1.5">
+      <h2 id={id} className="mb-1.5 flex items-center gap-2">
+        <KeyIcon className="size-5 flex-none text-amber-strong" />
         {t('title')}
       </h2>
       {content()}

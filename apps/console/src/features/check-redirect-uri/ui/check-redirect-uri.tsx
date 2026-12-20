@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 'use client';
 
-import { Button, Field, FieldError, Input } from '@vrata/ui';
+import { AddIcon, Button, Field, FieldError, Input, LinkIcon, SuccessIcon } from '@vrata/ui';
 import { useId, useState } from 'react';
 import { useTranslations } from 'use-intl';
 import { redirectUriProblem } from '../../../entities/client';
@@ -34,6 +34,7 @@ export function CheckRedirectUri({ saved, onAdd }: CheckRedirectUriProps) {
           <Input
             {...control}
             mono
+            icon={LinkIcon}
             autoComplete="off"
             value={input}
             placeholder={t('placeholder')}
@@ -47,7 +48,10 @@ export function CheckRedirectUri({ saved, onAdd }: CheckRedirectUriProps) {
         {result.kind === 'empty' && <p className="text-muted-foreground">{t('empty')}</p>}
         {result.kind === 'match' && (
           <>
-            <p className="text-xl font-semibold text-primary">{t('match')}</p>
+            <p className="flex items-center gap-2 text-xl font-semibold text-primary">
+              <SuccessIcon className="size-6 flex-none" />
+              {t('match')}
+            </p>
             <p className="mt-1 text-muted-foreground">{t('matchText')}</p>
           </>
         )}
@@ -66,6 +70,7 @@ export function CheckRedirectUri({ saved, onAdd }: CheckRedirectUriProps) {
                 onAdd(sent);
               }}
             >
+              <AddIcon className="size-5" />
               {t('add')}
             </Button>
           </>

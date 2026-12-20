@@ -3,12 +3,12 @@
 
 import { zodResolver } from '@hookform/resolvers/zod';
 import { clientCreatedResponse } from '@vrata/contracts/admin';
-import { Button, Choice, Field, Input } from '@vrata/ui';
+import { AddIcon, Button, Choice, Field, Input, LinkIcon } from '@vrata/ui';
 import { useState, type ReactNode } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { useTranslations } from 'use-intl';
 import type { z } from 'zod';
-import type { RedirectUriProblem } from '../../../entities/client';
+import { CLIENT_PICTURES, type RedirectUriProblem } from '../../../entities/client';
 import { bffErrorCode, bffPath, callBff } from '../../../shared/api/call-bff';
 import { Failure } from '../../../shared/ui/failure';
 import { newApplicationSchema, toCreateRequest, type NewApplication } from '../model/form';
@@ -98,6 +98,7 @@ export function CreateApplicationForm({ realm, onCreated, children }: CreateAppl
                 value={value}
                 label={t(value)}
                 description={t(text)}
+                {...CLIENT_PICTURES[value]}
                 {...form.register('kind')}
               />
             ))}
@@ -125,6 +126,7 @@ export function CreateApplicationForm({ realm, onCreated, children }: CreateAppl
                   {...control}
                   {...form.register('uri')}
                   mono
+                  icon={LinkIcon}
                   type="url"
                   autoComplete="off"
                   placeholder="https://"
@@ -142,6 +144,7 @@ export function CreateApplicationForm({ realm, onCreated, children }: CreateAppl
         <Failure error={error} />
         <div>
           <Button type="submit" disabled={isSubmitting}>
+            <AddIcon className="size-5" />
             {t('submit')}
           </Button>
         </div>

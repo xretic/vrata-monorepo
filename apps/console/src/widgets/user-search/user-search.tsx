@@ -3,7 +3,7 @@
 
 import { keepPreviousData, useInfiniteQuery } from '@tanstack/react-query';
 import { pageOf, userResponse } from '@vrata/contracts/admin';
-import { Button, Field, Input } from '@vrata/ui';
+import { Button, Field, Input, SearchIcon } from '@vrata/ui';
 import { useState } from 'react';
 import { useTranslations } from 'use-intl';
 import { UserRow, type UserSummary } from '../../entities/user';
@@ -47,6 +47,7 @@ export function UserSearch({ realm, initial }: UserSearchProps) {
           {(control) => (
             <Input
               {...control}
+              icon={SearchIcon}
               type="search"
               autoComplete="off"
               maxLength={254}

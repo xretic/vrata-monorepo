@@ -2,7 +2,7 @@
 'use client';
 
 import { useMutation } from '@tanstack/react-query';
-import { Button } from '@vrata/ui';
+import { Button, SignOutIcon } from '@vrata/ui';
 import { useTranslations } from 'use-intl';
 import { z } from 'zod';
 import { callBff } from '../../shared/api/call-bff';
@@ -28,6 +28,7 @@ export function SignOutButton() {
           signOut.mutate();
         }}
       >
+        <SignOutIcon className="size-[18px]" />
         {t('signOut')}
       </Button>
       <Failure error={signOut.error} />

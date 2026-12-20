@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 'use client';
 
+import { Avatar } from '@vrata/ui';
 import { useId } from 'react';
 import { useTranslations } from 'use-intl';
 import { AuditTable, type AuditEvent } from '../../entities/audit-event';
@@ -20,10 +21,15 @@ export function UserPage({ realm, user, events, canWrite }: UserPageProps) {
   const eventsId = useId();
   return (
     <>
-      <h1>{user.displayName ?? common('noName')}</h1>
-      <p className="mt-1.5 wrap-anywhere text-muted-foreground">
-        {t(user.emailVerified ? 'verified' : 'unverified', { email: user.email })}
-      </p>
+      <div className="flex items-center gap-4">
+        <Avatar id={user.id} name={user.displayName ?? user.email} size="lg" />
+        <div className="min-w-0">
+          <h1>{user.displayName ?? common('noName')}</h1>
+          <p className="mt-1 wrap-anywhere text-muted-foreground">
+            {t(user.emailVerified ? 'verified' : 'unverified', { email: user.email })}
+          </p>
+        </div>
+      </div>
       {!canWrite && <p className="mt-3">{common('readOnly')}</p>}
       <div className="mt-9 grid items-start gap-12 xl:grid-cols-[minmax(0,1.8fr)_minmax(0,1fr)] xl:gap-16">
         <div className="flex min-w-0 flex-col gap-12">

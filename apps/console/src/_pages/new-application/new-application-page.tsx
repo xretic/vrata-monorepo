@@ -1,7 +1,17 @@
 // SPDX-License-Identifier: Apache-2.0
 'use client';
 
-import { buttonClasses } from '@vrata/ui';
+import {
+  BackIcon,
+  buttonClasses,
+  IconTile,
+  KeyIcon,
+  SecureIcon,
+  SignInIcon,
+  SuccessIcon,
+  type Icon,
+  type Tone,
+} from '@vrata/ui';
 import Link from 'next/link';
 import { useState } from 'react';
 import { useTranslations } from 'use-intl';
@@ -29,6 +39,7 @@ export function NewApplicationPage({ realm }: NewApplicationPageProps) {
             href={sectionHref(realm, 'applications')}
             className={buttonClasses({ variant: 'link' })}
           >
+            <BackIcon className="size-[18px]" />
             {t('back')}
           </Link>
           <h1 className="mt-3">{t('title')}</h1>
@@ -56,15 +67,36 @@ function Outcome({ kind, name, ownApp }: Pick<NewApplication, 'kind' | 'name' | 
           />
         </div>
       )}
-      <ul className="mt-4.5 flex list-disc flex-col gap-3 pl-5">
-        <li>{kind === 'public' ? t('noSecret') : t('withSecret')}</li>
+      <ul className="mt-4.5 flex flex-col gap-3.5">
+        <Fact icon={KeyIcon} tone="amber">
+          {kind === 'public' ? t('noSecret') : t('withSecret')}
+        </Fact>
         {kind === 'service' ? (
-          <li>{t('noPage')}</li>
+          <Fact icon={SignInIcon} tone="neutral">
+            {t('noPage')}
+          </Fact>
         ) : (
-          <li>{ownApp ? t('straight') : t('consent')}</li>
+          <Fact icon={ownApp ? SignInIcon : SecureIcon} tone="blue">
+            {ownApp ? t('straight') : t('consent')}
+          </Fact>
         )}
       </ul>
     </section>
+  );
+}
+
+interface FactProps {
+  readonly icon: Icon;
+  readonly tone: Tone;
+  readonly children: string;
+}
+
+function Fact({ icon, tone, children }: FactProps) {
+  return (
+    <li className="flex gap-3">
+      <IconTile icon={icon} tone={tone} size="sm" />
+      <span className="min-w-0 pt-1">{children}</span>
+    </li>
   );
 }
 
@@ -79,12 +111,13 @@ function Ready({
   const { client, clientSecret } = created;
   return (
     <div className="mx-auto mt-[6vh] max-w-xl">
+      <IconTile icon={SuccessIcon} size="lg" />
       <h1
         ref={(heading) => {
           heading?.focus();
         }}
         tabIndex={-1}
-        className="outline-none"
+        className="mt-4 outline-none"
       >
         {t('readyTitle', { app: client.name })}
       </h1>

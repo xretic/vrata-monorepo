@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 'use client';
 
-import { Button, Field, Input } from '@vrata/ui';
+import { Button, CopyIcon, DoneIcon, Field, Input } from '@vrata/ui';
 import { useState } from 'react';
 import { useTranslations } from 'use-intl';
 
@@ -39,6 +39,7 @@ export function CopyField({ label, value }: CopyFieldProps) {
               );
             }}
           >
+            {copied ? <DoneIcon className="size-[18px]" /> : <CopyIcon className="size-[18px]" />}
             {copied ? t('copied') : t('copy')}
           </Button>
         </div>

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 'use client';
 
-import { buttonClasses } from '@vrata/ui';
+import { ApplicationsIcon, buttonClasses, ProfileIcon } from '@vrata/ui';
 import Link from 'next/link';
 import { useFormatter, useTranslations } from 'use-intl';
 import { applicationHref, userHref } from '../../../shared/lib/links';
@@ -56,11 +56,13 @@ export function AuditDetails({ realm, event }: AuditDetailsProps) {
       </dl>
       {targetId !== null && targetType === 'user' && (
         <Link href={userHref(realm, targetId)} className={link}>
+          <ProfileIcon className="size-[18px]" />
           {t('openUser')}
         </Link>
       )}
       {targetId !== null && targetType === 'client' && (
         <Link href={applicationHref(realm, targetId)} className={link}>
+          <ApplicationsIcon className="size-[18px]" />
           {t('openApplication')}
         </Link>
       )}

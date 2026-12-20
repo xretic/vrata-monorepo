@@ -3,7 +3,7 @@
 
 import { useMutation } from '@tanstack/react-query';
 import { clientResponse, clientUpdateRequest } from '@vrata/contracts/admin';
-import { Button } from '@vrata/ui';
+import { Button, DoneIcon, EditIcon, UndoIcon } from '@vrata/ui';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'use-intl';
 import { bffPath, callBff } from '../../../shared/api/call-bff';
@@ -47,7 +47,10 @@ export function SaveBar({ realm }: SaveBarProps) {
       {isDirty(draft) && (
         <div className="sticky bottom-0 mt-6 flex flex-wrap items-center gap-2 border-t border-border bg-background py-4">
           <div className="flex-1 basis-56">
-            <span>{t('unsaved')}</span>
+            <span className="flex items-center gap-2">
+              <EditIcon className="size-[18px] flex-none text-muted-foreground" />
+              {t('unsaved')}
+            </span>
             <Failure error={save.error} />
           </div>
           <Button
@@ -58,6 +61,7 @@ export function SaveBar({ realm }: SaveBarProps) {
               draft.discard();
             }}
           >
+            <UndoIcon className="size-[18px]" />
             {t('discard')}
           </Button>
           <Button
@@ -66,6 +70,7 @@ export function SaveBar({ realm }: SaveBarProps) {
               save.mutate();
             }}
           >
+            <DoneIcon className="size-5" />
             {t('save')}
           </Button>
         </div>

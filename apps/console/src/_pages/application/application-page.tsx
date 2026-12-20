@@ -3,7 +3,7 @@
 
 import type { ClientResponse } from '@vrata/contracts/admin';
 import { useTranslations } from 'use-intl';
-import { clientKind } from '../../entities/client';
+import { clientKind, ClientPicture } from '../../entities/client';
 import { CheckRedirectUri } from '../../features/check-redirect-uri';
 import {
   DraftProvider,
@@ -36,11 +36,16 @@ function Editor({ realm, canWrite }: Pick<ApplicationPageProps, 'realm' | 'canWr
   const kind = clientKind(saved);
   return (
     <>
-      <h1>{saved.name}</h1>
-      <p className="mt-1.5 text-muted-foreground">
-        <span className="font-mono text-sm wrap-anywhere">{saved.clientId}</span>,{' '}
-        {t(`kinds.${kind}`)}
-      </p>
+      <div className="flex items-center gap-4">
+        <ClientPicture kind={kind} size="lg" />
+        <div className="min-w-0">
+          <h1>{saved.name}</h1>
+          <p className="mt-1 text-muted-foreground">
+            <span className="font-mono text-sm wrap-anywhere">{saved.clientId}</span>,{' '}
+            {t(`kinds.${kind}`)}
+          </p>
+        </div>
+      </div>
       {!canWrite && <p className="mt-3">{readOnlyText}</p>}
       <div className="mt-9 grid items-start gap-12 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] xl:gap-16">
         <div className="flex min-w-0 flex-col gap-12">
