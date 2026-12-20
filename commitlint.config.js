@@ -23,6 +23,7 @@ export default {
         'ui',
         'testing',
         'server-kit',
+        'next-kit',
         'e2e',
         'infra',
         'ci',
