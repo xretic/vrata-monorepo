@@ -16,12 +16,14 @@ src/app/realms/[realm]/interaction/[uid]/     login / consent / mfa / error step
 src/app/realms/[realm]/account/               account portal (Phase 2, BFF)
 src/app/healthz/route.ts                      health (blocked at Caddy)
 src/server/                                   🔴 calls to idp internal listener, account BFF
-src/components/                               UI for steps (uses @vrata/ui)
-messages/{en,cs,uk,ru}.json                   translations
+src/_app/ _pages/ features/ shared/           UI in Feature-Sliced Design layers (ADR-0020)
+messages/{en,de,fr,cs,uk}.json                   translations
 ```
 
 ## Local rules
 
+- Files in `src/app/` only connect routes: UI lives in `_pages` and below. No Zustand and no
+  TanStack Query here; form and step state is React state (ADR-0020).
 - Allowed imports: `@vrata/ui`, `@vrata/contracts`, `@vrata/config`. Forbidden: `@vrata/db`,
   `@vrata/crypto`, `@vrata/domain` (dependency-cruiser fails the build).
 - Interaction steps: the browser `fetch`es `/realms/{realm}/interaction/{uid}/api/<step>` with
@@ -35,4 +37,4 @@ messages/{en,cs,uk,ru}.json                   translations
 - Correct `autocomplete` attributes on every credential field; passkey autofill uses
   `autocomplete="username webauthn"`.
 - QR codes for TOTP are generated in the browser; the secret never goes to another origin.
-- All strings via use-intl (`src/i18n/server.ts`); add keys to all four message files.
+- All strings via use-intl (`src/shared/i18n/server.ts`); add keys to every message file.

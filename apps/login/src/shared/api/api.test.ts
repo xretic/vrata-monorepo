@@ -1,0 +1,99 @@
+// SPDX-License-Identifier: Apache-2.0
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { httpAccountApi } from './account-api';
+import { httpInteractionApi } from './interaction-api';
+import { sameOriginUrl } from './same-origin';
+
+function answer(status: number, body: unknown) {
+  const fetchMock = vi.fn<typeof fetch>(() => Promise.resolve(Response.json(body, { status })));
+  vi.stubGlobal('fetch', fetchMock);
+  return fetchMock;
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+describe('interaction API client', () => {
+  const api = httpInteractionApi('default', 'abc/../x');
+
+  it('SEC-SESS-03: posts JSON to our own origin and escapes path parts', async () => {
+    const fetchMock = answer(200, { redirectTo: '/next' });
+    const input = { email: 'alice@example.test', password: 'example-password' };
+    await expect(api.signIn(input)).resolves.toEqual({ ok: true, value: { redirectTo: '/next' } });
+    const [url, init] = fetchMock.mock.calls[0] ?? [];
+    expect(url).toBe('/realms/default/interaction/abc%2F..%2Fx/api/password');
+    expect(init).toMatchObject({
+      method: 'POST',
+      credentials: 'same-origin',
+      redirect: 'error',
+      headers: { 'Content-Type': 'application/json' },
+    });
+  });
+
+  it('returns the error code of the idp', async () => {
+    answer(401, { error: 'invalid_credentials' });
+    await expect(api.confirmCode('000000')).resolves.toEqual({
+      ok: false,
+      error: 'invalid_credentials',
+    });
+  });
+
+  it('passes on why a password is weak', async () => {
+    answer(400, { error: 'weak_password', reason: 'blocklisted' });
+    await expect(
+      api.register({ email: 'alice@example.test', password: 'example-password' }),
+    ).resolves.toEqual({ ok: false, error: 'weak_password', reason: 'blocklisted' });
+  });
+
+  it('turns a broken, unknown or missing answer into "unavailable"', async () => {
+    const unavailable = { ok: false, error: 'unavailable' };
+    answer(200, { redirectTo: 5 });
+    await expect(api.consent()).resolves.toEqual(unavailable);
+    answer(500, { error: 'stack trace' });
+    await expect(api.abort()).resolves.toEqual(unavailable);
+    vi.stubGlobal('fetch', () => Promise.reject(new TypeError('offline')));
+    await expect(api.startAuthenticator()).resolves.toEqual(unavailable);
+  });
+});
+
+describe('account API client', () => {
+  it('SEC-AUTH-06: sends the one-time token in the body, never in the address', async () => {
+    const fetchMock = answer(200, { result: 'password_changed' });
+    const token = 'example-one-time-token';
+    await httpAccountApi('default').completePasswordReset(token, 'example-password');
+    const [url, init] = fetchMock.mock.calls[0] ?? [];
+    expect(url).toBe('/realms/default/account/api/password-reset/complete');
+    expect(init?.body).toContain(token);
+  });
+});
+
+describe('sameOriginUrl', () => {
+  const origin = 'https://auth.example.com';
+
+  it('keeps the path, query and fragment of our own origin', () => {
+    expect(sameOriginUrl('/realms/r/auth/1?a=b#c', origin)).toBe(`${origin}/realms/r/auth/1?a=b#c`);
+    expect(sameOriginUrl(`${origin}/x`, origin)).toBe(`${origin}/x`);
+  });
+
+  it.each([`${origin}//evil.example/x`, '/.//evil.example/x'])(
+    'SEC-WEB-06: %s stays on our origin when the browser reads the answer',
+    (target) => {
+      const url = new URL(sameOriginUrl(target, origin) ?? '', origin);
+      expect(url.origin).toBe(origin);
+    },
+  );
+
+  it.each([
+    'https://evil.example/x',
+    '//evil.example/x',
+    '/\\evil.example',
+    ['javascript', 'alert(1)'].join(':'),
+    'data:text/html,x',
+    'http://auth.example.com/x',
+    'https://auth.example.com.evil.example/',
+    'https://[',
+  ])('SEC-WEB-06: refuses %s', (target) => {
+    expect(sameOriginUrl(target, origin)).toBeUndefined();
+  });
+});

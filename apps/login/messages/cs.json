@@ -1,0 +1,123 @@
+{
+  "meta": {
+    "title": "Přihlášení · Vrata"
+  },
+  "common": {
+    "language": "Jazyk",
+    "email": "E-mail",
+    "password": "Heslo",
+    "show": "Zobrazit",
+    "hide": "Skrýt",
+    "emailInvalid": "Zadejte e-mailovou adresu, například name@example.com.",
+    "passwordMissing": "Zadejte heslo.",
+    "failed": "Nepovedlo se to. Zkuste to znovu.",
+    "unavailable": "Server neodpovídá. Zkontrolujte připojení a zkuste to znovu.",
+    "tooMany": "Příliš mnoho pokusů. Počkejte několik minut a zkuste to znovu."
+  },
+  "home": {
+    "title": "Začněte ve své aplikaci",
+    "text": "Otevřete aplikaci, kterou chcete používat, a zvolte přihlášení. Přivede vás na správnou stránku."
+  },
+  "notFound": {
+    "title": "Tato stránka neexistuje",
+    "text": "Zkontrolujte adresu, nebo se vraťte do aplikace a přihlaste se znovu."
+  },
+  "signIn": {
+    "title": "Přihlášení do {app}",
+    "submit": "Přihlásit se",
+    "wrong": "Nesprávný e-mail nebo heslo. Zkontrolujte rozložení klávesnice a Caps Lock.",
+    "forgot": "Zapomněli jste heslo?",
+    "create": "Vytvořit účet"
+  },
+  "code": {
+    "title": "Zadejte kód z aplikace",
+    "text": "Otevřete ověřovací aplikaci a najděte kód pro Vrata.",
+    "label": "Šestimístný kód",
+    "submit": "Potvrdit",
+    "wrong": "Kód nefungoval. Počkejte v aplikaci na další a zadejte ho.",
+    "lockedTitle": "Příliš mnoho chybných kódů",
+    "lockedText": "Počkejte 15 minut, pak se vraťte do aplikace a přihlaste se znovu."
+  },
+  "authenticator": {
+    "title": "Nastavte ověřovací aplikaci",
+    "text": "Kód z ní budete potřebovat při každém přihlášení.",
+    "start": "Nastavit",
+    "open": "Otevřít ověřovací aplikaci",
+    "scan": "Naskenujte tento kód aplikací:",
+    "qr": "QR kód pro ověřovací aplikaci",
+    "key": "Nebo přidejte tento klíč ručně:",
+    "copy": "Zkopírovat klíč",
+    "copied": "Zkopírováno",
+    "then": "Potom zadejte kód, který aplikace ukáže."
+  },
+  "consent": {
+    "title": "{app} žádá o přístup",
+    "text": "Pokud to povolíte, tato aplikace bude moci:",
+    "email": "vidět vaši e-mailovou adresu",
+    "profile": "vidět vaše jméno",
+    "offline": "mít přístup, i když ji nepoužíváte",
+    "openid": "vědět, že jste to vy",
+    "other": "používat „{scope}“",
+    "allow": "Povolit",
+    "deny": "Odmítnout"
+  },
+  "return": {
+    "title": "Jste přihlášeni",
+    "text": "Vracíme vás do {app}."
+  },
+  "signUp": {
+    "title": "Vytvořte si účet",
+    "text": "Budete se s ním přihlašovat do {app}.",
+    "submit": "Vytvořit účet",
+    "have": "Už účet mám",
+    "closed": "Tato aplikace teď nové účty nepřijímá."
+  },
+  "newPassword": {
+    "label": "Nové heslo",
+    "hint": "Alespoň {count, plural, one {# znak} few {# znaky} many {# znaku} other {# znaků}}. Několik nesouvisejících slov se snadno pamatuje.",
+    "left": "Zbývá {count, plural, one {# znak} few {# znaky} many {# znaku} other {# znaků}}",
+    "enough": "Délka stačí",
+    "tooShort": "Použijte alespoň {count, plural, one {# znak} few {# znaky} many {# znaku} other {# znaků}}.",
+    "tooLong": "Použijte nejvýše 128 znaků.",
+    "blocklisted": "Toto heslo je na seznamu běžných nebo uniklých hesel. Zvolte jiné.",
+    "sameAsPrevious": "To je vaše současné heslo. Zvolte jiné."
+  },
+  "inbox": {
+    "title": "Zkontrolujte e-mail",
+    "signUp": "Na adresu <mail>{email}</mail> jsme poslali zprávu. Postupujte podle ní do 24 hodin.",
+    "reset": "Pokud má <mail>{email}</mail> účet, poslali jsme na něj odkaz. Funguje jednou, po dobu 30 minut.",
+    "help": "Nic nepřišlo? Podívejte se do spamu nebo zkontrolujte, zda v adrese není překlep.",
+    "other": "Použít jiný e-mail"
+  },
+  "forgot": {
+    "title": "Obnovení hesla",
+    "text": "Zadejte e-mail a pošleme vám odkaz.",
+    "submit": "Poslat odkaz",
+    "back": "Zpět na přihlášení"
+  },
+  "reset": {
+    "title": "Zvolte nové heslo",
+    "text": "Po uložení budete odhlášeni na všech zařízeních.",
+    "submit": "Uložit heslo",
+    "doneTitle": "Heslo je uloženo",
+    "doneText": "Jste odhlášeni na všech zařízeních. Vraťte se do aplikace a přihlaste se novým heslem.",
+    "doneMfa": "Pokud používáte ověřovací aplikaci, budete její kód stále potřebovat."
+  },
+  "verify": {
+    "title": "Potvrďte svůj e-mail",
+    "text": "Tím dokončíte vytvoření účtu.",
+    "submit": "Potvrdit e-mail",
+    "doneTitle": "E-mail je potvrzen",
+    "doneText": "Vraťte se do aplikace a přihlaste se. Tuto stránku můžete zavřít."
+  },
+  "deadLink": {
+    "title": "Tento odkaz už nefunguje",
+    "text": "Možná vypršel nebo už byl použit.",
+    "again": "Poslat nový odkaz",
+    "signIn": "Vraťte se do aplikace a zkuste se přihlásit."
+  },
+  "expired": {
+    "title": "Platnost přihlášení vypršela",
+    "text": "Vraťte se do aplikace a začněte znovu. O nic jste nepřišli."
+  }
+}

@@ -1,0 +1,123 @@
+{
+  "meta": {
+    "title": "Connexion · Vrata"
+  },
+  "common": {
+    "language": "Langue",
+    "email": "E-mail",
+    "password": "Mot de passe",
+    "show": "Afficher",
+    "hide": "Masquer",
+    "emailInvalid": "Saisissez une adresse e-mail, par exemple name@example.com.",
+    "passwordMissing": "Saisissez votre mot de passe.",
+    "failed": "Cela n’a pas fonctionné. Réessayez.",
+    "unavailable": "Le serveur est injoignable. Vérifiez votre connexion et réessayez.",
+    "tooMany": "Trop de tentatives. Attendez quelques minutes et réessayez."
+  },
+  "home": {
+    "title": "Commencez depuis votre application",
+    "text": "Ouvrez l’application de votre choix et demandez à vous connecter. Elle vous amènera à la bonne page."
+  },
+  "notFound": {
+    "title": "Cette page n’existe pas",
+    "text": "Vérifiez l’adresse, ou revenez à votre application et reconnectez-vous."
+  },
+  "signIn": {
+    "title": "Connexion à {app}",
+    "submit": "Se connecter",
+    "wrong": "E-mail ou mot de passe incorrect. Vérifiez la langue du clavier et le verrouillage des majuscules.",
+    "forgot": "Mot de passe oublié ?",
+    "create": "Créer un compte"
+  },
+  "code": {
+    "title": "Saisissez le code de votre application",
+    "text": "Ouvrez votre application d’authentification et trouvez le code pour Vrata.",
+    "label": "Code à 6 chiffres",
+    "submit": "Confirmer",
+    "wrong": "Ce code n’a pas fonctionné. Attendez le suivant dans l’application et saisissez-le.",
+    "lockedTitle": "Trop de codes incorrects",
+    "lockedText": "Attendez 15 minutes, puis revenez à votre application et reconnectez-vous."
+  },
+  "authenticator": {
+    "title": "Configurez votre application d’authentification",
+    "text": "Un de ses codes vous sera demandé à chaque connexion.",
+    "start": "Configurer",
+    "open": "Ouvrir l’application d’authentification",
+    "scan": "Scannez ce code avec l’application :",
+    "qr": "Code QR pour l’application d’authentification",
+    "key": "Ou ajoutez cette clé à la main :",
+    "copy": "Copier la clé",
+    "copied": "Copié",
+    "then": "Saisissez ensuite le code affiché."
+  },
+  "consent": {
+    "title": "{app} demande un accès",
+    "text": "Si vous acceptez, cette application pourra :",
+    "email": "voir votre adresse e-mail",
+    "profile": "voir votre nom",
+    "offline": "garder l’accès quand vous ne l’utilisez pas",
+    "openid": "savoir que c’est vous",
+    "other": "utiliser « {scope} »",
+    "allow": "Autoriser",
+    "deny": "Refuser"
+  },
+  "return": {
+    "title": "Vous êtes connecté",
+    "text": "Retour à {app}."
+  },
+  "signUp": {
+    "title": "Créer un compte",
+    "text": "Il vous servira à vous connecter à {app}.",
+    "submit": "Créer le compte",
+    "have": "J’ai déjà un compte",
+    "closed": "Cette application n’accepte pas de nouveaux comptes pour le moment."
+  },
+  "newPassword": {
+    "label": "Nouveau mot de passe",
+    "hint": "Au moins {count, plural, one {# caractère} other {# caractères}}. Plusieurs mots sans rapport sont faciles à retenir.",
+    "left": "Encore {count, plural, one {# caractère} other {# caractères}}",
+    "enough": "Assez long",
+    "tooShort": "Utilisez au moins {count, plural, one {# caractère} other {# caractères}}.",
+    "tooLong": "Utilisez 128 caractères au maximum.",
+    "blocklisted": "Ce mot de passe figure dans une liste de mots de passe courants ou divulgués. Choisissez-en un autre.",
+    "sameAsPrevious": "C’est votre mot de passe actuel. Choisissez-en un autre."
+  },
+  "inbox": {
+    "title": "Consultez vos e-mails",
+    "signUp": "Nous avons envoyé un message à <mail>{email}</mail>. Suivez ses instructions dans les 24 heures.",
+    "reset": "Si <mail>{email}</mail> a un compte, nous y avons envoyé un lien. Il fonctionne une seule fois, pendant 30 minutes.",
+    "help": "Rien reçu ? Regardez dans les courriers indésirables ou vérifiez l’adresse.",
+    "other": "Utiliser une autre adresse e-mail"
+  },
+  "forgot": {
+    "title": "Réinitialiser le mot de passe",
+    "text": "Saisissez votre adresse e-mail et nous vous enverrons un lien.",
+    "submit": "Envoyer le lien",
+    "back": "Retour à la connexion"
+  },
+  "reset": {
+    "title": "Choisissez un nouveau mot de passe",
+    "text": "L’enregistrer vous déconnecte de tous vos appareils.",
+    "submit": "Enregistrer le mot de passe",
+    "doneTitle": "Mot de passe enregistré",
+    "doneText": "Vous êtes déconnecté de tous vos appareils. Revenez à votre application et connectez-vous avec le nouveau mot de passe.",
+    "doneMfa": "Si vous utilisez une application d’authentification, son code vous sera toujours demandé."
+  },
+  "verify": {
+    "title": "Confirmez votre adresse e-mail",
+    "text": "C’est la dernière étape de la création de votre compte.",
+    "submit": "Confirmer l’adresse",
+    "doneTitle": "Adresse confirmée",
+    "doneText": "Revenez à votre application et connectez-vous. Vous pouvez fermer cette page."
+  },
+  "deadLink": {
+    "title": "Ce lien ne fonctionne plus",
+    "text": "Il a expiré ou a déjà été utilisé.",
+    "again": "Envoyer un nouveau lien",
+    "signIn": "Revenez à votre application et essayez de vous connecter."
+  },
+  "expired": {
+    "title": "Cette connexion a expiré",
+    "text": "Revenez à votre application et recommencez. Rien n’est perdu."
+  }
+}
