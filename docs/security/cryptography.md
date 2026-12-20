@@ -18,7 +18,7 @@ All cryptography goes through `packages/crypto`. Application code never calls
 | Envelope encryption of recoverable secrets | AES-256-GCM, 96-bit random IV, per-record 256-bit data key wrapped by the KEK (also AES-256-GCM) | `node:crypto` |
 | Token signing | RS256 (default, widest client support), ES256, PS256, EdDSA (Ed25519) available per realm | `oidc-provider` / `jose` |
 | Webhook signatures | HMAC-SHA256 over `timestamp.body`, secret per webhook | `node:crypto` |
-| BFF session data in Valkey | AES-256-GCM with a dedicated session key | `node:crypto` |
+| BFF session data in Valkey, sign-in state in the console cookie | AES-256-GCM with a dedicated session key, as a JWE (`dir`, `A256GCM`) bound to its purpose and session ID | `jose`, because frontend apps may not import `packages/crypto` ([ADR-0013](../adr/0013-nextjs-containment.md)) |
 
 ## Envelope encryption format
 

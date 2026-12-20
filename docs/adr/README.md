@@ -25,3 +25,4 @@ one. Template: [template.md](template.md). Create one with the `/adr` skill in C
 | [0017](0017-domain-events-outbox.md) | Domain events through a transactional outbox | **Proposed** |
 | [0018](0018-tsc-builds-for-nestjs.md) | Build NestJS services with tsc and test them with Vite's Oxc, not SWC | Accepted |
 | [0019](0019-argon2-from-node-crypto.md) | Hash passwords with Node.js' built-in argon2id, not the `argon2` package | Accepted |
+| [0020](0020-frontend-structure-and-state.md) | Structure the frontend with Feature-Sliced Design and keep three kinds of state apart | **Proposed** |

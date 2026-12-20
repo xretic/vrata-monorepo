@@ -153,8 +153,9 @@ sequenceDiagram
 
 ## 7. Logout
 
-- RP-initiated logout at `/protocol/openid-connect/logout` with `id_token_hint` and an exact
-  `post_logout_redirect_uri`.
+- RP-initiated logout at `/protocol/openid-connect/logout` with `client_id` and an exact
+  `post_logout_redirect_uri`. Apps may send `id_token_hint`; ours do not, because the address
+  goes through the browser and tokens must not (SEC-SESS-04).
 - The confirmation page is rendered by `login`; the confirm action is a `fetch` call followed
   by `location.assign` (see [routing](routing-and-origins.md#redirects)).
 - Back-channel logout to clients that registered `backchannel_logout_uri` (Phase 3).

@@ -16,15 +16,17 @@ Updated 2026-12-19 (frontend code removed, to be rebuilt from F0.1). Tick items 
 | One package | `pnpm --filter @vrata/idp test` | — |
 | New migration from a schema change (red zone) | `pnpm db:generate` | no database; read the SQL before you commit it |
 | Local files | `pnpm dev:setup` | mkcert (without it the script writes everything except the certificates and exits 1) |
+| Sign-in screens on sample data | `pnpm --filter @vrata/login dev`, then http://localhost:3100/dev/sign-in | no backend. Also `/dev/code`, `authenticator`, `consent`, `expired`, `reset-password`, `verify-email`, `dead-link`. The password `wrong` and the code `000000` are refused, `111111` locks |
+| Everything on sample data, with real sign-in | `pnpm build`, then `pnpm demo`, then http://localhost:3424 | no Docker and no backend: stand-ins from `e2e/backend/`. The page lists the accounts, their current codes and the mail |
+| Console on sample data | `pnpm --filter @vrata/console dev`, then http://localhost:3200 | no backend; the data resets when the server restarts |
 
 | Not yet | Arrives with |
 |---|---|
 | `pnpm docker:up` / `docker:down` (the Next.js apps and the Dockerfiles do not exist yet) | B0.6 |
 | `docker compose up -d` (infrastructure only): written, not yet verified on a clean machine | B0.6, B0.8 |
-| `pnpm dev` (no app has a `dev` script yet) | F0.1 (Next.js apps), B0.6 (host-mode NestJS) |
+| `pnpm dev` for the NestJS apps (it starts the Next.js apps already) | B0.6 |
 | `pnpm db:migrate` (runs after `pnpm build`, but nothing starts PostgreSQL and passes the settings of `vrata_owner` on the host yet; the `migrate` container does) | B0.6 |
 | `pnpm db:seed` | B1.3 |
-| `pnpm e2e` (no `e2e/` package yet) | F0.5 |
 | `pnpm vrata admin bootstrap` | B1.21 |
 | `pnpm dev:reset` | B0.6 |
 
@@ -108,7 +110,7 @@ Grafana at https://grafana.localhost with logs, traces and metrics from all serv
 | `pnpm verify` | lint + typecheck + unit tests + dependency rules (run before every PR) |
 | `pnpm test` | unit + integration tests (starts its own Postgres/Valkey in Docker) |
 | `pnpm test -t SEC-` | only security-rule tests (coverage is not measured on filtered runs) |
-| `pnpm e2e` | Playwright against the running stack |
+| `pnpm e2e` | Playwright against the built apps and a stand-in backend; build first with `pnpm build` ([testing](testing.md#e2e-specifics)) |
 | `pnpm db:generate` | generate a migration from schema changes (red zone) |
 | `pnpm db:migrate` | apply migrations |
 | `pnpm db:seed` | seed dev data (refuses to run in production) |

@@ -47,11 +47,13 @@ lockfile; Renovate keeps them current. "Why" links to the ADR where the choice w
 | Area | Choice | Notes |
 |---|---|---|
 | Framework | Next.js 16 (App Router), React 19.3 | [ADR-0013](adr/0013-nextjs-containment.md) |
+| Code structure | Feature-Sliced Design in `login` and `console` | [ADR-0020](adr/0020-frontend-structure-and-state.md) (proposed) |
 | Styling | Tailwind CSS 4 | |
 | Components | shadcn/ui (Radix primitives), in `packages/ui` | accessible by default |
 | Forms | React Hook Form + Zod resolvers | same schemas as backend |
 | Data fetching (console client components) | TanStack Query | against BFF route handlers only |
-| i18n | use-intl (the core of next-intl, same author and API) | `en`, `cs`, `uk`, `ru` from Phase 1. next-intl 4.17 adds a native compiler and a package with an install script, which `strictDepBuilds` refuses; the login pages need only server-side translation (F0.4) |
+| Shared UI state (console client components) | Zustand | never tokens, secrets or server data, [ADR-0020](adr/0020-frontend-structure-and-state.md) (proposed) |
+| i18n | use-intl (the core of next-intl, same author and API) | `en`, `de`, `fr`, `cs`, `uk` from Phase 1. next-intl 4.17 adds a native compiler and a package with an install script, which `strictDepBuilds` refuses; the login pages need only server-side translation (F0.4) |
 | WebAuthn (browser) | `@simplewebauthn/browser` | |
 | Icons | lucide-react | |
 

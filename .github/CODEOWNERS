@@ -29,9 +29,11 @@
 /packages/db/                       @xretic
 /packages/domain/                   @xretic
 /packages/server-kit/               @xretic
+/packages/next-kit/                 @xretic
 /apps/idp/                          @xretic
 /apps/admin-api/src/auth/           @xretic
-/apps/console/src/server/auth/      @xretic
+/apps/console/src/server/           @xretic
+/apps/console/src/app/(auth)/       @xretic
 /apps/login/src/server/             @xretic
 /apps/*/src/proxy.ts                @xretic
 /infra/caddy/                       @xretic
