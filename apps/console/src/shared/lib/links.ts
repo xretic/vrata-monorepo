@@ -1,0 +1,21 @@
+// SPDX-License-Identifier: Apache-2.0
+// Addresses of the console's pages.
+
+export type Section = 'applications' | 'users' | 'audit';
+
+export function sectionHref(realm: string, section: Section): string {
+  return `/realms/${encodeURIComponent(realm)}/${section}`;
+}
+
+export function applicationHref(realm: string, clientId: string): string {
+  return `${sectionHref(realm, 'applications')}/${encodeURIComponent(clientId)}`;
+}
+
+/** Not under /applications: "new" is a valid client ID. */
+export function newApplicationHref(realm: string): string {
+  return `/realms/${encodeURIComponent(realm)}/new-application`;
+}
+
+export function userHref(realm: string, userId: string): string {
+  return `${sectionHref(realm, 'users')}/${encodeURIComponent(userId)}`;
+}

@@ -1,0 +1,28 @@
+// SPDX-License-Identifier: Apache-2.0
+'use client';
+
+import type { userResponse } from '@vrata/contracts/admin';
+import { useTranslations } from 'use-intl';
+import type { z } from 'zod';
+import { userHref } from '../../../shared/lib/links';
+import { ListLink } from '../../../shared/ui/list-link';
+
+export type UserSummary = z.infer<typeof userResponse>;
+
+export interface UserRowProps {
+  readonly realm: string;
+  readonly user: UserSummary;
+}
+
+export function UserRow({ realm, user }: UserRowProps) {
+  const t = useTranslations();
+  return (
+    <ListLink href={userHref(realm, user.id)}>
+      <span>{user.displayName ?? t('common.noName')}</span>
+      <span className="text-sm font-normal text-muted-foreground">{user.email}</span>
+      {user.status === 'disabled' && (
+        <span className="text-sm font-normal text-destructive">{t('users.disabled')}</span>
+      )}
+    </ListLink>
+  );
+}

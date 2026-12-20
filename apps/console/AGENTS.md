@@ -10,14 +10,19 @@ browser only has the opaque `__Host-vrata-console` session cookie (ADR-0009).
 src/proxy.ts              🔴 CSP nonce + headers only (never authorization)
 src/server/auth/          🔴 openid-client flow, session store, token refresh, logout
 src/server/admin-api/     typed client for admin-api (server-only), attaches the access token
-src/app/(auth)/auth/callback/route.ts   🔴 OIDC callback
+src/app/(auth)/auth/{login,callback,logout}/route.ts   🔴 OIDC routes; failed/ and no-access/ are pages
 src/app/(console)/...     pages: realms, clients, users, audit, settings
-src/components/           UI
+src/_app/ _pages/ widgets/ features/ entities/ shared/   UI in Feature-Sliced Design layers (ADR-0020)
 ```
 
 ## Local rules
 
+- Server data: server components first, TanStack Query where a client component needs live data.
+  Zustand is for shared UI state only, one store per request, no `persist` (ADR-0020).
 - Every module under `src/server/` starts with `import 'server-only';`.
+- Every page and layout that reads data calls `openPage()` itself: it checks the session and the
+  role. Layouts are not rendered again on navigation, so a check there alone is not enough.
+- `next dev` without `VRATA_ENV` shows sample data and has no sign-in.
 - Pages get data in server components via `src/server/admin-api`. Client components that
   need live data call BFF route handlers under `src/app/api/` which re-check the session;
   they never call admin-api or the idp directly.
