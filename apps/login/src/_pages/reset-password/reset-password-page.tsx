@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 'use client';
 
-import { Button } from '@vrata/ui';
+import { Button, ExpiredIcon, KeyIcon, PasswordIcon, SuccessIcon } from '@vrata/ui';
 import { useState } from 'react';
 import { useTranslations } from 'use-intl';
 import { NewPasswordForm } from '../../features/change-password';
@@ -27,7 +27,13 @@ export function ResetPasswordPage({ token, minPasswordLength, account }: ResetPa
   const t = useTranslations();
   const [step, setStep] = useState<Step>({ name: 'form' });
   const deadLink = (
-    <Screen announce={step.name === 'dead'} title={t('deadLink.title')} text={t('deadLink.text')}>
+    <Screen
+      icon={ExpiredIcon}
+      tone="amber"
+      announce={step.name === 'dead'}
+      title={t('deadLink.title')}
+      text={t('deadLink.text')}
+    >
       <Button
         size="lg"
         onClick={() => {
@@ -45,7 +51,7 @@ export function ResetPasswordPage({ token, minPasswordLength, account }: ResetPa
         if (token === undefined) return null;
         if (token === null) return deadLink;
         return (
-          <Screen title={t('reset.title')} text={t('reset.text')}>
+          <Screen icon={PasswordIcon} tone="violet" title={t('reset.title')} text={t('reset.text')}>
             <NewPasswordForm
               save={(password) => account.completePasswordReset(token, password)}
               minPasswordLength={minPasswordLength}
@@ -60,7 +66,12 @@ export function ResetPasswordPage({ token, minPasswordLength, account }: ResetPa
         );
       case 'done':
         return (
-          <Screen announce title={t('reset.doneTitle')} text={t('reset.doneText')}>
+          <Screen
+            icon={SuccessIcon}
+            announce
+            title={t('reset.doneTitle')}
+            text={t('reset.doneText')}
+          >
             <p className="-mt-4 text-muted-foreground">{t('reset.doneMfa')}</p>
           </Screen>
         );
@@ -68,7 +79,13 @@ export function ResetPasswordPage({ token, minPasswordLength, account }: ResetPa
         return deadLink;
       case 'again':
         return (
-          <Screen announce title={t('forgot.title')} text={t('forgot.text')}>
+          <Screen
+            icon={KeyIcon}
+            tone="amber"
+            announce
+            title={t('forgot.title')}
+            text={t('forgot.text')}
+          >
             <ResetRequestForm
               requestReset={(email) => account.requestPasswordReset(email)}
               onDone={(email) => {

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 'use client';
 
-import { Button } from '@vrata/ui';
+import { Button, MailSentIcon } from '@vrata/ui';
 import { useTranslations } from 'use-intl';
 import { Screen } from './screen';
 
@@ -16,6 +16,8 @@ export function CheckInbox({ after, email, onOtherEmail }: CheckInboxProps) {
   const t = useTranslations('inbox');
   return (
     <Screen
+      icon={MailSentIcon}
+      tone="blue"
       announce
       title={t('title')}
       text={t.rich(after, {

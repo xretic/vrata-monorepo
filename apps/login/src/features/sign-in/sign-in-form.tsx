@@ -7,7 +7,7 @@ import {
   type InteractionRedirect,
   type PasswordLoginRequest,
 } from '@vrata/contracts/interaction';
-import { Button, Field, Input, PasswordInput } from '@vrata/ui';
+import { Button, Field, Input, MailIcon, PasswordInput } from '@vrata/ui';
 import { useForm } from 'react-hook-form';
 import { useTranslations } from 'use-intl';
 import type { ApiFailure, ApiResult } from '../../shared/api/result';
@@ -55,6 +55,7 @@ export function SignInForm({ signIn, loginHint = '', onDone, onFailure }: SignIn
             {...control}
             {...register('email')}
             size="lg"
+            icon={MailIcon}
             type="email"
             autoComplete="username"
           />

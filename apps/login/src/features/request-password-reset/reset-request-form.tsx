@@ -3,7 +3,7 @@
 
 import { zodResolver } from '@hookform/resolvers/zod';
 import { passwordResetRequest, type RegisterAccepted } from '@vrata/contracts/interaction';
-import { Button, Field, Input } from '@vrata/ui';
+import { Button, Field, Input, MailIcon } from '@vrata/ui';
 import { useForm } from 'react-hook-form';
 import { useTranslations } from 'use-intl';
 import type { ApiResult } from '../../shared/api/result';
@@ -49,6 +49,7 @@ export function ResetRequestForm({ requestReset, onDone }: ResetRequestFormProps
             {...control}
             {...register('email')}
             size="lg"
+            icon={MailIcon}
             type="email"
             autoComplete="username"
           />

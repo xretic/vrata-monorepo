@@ -1,7 +1,21 @@
 // SPDX-License-Identifier: Apache-2.0
 'use client';
 
-import { Button, FieldError, type GateOpening } from '@vrata/ui';
+import {
+  BackIcon,
+  Button,
+  ExpiredIcon,
+  FieldError,
+  IdentityIcon,
+  KeyIcon,
+  NewUserIcon,
+  PasswordIcon,
+  PublicAppIcon,
+  SecureIcon,
+  SignInIcon,
+  WelcomeIcon,
+  type GateOpening,
+} from '@vrata/ui';
 import { useState } from 'react';
 import { useTranslations } from 'use-intl';
 import { CodeForm } from '../../features/confirm-code';
@@ -90,7 +104,7 @@ export function InteractionPage({
     switch (step.name) {
       case 'sign-in':
         return (
-          <Screen announce={moved} title={t('signIn.title', { app: appName })}>
+          <Screen icon={SignInIcon} announce={moved} title={t('signIn.title', { app: appName })}>
             <SignInForm
               signIn={(input) => api.signIn(input)}
               loginHint={loginHint}
@@ -122,6 +136,8 @@ export function InteractionPage({
       case 'sign-up':
         return (
           <Screen
+            icon={NewUserIcon}
+            tone="blue"
             announce={moved}
             title={t('signUp.title')}
             text={t('signUp.text', { app: appName })}
@@ -141,6 +157,7 @@ export function InteractionPage({
                 go({ name: 'sign-in' });
               }}
             >
+              <BackIcon className="size-[18px]" />
               {t('signUp.have')}
             </Button>
           </Screen>
@@ -157,7 +174,13 @@ export function InteractionPage({
         );
       case 'forgot':
         return (
-          <Screen announce={moved} title={t('forgot.title')} text={t('forgot.text')}>
+          <Screen
+            icon={KeyIcon}
+            tone="amber"
+            announce={moved}
+            title={t('forgot.title')}
+            text={t('forgot.text')}
+          >
             <ResetRequestForm
               requestReset={(email) => account.requestPasswordReset(email)}
               onDone={(email) => {
@@ -171,6 +194,7 @@ export function InteractionPage({
                 go({ name: 'sign-in' });
               }}
             >
+              <BackIcon className="size-[18px]" />
               {t('forgot.back')}
             </Button>
           </Screen>
@@ -187,7 +211,13 @@ export function InteractionPage({
         );
       case 'code':
         return (
-          <Screen announce={moved} title={t('code.title')} text={t('code.text')}>
+          <Screen
+            icon={SecureIcon}
+            tone="violet"
+            announce={moved}
+            title={t('code.title')}
+            text={t('code.text')}
+          >
             <CodeForm
               confirmCode={(code) => api.confirmCode(code)}
               onDone={follow}
@@ -196,10 +226,24 @@ export function InteractionPage({
           </Screen>
         );
       case 'locked':
-        return <Screen announce title={t('code.lockedTitle')} text={t('code.lockedText')} />;
+        return (
+          <Screen
+            icon={PasswordIcon}
+            tone="rose"
+            announce
+            title={t('code.lockedTitle')}
+            text={t('code.lockedText')}
+          />
+        );
       case 'authenticator':
         return (
-          <Screen announce={moved} title={t('authenticator.title')} text={t('authenticator.text')}>
+          <Screen
+            icon={PublicAppIcon}
+            tone="violet"
+            announce={moved}
+            title={t('authenticator.title')}
+            text={t('authenticator.text')}
+          >
             <AuthenticatorKey start={() => api.startAuthenticator()} onFailure={fail}>
               <CodeForm
                 confirmCode={(code) => api.confirmCode(code)}
@@ -212,6 +256,8 @@ export function InteractionPage({
       case 'consent':
         return (
           <Screen
+            icon={IdentityIcon}
+            tone="blue"
             announce={moved}
             title={t('consent.title', { app: appName })}
             text={t('consent.text')}
@@ -231,10 +277,23 @@ export function InteractionPage({
         );
       case 'return':
         return (
-          <Screen announce title={t('return.title')} text={t('return.text', { app: appName })} />
+          <Screen
+            icon={WelcomeIcon}
+            announce
+            title={t('return.title')}
+            text={t('return.text', { app: appName })}
+          />
         );
       case 'expired':
-        return <Screen announce={moved} title={t('expired.title')} text={t('expired.text')} />;
+        return (
+          <Screen
+            icon={ExpiredIcon}
+            tone="amber"
+            announce={moved}
+            title={t('expired.title')}
+            text={t('expired.text')}
+          />
+        );
     }
   };
 

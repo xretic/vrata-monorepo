@@ -7,7 +7,7 @@ import {
   type RegisterAccepted,
   type RegisterRequest,
 } from '@vrata/contracts/interaction';
-import { Button, Field, FieldError, Input } from '@vrata/ui';
+import { Button, Field, FieldError, Input, MailIcon } from '@vrata/ui';
 import { useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { useTranslations } from 'use-intl';
@@ -63,6 +63,7 @@ export function SignUpForm({ register, minPasswordLength, onDone, onFailure }: S
             {...control}
             {...form.register('email')}
             size="lg"
+            icon={MailIcon}
             type="email"
             autoComplete="username"
           />

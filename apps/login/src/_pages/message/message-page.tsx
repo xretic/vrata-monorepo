@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 'use client';
 
+import { CompassIcon, SignInIcon } from '@vrata/ui';
 import { useTranslations } from 'use-intl';
 import { GateLayout } from '../../shared/ui/gate-layout';
 import { Screen } from '../../shared/ui/screen';
@@ -14,7 +15,12 @@ export function MessagePage({ about }: MessagePageProps) {
   const t = useTranslations(about);
   return (
     <GateLayout>
-      <Screen title={t('title')} text={t('text')} />
+      <Screen
+        icon={about === 'home' ? SignInIcon : CompassIcon}
+        tone={about === 'home' ? 'green' : 'blue'}
+        title={t('title')}
+        text={t('text')}
+      />
     </GateLayout>
   );
 }

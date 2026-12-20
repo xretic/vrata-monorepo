@@ -2,7 +2,7 @@
 'use client';
 
 import type { TotpEnrollment } from '@vrata/contracts/interaction';
-import { Button, buttonClasses } from '@vrata/ui';
+import { Button, buttonClasses, CopyIcon, DoneIcon, OpenIcon } from '@vrata/ui';
 import { useState, type ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 import type { ApiFailure, ApiResult } from '../../shared/api/result';
@@ -41,6 +41,7 @@ export function AuthenticatorKey({ start, onFailure, children }: AuthenticatorKe
       {key.uri.startsWith('otpauth://totp/') && (
         <>
           <a href={key.uri} className={buttonClasses({ size: 'lg', className: 'md:hidden' })}>
+            <OpenIcon className="size-5" />
             {t('open')}
           </a>
           <div>
@@ -64,6 +65,7 @@ export function AuthenticatorKey({ start, onFailure, children }: AuthenticatorKe
             });
           }}
         >
+          {copied ? <DoneIcon className="size-[18px]" /> : <CopyIcon className="size-[18px]" />}
           {copied ? t('copied') : t('copy')}
         </Button>
       </div>

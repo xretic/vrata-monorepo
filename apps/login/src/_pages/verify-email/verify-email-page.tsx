@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 'use client';
 
+import { ExpiredIcon, MailIcon, SuccessIcon } from '@vrata/ui';
 import { useState } from 'react';
 import { useTranslations } from 'use-intl';
 import { ConfirmEmailButton } from '../../features/confirm-email';
@@ -22,6 +23,8 @@ export function VerifyEmailPage({ token, account }: VerifyEmailPageProps) {
     return (
       <GateLayout>
         <Screen
+          icon={ExpiredIcon}
+          tone="amber"
           announce={step === 'dead'}
           title={t('deadLink.title')}
           text={`${t('deadLink.text')} ${t('deadLink.signIn')}`}
@@ -32,9 +35,14 @@ export function VerifyEmailPage({ token, account }: VerifyEmailPageProps) {
   return (
     <GateLayout>
       {step === 'done' ? (
-        <Screen announce title={t('verify.doneTitle')} text={t('verify.doneText')} />
+        <Screen
+          icon={SuccessIcon}
+          announce
+          title={t('verify.doneTitle')}
+          text={t('verify.doneText')}
+        />
       ) : (
-        <Screen title={t('verify.title')} text={t('verify.text')}>
+        <Screen icon={MailIcon} tone="blue" title={t('verify.title')} text={t('verify.text')}>
           <ConfirmEmailButton
             verify={() => account.verifyEmail(token)}
             onDone={() => {
