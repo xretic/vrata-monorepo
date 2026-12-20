@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+// ADR-0020, top to bottom. `src/app/` is Next.js routing and stands above all of them.
+const FSD_LAYERS = ['_app', '_pages', 'widgets', 'features', 'entities', 'shared'];
+const FSD_SLICED = '(_pages|widgets|features|entities)';
+
 /**
  * Architectural import rules (docs/architecture/overview.md#code-structure-modules-not-services).
  * These rules are part of the security model: they keep secrets and server internals out of
@@ -8,6 +12,38 @@
  */
 module.exports = {
   forbidden: [
+    ...FSD_LAYERS.map((layer, index) => ({
+      name: `fsd-${layer}-imports-down`,
+      comment: `Feature-Sliced Design (ADR-0020): ${layer} may import only the layers below it.`,
+      severity: 'error',
+      from: { path: `^apps/(login|console)/src/${layer}/` },
+      to: { path: `^apps/[^/]+/src/(${['app', ...FSD_LAYERS.slice(0, index)].join('|')})/` },
+    })),
+    {
+      name: 'fsd-no-cross-slice',
+      comment: 'Slices of one layer do not import each other (ADR-0020).',
+      severity: 'error',
+      from: { path: `^apps/(login|console)/src/${FSD_SLICED}/([^/]+)/` },
+      to: { path: '^apps/$1/src/$2/', pathNot: '^apps/$1/src/$2/$3/' },
+    },
+    {
+      name: 'fsd-public-api',
+      comment: 'A slice is imported through its index.ts (ADR-0020).',
+      severity: 'error',
+      from: { path: '^apps/(login|console)/src/([^/]+)/([^/]+)' },
+      to: {
+        path: `^apps/$1/src/${FSD_SLICED}/[^/]+/`,
+        pathNot: [`^apps/$1/src/${FSD_SLICED}/[^/]+/index\\.ts$`, '^apps/$1/src/$2/$3/'],
+      },
+    },
+    {
+      name: 'server-code-from-routes-only',
+      comment:
+        'src/server/ is imported by routes and by server components in _pages; lower layers get data as props or from a route handler (ADR-0020).',
+      severity: 'error',
+      from: { path: '^apps/(login|console)/src/(_app|widgets|features|entities|shared)/' },
+      to: { path: '^apps/[^/]+/src/server/' },
+    },
     {
       name: 'no-app-to-app',
       comment: 'Apps are deployables; they share code only through packages.',

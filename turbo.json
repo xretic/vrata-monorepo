@@ -28,7 +28,8 @@
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/infra/postgres/**",
         "$TURBO_ROOT$/infra/valkey/**",
-        "$TURBO_ROOT$/compose*.yaml"
+        "$TURBO_ROOT$/compose*.yaml",
+        "$TURBO_ROOT$/.dependency-cruiser.cjs"
       ],
       "outputs": ["coverage/**"],
       "env": ["DOCKER_*", "CI", "VRATA_TEST_DOCKER"]
