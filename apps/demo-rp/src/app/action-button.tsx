@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 'use client';
 
-import { Button } from '@vrata/ui';
+import { Button, RefreshIcon, SignOutIcon } from '@vrata/ui';
 import { useState } from 'react';
 import { z } from 'zod';
 
@@ -28,8 +28,10 @@ export function ActionButton({ action, label }: ActionButtonProps) {
       setState('failed');
     }
   };
+  const Picture = action === '/auth/refresh' ? RefreshIcon : SignOutIcon;
   return (
     <Button variant="outline" disabled={state === 'busy'} onClick={() => void run()}>
+      <Picture className="size-[18px]" />
       {state === 'failed' ? `${label}: try again` : label}
     </Button>
   );
