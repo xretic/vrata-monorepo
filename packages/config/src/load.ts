@@ -222,6 +222,16 @@ export function formatProblems(service: string, problems: readonly ConfigProblem
   return `Invalid configuration for ${service} (${String(problems.length)} problem(s)):\n${lines.join('\n')}\n`;
 }
 
+function fromProcess<F extends Fields, T>(
+  spec: ConfigSpec<F, T>,
+  options: Partial<LoadOptions>,
+): LoadResult<Readonly<T>> {
+  return loadConfig(spec, {
+    env: options.env ?? process.env,
+    readFile: options.readFile ?? ((path) => readFileSync(path, 'utf8')),
+  });
+}
+
 /**
  * For a service's `main.ts`: loads from `process.env`, or prints the problems and exits with
  * status 1. Secret files are read with `readFileSync`.
@@ -230,11 +240,18 @@ export function loadConfigOrExit<F extends Fields, T>(
   spec: ConfigSpec<F, T>,
   options: Partial<LoadOptions> = {},
 ): Readonly<T> {
-  const result = loadConfig(spec, {
-    env: options.env ?? process.env,
-    readFile: options.readFile ?? ((path) => readFileSync(path, 'utf8')),
-  });
+  const result = fromProcess(spec, options);
   if (result.ok) return result.value;
   process.stderr.write(formatProblems(spec.service, result.problems));
   process.exit(1);
+}
+
+/** The same for code that runs while handling a request, where exiting would be wrong. */
+export function loadConfigOrThrow<F extends Fields, T>(
+  spec: ConfigSpec<F, T>,
+  options: Partial<LoadOptions> = {},
+): Readonly<T> {
+  const result = fromProcess(spec, options);
+  if (result.ok) return result.value;
+  throw new Error(formatProblems(spec.service, result.problems));
 }

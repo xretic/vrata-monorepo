@@ -11,6 +11,9 @@ import {
 } from '../load.js';
 import { publicConfig } from '../public.js';
 import { adminApiConfig } from './admin-api.js';
+import { consoleConfig } from './console.js';
+import { demoRpConfig } from './demo-rp.js';
+import { loginConfig } from './login.js';
 import { migrateConfig } from './migrate.js';
 import { idpConfig } from './idp.js';
 import { workerConfig } from './worker.js';
@@ -22,6 +25,21 @@ const files = new Map<string, string>([
   ['/run/secrets/pg', `${fakeSecret('pg')}\n`],
   ['/run/secrets/valkey', `${fakeSecret('valkey')}\n`],
   ['/run/secrets/cookie_keys', `${fakeSecret('cookie-new')}\n${fakeSecret('cookie-old')}\n`],
+  ['/run/secrets/client', `${fakeSecret('client')}\n`],
+  [
+    '/run/secrets/session_key',
+    `${Buffer.from(fakeSecret('key').slice(0, 32)).toString('base64')}\n`,
+  ],
+  [
+    '/run/secrets/rotated_keys',
+    `${Buffer.from(fakeSecret('new').slice(0, 32)).toString('base64')}\n${Buffer.from(fakeSecret('old').slice(0, 32)).toString('base64')}\n`,
+  ],
+  [
+    '/run/secrets/half_rotated_keys',
+    `${Buffer.from(fakeSecret('new').slice(0, 32)).toString('base64')}\nshort\n`,
+  ],
+  ['/run/secrets/short_key', `${Buffer.from('short').toString('base64')}\n`],
+  ['/run/secrets/zero_key', `${Buffer.alloc(32).toString('base64')}\n`],
   ['/run/secrets/smtp', `${fakeSecret('smtp')}\n`],
 ]);
 function readFile(path: string): string {
@@ -230,6 +248,77 @@ describe('publicConfig (@vrata/config/public)', () => {
     });
     expect(config.publicConsoleUrl).toBe('https://console.corp.internal');
     expect(config.publicDemoUrl).toBeUndefined();
+  });
+});
+
+describe('loginConfig', () => {
+  it('loads, and has no secret fields (ADR-0013)', () => {
+    expect(
+      load(loginConfig, {
+        VRATA_ENV: 'production',
+        VRATA_PUBLIC_AUTH_URL: 'https://auth.corp.internal',
+        VRATA_IDP_INTERNAL_URL: 'http://idp:3010',
+      }).idpInternalUrl,
+    ).toBe('http://idp:3010');
+    for (const field of Object.values(loginConfig.fields)) expect(field.source).toBe('inline');
+  });
+});
+
+describe('consoleConfig', () => {
+  const valid: Environment = {
+    ...common,
+    VRATA_PUBLIC_CONSOLE_URL: 'https://console.corp.internal',
+    VRATA_ADMIN_API_URL: 'http://admin-api:3001',
+    VRATA_CONSOLE_CLIENT_SECRET_FILE: '/run/secrets/client',
+    VRATA_CONSOLE_SESSION_KEY_FILE: '/run/secrets/session_key',
+  };
+
+  it('signs in at the system realm and prints no secret', () => {
+    const config = load(consoleConfig, valid);
+    expect(config.issuer).toBe('https://auth.corp.internal/realms/system');
+    expect(config.clientId).toBe('console');
+    expect(JSON.stringify(config)).not.toContain('fake-');
+  });
+
+  it('takes a list of session keys, newest first, so that one can be replaced', () => {
+    const file = '/run/secrets/rotated_keys';
+    const config = load(consoleConfig, { ...valid, VRATA_CONSOLE_SESSION_KEY_FILE: file });
+    const [newest, oldest] = config.sessionKeys.map((key) => atob(key.reveal()));
+    expect(newest).toContain('new');
+    expect(oldest).toContain('old');
+  });
+
+  it.each([
+    '/run/secrets/short_key',
+    '/run/secrets/zero_key',
+    '/run/secrets/half_rotated_keys',
+    '/run/secrets/client',
+  ])('SEC-DATA-04: refuses %s as the session key', (file) => {
+    const found = problems(consoleConfig, { ...valid, VRATA_CONSOLE_SESSION_KEY_FILE: file });
+    expect(found.map((problem) => problem.variable)).toEqual(['VRATA_CONSOLE_SESSION_KEY_FILE']);
+  });
+});
+
+describe('demoRpConfig', () => {
+  const development: Environment = {
+    VRATA_ENV: 'development',
+    VRATA_PUBLIC_AUTH_URL: 'https://auth.localhost',
+    VRATA_PUBLIC_DEMO_URL: 'https://demo.localhost',
+    VRATA_DEMO_CLIENT_SECRET_FILE: '/run/secrets/client',
+  };
+
+  it('loads in development', () => {
+    expect(load(demoRpConfig, development).issuer).toBe('https://auth.localhost/realms/default');
+  });
+
+  it('never runs in production', () => {
+    const found = problems(demoRpConfig, {
+      ...development,
+      VRATA_ENV: 'production',
+      VRATA_PUBLIC_AUTH_URL: 'https://auth.corp.internal',
+      VRATA_PUBLIC_DEMO_URL: 'https://demo.corp.internal',
+    });
+    expect(found.map((problem) => problem.variable)).toEqual(['VRATA_ENV']);
   });
 });
 

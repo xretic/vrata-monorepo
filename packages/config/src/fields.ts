@@ -85,6 +85,31 @@ export function secretText(minLength: number): Field<string> {
   );
 }
 
+/**
+ * 256-bit keys as `openssl rand -base64 32` prints them, one per line and newest first, so that a
+ * key can be replaced while the old one still opens what it sealed.
+ */
+export function secretKeys(): Field<readonly Secret[]> {
+  return {
+    ...field('one or more lines of 32 bytes in base64', (raw) => {
+      const lines = raw.split(/\r?\n/).map((line) => line.trim());
+      return lines.every(isKey) ? lines.map((line) => new Secret(line)) : undefined;
+    }),
+    source: 'secret',
+  };
+}
+
+function isKey(raw: string): boolean {
+  const bytes = Buffer.from(raw, 'base64');
+  // Node ignores characters outside the alphabet, so the value must encode back to itself. One
+  // repeated byte is a placeholder, not a key.
+  return (
+    bytes.length === 32 &&
+    bytes.toString('base64') === raw &&
+    !bytes.every((byte) => byte === bytes[0])
+  );
+}
+
 /** Several secrets, one per line (for example key lists, newest first). */
 export function secretLines(minLength: number): Field<readonly Secret[]> {
   return {

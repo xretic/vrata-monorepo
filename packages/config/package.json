@@ -13,6 +13,18 @@
     "./public": {
       "types": "./dist/public.d.ts",
       "default": "./dist/public.js"
+    },
+    "./login": {
+      "types": "./dist/services/login.d.ts",
+      "default": "./dist/services/login.js"
+    },
+    "./console": {
+      "types": "./dist/services/console.d.ts",
+      "default": "./dist/services/console.js"
+    },
+    "./demo-rp": {
+      "types": "./dist/services/demo-rp.d.ts",
+      "default": "./dist/services/demo-rp.js"
     }
   },
   "files": [

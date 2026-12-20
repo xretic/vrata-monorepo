@@ -12,6 +12,7 @@ export {
   port,
   publicOrigin,
   secret,
+  secretKeys,
   secretLines,
   secretText,
   serviceUrl,

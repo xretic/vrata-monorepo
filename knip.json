@@ -19,7 +19,12 @@
     },
     "packages/*": {},
     "packages/config": {
-      "entry": ["src/index.ts", "src/public.ts"]
+      "entry": ["src/index.ts", "src/public.ts", "src/services/{login,console,demo-rp}.ts"]
+    },
+    "e2e": {
+      "entry": ["backend/{stack,prepare}.ts", "tests/*.ts"],
+      "ignoreDependencies": ["next"],
+      "ignoreBinaries": ["openssl"]
     }
   }
 }
