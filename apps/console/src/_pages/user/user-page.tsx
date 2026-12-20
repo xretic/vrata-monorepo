@@ -7,6 +7,7 @@ import { useTranslations } from 'use-intl';
 import { AuditTable, type AuditEvent } from '../../entities/audit-event';
 import { UserFacts, type UserDetails } from '../../entities/user';
 import { UserAccess } from '../../features/change-user-access';
+import { Trail } from '../../shared/ui/trail';
 
 export interface UserPageProps {
   readonly realm: string;
@@ -21,6 +22,7 @@ export function UserPage({ realm, user, events, canWrite }: UserPageProps) {
   const eventsId = useId();
   return (
     <>
+      <Trail realm={realm} section="users" page={user.displayName ?? user.email} />
       <div className="flex items-center gap-4">
         <Avatar id={user.id} name={user.displayName ?? user.email} size="lg" />
         <div className="min-w-0">

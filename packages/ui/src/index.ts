@@ -1,6 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
 export { Avatar, type AvatarProps } from './components/avatar.js';
 export { Badge, type BadgeProps } from './components/badge.js';
+export {
+  Breadcrumb,
+  BreadcrumbItem,
+  breadcrumbLinkClasses,
+  BreadcrumbPage,
+  BreadcrumbSeparator,
+  type BreadcrumbPartProps,
+  type BreadcrumbProps,
+} from './components/breadcrumb.js';
 export { Button, buttonClasses, type ButtonProps } from './components/button.js';
 export { Choice, type ChoiceProps } from './components/choice.js';
 export { ConfirmDialog, type ConfirmDialogProps } from './components/confirm-dialog.js';

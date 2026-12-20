@@ -8,6 +8,7 @@ export {
   Ban as DisableIcon,
   CalendarDays as CalendarIcon,
   Check as DoneIcon,
+  ChevronRight as SeparatorIcon,
   CircleAlert as AlertIcon,
   CircleCheck as SuccessIcon,
   CircleX as FailureIcon,

@@ -17,6 +17,7 @@ import {
 } from '../../entities/audit-event';
 import { bffPath, callBff } from '../../shared/api/call-bff';
 import { Failure } from '../../shared/ui/failure';
+import { Trail } from '../../shared/ui/trail';
 
 const page = pageOf(auditEventResponse);
 
@@ -54,6 +55,7 @@ export function AuditPage({ realm, initial }: AuditPageProps) {
   const selected = events.find(({ id }) => id === selectedId) ?? events[0];
   return (
     <main className="mx-auto max-w-[1320px] px-5 py-8 lg:px-12 lg:py-10">
+      <Trail realm={realm} section="audit" />
       <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
         <h1 className="flex-1 basis-48">{t('title')}</h1>
         <NativeSelect

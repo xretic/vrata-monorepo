@@ -13,6 +13,7 @@ import {
   useDraft,
 } from '../../features/edit-application';
 import { ClientSecret } from '../../features/rotate-secret';
+import { Trail } from '../../shared/ui/trail';
 import { SignInPreview } from '../../widgets/sign-in-preview';
 
 export interface ApplicationPageProps {
@@ -36,6 +37,7 @@ function Editor({ realm, canWrite }: Pick<ApplicationPageProps, 'realm' | 'canWr
   const kind = clientKind(saved);
   return (
     <>
+      <Trail realm={realm} section="applications" page={saved.name} />
       <div className="flex items-center gap-4">
         <ClientPicture kind={kind} size="lg" />
         <div className="min-w-0">

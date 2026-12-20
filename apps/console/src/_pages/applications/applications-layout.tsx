@@ -9,6 +9,7 @@ import { useTranslations } from 'use-intl';
 import { ClientList } from '../../entities/client';
 import { newApplicationHref, sectionHref } from '../../shared/lib/links';
 import { SplitView } from '../../shared/ui/split-view';
+import { Trail } from '../../shared/ui/trail';
 
 export interface ApplicationsLayoutProps {
   readonly realm: string;
@@ -30,6 +31,7 @@ export function ApplicationsLayout({
       showLabel={t('applications.showList')}
       hideLabel={t('applications.hideList')}
       indexHref={sectionHref(realm, 'applications')}
+      trail={<Trail realm={realm} section="applications" />}
       list={
         <>
           {canWrite && (

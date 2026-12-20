@@ -90,6 +90,12 @@ test('finds a user, ends their sessions and disables them', async ({ page }) => 
   await page.getByRole('searchbox').fill('carol');
   await page.getByRole('link', { name: /carol@example\.test/ }).click();
   await expect(page.getByText('Active, can sign in')).toBeVisible();
+  const trail = page.getByRole('navigation', { name: 'Breadcrumb' });
+  await expect(trail).toContainText('Realm: default');
+  await trail.getByRole('link', { name: 'Users' }).click();
+  await expect(title(page, 'Choose a user')).toBeVisible();
+  await expect(trail.getByRole('link')).toHaveCount(0);
+  await page.goBack();
   await page.getByRole('button', { name: 'End all sessions' }).click();
   await expect(page.getByText('Sessions and tokens ended: 1.')).toBeVisible();
   await page.getByRole('button', { name: 'Disable user' }).click();

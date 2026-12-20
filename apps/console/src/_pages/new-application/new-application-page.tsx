@@ -2,7 +2,6 @@
 'use client';
 
 import {
-  BackIcon,
   buttonClasses,
   IconTile,
   KeyIcon,
@@ -20,8 +19,9 @@ import {
   type CreatedApplication,
   type NewApplication,
 } from '../../features/create-application';
-import { applicationHref, sectionHref } from '../../shared/lib/links';
+import { applicationHref } from '../../shared/lib/links';
 import { CopyField } from '../../shared/ui/copy-field';
+import { Trail } from '../../shared/ui/trail';
 import { SignInPreview } from '../../widgets/sign-in-preview';
 
 export interface NewApplicationPageProps {
@@ -33,16 +33,10 @@ export function NewApplicationPage({ realm }: NewApplicationPageProps) {
   const [created, setCreated] = useState<CreatedApplication>();
   return (
     <main className="mx-auto max-w-[1180px] px-5 py-8 lg:px-12 lg:py-10">
+      <Trail realm={realm} section="applications" page={t('title')} />
       {created === undefined ? (
         <>
-          <Link
-            href={sectionHref(realm, 'applications')}
-            className={buttonClasses({ variant: 'link' })}
-          >
-            <BackIcon className="size-[18px]" />
-            {t('back')}
-          </Link>
-          <h1 className="mt-3">{t('title')}</h1>
+          <h1>{t('title')}</h1>
           <CreateApplicationForm realm={realm} onCreated={setCreated}>
             {(draft) => <Outcome {...draft} />}
           </CreateApplicationForm>

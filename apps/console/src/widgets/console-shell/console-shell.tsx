@@ -66,9 +66,6 @@ export function ConsoleShell({ realm, locale, theme, administrator, children }: 
     <>
       <header className="flex min-h-[68px] items-center gap-x-6 border-b border-border px-5 py-3 lg:px-8">
         <Logo />
-        <span className="min-w-0 truncate text-sm text-muted-foreground">
-          {t('common.realm')}: <span className="font-mono text-foreground">{realm}</span>
-        </span>
         <nav aria-label={t('common.sections')} className="flex gap-1 max-md:hidden">
           {links}
         </nav>

@@ -80,6 +80,18 @@ test('creates an account, confirms the e-mail and signs in', async ({ page }) =>
   await expect(page.getByRole('region', { name: 'User info' })).toContainText(email);
 });
 
+test('leads back to sign-in from the steps beside it', async ({ page }) => {
+  await page.goto(`${ORIGINS.demo}/auth/login`);
+  for (const step of ['Forgot password?', 'Create an account']) {
+    await page.getByRole('button', { name: step }).click();
+    const trail = page.getByRole('navigation', { name: 'Breadcrumb' });
+    await checkAccessibility(page);
+    await trail.getByRole('button', { name: 'Sign in' }).click();
+    await expect(title(page, 'Sign in to Demo app')).toBeVisible();
+    await expect(trail).toBeHidden();
+  }
+});
+
 test('SEC-AUTH-03: asking for a reset looks the same for an unknown e-mail', async ({ page }) => {
   for (const email of ['bohdan@example.test', uniqueEmail('unknown')]) {
     await page.goto(`${ORIGINS.demo}/auth/login`);

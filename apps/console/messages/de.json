@@ -30,7 +30,8 @@
       "invalid_request": "Der Server hat das nicht angenommen. Prüfen Sie die Felder und versuchen Sie es noch einmal.",
       "signed_out": "Ihre Sitzung ist abgelaufen. Sie werden neu angemeldet …"
     },
-    "signOut": "Abmelden"
+    "signOut": "Abmelden",
+    "breadcrumb": "Brotkrümelnavigation"
   },
   "nav": {
     "applications": "Anwendungen",
@@ -127,7 +128,6 @@
     "done": "Ich habe das Secret gespeichert"
   },
   "newApplication": {
-    "back": "Zurück zu den Anwendungen",
     "title": "Neue Anwendung",
     "where": "Wo läuft die Anwendung?",
     "server": "Auf Ihrem Server",

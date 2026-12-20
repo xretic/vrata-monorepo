@@ -30,7 +30,8 @@
       "invalid_request": "Le serveur a refusé ces données. Vérifiez les champs et réessayez.",
       "signed_out": "Votre session a pris fin. Reconnexion en cours…"
     },
-    "signOut": "Se déconnecter"
+    "signOut": "Se déconnecter",
+    "breadcrumb": "Fil d’Ariane"
   },
   "nav": {
     "applications": "Applications",
@@ -127,7 +128,6 @@
     "done": "J’ai enregistré le secret"
   },
   "newApplication": {
-    "back": "Retour aux applications",
     "title": "Nouvelle application",
     "where": "Où fonctionne l’application ?",
     "server": "Sur votre serveur",

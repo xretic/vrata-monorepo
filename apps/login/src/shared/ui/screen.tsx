@@ -3,6 +3,8 @@ import { IconTile, type IconTileProps } from '@vrata/ui';
 import type { ReactNode } from 'react';
 
 export interface ScreenProps extends Pick<IconTileProps, 'icon' | 'tone'> {
+  /** The way back, on a step beside the main one. */
+  readonly trail?: ReactNode;
   readonly title: string;
   readonly text?: ReactNode;
   /** Moves focus to the title, so a screen reader announces a step that replaced another. */
@@ -15,9 +17,18 @@ function focusHeading(heading: HTMLHeadingElement | null): void {
 }
 
 /** One step: a title, at most one short text, then the task. */
-export function Screen({ icon, tone, title, text, announce = false, children }: ScreenProps) {
+export function Screen({
+  icon,
+  tone,
+  trail,
+  title,
+  text,
+  announce = false,
+  children,
+}: ScreenProps) {
   return (
     <>
+      {trail}
       <IconTile icon={icon} tone={tone} size="lg" />
       <h1
         ref={announce ? focusHeading : undefined}

@@ -12,7 +12,9 @@
     "passwordMissing": "Zadejte heslo.",
     "failed": "Nepovedlo se to. Zkuste to znovu.",
     "unavailable": "Server neodpovídá. Zkontrolujte připojení a zkuste to znovu.",
-    "tooMany": "Příliš mnoho pokusů. Počkejte několik minut a zkuste to znovu."
+    "tooMany": "Příliš mnoho pokusů. Počkejte několik minut a zkuste to znovu.",
+    "breadcrumb": "Drobečková navigace",
+    "signIn": "Přihlášení"
   },
   "home": {
     "title": "Začněte ve své aplikaci",
@@ -92,8 +94,7 @@
   "forgot": {
     "title": "Obnovení hesla",
     "text": "Zadejte e-mail a pošleme vám odkaz.",
-    "submit": "Poslat odkaz",
-    "back": "Zpět na přihlášení"
+    "submit": "Poslat odkaz"
   },
   "reset": {
     "title": "Zvolte nové heslo",

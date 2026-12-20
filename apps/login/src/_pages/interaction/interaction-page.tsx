@@ -31,6 +31,7 @@ import type { Navigate } from '../../shared/lib/navigate';
 import { CheckInbox } from '../../shared/ui/check-inbox';
 import { GateLayout } from '../../shared/ui/gate-layout';
 import { Screen } from '../../shared/ui/screen';
+import { Trail } from '../../shared/ui/trail';
 
 /** The step the idp asks for. */
 export type InteractionPrompt = 'sign-in' | 'code' | 'authenticator' | 'consent' | 'expired';
@@ -100,6 +101,15 @@ export function InteractionPage({
     else fail(failure);
   };
 
+  const trail = (current: string) => (
+    <Trail
+      current={current}
+      onSignIn={() => {
+        go({ name: 'sign-in' });
+      }}
+    />
+  );
+
   const content = () => {
     switch (step.name) {
       case 'sign-in':
@@ -139,6 +149,7 @@ export function InteractionPage({
             icon={NewUserIcon}
             tone="blue"
             announce={moved}
+            trail={trail(t('signUp.title'))}
             title={t('signUp.title')}
             text={t('signUp.text', { app: appName })}
           >
@@ -166,6 +177,7 @@ export function InteractionPage({
         return (
           <CheckInbox
             after="signUp"
+            trail={trail(t('signUp.title'))}
             email={step.email}
             onOtherEmail={() => {
               go({ name: 'sign-up' });
@@ -178,6 +190,7 @@ export function InteractionPage({
             icon={KeyIcon}
             tone="amber"
             announce={moved}
+            trail={trail(t('forgot.title'))}
             title={t('forgot.title')}
             text={t('forgot.text')}
           >
@@ -187,22 +200,13 @@ export function InteractionPage({
                 go({ name: 'forgot-sent', email });
               }}
             />
-            <Button
-              variant="link"
-              className="-mt-2 self-start"
-              onClick={() => {
-                go({ name: 'sign-in' });
-              }}
-            >
-              <BackIcon className="size-[18px]" />
-              {t('forgot.back')}
-            </Button>
           </Screen>
         );
       case 'forgot-sent':
         return (
           <CheckInbox
             after="reset"
+            trail={trail(t('forgot.title'))}
             email={step.email}
             onOtherEmail={() => {
               go({ name: 'forgot' });

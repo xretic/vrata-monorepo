@@ -12,7 +12,9 @@
     "passwordMissing": "Geben Sie Ihr Passwort ein.",
     "failed": "Das hat nicht geklappt. Versuchen Sie es noch einmal.",
     "unavailable": "Der Server ist nicht erreichbar. Prüfen Sie Ihre Verbindung und versuchen Sie es noch einmal.",
-    "tooMany": "Zu viele Versuche. Warten Sie einige Minuten und versuchen Sie es noch einmal."
+    "tooMany": "Zu viele Versuche. Warten Sie einige Minuten und versuchen Sie es noch einmal.",
+    "breadcrumb": "Brotkrümelnavigation",
+    "signIn": "Anmeldung"
   },
   "home": {
     "title": "Starten Sie in Ihrer App",
@@ -92,8 +94,7 @@
   "forgot": {
     "title": "Passwort zurücksetzen",
     "text": "Geben Sie Ihre E-Mail-Adresse ein. Wir senden Ihnen einen Link.",
-    "submit": "Link senden",
-    "back": "Zurück zur Anmeldung"
+    "submit": "Link senden"
   },
   "reset": {
     "title": "Neues Passwort wählen",

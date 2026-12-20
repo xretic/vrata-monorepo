@@ -12,7 +12,9 @@
     "passwordMissing": "Enter your password.",
     "failed": "That didn’t work. Try again.",
     "unavailable": "We can’t reach the server. Check your connection and try again.",
-    "tooMany": "Too many attempts. Wait a few minutes and try again."
+    "tooMany": "Too many attempts. Wait a few minutes and try again.",
+    "breadcrumb": "Breadcrumb",
+    "signIn": "Sign in"
   },
   "home": {
     "title": "Start from your app",
@@ -92,8 +94,7 @@
   "forgot": {
     "title": "Reset your password",
     "text": "Enter your email and we’ll send you a link.",
-    "submit": "Send link",
-    "back": "Back to sign-in"
+    "submit": "Send link"
   },
   "reset": {
     "title": "Choose a new password",

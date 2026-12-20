@@ -30,7 +30,8 @@
       "invalid_request": "Server to nepřijal. Zkontrolujte pole a zkuste to znovu.",
       "signed_out": "Relace skončila. Přihlašujeme vás znovu…"
     },
-    "signOut": "Odhlásit se"
+    "signOut": "Odhlásit se",
+    "breadcrumb": "Drobečková navigace"
   },
   "nav": {
     "applications": "Aplikace",
@@ -127,7 +128,6 @@
     "done": "Klíč mám uložený"
   },
   "newApplication": {
-    "back": "Zpět na aplikace",
     "title": "Nová aplikace",
     "where": "Kde aplikace běží?",
     "server": "Na vašem serveru",

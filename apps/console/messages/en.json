@@ -30,7 +30,8 @@
       "invalid_request": "The server didn’t accept this. Check the fields and try again.",
       "signed_out": "Your session has ended. Signing you in again…"
     },
-    "signOut": "Sign out"
+    "signOut": "Sign out",
+    "breadcrumb": "Breadcrumb"
   },
   "nav": {
     "applications": "Applications",
@@ -127,7 +128,6 @@
     "done": "I’ve saved the secret"
   },
   "newApplication": {
-    "back": "Back to applications",
     "title": "New application",
     "where": "Where does the application run?",
     "server": "On your server",

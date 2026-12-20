@@ -71,11 +71,19 @@ when it is saved, not in the browser.
 |---|---|
 | Button, Input, Field, Label | every screen |
 | InputOTP | authenticator code: one real input, six boxes |
+| Breadcrumb | every console page (realm, section, page) and the steps beside sign-in |
 | NavigationMenu, Sheet | top navigation, menu on phones |
 | Select, DropdownMenu | realm, language, account, log filter |
 | RadioGroup, Checkbox | new application |
 | AlertDialog | disabling a user, replacing a secret |
 | Table, Sonner | events, result of an action |
+
+### Breadcrumb
+
+- It is the only place that names the realm, so every page of the console has it, above the title.
+- The last part is the open page and not a link; a long name is cut there and whole in the title.
+- On sign-in it appears only where there is a way back: sign-up and password reset. After the
+  password there is none, so code, set-up and consent have no trail.
 
 ### Icons and colour accents
 

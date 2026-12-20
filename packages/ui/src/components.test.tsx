@@ -4,6 +4,11 @@ import { describe, expect, it } from 'vitest';
 import { initialsOf } from './components/avatar.js';
 import {
   Avatar,
+  Breadcrumb,
+  BreadcrumbItem,
+  breadcrumbLinkClasses,
+  BreadcrumbPage,
+  BreadcrumbSeparator,
   Button,
   buttonClasses,
   Choice,
@@ -85,6 +90,28 @@ describe('Avatar', () => {
     expect(html).not.toContain('style=');
     const renamed = renderToStaticMarkup(<Avatar id="1" name="Alice Horák" />);
     expect(renamed.replace('>AH<', '>AN<')).toBe(html);
+  });
+});
+
+describe('Breadcrumb', () => {
+  it('is a named list that marks the open page and hides the separators', () => {
+    const html = renderToStaticMarkup(
+      <Breadcrumb label="Breadcrumb">
+        <BreadcrumbItem>
+          <a href="/users" className={breadcrumbLinkClasses}>
+            Users
+          </a>
+        </BreadcrumbItem>
+        <BreadcrumbSeparator />
+        <BreadcrumbItem>
+          <BreadcrumbPage>Alice</BreadcrumbPage>
+        </BreadcrumbItem>
+      </Breadcrumb>,
+    );
+    expect(html).toMatch(/^<nav aria-label="Breadcrumb"><ol/);
+    expect(html).toMatch(/<a href="\/users" class="[^"]+">Users<\/a>/);
+    expect(html).toMatch(/<li aria-hidden="true"/);
+    expect(html).toMatch(/<span aria-current="page"[^>]*>Alice</);
   });
 });
 

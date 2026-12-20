@@ -6,6 +6,7 @@ import { useTranslations } from 'use-intl';
 import type { UserSummary } from '../../entities/user';
 import { sectionHref } from '../../shared/lib/links';
 import { SplitView } from '../../shared/ui/split-view';
+import { Trail } from '../../shared/ui/trail';
 import { UserSearch } from '../../widgets/user-search';
 
 export interface UsersLayoutProps {
@@ -22,6 +23,7 @@ export function UsersLayout({ realm, initial, children }: UsersLayoutProps) {
       showLabel={t('users.showList')}
       hideLabel={t('users.hideList')}
       indexHref={sectionHref(realm, 'users')}
+      trail={<Trail realm={realm} section="users" />}
       list={<UserSearch realm={realm} initial={initial} />}
     >
       {children}

@@ -12,7 +12,9 @@
     "passwordMissing": "Saisissez votre mot de passe.",
     "failed": "Cela n’a pas fonctionné. Réessayez.",
     "unavailable": "Le serveur est injoignable. Vérifiez votre connexion et réessayez.",
-    "tooMany": "Trop de tentatives. Attendez quelques minutes et réessayez."
+    "tooMany": "Trop de tentatives. Attendez quelques minutes et réessayez.",
+    "breadcrumb": "Fil d’Ariane",
+    "signIn": "Connexion"
   },
   "home": {
     "title": "Commencez depuis votre application",
@@ -92,8 +94,7 @@
   "forgot": {
     "title": "Réinitialiser le mot de passe",
     "text": "Saisissez votre adresse e-mail et nous vous enverrons un lien.",
-    "submit": "Envoyer le lien",
-    "back": "Retour à la connexion"
+    "submit": "Envoyer le lien"
   },
   "reset": {
     "title": "Choisissez un nouveau mot de passe",

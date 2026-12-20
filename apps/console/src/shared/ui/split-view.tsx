@@ -11,6 +11,8 @@ export interface SplitViewProps {
   readonly hideLabel: string;
   /** The address with nothing selected; there a phone shows the list at once. */
   readonly indexHref: string;
+  /** Where the index is; a page inside shows its own. */
+  readonly trail: ReactNode;
   readonly list: ReactNode;
   readonly children: ReactNode;
 }
@@ -21,6 +23,7 @@ export function SplitView({
   showLabel,
   hideLabel,
   indexHref,
+  trail,
   list,
   children,
 }: SplitViewProps) {
@@ -38,6 +41,8 @@ export function SplitView({
           !open && 'hidden',
         )}
       >
+        {/* On a phone the list comes first, so the trail goes above it. */}
+        {atIndex && <div className="lg:hidden">{trail}</div>}
         {list}
       </aside>
       <main
@@ -58,6 +63,7 @@ export function SplitView({
             {open ? hideLabel : showLabel}
           </Button>
         )}
+        {atIndex && <div className="max-lg:hidden">{trail}</div>}
         {children}
       </main>
     </div>
