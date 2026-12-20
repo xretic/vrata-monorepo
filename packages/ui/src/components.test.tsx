@@ -1,0 +1,101 @@
+// SPDX-License-Identifier: Apache-2.0
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it } from 'vitest';
+import {
+  Button,
+  buttonClasses,
+  Choice,
+  Field,
+  GateLeaf,
+  Input,
+  LocaleSwitcher,
+  OtpInput,
+  parseTheme,
+  PasswordInput,
+} from './index.js';
+
+const noop = () => undefined;
+
+describe('Button', () => {
+  it('is type="button" unless told otherwise, so it never submits a form by accident', () => {
+    expect(renderToStaticMarkup(<Button>Go</Button>)).toContain('type="button"');
+    expect(renderToStaticMarkup(<Button type="submit">Go</Button>)).toContain('type="submit"');
+  });
+
+  it('appends a caller class to the variant classes', () => {
+    expect(buttonClasses({ variant: 'outline', className: 'mt-4' }).endsWith('mt-4')).toBe(true);
+  });
+});
+
+describe('Field', () => {
+  it('ties the help text and the error to the control', () => {
+    const html = renderToStaticMarkup(
+      <Field label="Name" hint="Shown to users" error="Enter a name.">
+        {(control) => <Input {...control} />}
+      </Field>,
+    );
+    const id = /<input[^>]* id="([^"]+)"/.exec(html)?.[1] ?? 'missing';
+    expect(html).toContain(`for="${id}"`);
+    expect(html).toContain(`aria-describedby="${id}-hint ${id}-error"`);
+    expect(html).toContain('aria-invalid="true"');
+    expect(html).toContain('role="alert"');
+  });
+
+  it('adds no ARIA state when there is nothing to say', () => {
+    const html = renderToStaticMarkup(
+      <Field label="Name">{(control) => <Input {...control} />}</Field>,
+    );
+    expect(html).not.toContain('aria-invalid=');
+    expect(html).not.toContain('aria-describedby');
+  });
+});
+
+describe('PasswordInput', () => {
+  it('hides the password at first and keeps the autocomplete value for password managers', () => {
+    const html = renderToStaticMarkup(
+      <PasswordInput autoComplete="current-password" showLabel="Show" hideLabel="Hide" />,
+    );
+    expect(html).toContain('type="password"');
+    expect(html).toContain('autoComplete="current-password"');
+    expect(html).toContain('Show');
+  });
+});
+
+describe('OtpInput', () => {
+  it('is one real input with autofill; the boxes are hidden from screen readers', () => {
+    const html = renderToStaticMarkup(
+      <OtpInput aria-label="Code" value="482" onValueChange={noop} />,
+    );
+    expect(html.match(/<input/g)).toHaveLength(1);
+    expect(html).toContain('autoComplete="one-time-code"');
+    expect(html).toContain('aria-hidden="true"');
+  });
+});
+
+describe('GateLeaf', () => {
+  it('SEC-WEB-01: uses no style attribute, which the CSP blocks', () => {
+    const html = renderToStaticMarkup(<GateLeaf open="consent" />);
+    expect(html).toContain('data-open="consent"');
+    expect(html).toContain('aria-hidden="true"');
+    expect(html).not.toContain('style=');
+  });
+});
+
+describe('Choice and LocaleSwitcher', () => {
+  it('put the text inside the label and name each language in itself', () => {
+    expect(
+      renderToStaticMarkup(<Choice type="checkbox" label="Ours" description="No consent" />),
+    ).toMatch(/^<label.*Ours.*No consent.*<\/label>$/);
+    const html = renderToStaticMarkup(<LocaleSwitcher current="uk" label="Language" />);
+    expect(html).toContain('Українська');
+    expect(html).toContain('aria-label="Language"');
+  });
+});
+
+describe('parseTheme', () => {
+  it('accepts only known themes', () => {
+    expect(parseTheme('dark')).toBe('dark');
+    expect(parseTheme('"><script>')).toBe('system');
+    expect(parseTheme(undefined)).toBe('system');
+  });
+});
