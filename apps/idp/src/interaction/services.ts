@@ -3,6 +3,7 @@
 
 import type { PasswordAuthenticator } from '../authn/password.js';
 import type { TotpService } from '../authn/totp.js';
+import type { WorkLimiter } from '../authn/work-limiter.js';
 import type { PasswordReset } from '../registration/password-reset.js';
 import type { Registration } from '../registration/registration.js';
 import type { ProviderRegistry } from '../oidc/registry.js';
@@ -26,6 +27,8 @@ export interface InteractionServices {
   readonly passwordReset: PasswordReset;
   /** Second factor (B1.16). */
   readonly totp: TotpService;
+  /** Bounds concurrent argon2 work (sign-in, registration, reset); unbounded when absent. */
+  readonly passwordWork?: WorkLimiter;
   /** Redeems an e-mail verification token of the realm (B1.14). */
   verifyEmail(realmId: string, token: string): Promise<{ readonly ok: boolean }>;
 }

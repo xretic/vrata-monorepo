@@ -104,8 +104,12 @@ test/                 integration tests (Testcontainers)
   `access_denied`.
 - Internal listener: `GET /realms/{realm}/interaction/{uid}` returns the step to render
   (`InteractionDetails`), with the browser's interaction cookie forwarded by the login app.
-- Not yet: rate limits, backoff, ALTCHA and the argon2 concurrency limit (B1.12, needs the
-  Valkey client and `rate-limiter-flexible` approved); `select-account`.
+- argon2 work (sign-in, registration, reset completion) runs through a per-instance
+  `WorkLimiter` (`src/authn/work-limiter.ts`: 4 at a time, 32 waiting); beyond that the answer
+  is 429 `rate_limited` with `Retry-After: 1` (SEC-AUTH-05, threat A15). A stopgap only.
+- Not yet: per-account and per-IP rate limits, backoff and ALTCHA (B1.12, needs the Valkey
+  client and `rate-limiter-flexible` approved); `select-account`. Until then the idp must not
+  face the public internet.
 
 ## Registration and e-mail verification (B1.14)
 

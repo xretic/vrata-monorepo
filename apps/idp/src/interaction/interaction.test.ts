@@ -13,6 +13,7 @@ import {
   type MfaFailureState,
 } from '@vrata/domain';
 import { createTotpService } from '../authn/totp.js';
+import { BUSY } from '../authn/work-limiter.js';
 import { createPasswordAuthenticator } from '../authn/password.js';
 import { createPasswordReset } from '../registration/password-reset.js';
 import { createRegistration } from '../registration/registration.js';
@@ -34,6 +35,8 @@ const VERIFY_TOKEN = randomToken();
 const RESET_TOKEN = randomToken();
 const resetRequests: string[] = [];
 let storedHash = '';
+/** When set, the password-work limiter is full (A15). */
+let saturated = false;
 
 /** In-memory stand-in for the TOTP repository (the real one is tested in @vrata/db). */
 interface Factor {
@@ -113,6 +116,9 @@ beforeAll(async () => {
       publicAuthUrl: PUBLIC_AUTH_URL,
       interaction: {
         passwords,
+        passwordWork: {
+          run: <T>(task: () => Promise<T>) => (saturated ? Promise.resolve(BUSY) : task()),
+        },
         login: (event) => {
           events.push(event);
           return Promise.resolve();
@@ -232,6 +238,37 @@ describe('SEC-SESS-03: only same-origin JSON calls change state', () => {
     expect([status, 415]).toContain(response.statusCode);
     expect(response.statusCode).not.toBe(200);
     expect(events).toEqual([]);
+  });
+});
+
+describe('SEC-AUTH-05: a saturated instance turns password work away (A15)', () => {
+  it('answers 429 rate_limited with Retry-After to sign-in and registration, without hashing', async () => {
+    saturated = true;
+    try {
+      const before = { events: events.length, registered: registered.length };
+      const first = await start();
+      const signIn = await post(
+        first.uid,
+        'password',
+        { email: ACCOUNT.email, password: PASSWORD },
+        first.cookie,
+      );
+      const second = await start();
+      const register = await post(
+        second.uid,
+        'register',
+        { email: 'new@example.test', password: PASSWORD },
+        second.cookie,
+      );
+      for (const response of [signIn, register]) {
+        expect(response.statusCode).toBe(429);
+        expect(response.json()).toEqual({ error: 'rate_limited' });
+        expect(response.headers['retry-after']).toBe('1');
+      }
+      expect({ events: events.length, registered: registered.length }).toEqual(before);
+    } finally {
+      saturated = false;
+    }
   });
 });
 

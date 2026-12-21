@@ -35,6 +35,7 @@ import {
 } from '@vrata/contracts/interaction';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { errors, type InteractionResults } from 'oidc-provider';
+import { BUSY } from '../authn/work-limiter.js';
 import { ACR, MFA_REASONS } from '../oidc/mfa.js';
 import type { RealmProvider } from '../oidc/registry.js';
 import { JsonOriginGuard } from './json-origin.guard.js';
@@ -53,6 +54,19 @@ interface Failure {
 function fail(reply: FastifyReply, failure: Failure): InteractionError {
   void reply.status(failure.status);
   return { error: failure.error };
+}
+
+/** Runs argon2 work under the limiter; BUSY when the instance is saturated (A15). */
+function withPasswordWork<T>(
+  deps: InteractionDeps,
+  task: () => Promise<T>,
+): Promise<T | typeof BUSY> {
+  return deps.passwordWork === undefined ? task() : deps.passwordWork.run(task);
+}
+
+function busy(reply: FastifyReply): InteractionError {
+  void reply.header('retry-after', '1');
+  return fail(reply, { status: 429, error: 'rate_limited' });
 }
 
 function stringList(value: unknown): string[] {
@@ -136,11 +150,10 @@ export class InteractionController {
         ? {}
         : { userAgent: request.headers['user-agent'] }),
     };
-    const result = await this.#deps.passwords.authenticate(
-      realmId,
-      input.data.email,
-      input.data.password,
+    const result = await withPasswordWork(this.#deps, () =>
+      this.#deps.passwords.authenticate(realmId, input.data.email, input.data.password),
     );
+    if (result === BUSY) return busy(reply);
     if (!result.ok) {
       await this.#deps.login({
         ...context,
@@ -233,16 +246,19 @@ export class InteractionController {
     if ('error' in loaded) return fail(reply, loaded);
     if (loaded.details.prompt.name !== 'login')
       return fail(reply, { status: 400, error: 'invalid_request' });
-    const outcome = await this.#deps.registration.register({
-      realmId: loaded.realm.realmId,
-      settings: loaded.realm.settings,
-      email: input.data.email,
-      password: input.data.password,
-      ip: request.ip,
-      ...(request.headers['user-agent'] === undefined
-        ? {}
-        : { userAgent: request.headers['user-agent'] }),
-    });
+    const outcome = await withPasswordWork(this.#deps, () =>
+      this.#deps.registration.register({
+        realmId: loaded.realm.realmId,
+        settings: loaded.realm.settings,
+        email: input.data.email,
+        password: input.data.password,
+        ip: request.ip,
+        ...(request.headers['user-agent'] === undefined
+          ? {}
+          : { userAgent: request.headers['user-agent'] }),
+      }),
+    );
+    if (outcome === BUSY) return busy(reply);
     if (outcome.ok) return { result: 'check_inbox' };
     if (outcome.reason === 'weak_password') {
       void reply.status(400);
@@ -419,12 +435,15 @@ export class AccountController {
     if (!input.success) return fail(reply, { status: 400, error: 'invalid_request' });
     const realm = await this.#deps.registry.get(realmSlug);
     if (realm === undefined) return fail(reply, { status: 404, error: 'not_found' });
-    const outcome = await this.#deps.passwordReset.complete({
-      realmId: realm.realmId,
-      settings: realm.settings,
-      token: input.data.token,
-      password: input.data.password,
-    });
+    const outcome = await withPasswordWork(this.#deps, () =>
+      this.#deps.passwordReset.complete({
+        realmId: realm.realmId,
+        settings: realm.settings,
+        token: input.data.token,
+        password: input.data.password,
+      }),
+    );
+    if (outcome === BUSY) return busy(reply);
     if (outcome.ok) return { result: 'password_changed' };
     if (outcome.reason === 'weak_password') {
       void reply.status(400);
