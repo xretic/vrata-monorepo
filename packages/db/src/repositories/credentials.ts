@@ -28,16 +28,21 @@ export async function findPasswordLogin(
   return { userId: row.userId, hash: row.hash, active: row.status === 'active' };
 }
 
-/** SEC-AUTH-01: replaces a hash made with outdated parameters after a successful login. */
+/**
+ * SEC-AUTH-01: replaces a hash made with outdated parameters after a successful login. Only if
+ * the stored hash is still the one the login checked: a password reset that committed in the
+ * meantime must not be overwritten with the old password (SEC-AUTH-07).
+ */
 export async function updatePasswordHash(
   db: Database,
   userId: string,
+  checkedHash: string,
   hash: string,
 ): Promise<void> {
   await db
     .update(passwordCredentials)
     .set({ hash, updatedAt: new Date() })
-    .where(eq(passwordCredentials.userId, userId));
+    .where(and(eq(passwordCredentials.userId, userId), eq(passwordCredentials.hash, checkedHash)));
 }
 
 /** Records a successful sign-in. */

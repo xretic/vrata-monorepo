@@ -29,6 +29,7 @@ export {
   type RelayResult,
 } from './repositories/outbox.js';
 export {
+  AlreadyConsumedError,
   createOidcPayloadStore,
   type OidcAdapter,
   type OidcPayload,

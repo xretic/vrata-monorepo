@@ -106,7 +106,7 @@ describe('createPasswordAuthenticator', () => {
       });
       expect(rehash).not.toHaveBeenCalled();
       expect(await auth.authenticate('r1', 'a@example.test', password)).toMatchObject({ ok: true });
-      expect(rehash).toHaveBeenCalledWith('u1', expect.stringMatching(/^\$argon2id\$/));
+      expect(rehash).toHaveBeenCalledWith('u1', hash, expect.stringMatching(/^\$argon2id\$/));
     } finally {
       rehashNeeded.value = false;
     }

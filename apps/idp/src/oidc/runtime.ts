@@ -28,6 +28,7 @@ import { createBlocklist } from '@vrata/domain';
 import type { Logger } from '@vrata/logger';
 import type { AdapterFactory } from 'oidc-provider';
 import { createPasswordAuthenticator } from '../authn/password.js';
+import { refuseLostConsumeRace } from './adapter.js';
 import { createTotpService } from '../authn/totp.js';
 import { createPasswordReset } from '../registration/password-reset.js';
 import { createRegistration } from '../registration/registration.js';
@@ -92,7 +93,17 @@ export async function createOidcRuntime(
   const adapterFor =
     (realmId: string): AdapterFactory =>
     (model) =>
-      createOidcPayloadStore(db, realmId, model);
+      refuseLostConsumeRace(createOidcPayloadStore(db, realmId, model), (lost) => {
+        void appendAuditEvent(db, {
+          realmId,
+          actorType: 'system',
+          action: 'token.reuse_detected',
+          outcome: 'failure',
+          details: { model: lost, parallel: true, grant_revoked: true },
+        }).catch((error: unknown) => {
+          logger.error({ err: error }, 'audit of a parallel token reuse failed');
+        });
+      });
   const registry = createProviderRegistry({
     load: createRealmLoader({
       publicAuthUrl: config.publicAuthUrl,
@@ -115,7 +126,7 @@ export async function createOidcRuntime(
   const blocklist = createBlocklist([]);
   const passwords = await createPasswordAuthenticator({
     findLogin: (realmId, email) => findPasswordLogin(db, realmId, email),
-    rehash: (userId, hash) => updatePasswordHash(db, userId, hash),
+    rehash: (userId, checkedHash, hash) => updatePasswordHash(db, userId, checkedHash, hash),
   });
   return {
     registry,

@@ -14,7 +14,8 @@ export interface StoredLogin {
 
 export interface PasswordAuthDeps {
   findLogin(realmId: string, email: string): Promise<StoredLogin | undefined>;
-  rehash(userId: string, hash: string): Promise<void>;
+  /** Replaces `checkedHash` only if it is still stored (a reset may have won meanwhile). */
+  rehash(userId: string, checkedHash: string, hash: string): Promise<void>;
 }
 
 type PasswordAuthResult =
@@ -48,7 +49,9 @@ export async function createPasswordAuthenticator(
       if (login === undefined) return { ok: false, reason: 'unknown_account' };
       if (!valid) return { ok: false, reason: 'wrong_password', userId: login.userId };
       if (!login.active) return { ok: false, reason: 'disabled', userId: login.userId };
-      if (needsRehash(login.hash)) await deps.rehash(login.userId, await hashPassword(normalized));
+      if (needsRehash(login.hash)) {
+        await deps.rehash(login.userId, login.hash, await hashPassword(normalized));
+      }
       return { ok: true, userId: login.userId };
     },
   };

@@ -73,10 +73,24 @@ describe('findPasswordLogin', () => {
 });
 
 describe('updatePasswordHash and recordLogin', () => {
+  it('SEC-AUTH-07: never overwrites a hash that changed after the login checked it', async () => {
+    const reset = `${HASH}reset`;
+    await t.pg.query(`update vrata.password_credentials set hash = $1 where user_id = $2`, [
+      reset,
+      ada,
+    ]);
+    await t.as('vrata_idp', () => updatePasswordHash(t.db, ada, HASH, `${HASH}stale`));
+    expect((await idp(() => findPasswordLogin(t.db, acme, 'ada@example.test')))?.hash).toBe(reset);
+    await t.pg.query(`update vrata.password_credentials set hash = $1 where user_id = $2`, [
+      HASH,
+      ada,
+    ]);
+  });
+
   it('replace the hash and set last_login_at as the idp role', async () => {
     const newer = `${HASH}x`;
     await t.as('vrata_idp', async () => {
-      await updatePasswordHash(t.db, ada, newer);
+      await updatePasswordHash(t.db, ada, HASH, newer);
       await recordLogin(t.db, acme, ada);
     });
     expect((await idp(() => findPasswordLogin(t.db, acme, 'ada@example.test')))?.hash).toBe(newer);
