@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // One oidc-provider instance per realm, built on first use and cached (B1.7). A realm change
 // (signing keys rotated, settings edited) invalidates the entry; every idp instance hears about
-// it through an InvalidationSource (Valkey pub/sub in production).
+// it through an InvalidationSource (Valkey pub/sub in production). Until that source exists,
+// `maxAgeMs` bounds how long a change (an edited setting, a revoked signing key) goes unseen.
 
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { realmSettings, type RealmSettings } from '@vrata/contracts/realm-settings';
@@ -70,10 +71,20 @@ export interface ProviderRegistry {
 export interface ProviderRegistryOptions {
   readonly load: (realm: string) => Promise<RealmProvider | undefined>;
   readonly invalidations?: InvalidationSource;
+  /** A cached provider is rebuilt after this long; no limit when absent. */
+  readonly maxAgeMs?: number;
+  /** Milliseconds since the epoch; injected in tests. */
+  readonly now?: () => number;
 }
 
 export function createProviderRegistry(options: ProviderRegistryOptions): ProviderRegistry {
   const cache = new Map<string, Promise<RealmProvider | undefined>>();
+  const loadedAt = new WeakMap<Promise<RealmProvider | undefined>, number>();
+  const now = options.now ?? Date.now;
+  const stale = (entry: Promise<RealmProvider | undefined>): boolean => {
+    const at = loadedAt.get(entry);
+    return options.maxAgeMs !== undefined && at !== undefined && now() - at >= options.maxAgeMs;
+  };
 
   const invalidate = (realm?: string): void => {
     if (realm === undefined) cache.clear();
@@ -85,10 +96,15 @@ export function createProviderRegistry(options: ProviderRegistryOptions): Provid
     async get(realm) {
       if (!REALM_SLUG.test(realm)) return undefined;
       let entry = cache.get(realm);
+      if (entry !== undefined && stale(entry)) {
+        cache.delete(realm);
+        entry = undefined;
+      }
       if (entry === undefined) {
         // Concurrent requests share one load; failures and unknown realms are not cached.
         entry = options.load(realm);
         cache.set(realm, entry);
+        loadedAt.set(entry, now());
         entry.then(
           (loaded) => {
             if (loaded === undefined && cache.get(realm) === entry) cache.delete(realm);

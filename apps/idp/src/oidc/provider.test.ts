@@ -568,12 +568,14 @@ describe('resource indicators (SEC-PROT-06)', () => {
   });
 
   it.each([
-    ['acme', ADMIN_API_RESOURCE],
-    ['system', 'https://evil.example/api'],
-    ['system', 'vrata-admin-api'],
-  ])('realm %s refuses resource %s', async (realm, resource) => {
+    ['acme', ADMIN_API_RESOURCE, 'web'],
+    ['system', 'https://evil.example/api', 'web'],
+    ['system', 'vrata-admin-api', 'web'],
+    // A20: a third-party client of the system realm never gets an admin token.
+    ['system', ADMIN_API_RESOURCE, 'demo'],
+  ])('realm %s refuses resource %s to client %s', async (realm, resource, clientId) => {
     const query = new URLSearchParams({
-      client_id: 'web',
+      client_id: clientId,
       redirect_uri: REDIRECT_URI,
       scope: 'openid admin',
       response_type: 'code',

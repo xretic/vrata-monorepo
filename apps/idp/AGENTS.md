@@ -49,9 +49,15 @@ test/                 integration tests (Testcontainers)
 - `src/oidc/configuration.ts`: `buildProviderConfiguration` (the pinned options above, Keycloak
   routes, TTLs, cookie names, algorithm allow-list, `clientBasedCORS` with exact web origins of
   registered redirect URIs, a script-free `renderError` that shows the error code only).
+  SEC-SESS-05: `ttl.Session` is a function of `SessionLimits` (oidc-provider re-saves the
+  session on every use, so its TTL is the idle timeout; the absolute limit counts from
+  `loginTs`): end users 14 days absolute, the `system` realm 30 minutes idle and 12 hours
+  absolute, its refresh tokens too (counted from `iiat`).
 - `src/oidc/registry.ts`: one provider per realm, cached; concurrent requests share one load;
   unknown realms and failed loads are not cached; `invalidate(realm?)` and an
-  `InvalidationSource` for cross-instance invalidation.
+  `InvalidationSource` for cross-instance invalidation. Until that source exists, production
+  rebuilds each realm's provider after 60 s (`maxAgeMs`), so edited settings and revoked keys
+  apply within a minute.
 - `src/oidc/mount.ts`: an `onRequest` hook (before body parsing) hands
   `/realms/{realm}/.well-known/*` and `/realms/{realm}/protocol/openid-connect/*` to the realm's
   provider. It overwrites `Host` and every forwarded header from `VRATA_PUBLIC_AUTH_URL` and the
@@ -59,6 +65,8 @@ test/                 integration tests (Testcontainers)
   (SEC-PROT-09). Everything else under `/realms` stays with Nest.
 - `src/oidc/runtime.ts`: production wiring (idp database role, KEK keyring, `findRealmBySlug`,
   `ensureSigningKeys` + `loadSigningKeys`, `createOidcPayloadStore`, `findClient`, `findAccount`).
+  `src/oidc/adapter.ts` turns a lost `consume` race (`AlreadyConsumedError`, the grant is already
+  revoked) into `invalid_grant` and audits it as `token.reuse_detected`.
 - `src/oidc/accounts.ts` (B1.9): `accountFinder` (claims `sub`, `email`, `email_verified`,
   `name`; the provider releases them by scope: `openid`, `email`, `profile`) and the read-only
   `Client` adapter. First-party clients (`oidc_clients.first_party`) get an implicit grant of
@@ -66,7 +74,9 @@ test/                 integration tests (Testcontainers)
   always go to the consent prompt.
 - Tokens (B1.10): resource indicators are on; `resourceServersFor(realm)` gives the `system`
   realm one server, `urn:vrata:admin-api` → JWT access tokens (`typ: at+jwt`, ES256,
-  `aud: vrata-admin-api`, scope `admin`, 5 minutes). Other realms have none, so any resource
+  `aud: vrata-admin-api`, scope `admin`, 5 minutes), for first-party clients only
+  (`firstPartyOnly`): a third-party client of the realm gets `invalid_target`. Other realms
+  have none, so any resource
   is `invalid_target`; without a resource the access token is opaque (userinfo only). Refresh
   tokens rotate on every use. A reused refresh token or authorization code revokes the whole
   grant (`revokeGrantPolicy`) after an audit event `token.reuse_detected`; an audit failure is

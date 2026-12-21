@@ -16,6 +16,18 @@ describe('createProviderRegistry', () => {
     expect(load).toHaveBeenCalledOnce();
   });
 
+  it('A21: rebuilds a cached realm after maxAgeMs, so a revoked key or a setting reaches it', async () => {
+    let clock = 0;
+    const load = vi.fn((realm: string) => Promise.resolve(fake(realm)));
+    const registry = createProviderRegistry({ load, maxAgeMs: 60_000, now: () => clock });
+    const first = await registry.get('acme');
+    clock = 59_999;
+    expect(await registry.get('acme')).toBe(first);
+    clock = 60_000;
+    expect(await registry.get('acme')).not.toBe(first);
+    expect(load).toHaveBeenCalledTimes(2);
+  });
+
   it('never loads a malformed slug', async () => {
     const load = vi.fn((realm: string) => Promise.resolve(fake(realm)));
     const registry = createProviderRegistry({ load });
