@@ -62,6 +62,9 @@ function claimsOf(payload: JWTPayload): AdminClaims | undefined {
     }
   }
   if (payload.sub === undefined || clientId === undefined || scope === undefined) return undefined;
+  // A token for a client itself (client_credentials: sub = client_id) is no administrator, even
+  // if an admin named a client after a user ID.
+  if (payload.sub === clientId) return undefined;
   return {
     sub: payload.sub,
     clientId,

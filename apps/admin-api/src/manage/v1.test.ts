@@ -246,6 +246,37 @@ describe('/v1/realms/{realm}/users', () => {
   });
 });
 
+describe('A20: the system realm belongs to owners', () => {
+  it('lets an admin change other realms, but only an owner the system realm', async () => {
+    const writes = [
+      ['POST', 'realms/system/clients', { body: { ...shop, clientId: 'evil' } }],
+      ['PUT', 'realms/system/clients/console', { body: { name: 'Console' } }],
+      ['POST', 'realms/system/clients/console/secret', {}],
+      ['POST', `realms/system/users/${USER_ID}/disable`, {}],
+      ['POST', `realms/SYSTEM/users/${USER_ID}/enable`, {}],
+      ['POST', `realms/system/users/${USER_ID}/revoke-sessions`, {}],
+    ] as const;
+    roles.set(ADMIN_ID, ['admin']);
+    for (const [method, path, options] of writes) {
+      expect({ path, status: (await call(method, path, options)).statusCode }).toEqual({
+        path,
+        status: 403,
+      });
+    }
+    // Reads stay open to every administrator; the fake knows no `system` realm, hence 404.
+    expect((await call('GET', 'realms/system/clients')).statusCode).toBe(404);
+    roles.set(ADMIN_ID, ['owner']);
+    for (const [method, path, options] of writes) {
+      expect((await call(method, path, options)).statusCode).not.toBe(403);
+    }
+  });
+
+  it('refuses disabling yourself with 409', async () => {
+    roles.set(ADMIN_ID, ['owner']);
+    expect((await call('POST', `realms/acme/users/${ADMIN_ID}/disable`)).statusCode).toBe(409);
+  });
+});
+
 describe('/v1/realms/{realm}/audit', () => {
   it('queries newest first with filters and a cursor', async () => {
     roles.set(ADMIN_ID, ['viewer']);
