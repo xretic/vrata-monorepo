@@ -50,6 +50,13 @@
       "when": 1797460279593,
       "tag": "0006_admin_enrollment_token",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797873475830,
+      "tag": "0007_least_privilege_hardening",
+      "breakpoints": true
     }
   ]
 }

@@ -127,20 +127,17 @@ describe('migration', () => {
 describe('SEC-DATA-02: least-privilege grants', () => {
   // The complete table-level matrix: any change to a grant must change this test.
   const expected: Record<string, Record<Role, string>> = {
-    realms: { vrata_idp: 'SELECT', vrata_admin: 'SELECT,INSERT,UPDATE', vrata_worker: 'SELECT' },
-    users: {
-      vrata_idp: 'SELECT,INSERT,UPDATE',
-      vrata_admin: 'SELECT,INSERT,UPDATE,DELETE',
-      vrata_worker: 'SELECT',
-    },
+    realms: { vrata_idp: 'SELECT', vrata_admin: 'SELECT,INSERT', vrata_worker: 'SELECT' },
+    // UPDATE on users is column-level only (see below).
+    users: { vrata_idp: 'SELECT,INSERT', vrata_admin: 'SELECT,INSERT', vrata_worker: 'SELECT' },
     password_credentials: {
       vrata_idp: 'SELECT,INSERT,UPDATE',
-      vrata_admin: 'DELETE',
+      vrata_admin: '',
       vrata_worker: '',
     },
     totp_credentials: {
       vrata_idp: 'SELECT,INSERT,UPDATE,DELETE',
-      vrata_admin: 'DELETE',
+      vrata_admin: '',
       vrata_worker: '',
     },
     mfa_failures: { vrata_idp: 'SELECT,INSERT,UPDATE,DELETE', vrata_admin: '', vrata_worker: '' },
@@ -149,16 +146,9 @@ describe('SEC-DATA-02: least-privilege grants', () => {
       vrata_admin: '',
       vrata_worker: 'SELECT,INSERT,UPDATE,DELETE',
     },
-    oidc_clients: {
-      vrata_idp: 'SELECT',
-      vrata_admin: 'SELECT,INSERT,UPDATE,DELETE',
-      vrata_worker: '',
-    },
-    signing_keys: {
-      vrata_idp: 'SELECT,INSERT',
-      vrata_admin: 'SELECT,INSERT,UPDATE',
-      vrata_worker: 'DELETE',
-    },
+    oidc_clients: { vrata_idp: 'SELECT', vrata_admin: 'SELECT,INSERT', vrata_worker: '' },
+    // admin-api reads public columns only (column-level SELECT, see below).
+    signing_keys: { vrata_idp: 'SELECT,INSERT', vrata_admin: '', vrata_worker: 'DELETE' },
     oidc_payloads: {
       vrata_idp: 'SELECT,INSERT,UPDATE,DELETE',
       vrata_admin: '',
@@ -236,6 +226,48 @@ describe('SEC-DATA-02: least-privilege grants', () => {
     );
     expect(await columnPrivilege('vrata_worker', 'mfa_failures', 'failures', 'SELECT')).toBe(false);
     expect(await attempt('vrata_admin', 'SELECT secret_enc FROM totp_credentials')).toBe('denied');
+  });
+
+  it('SEC-DATA-02: admin-api never reads private signing keys and cannot write keys', async () => {
+    expect(await columnPrivilege('vrata_admin', 'signing_keys', 'private_jwk_enc', 'SELECT')).toBe(
+      false,
+    );
+    expect(await columnPrivilege('vrata_admin', 'signing_keys', 'public_jwk', 'SELECT')).toBe(true);
+    expect(await attempt('vrata_admin', 'SELECT private_jwk_enc FROM signing_keys')).toBe('denied');
+    expect(await attempt('vrata_admin', `UPDATE signing_keys SET public_jwk = '{}'`)).toBe(
+      'denied',
+    );
+    expect(
+      await attempt(
+        'vrata_admin',
+        `INSERT INTO signing_keys (kid, realm_id, alg, private_jwk_enc, public_jwk, state)
+         VALUES ('evil', '00000000-0000-7000-8000-000000000001', 'ES256', '\\x00', '{}', 'active')`,
+      ),
+    ).toBe('denied');
+  });
+
+  it('SEC-DATA-02: admin-api cannot delete credentials or users', async () => {
+    expect(await attempt('vrata_admin', 'DELETE FROM password_credentials')).toBe('denied');
+    expect(await attempt('vrata_admin', 'DELETE FROM totp_credentials')).toBe('denied');
+    expect(await attempt('vrata_admin', 'DELETE FROM users')).toBe('denied');
+  });
+
+  it('SEC-DATA-02: no role moves a row to another realm or renames a realm', async () => {
+    for (const role of ROLES) {
+      expect(await columnPrivilege(role, 'users', 'realm_id', 'UPDATE')).toBe(false);
+      expect(await columnPrivilege(role, 'oidc_clients', 'realm_id', 'UPDATE')).toBe(false);
+      expect(await columnPrivilege(role, 'realms', 'slug', 'UPDATE')).toBe(false);
+    }
+    expect(await columnPrivilege('vrata_admin', 'users', 'status', 'UPDATE')).toBe(true);
+    expect(await columnPrivilege('vrata_admin', 'users', 'email', 'UPDATE')).toBe(false);
+    expect(await columnPrivilege('vrata_idp', 'users', 'last_login_at', 'UPDATE')).toBe(true);
+    expect(await columnPrivilege('vrata_idp', 'users', 'email_verified_at', 'UPDATE')).toBe(true);
+    expect(await columnPrivilege('vrata_idp', 'users', 'status', 'UPDATE')).toBe(false);
+    expect(await columnPrivilege('vrata_admin', 'oidc_clients', 'metadata', 'UPDATE')).toBe(true);
+    expect(await columnPrivilege('vrata_admin', 'oidc_clients', 'first_party', 'UPDATE')).toBe(
+      false,
+    );
+    expect(await attempt('vrata_admin', 'DELETE FROM oidc_clients')).toBe('denied');
   });
 
   it('idp redeems e-mail tokens but cannot mint them (ADR-0017)', async () => {

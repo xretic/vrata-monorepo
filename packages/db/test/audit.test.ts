@@ -45,13 +45,16 @@ const verify = (realmId: string, batchSize?: number) =>
     verifyAuditChain(t.db, realmId, batchSize === undefined ? {} : { batchSize }),
   );
 
-/** Changes a row as the superuser, bypassing the append-only trigger. */
+/** Changes or removes rows as the superuser, bypassing the append-only triggers. */
 async function tamper(statement: string, params: unknown[] = []): Promise<void> {
-  await t.pg.exec('ALTER TABLE vrata.audit_events DISABLE TRIGGER audit_events_no_update');
+  const triggers = ['audit_events_no_update', 'audit_events_no_delete'];
+  for (const trigger of triggers)
+    await t.pg.exec(`ALTER TABLE vrata.audit_events DISABLE TRIGGER ${trigger}`);
   try {
     await t.pg.query(statement, params);
   } finally {
-    await t.pg.exec('ALTER TABLE vrata.audit_events ENABLE TRIGGER audit_events_no_update');
+    for (const trigger of triggers)
+      await t.pg.exec(`ALTER TABLE vrata.audit_events ENABLE TRIGGER ${trigger}`);
   }
 }
 
@@ -123,6 +126,23 @@ describe('SEC-DATA-05: audit hash chain', () => {
     expect(await verify(realm)).toMatchObject({ ok: true, events: 2 });
   });
 
+  it('takes the time of an event from the database, not from the caller', async () => {
+    const realm = await newRealm();
+    await t.as('vrata_idp', () =>
+      t.pg.query(
+        `insert into audit_events (realm_id, actor_type, action, outcome, occurred_at, hash)
+         values ($1, 'user', 'backdated', 'success', '2000-01-01T00:00:00Z', decode(repeat('cd', 32), 'hex'))`,
+        [realm],
+      ),
+    );
+    const year = await t.scalar<number>(
+      `select extract(year from occurred_at)::int as value from vrata.audit_events where realm_id = $1`,
+      [realm],
+    );
+    expect(year).toBeGreaterThan(2000);
+    expect(await verify(realm)).toMatchObject({ ok: true, events: 1 });
+  });
+
   it('verifies across batch boundaries', async () => {
     const realm = await newRealm();
     await appendMany(realm, 7);
@@ -167,9 +187,7 @@ describe('SEC-DATA-05: audit hash chain', () => {
   it('detects a deleted event in the middle (sequence_gap)', async () => {
     const realm = await newRealm();
     await appendMany(realm, 4);
-    await t.pg.query('delete from vrata.audit_events where realm_id = $1 and chain_seq = 2', [
-      realm,
-    ]);
+    await tamper('delete from vrata.audit_events where realm_id = $1 and chain_seq = 2', [realm]);
     expect(await verify(realm)).toEqual({ ok: false, chainSeq: 2n, reason: 'sequence_gap' });
   });
 
@@ -193,11 +211,12 @@ describe('SEC-DATA-05: audit hash chain', () => {
 });
 
 describe('append-only enforcement', () => {
-  it('refuses UPDATE and TRUNCATE even for the owner', async () => {
+  it('refuses UPDATE, DELETE and TRUNCATE even for the owner', async () => {
     const realm = await newRealm();
     await appendMany(realm, 1);
     for (const statement of [
       'update vrata.audit_events set outcome = outcome',
+      'delete from vrata.audit_events',
       'truncate vrata.audit_events',
     ]) {
       await expect(t.as('vrata_owner', () => t.pg.exec(statement))).rejects.toThrow(

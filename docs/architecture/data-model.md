@@ -87,9 +87,12 @@ the same ACL, so a missing prefix fails in tests, not in production.
 Created by `infra/postgres/init/` and enforced by migrations. The exact grants are in
 `packages/db/migrations/0000_init.sql` and pinned by `packages/db/test/migration.test.ts`, which
 applies the real init script and migrations to PGlite. Column-level grants keep secrets away from
-roles that do not need them: `vrata_admin` cannot read `password_credentials.hash` or
-`totp_credentials.secret_enc`, `vrata_worker` cannot read `oidc_payloads.payload`, and
-`vrata_idp` may update only `email_tokens.used_at`. `vrata_owner` also has `CREATE` on the
+roles that do not need them: `vrata_admin` cannot read `password_credentials.hash`,
+`totp_credentials.secret_enc` or `signing_keys.private_jwk_enc` (it holds the KEK for client
+secrets, so reading private keys would let a compromised admin-api forge tokens), `vrata_worker`
+cannot read `oidc_payloads.payload`, and `vrata_idp` may update only `email_tokens.used_at`.
+`UPDATE` on `users` and `oidc_clients` is column-level (migration 0007): no role can move a row
+to another realm or rename a realm. `vrata_owner` also has `CREATE` on the
 database, because the migrator runs `CREATE SCHEMA IF NOT EXISTS vrata` on every run. Applications never connect as
 the owner/superuser. All tables live in the `vrata` schema (owned by `vrata_owner`); the
 `public` schema is locked down, and extensions such as `citext` are installed into `vrata`.
@@ -98,7 +101,7 @@ the owner/superuser. All tables live in the `vrata` schema (owned by `vrata_owne
 |---|---|---|
 | `vrata_owner` | migrations only (one-off `migrate` job) | owns the schema; its password is given to no long-running service |
 | `vrata_idp` | idp | DML on auth tables; on `email_tokens` only `SELECT` and `UPDATE` (redeem), no `INSERT`; `INSERT` only on `audit_events` and `domain_events`; `SELECT` on config tables |
-| `vrata_admin` | admin-api | DML on config tables and users; `INSERT, SELECT` on `audit_events`; `INSERT` on `domain_events`; no direct access to `oidc_payloads` (uses `SECURITY DEFINER` function `revoke_user_grants(realm_id, user_id)`, migration 0005, which deletes the user's sessions, grants and tokens in that realm and returns the count); no direct access to `email_tokens` (the bootstrap CLI uses `issue_admin_enrollment_token(user_id, token_hash)`, migration 0006: a 24-hour `reset_password` token, only for an active `system` realm user without a password) |
+| `vrata_admin` | admin-api | `SELECT, INSERT` on `realms` (no `UPDATE`); `SELECT` of the public columns of `signing_keys` only, no writes; `SELECT, INSERT, UPDATE (metadata, secret_enc, updated_at)` on `oidc_clients`; `SELECT, INSERT, UPDATE (status)` on `users`; no `DELETE` on users or credentials; DML on `roles`, `user_roles`; `INSERT, SELECT` on `audit_events`; `INSERT` on `domain_events`; no direct access to `oidc_payloads` (uses `SECURITY DEFINER` function `revoke_user_grants(realm_id, user_id)`, migration 0005, which deletes the user's sessions, grants and tokens in that realm and returns the count); no direct access to `email_tokens` (the bootstrap CLI uses `issue_admin_enrollment_token(user_id, token_hash)`, migration 0006: a 24-hour `reset_password` token, only for an active `system` realm user without a password or TOTP factor) |
 | `vrata_worker` | worker | `SELECT` what jobs need; `INSERT, UPDATE` on `email_tokens` (mints tokens, [ADR-0017](../adr/0017-domain-events-outbox.md)); `SELECT`, `UPDATE (dispatched_at, attempts)` on `domain_events` (relay) and `DELETE` of dispatched rows; `DELETE` expired rows in `oidc_payloads`, `email_tokens` |
 
 Phase 3 adds **row-level security** on `realm_id` for `vrata_admin`, with the realm set per
@@ -118,14 +121,15 @@ The chain is computed **by the database**, so a service cannot forge it and the 
   `[1, id, realm_id, chain_seq, occurred_at (UTC, microseconds), actor_type, actor_id, action,
   target_type, target_id, ip, user_agent, request_id, outcome, details]`. The leading `1` is
   the format version.
-- Triggers refuse `UPDATE` and `TRUNCATE` for everyone, the owner included; application
-  roles also lack the grants (SEC-DATA-02).
+- Triggers refuse `UPDATE`, `DELETE` and `TRUNCATE` for everyone, the owner included;
+  application roles also lack the grants (SEC-DATA-02). The trigger also sets `occurred_at` to
+  the database's `now()`, so a caller cannot backdate an event (migration 0007).
 - `vrata audit verify` (admin-api CLI, as `vrata_admin`) and the periodic job walk each
   realm's chain, recompute every hash with `@vrata/crypto` and report `hash_mismatch` (edited
   row), `broken_link` (edited row whose hash was recomputed) or `sequence_gap` (deleted row).
   Deleting or rewriting the newest events is detected only against an exported anchor: the
-  verifier prints each realm's `head` hash, and daily anchors are exported to the log
-  pipeline.
+  verifier prints each realm's `head` hash. Exporting daily anchors to the log pipeline is
+  not built yet (tracked for B1.22); until then a rewritten tail is not detected.
 
 ## Migrations policy
 
