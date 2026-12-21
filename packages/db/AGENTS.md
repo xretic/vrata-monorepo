@@ -46,6 +46,9 @@ suite (B0.5) and is still open.
   as `adapter`. Semantics follow upstream's reference MemoryAdapter:
   `test/oidc-payloads.test.ts` runs one contract suite against both. Every record must expire
   (a missing TTL is refused), expired records are not found, and every query is scoped by realm.
+  Unlike the MemoryAdapter, `consume` succeeds only once: the loser of two parallel redemptions
+  revokes the record's grant and gets `AlreadyConsumedError`, which the idp turns into
+  `invalid_grant` (SEC-PROT-04/05).
 - `withEvents(db, work)` (B1.25, ADR-0017): runs `work(tx)`, which returns
   `{ result, audit, events }`, and writes the audit event and the catalog-validated domain
   events in the same transaction. Every state-changing command uses it.
@@ -62,7 +65,8 @@ suite (B0.5) and is still open.
 - `findRealmBySlug` (B1.7), `findClient` / `insertClient` (B1.9: secret envelope-encrypted with
   AAD oidc_clients/secret_enc/client_id, metadata may not carry `client_id`, `client_secret` or
   `first_party`), `findAccount` (B1.9: active users of the realm only, non-UUID subs refused).
-- `findPasswordLogin`, `updatePasswordHash`, `recordLogin` (B1.11).
+- `findPasswordLogin`, `updatePasswordHash` (compare-and-swap on the checked hash, so a reset
+  that committed meanwhile wins), `recordLogin` (B1.11).
 - `registerUser`, `verifyEmail` (B1.14): both through `withEvents`; a taken e-mail commits only
   an audit event and `user.registration_attempted` (the unique index settles races with
   `ON CONFLICT DO NOTHING`); `findRealmBySlug` also returns raw `settings`.

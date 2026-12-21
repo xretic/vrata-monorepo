@@ -200,6 +200,28 @@ describe('attemptTotp', () => {
     expect((await audit(id)).filter((entry) => entry.endsWith('rate_limited'))).toHaveLength(1);
   });
 
+  it('SEC-AUTH-08: overlapping attempts each count (the failure row exists before it is locked)', async () => {
+    const id = await user('burst@example.test');
+    await enrolled(id);
+    // PGlite has one connection, so this cannot show real parallelism (that needs the
+    // Testcontainers suite); it pins that a burst after a success is still counted in full.
+    const burst = await Promise.all(
+      Array.from({ length: 5 }, (_, i) =>
+        idp(() => attemptTotp(t.db, keyring, acme, id, '000000', { now: later(i) })),
+      ),
+    );
+    expect(burst.every((result) => !result.ok)).toBe(true);
+    expect(
+      await t.scalar<number>(
+        `select failures as value from vrata.mfa_failures where user_id = $1`,
+        [id],
+      ),
+    ).toBe(5);
+    expect(
+      await idp(() => attemptTotp(t.db, keyring, acme, id, '000000', { now: later(10) })),
+    ).toEqual({ ok: false, reason: 'rate_limited' });
+  });
+
   it('refuses users without a factor, of another realm, or disabled', async () => {
     const id = await user('none@example.test');
     expect(await idp(() => attemptTotp(t.db, keyring, acme, id, '123456', { now }))).toEqual({

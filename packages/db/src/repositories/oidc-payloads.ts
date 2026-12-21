@@ -4,7 +4,7 @@
 // reference MemoryAdapter, and test/oidc-payloads.test.ts runs one contract suite against both.
 // Every query is scoped by realm: a token issued in one realm is never found by another.
 
-import { and, eq, gt, inArray, sql } from 'drizzle-orm';
+import { and, eq, gt, inArray, isNull, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { oidcPayloads } from '../schema/index.js';
 import type { Database } from './audit.js';
@@ -31,6 +31,18 @@ const GRANTABLE = [
   'BackchannelAuthenticationRequest',
   'PreAuthorizedCode',
 ];
+
+/**
+ * `consume` found nothing left to consume: another request consumed (or removed) the record
+ * between oidc-provider's check and this call. SEC-PROT-04/05: the record's grant is already
+ * revoked when this is thrown, exactly as when oidc-provider sees a reused code or token.
+ */
+export class AlreadyConsumedError extends Error {
+  constructor(readonly model: string) {
+    super(`oidc_payloads: ${model} was already consumed`);
+    this.name = 'AlreadyConsumedError';
+  }
+}
 
 /** DB JSON is validated on the way out (rule 3): a payload is always a JSON object. */
 const payloadSchema = z.record(z.string(), z.unknown());
@@ -71,6 +83,18 @@ export function createOidcPayloadStore(
     return found === undefined ? undefined : payloadSchema.parse(found.payload);
   }
 
+  async function revokeByGrantId(grantId: string): Promise<void> {
+    await db
+      .delete(oidcPayloads)
+      .where(
+        and(
+          eq(oidcPayloads.realmId, realmId),
+          eq(oidcPayloads.grantId, grantId),
+          inArray(oidcPayloads.type, GRANTABLE),
+        ),
+      );
+  }
+
   return {
     async upsert(id, payload, expiresIn) {
       // Everything expires: a model without a TTL is a configuration error, not "forever".
@@ -102,29 +126,30 @@ export function createOidcPayloadStore(
 
     async consume(id) {
       const epochSeconds = Math.floor(now() / 1000);
-      await db
+      // Only one caller wins: oidc-provider checks `consumed` first and consumes later, so two
+      // parallel requests with the same code or refresh token both pass its check.
+      const [won] = await db
         .update(oidcPayloads)
         .set({
           consumedAt: new Date(epochSeconds * 1000),
           payload: sql`${oidcPayloads.payload} || jsonb_build_object('consumed', ${epochSeconds}::bigint)`,
         })
-        .where(row(id));
+        .where(and(row(id), isNull(oidcPayloads.consumedAt)))
+        .returning({ id: oidcPayloads.id });
+      if (won !== undefined) return;
+      const [lost] = await db
+        .select({ grantId: oidcPayloads.grantId })
+        .from(oidcPayloads)
+        .where(row(id))
+        .limit(1);
+      if (lost?.grantId != null) await revokeByGrantId(lost.grantId);
+      throw new AlreadyConsumedError(model);
     },
 
     async destroy(id) {
       await db.delete(oidcPayloads).where(row(id));
     },
 
-    async revokeByGrantId(grantId) {
-      await db
-        .delete(oidcPayloads)
-        .where(
-          and(
-            eq(oidcPayloads.realmId, realmId),
-            eq(oidcPayloads.grantId, grantId),
-            inArray(oidcPayloads.type, GRANTABLE),
-          ),
-        );
-    },
+    revokeByGrantId,
   };
 }

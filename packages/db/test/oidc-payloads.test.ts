@@ -4,7 +4,11 @@
 
 import { createMemoryAdapter } from 'oidc-provider/lib/adapters/memory_adapter.js';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createOidcPayloadStore, type OidcAdapter } from '../src/repositories/oidc-payloads.js';
+import {
+  AlreadyConsumedError,
+  createOidcPayloadStore,
+  type OidcAdapter,
+} from '../src/repositories/oidc-payloads.js';
 import { createTestDatabase, type TestDatabase } from './pglite.js';
 
 type AdapterFactory = (model: string) => OidcAdapter;
@@ -160,8 +164,25 @@ describe('oidc_payloads store', () => {
     expect(await there('Session').findByUid('uid-x')).toBeUndefined();
     await there('AccessToken').revokeByGrantId('g-x');
     await there('AccessToken').destroy('at-x');
-    await there('AccessToken').consume('at-x');
+    await expect(there('AccessToken').consume('at-x')).rejects.toBeInstanceOf(AlreadyConsumedError);
     expect(await here('AccessToken').find('at-x')).toEqual(payload('at-x', { grantId: 'g-x' }));
+  });
+
+  it('SEC-PROT-04/05: of two redemptions of one token only one wins; the loser revokes the grant', async () => {
+    await t.pg.exec('SET ROLE vrata_idp; SET search_path = vrata;');
+    const refresh = createOidcPayloadStore(t.db, realmId, 'RefreshToken');
+    const access = createOidcPayloadStore(t.db, realmId, 'AccessToken');
+    await refresh.upsert('rt-race', payload('rt-race', { grantId: 'g-race' }), HOUR);
+    await access.upsert('at-race', payload('at-race', { grantId: 'g-race' }), HOUR);
+    const outcomes = await Promise.allSettled([
+      refresh.consume('rt-race'),
+      refresh.consume('rt-race'),
+    ]);
+    expect(outcomes.map((outcome) => outcome.status).sort()).toEqual(['fulfilled', 'rejected']);
+    const lost = outcomes.find((outcome) => outcome.status === 'rejected');
+    expect(lost?.reason).toEqual(new AlreadyConsumedError('RefreshToken'));
+    expect(await refresh.find('rt-race')).toBeUndefined();
+    expect(await access.find('at-race')).toBeUndefined();
   });
 
   it.each([0, -1, Number.NaN, Number.POSITIVE_INFINITY])(

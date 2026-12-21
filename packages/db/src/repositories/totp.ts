@@ -136,11 +136,19 @@ export function attemptTotp(
 
   return withEvents(db, async (tx): Promise<Change<TotpAttempt>> => {
     if (!(await activeUser(tx, realmId, userId))) return refuse('not_enrolled');
-    const [failures] = await tx
+    // The row must exist before it is locked: `FOR UPDATE` on a missing row locks nothing, and
+    // parallel attempts would all read "no failures" and escape the limit together. A row with
+    // zero failures means no live window.
+    await tx
+      .insert(mfaFailures)
+      .values({ userId, windowStartedAt: now, failures: 0 })
+      .onConflictDoNothing({ target: mfaFailures.userId });
+    const [locked] = await tx
       .select({ windowStartedAt: mfaFailures.windowStartedAt, failures: mfaFailures.failures })
       .from(mfaFailures)
       .where(eq(mfaFailures.userId, userId))
       .for('update');
+    const failures = locked === undefined || locked.failures === 0 ? undefined : locked;
     if (!mfaAttemptAllowed(failures, now, policy).allowed) return refuse('rate_limited');
 
     // Confirmed first, then the newest pending one.
