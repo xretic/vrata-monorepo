@@ -50,7 +50,8 @@ const ROUTES = Object.freeze({
 });
 
 const MINUTE = 60;
-const DAY = 24 * 60 * MINUTE;
+const HOUR = 60 * MINUTE;
+const DAY = 24 * HOUR;
 
 /** Seconds. Signed tokens live ≤ 24 h so a retired key's 2-day grace covers them (B1.8). */
 export const DEFAULT_TTL = Object.freeze({
@@ -66,6 +67,39 @@ export const DEFAULT_TTL = Object.freeze({
   Grant: 14 * DAY,
   RefreshToken: 14 * DAY,
 });
+
+/**
+ * SEC-SESS-05: how long a sign-in lasts. oidc-provider saves the session again on every request
+ * that uses it, with `ttl.Session`, so that TTL is an idle timeout; the absolute limit counts
+ * from the sign-in (`loginTs`).
+ */
+export interface SessionLimits {
+  readonly idleSeconds: number;
+  readonly absoluteSeconds: number;
+}
+
+/** End users: 14 days from sign-in, however active (the requirement's default). */
+export const END_USER_SESSION: SessionLimits = Object.freeze({
+  idleSeconds: 14 * DAY,
+  absoluteSeconds: 14 * DAY,
+});
+
+/**
+ * Administrators (`system` realm): 30 minutes idle, 12 hours at most. Refresh tokens follow the
+ * same limits, so the console cannot keep an abandoned admin session alive by refreshing.
+ */
+export const ADMIN_SESSION: SessionLimits = Object.freeze({
+  idleSeconds: 30 * MINUTE,
+  absoluteSeconds: 12 * HOUR,
+});
+
+/** Seconds left under both limits; at least 1, which oidc-provider requires of a TTL. */
+export function remainingSeconds(limits: SessionLimits, ageSeconds: number): number {
+  const age = Number.isFinite(ageSeconds) && ageSeconds > 0 ? ageSeconds : 0;
+  return Math.max(1, Math.floor(Math.min(limits.idleSeconds, limits.absoluteSeconds - age)));
+}
+
+const epochSeconds = () => Math.floor(Date.now() / 1000);
 
 /** Cookie names (routing-and-origins.md#cookies). The session cookie is pinned to the host. */
 export function cookieNames(realm: string): {
@@ -200,6 +234,11 @@ interface ResourceServerSpec {
   readonly audience: string;
   /** Space-separated scopes this server accepts; other requested scopes are dropped. */
   readonly scope: string;
+  /**
+   * Only first-party clients (the console) may get tokens for it: a third-party client of the
+   * realm must not obtain an admin token just because an administrator consented.
+   */
+  readonly firstPartyOnly?: boolean;
 }
 
 /**
@@ -211,7 +250,9 @@ export const ADMIN_API_RESOURCE = 'urn:vrata:admin-api';
 /** admin-api accepts tokens of the `system` realm only. */
 function resourceServersFor(realm: string): Readonly<Record<string, ResourceServerSpec>> {
   return realm === 'system'
-    ? { [ADMIN_API_RESOURCE]: { audience: 'vrata-admin-api', scope: 'admin' } }
+    ? {
+        [ADMIN_API_RESOURCE]: { audience: 'vrata-admin-api', scope: 'admin', firstPartyOnly: true },
+      }
     : {};
 }
 
@@ -242,6 +283,11 @@ export interface RealmProviderInput {
   readonly findAccount: FindAccount;
   /** Overrides per realm (SEC-SESS-05); defaults to DEFAULT_TTL. */
   readonly ttl?: Partial<Record<keyof typeof DEFAULT_TTL, number>>;
+  /**
+   * Idle and absolute limits of sessions (SEC-SESS-05); END_USER_SESSION by default and
+   * ADMIN_SESSION, which also limits refresh tokens, for the `system` realm.
+   */
+  readonly session?: SessionLimits;
   /** Resource indicator → server; defaults to resourceServersFor(realm). */
   readonly resourceServers?: Readonly<Record<string, ResourceServerSpec>>;
   readonly events?: ProviderEvents;
@@ -323,6 +369,8 @@ export function buildProviderConfiguration(input: RealmProviderInput): Configura
     throw new TypeError('buildProviderConfiguration: the system realm requires MFA');
   }
   const ttl = { ...DEFAULT_TTL, ...input.ttl };
+  const admin = input.realm === 'system';
+  const session = input.session ?? (admin ? ADMIN_SESSION : END_USER_SESSION);
   const resourceServers = input.resourceServers ?? resourceServersFor(input.realm);
   const algorithms = [...SIGNING_ALG_ALLOW_LIST];
   const cookieOptions = { httpOnly: true, secure: true, sameSite: 'lax' as const };
@@ -354,7 +402,27 @@ export function buildProviderConfiguration(input: RealmProviderInput): Configura
     revokeGrantPolicy: revokeGrantPolicy(input.events),
     extraTokenClaims,
     routes: { ...ROUTES },
-    ttl,
+    ttl: {
+      ...ttl,
+      // An explicit per-realm number wins; otherwise the idle and absolute limits apply.
+      Session:
+        input.ttl?.Session ??
+        ((_ctx, current) =>
+          remainingSeconds(
+            session,
+            typeof current.loginTs === 'number' ? epochSeconds() - current.loginTs : 0,
+          )),
+      // Administrators: every refresh restarts the idle period, never the absolute one.
+      ...(admin
+        ? {
+            RefreshToken: (_ctx, token) =>
+              remainingSeconds(
+                session,
+                typeof token.iiat === 'number' ? epochSeconds() - token.iiat : 0,
+              ),
+          }
+        : {}),
+    },
     cookies: {
       names: cookieNames(input.realm),
       long: { ...cookieOptions },
@@ -397,11 +465,14 @@ export function buildProviderConfiguration(input: RealmProviderInput): Configura
         enabled: true,
         defaultResource: () => undefined,
         useGrantedResource: () => false,
-        getResourceServerInfo: (_ctx, resourceIndicator) => {
+        getResourceServerInfo: (_ctx, resourceIndicator, client) => {
           const server = Object.hasOwn(resourceServers, resourceIndicator)
             ? resourceServers[resourceIndicator]
             : undefined;
           if (server === undefined) throw new errors.InvalidTarget();
+          if (server.firstPartyOnly === true && client.metadata()['first_party'] !== true) {
+            throw new errors.InvalidTarget();
+          }
           return {
             audience: server.audience,
             scope: server.scope,

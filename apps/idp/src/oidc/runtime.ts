@@ -44,6 +44,9 @@ export interface OidcRuntime {
   close(): Promise<void>;
 }
 
+/** How long a realm's provider is reused before it is built again from the database. */
+const REALM_CACHE_MAX_AGE_MS = 60_000;
+
 /** The configuration the OIDC layer reads. */
 export type OidcRuntimeConfig = Pick<
   IdpConfig,
@@ -105,6 +108,8 @@ export async function createOidcRuntime(
         });
       });
   const registry = createProviderRegistry({
+    // No invalidation source yet (Valkey pub/sub): changes and key revocations apply within it.
+    maxAgeMs: REALM_CACHE_MAX_AGE_MS,
     load: createRealmLoader({
       publicAuthUrl: config.publicAuthUrl,
       cookieKeys: config.cookieKeys.map((key) => key.reveal()),

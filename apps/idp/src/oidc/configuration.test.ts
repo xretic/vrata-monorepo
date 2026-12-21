@@ -1,7 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
+import type { KoaContextWithOIDC } from 'oidc-provider';
 import { describe, expect, it } from 'vitest';
 import {
+  ADMIN_SESSION,
   DEFAULT_TTL,
+  END_USER_SESSION,
+  remainingSeconds,
   buildProviderConfiguration,
   clientBasedCORS,
   cookieNames,
@@ -42,6 +46,46 @@ describe('buildProviderConfiguration', () => {
   it('accepts per-realm TTL overrides', () => {
     const config = buildProviderConfiguration({ ...input, ttl: { Session: 1_800 } });
     expect(config.ttl).toMatchObject({ ...DEFAULT_TTL, Session: 1_800 });
+  });
+
+  describe('SEC-SESS-05: idle and absolute session limits', () => {
+    const HOUR = 3_600;
+    const now = () => Math.floor(Date.now() / 1000);
+    type TtlFunction = (ctx: KoaContextWithOIDC, entity: Record<string, unknown>) => number;
+    const ttlOf = (realm: string, model: 'Session' | 'RefreshToken') => {
+      const config = buildProviderConfiguration({
+        ...input,
+        realm,
+        ...(realm === 'system'
+          ? { mfa: { required: true, hasFactor: () => Promise.resolve(true) } }
+          : {}),
+      });
+      return (config.ttl as Record<string, unknown>)[model];
+    };
+    const ctx = {} as KoaContextWithOIDC;
+
+    it('counts the idle limit, capped by what is left of the absolute one', () => {
+      expect(remainingSeconds(ADMIN_SESSION, 0)).toBe(30 * 60);
+      expect(remainingSeconds(ADMIN_SESSION, 12 * HOUR - 60)).toBe(60);
+      expect(remainingSeconds(ADMIN_SESSION, 13 * HOUR)).toBe(1);
+      expect(remainingSeconds(END_USER_SESSION, 13 * 24 * HOUR)).toBe(24 * HOUR);
+      expect(remainingSeconds(END_USER_SESSION, Number.NaN)).toBe(14 * 24 * HOUR);
+    });
+
+    it('gives administrators 30 minutes idle and 12 hours at most, refresh tokens included', () => {
+      const session = ttlOf('system', 'Session') as TtlFunction;
+      expect(session(ctx, { loginTs: now() })).toBe(30 * 60);
+      expect(session(ctx, { loginTs: now() - 12 * HOUR + 120 })).toBeLessThanOrEqual(120);
+      const refresh = ttlOf('system', 'RefreshToken') as TtlFunction;
+      expect(refresh(ctx, { iiat: now() })).toBe(30 * 60);
+      expect(refresh(ctx, { iiat: now() - 13 * HOUR })).toBe(1);
+    });
+
+    it('ends an end-user session 14 days after sign-in, however active', () => {
+      const session = ttlOf('acme', 'Session') as TtlFunction;
+      expect(session(ctx, { loginTs: now() - 10 * 24 * HOUR })).toBeLessThanOrEqual(4 * 24 * HOUR);
+      expect(ttlOf('acme', 'RefreshToken')).toBe(DEFAULT_TTL.RefreshToken);
+    });
   });
 
   it.each([
