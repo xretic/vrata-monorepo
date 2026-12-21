@@ -172,6 +172,8 @@ describe('oidc_payloads store', () => {
     await t.pg.exec('SET ROLE vrata_idp; SET search_path = vrata;');
     const refresh = createOidcPayloadStore(t.db, realmId, 'RefreshToken');
     const access = createOidcPayloadStore(t.db, realmId, 'AccessToken');
+    const grants = createOidcPayloadStore(t.db, realmId, 'Grant');
+    await grants.upsert('g-race', payload('g-race'), HOUR);
     await refresh.upsert('rt-race', payload('rt-race', { grantId: 'g-race' }), HOUR);
     await access.upsert('at-race', payload('at-race', { grantId: 'g-race' }), HOUR);
     const outcomes = await Promise.allSettled([
@@ -183,6 +185,8 @@ describe('oidc_payloads store', () => {
     expect(lost?.reason).toEqual(new AlreadyConsumedError('RefreshToken'));
     expect(await refresh.find('rt-race')).toBeUndefined();
     expect(await access.find('at-race')).toBeUndefined();
+    // The grant itself goes, so tokens the winner saves afterwards lead nowhere.
+    expect(await grants.find('g-race')).toBeUndefined();
   });
 
   it.each([0, -1, Number.NaN, Number.POSITIVE_INFINITY])(

@@ -4,7 +4,7 @@
 // reference MemoryAdapter, and test/oidc-payloads.test.ts runs one contract suite against both.
 // Every query is scoped by realm: a token issued in one realm is never found by another.
 
-import { and, eq, gt, inArray, isNull, sql } from 'drizzle-orm';
+import { and, eq, gt, inArray, isNull, or, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { oidcPayloads } from '../schema/index.js';
 import type { Database } from './audit.js';
@@ -95,6 +95,24 @@ export function createOidcPayloadStore(
       );
   }
 
+  /**
+   * What oidc-provider does on reuse (helpers/revoke.js): the grant itself and every token of it.
+   * Without the Grant row, tokens the winning request saves afterwards are refused too.
+   */
+  async function revokeGrant(grantId: string): Promise<void> {
+    await db
+      .delete(oidcPayloads)
+      .where(
+        and(
+          eq(oidcPayloads.realmId, realmId),
+          or(
+            and(eq(oidcPayloads.grantId, grantId), inArray(oidcPayloads.type, GRANTABLE)),
+            and(eq(oidcPayloads.type, 'Grant'), eq(oidcPayloads.id, grantId)),
+          ),
+        ),
+      );
+  }
+
   return {
     async upsert(id, payload, expiresIn) {
       // Everything expires: a model without a TTL is a configuration error, not "forever".
@@ -142,7 +160,7 @@ export function createOidcPayloadStore(
         .from(oidcPayloads)
         .where(row(id))
         .limit(1);
-      if (lost?.grantId != null) await revokeByGrantId(lost.grantId);
+      if (lost?.grantId != null) await revokeGrant(lost.grantId);
       throw new AlreadyConsumedError(model);
     },
 

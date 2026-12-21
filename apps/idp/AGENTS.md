@@ -52,12 +52,14 @@ test/                 integration tests (Testcontainers)
   SEC-SESS-05: `ttl.Session` is a function of `SessionLimits` (oidc-provider re-saves the
   session on every use, so its TTL is the idle timeout; the absolute limit counts from
   `loginTs`): end users 14 days absolute, the `system` realm 30 minutes idle and 12 hours
-  absolute, its refresh tokens too (counted from `iiat`).
+  absolute, its refresh tokens too (counted from `authTime`, the sign-in). Not yet per realm:
+  realm settings have no session fields (SEC-SESS-05 asks for that; open).
 - `src/oidc/registry.ts`: one provider per realm, cached; concurrent requests share one load;
   unknown realms and failed loads are not cached; `invalidate(realm?)` and an
   `InvalidationSource` for cross-instance invalidation. Until that source exists, production
   rebuilds each realm's provider after 60 s (`maxAgeMs`), so edited settings and revoked keys
-  apply within a minute.
+  apply within a minute. A failed rebuild keeps serving the old provider and retries on the
+  next request.
 - `src/oidc/mount.ts`: an `onRequest` hook (before body parsing) hands
   `/realms/{realm}/.well-known/*` and `/realms/{realm}/protocol/openid-connect/*` to the realm's
   provider. It overwrites `Host` and every forwarded header from `VRATA_PUBLIC_AUTH_URL` and the
@@ -106,7 +108,8 @@ test/                 integration tests (Testcontainers)
   (`InteractionDetails`), with the browser's interaction cookie forwarded by the login app.
 - argon2 work (sign-in, registration, reset completion) runs through a per-instance
   `WorkLimiter` (`src/authn/work-limiter.ts`: 4 at a time, 32 waiting); beyond that the answer
-  is 429 `rate_limited` with `Retry-After: 1` (SEC-AUTH-05, threat A15). A stopgap only.
+  is 429 `rate_limited` with `Retry-After: 1` (SEC-AUTH-05, threat A15). A stopgap only: a
+  flood of 36 concurrent requests still blocks every sign-in on that instance.
 - Not yet: per-account and per-IP rate limits, backoff and ALTCHA (B1.12, needs the Valkey
   client and `rate-limiter-flexible` approved); `select-account`. Until then the idp must not
   face the public internet.

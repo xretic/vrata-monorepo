@@ -28,6 +28,14 @@ describe('SEC-PROT-04/05: parallel redemption of one code or refresh token', () 
     expect(onRace).toHaveBeenCalledWith('RefreshToken');
   });
 
+  it('answers a lost pushed-request race like upstream: invalid_request_uri', async () => {
+    const wrapped = refuseLostConsumeRace(
+      adapter(() => Promise.reject(new AlreadyConsumedError('PushedAuthorizationRequest'))),
+      () => undefined,
+    );
+    await expect(wrapped.consume('par-1')).rejects.toBeInstanceOf(errors.InvalidRequestUri);
+  });
+
   it('passes a won race and other failures through unchanged', async () => {
     const onRace = vi.fn();
     await expect(

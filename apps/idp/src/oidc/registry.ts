@@ -95,26 +95,26 @@ export function createProviderRegistry(options: ProviderRegistryOptions): Provid
   return {
     async get(realm) {
       if (!REALM_SLUG.test(realm)) return undefined;
-      let entry = cache.get(realm);
-      if (entry !== undefined && stale(entry)) {
-        cache.delete(realm);
-        entry = undefined;
-      }
-      if (entry === undefined) {
-        // Concurrent requests share one load; failures and unknown realms are not cached.
-        entry = options.load(realm);
-        cache.set(realm, entry);
-        loadedAt.set(entry, now());
-        entry.then(
-          (loaded) => {
-            if (loaded === undefined && cache.get(realm) === entry) cache.delete(realm);
-          },
-          () => {
-            if (cache.get(realm) === entry) cache.delete(realm);
-          },
-        );
-      }
-      return entry;
+      const cached = cache.get(realm);
+      if (cached !== undefined && !stale(cached)) return cached;
+      // Concurrent requests share one load; failures and unknown realms are not cached. A failed
+      // rebuild of a stale entry keeps serving the old provider (a database outage must not take
+      // discovery and JWKS down), and the next request tries again.
+      const entry = options.load(realm);
+      cache.set(realm, entry);
+      loadedAt.set(entry, now());
+      entry.then(
+        (loaded) => {
+          if (loaded === undefined && cache.get(realm) === entry) cache.delete(realm);
+        },
+        () => {
+          if (cache.get(realm) !== entry) return;
+          if (cached === undefined) cache.delete(realm);
+          else cache.set(realm, cached);
+        },
+      );
+      if (cached === undefined) return entry;
+      return entry.catch(() => cached);
     },
     invalidate,
     close() {
