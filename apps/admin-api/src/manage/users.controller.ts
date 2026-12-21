@@ -2,6 +2,7 @@
 // /v1/realms/{realm}/users (B1.20): search, read, disable/enable, revoke sessions.
 
 import {
+  ConflictException,
   Controller,
   Get,
   HttpCode,
@@ -57,7 +58,7 @@ export class UsersController {
     return userDetailsBody(user);
   }
 
-  /** Also signs the user out everywhere. */
+  /** Also signs the user out everywhere. Nobody disables themselves (no locked-out owners). */
   @Post(':userId/disable')
   @HttpCode(200)
   @AdminRoute('write')
@@ -69,6 +70,7 @@ export class UsersController {
   ) {
     const id = await realmId(this.#services, realm, realmSlug);
     const target = parse(userIdParam, userId);
+    if (target === admin.sub) throw new ConflictException();
     return revoked(
       await this.#services.setUserStatus(id, target, 'disabled', actorOf(admin, request)),
     );

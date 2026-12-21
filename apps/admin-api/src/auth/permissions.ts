@@ -16,6 +16,19 @@ export function permissionsOf(roles: readonly AdminRole[]): ReadonlySet<Permissi
   return new Set(roles.flatMap((role) => ROLE_PERMISSIONS[role]));
 }
 
+/** The realm whose users are the administrators; its configuration is theirs to protect. */
+export const SYSTEM_REALM = 'system';
+
+/**
+ * What a route really needs in a realm. Changing the `system` realm (its clients, such as the
+ * console, and its users, who are the administrators) is managing administrators: an `admin`
+ * could otherwise redirect the console's codes to itself or disable every owner.
+ */
+export function requiredPermission(declared: Permission, realm: unknown): Permission {
+  const system = typeof realm === 'string' && realm.toLowerCase() === SYSTEM_REALM;
+  return declared === 'write' && system ? 'manage_admins' : declared;
+}
+
 /** Everything but `read` changes state, so it needs a second factor. */
 export function isWrite(permission: Permission): boolean {
   return permission !== 'read';

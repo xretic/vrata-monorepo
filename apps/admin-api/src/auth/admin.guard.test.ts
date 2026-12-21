@@ -135,6 +135,12 @@ describe('SEC-SESS-04: admin-api authentication', () => {
     );
   });
 
+  it('refuses a token a client got for itself (sub = client_id)', async () => {
+    roles.set(ADMIN_ID, ['owner']);
+    const response = await call('GET', 'things', await key.sign({ client_id: ADMIN_ID }));
+    expect(response.statusCode).toBe(401);
+  });
+
   it('refuses a token without the admin scope with 403 insufficient_scope', async () => {
     roles.set(ADMIN_ID, ['owner']);
     const response = await call('GET', 'things', await key.sign({ scope: 'openid' }));

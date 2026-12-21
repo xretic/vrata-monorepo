@@ -45,7 +45,10 @@ src/cli/            operator CLI (`vrata …`, bin of this package): `audit veri
   database on every request (`findAdminRoles`: active `system` users only), so disabling an
   admin works at once. Bodies are `unauthorized` / `forbidden`; reasons go in `WWW-Authenticate`.
 - Permissions (`src/auth/permissions.ts`): `viewer` → read; `admin` → read, write;
-  `owner` → read, write, manage_admins. They apply to every realm until RBAC (Phase 3).
+  `owner` → read, write, manage_admins. They apply to every realm until RBAC (Phase 3), with
+  one exception: `write` in the `system` realm (its clients, such as the console, and its users,
+  who are the administrators) needs `manage_admins` (`requiredPermission`). Nobody can disable
+  themselves (409), and tokens whose `sub` equals `client_id` are refused.
 - `GET /v1/me`: sub, roles, permissions and whether the token shows MFA.
 - Without auth dependencies `createAdminApiApp` serves health only: no /v1 route exists without
   its guard.

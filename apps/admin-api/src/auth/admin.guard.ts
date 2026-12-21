@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // The admin-api guard (B1.19). Order: bearer token → signature and claims (system realm,
 // aud=vrata-admin-api) → scope `admin` → second factor for writes → roles of the user, read
-// from the database on every request. Failures are 401/403 with a fixed body; the reason is in
+// from the database on every request; writes in the `system` realm need `manage_admins`. Failures are 401/403 with a fixed body; the reason is in
 // `WWW-Authenticate` (RFC 6750, RFC 9470 step-up), never in the body.
 
 import {
@@ -19,7 +19,7 @@ import {
 import { Reflector } from '@nestjs/core';
 import type { AdminRole } from '@vrata/db';
 import type { FastifyReply, FastifyRequest } from 'fastify';
-import { isWrite, permissionsOf, type Permission } from './permissions.js';
+import { isWrite, permissionsOf, requiredPermission, type Permission } from './permissions.js';
 import { ACR_MFA, ADMIN_SCOPE, type AdminClaims, type TokenCheck } from './token.js';
 
 export interface AdminAuthDeps {
@@ -84,7 +84,10 @@ export class AdminGuard implements CanActivate {
       throw challenge(reply, `, error="insufficient_user_authentication", acr_values="${ACR_MFA}"`);
     }
     const roles = await this.#deps.findRoles(claims.sub);
-    if (!permissionsOf(roles).has(permission)) throw new ForbiddenException();
+    const params = request.params as Readonly<Record<string, unknown>> | undefined;
+    if (!permissionsOf(roles).has(requiredPermission(permission, params?.['realm']))) {
+      throw new ForbiddenException();
+    }
     principals.set(request, { ...claims, roles, mfa });
     return true;
   }
