@@ -28,6 +28,7 @@ import { createBlocklist } from '@vrata/domain';
 import type { Logger } from '@vrata/logger';
 import type { AdapterFactory } from 'oidc-provider';
 import { createPasswordAuthenticator } from '../authn/password.js';
+import { createWorkLimiter } from '../authn/work-limiter.js';
 import { refuseLostConsumeRace } from './adapter.js';
 import { createTotpService } from '../authn/totp.js';
 import { createPasswordReset } from '../registration/password-reset.js';
@@ -43,6 +44,12 @@ export interface OidcRuntime {
   readonly interaction?: InteractionServices;
   close(): Promise<void>;
 }
+
+/**
+ * argon2id at 64 MiB per call: 4 at a time (256 MiB) and 32 waiting per instance; more get 429
+ * until B1.12 rate limiting exists.
+ */
+const PASSWORD_WORK = Object.freeze({ concurrency: 4, queue: 32 });
 
 /** How long a realm's provider is reused before it is built again from the database. */
 const REALM_CACHE_MAX_AGE_MS = 60_000;
@@ -138,6 +145,7 @@ export async function createOidcRuntime(
     publicAuthUrl: config.publicAuthUrl,
     interaction: {
       passwords,
+      passwordWork: createWorkLimiter(PASSWORD_WORK),
       registration: createRegistration({
         blocklist,
         register: (input) => registerUser(db, input),
