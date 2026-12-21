@@ -79,6 +79,8 @@ describe('buildProviderConfiguration', () => {
       const refresh = ttlOf('system', 'RefreshToken') as TtlFunction;
       expect(refresh(ctx, { iiat: now() })).toBe(30 * 60);
       expect(refresh(ctx, { iiat: now() - 13 * HOUR })).toBe(1);
+      // A token issued just now for a sign-in 12 hours ago is already at its end.
+      expect(refresh(ctx, { iiat: now(), authTime: now() - 12 * HOUR })).toBe(1);
     });
 
     it('ends an end-user session 14 days after sign-in, however active', () => {

@@ -18,6 +18,10 @@ export function refuseLostConsumeRace(
       } catch (error) {
         if (!(error instanceof AlreadyConsumedError)) throw error;
         onRace(error.model);
+        // A pushed authorization request is not a grant: upstream answers its reuse this way.
+        if (error.model === 'PushedAuthorizationRequest') {
+          throw new errors.InvalidRequestUri('request_uri already used');
+        }
         throw new errors.InvalidGrant('grant already used');
       }
     },

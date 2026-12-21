@@ -415,11 +415,14 @@ export function buildProviderConfiguration(input: RealmProviderInput): Configura
       // Administrators: every refresh restarts the idle period, never the absolute one.
       ...(admin
         ? {
-            RefreshToken: (_ctx, token) =>
-              remainingSeconds(
+            // Counted from the sign-in (authTime), so a new code exchange restarts nothing.
+            RefreshToken: (_ctx, token) => {
+              const since = typeof token.authTime === 'number' ? token.authTime : token.iiat;
+              return remainingSeconds(
                 session,
-                typeof token.iiat === 'number' ? epochSeconds() - token.iiat : 0,
-              ),
+                typeof since === 'number' ? epochSeconds() - since : 0,
+              );
+            },
           }
         : {}),
     },

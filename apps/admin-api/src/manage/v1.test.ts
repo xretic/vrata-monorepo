@@ -273,7 +273,9 @@ describe('A20: the system realm belongs to owners', () => {
 
   it('refuses disabling yourself with 409', async () => {
     roles.set(ADMIN_ID, ['owner']);
-    expect((await call('POST', `realms/acme/users/${ADMIN_ID}/disable`)).statusCode).toBe(409);
+    for (const id of [ADMIN_ID, ADMIN_ID.toUpperCase()]) {
+      expect((await call('POST', `realms/acme/users/${id}/disable`)).statusCode).toBe(409);
+    }
   });
 });
 

@@ -69,7 +69,9 @@ BEGIN
     NEW.chain_seq := last_seq + 1;
     NEW.prev_hash := last_hash;
   END IF;
-  NEW.occurred_at := now();
+  -- The time after the lock (not the transaction start), so the order of `occurred_at`
+  -- follows the order of `chain_seq`.
+  NEW.occurred_at := clock_timestamp();
   NEW.hash := sha256(coalesce(NEW.prev_hash, ''::bytea) || vrata.audit_canonical(NEW));
   RETURN NEW;
 END

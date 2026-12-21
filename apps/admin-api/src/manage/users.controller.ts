@@ -70,7 +70,8 @@ export class UsersController {
   ) {
     const id = await realmId(this.#services, realm, realmSlug);
     const target = parse(userIdParam, userId);
-    if (target === admin.sub) throw new ConflictException();
+    // UUIDs compare case-insensitively (in Postgres too): A-F must not slip past this check.
+    if (target.toLowerCase() === admin.sub.toLowerCase()) throw new ConflictException();
     return revoked(
       await this.#services.setUserStatus(id, target, 'disabled', actorOf(admin, request)),
     );
