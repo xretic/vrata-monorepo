@@ -19,6 +19,12 @@
 | DAST | headers, common web vulns | nightly from Phase 1 | OWASP ZAP baseline |
 | Load | login throughput, token endpoint latency | before releases | k6 |
 
+`pnpm test:integration` runs the tests in each package's `integration/` directory (db, idp, worker)
+on real PostgreSQL 18 and Valkey: concurrent writers, row locks, role settings, the Valkey ACL,
+BullMQ. The services come from `compose.yaml`, in a Compose project and volumes of their own that are
+removed afterwards. It needs Docker, and `docker compose down` first if the development stack runs.
+CI runs it on every PR. Everything that one connection can show stays in the faster PGlite tests.
+
 ## Coverage thresholds (CI-enforced)
 
 | Package/app | Lines | Branches |

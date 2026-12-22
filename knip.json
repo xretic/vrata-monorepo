@@ -7,13 +7,15 @@
       "ignoreDependencies": ["@commitlint/types"],
       "ignoreBinaries": ["mkcert"]
     },
-    "apps/*": {},
+    "apps/*": {
+      "entry": ["src/main.ts", "integration/*.test.ts"]
+    },
     "packages/*": {},
     "packages/config": {
       "entry": ["src/index.ts", "src/public.ts"]
     },
     "packages/db": {
-      "entry": ["src/index.ts", "src/migrate.ts"]
+      "entry": ["src/index.ts", "src/migrate.ts", "integration/*.test.ts"]
     },
     "apps/admin-api": {
       "entry": ["src/main.ts", "src/cli/main.ts"]

@@ -120,6 +120,27 @@ jobs:
             fi
           fi
 
+  integration:
+    name: Integration (PostgreSQL, Valkey)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - name: Install (frozen lockfile, supply-chain policies enforced)
+        run: pnpm install --frozen-lockfile
+      # Random secrets for this run only (.secrets/), the services from compose.yaml.
+      - name: Integration tests
+        run: pnpm test:integration
+
   e2e:
     name: End-to-end (Playwright)
     needs: verify

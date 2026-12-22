@@ -1,0 +1,301 @@
+// SPDX-License-Identifier: Apache-2.0
+// What PGlite cannot show (one connection, no real locks): concurrent writers on PostgreSQL 18,
+// each on its own connection and with the least-privilege role of its service.
+
+import { generateTotpSecret, parseKeyring, randomToken, totpCode, totpStep } from '@vrata/crypto';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { appendAuditEvent, verifyAuditChain } from '../src/repositories/audit.js';
+import { bootstrapOwner } from '../src/repositories/bootstrap.js';
+import { currentPasswordHash, updatePasswordHash } from '../src/repositories/credentials.js';
+import { mintEmailToken, redeemEmailToken } from '../src/repositories/email-tokens.js';
+import { AlreadyConsumedError, createOidcPayloadStore } from '../src/repositories/oidc-payloads.js';
+import { relayOnce } from '../src/repositories/outbox.js';
+import { completePasswordReset } from '../src/repositories/password-reset.js';
+import { registerUser } from '../src/repositories/registration.js';
+import { ensureSigningKeys, rotateSigningKeys } from '../src/repositories/signing-keys.js';
+import { attemptTotp, startTotpEnrollment } from '../src/repositories/totp.js';
+import { connect, race, rawPool, sleep } from './stack.js';
+
+const idp = connect('vrata_idp');
+const admin = connect('vrata_admin');
+const worker = connect('vrata_worker');
+const owner = rawPool('vrata_owner');
+const adminRaw = rawPool('vrata_admin');
+const keyring = parseKeyring(`${Buffer.from(randomToken(32), 'base64url').toString('base64')}\n`);
+
+// Not hashes of anything: only the PHC prefix matters to the check constraint.
+const OLD = '$argon2id$v=19$m=65536,t=3,p=1$c2FsdHNhbHQ$b2xkb2xkb2xk';
+const NEW = '$argon2id$v=19$m=65536,t=3,p=1$c2FsdHNhbHQ$bmV3bmV3bmV3';
+
+async function scalar<T>(query: string, parameters: unknown[] = []): Promise<T> {
+  const { rows } = await owner.query<{ value: T }>(query, parameters);
+  const [row] = rows;
+  if (row === undefined) throw new Error(`no row: ${query}`);
+  return row.value;
+}
+const seconds = () =>
+  scalar<number>('select floor(extract(epoch from clock_timestamp()))::int as value');
+
+let realmId: string;
+let users = 0;
+const newRealm = () =>
+  scalar<string>(
+    `insert into vrata.realms (slug, display_name) values ($1, 'Race') returning id as value`,
+    [
+      `race-${randomToken(16)
+        .toLowerCase()
+        .replace(/[^a-z0-9]/g, '')}`.slice(0, 30),
+    ],
+  );
+async function newUser(): Promise<string> {
+  users += 1;
+  const email = `user-${String(users)}@example.test`;
+  return (await registerUser(idp.db, { realmId, email, passwordHash: OLD })).userId;
+}
+
+beforeAll(async () => {
+  realmId = await newRealm();
+});
+
+afterAll(async () => {
+  await Promise.all([idp.close(), admin.close(), worker.close(), owner.end(), adminRaw.end()]);
+});
+
+describe('the server', () => {
+  it('is PostgreSQL 18 with the role settings of the init script', async () => {
+    const major = `select current_setting('server_version_num')::int / 10000 as value`;
+    expect(await scalar<number>(major)).toBe(18);
+    const { rows } = await adminRaw.query<{ user: string; path: string; timeout: string }>(
+      `select current_user as "user", current_setting('search_path') as path,
+              current_setting('statement_timeout') as timeout`,
+    );
+    expect(rows).toEqual([{ user: 'vrata_admin', path: 'vrata', timeout: '15s' }]);
+    for (const service of [idp, admin, worker]) await service.ping();
+  });
+});
+
+describe('SEC-DATA-05: audit chain', () => {
+  it('stays unbroken and in order of time with many writers', async () => {
+    const realm = await newRealm();
+    await race(60, (index) =>
+      appendAuditEvent((index % 2 === 0 ? idp : admin).db, {
+        realmId: realm,
+        actorType: 'system',
+        action: 'test.race',
+        outcome: 'success',
+        details: { index },
+      }),
+    );
+    expect(await verifyAuditChain(admin.db, realm)).toMatchObject({ ok: true, events: 60 });
+    expect(
+      await scalar<number>(
+        `select count(*)::int as value from (
+           select occurred_at < lag(occurred_at) over (order by chain_seq) as earlier
+             from vrata.audit_events where realm_id = $1) ordered where earlier`,
+        [realm],
+      ),
+    ).toBe(0);
+  });
+});
+
+describe('SEC-PROT-04/05: a code or refresh token used in parallel', () => {
+  it('has one winner, and the grant is revoked', async () => {
+    const grantId = randomToken();
+    const tokens = createOidcPayloadStore(idp.db, realmId, 'RefreshToken');
+    const grants = createOidcPayloadStore(idp.db, realmId, 'Grant');
+    await grants.upsert(grantId, { accountId: 'a' }, 600);
+    await tokens.upsert('parallel', { accountId: 'a', grantId }, 600);
+    const results = await Promise.allSettled(
+      Array.from({ length: 12 }, () => tokens.consume('parallel')),
+    );
+    const lost = results.filter((result) => result.status === 'rejected');
+    expect(lost).toHaveLength(11);
+    for (const result of lost) expect(result.reason).toBeInstanceOf(AlreadyConsumedError);
+    expect(await grants.find(grantId)).toBeUndefined();
+    expect(await tokens.find('parallel')).toBeUndefined();
+  });
+});
+
+describe('SEC-AUTH-06/07: password reset', () => {
+  it('redeems a token once', async () => {
+    const userId = await newUser();
+    const token = await mintEmailToken(worker.db, userId, 'reset_password');
+    const results = await race(10, () => redeemEmailToken(idp.db, token, 'reset_password'));
+    expect(results.filter((result) => result.ok)).toHaveLength(1);
+  });
+
+  it('completes once when submitted several times', async () => {
+    const userId = await newUser();
+    const token = await mintEmailToken(worker.db, userId, 'reset_password');
+    const results = await race(6, () =>
+      completePasswordReset(idp.db, realmId, token, () => Promise.resolve({ ok: true, hash: NEW })),
+    );
+    expect(results.filter((result) => result.ok)).toHaveLength(1);
+  });
+
+  it('a login that checked the old password waits for the change and sees it', async () => {
+    const userId = await newUser();
+    let release = (): void => undefined;
+    const held = new Promise<void>((done) => (release = done));
+    let changed = (): void => undefined;
+    const isChanged = new Promise<void>((done) => (changed = done));
+    const change = idp.db.transaction(async (tx) => {
+      await updatePasswordHash(tx, userId, OLD, NEW);
+      changed();
+      await held;
+    });
+    await isChanged;
+    let seen: string | undefined;
+    const reading = currentPasswordHash(idp.db, userId).then((hash) => (seen = hash));
+    await sleep(300);
+    expect(seen).toBeUndefined();
+    release();
+    await change;
+    await reading;
+    expect(seen).toBe(NEW);
+  });
+});
+
+describe('TOTP (SEC-AUTH-08)', () => {
+  async function enrolled() {
+    const userId = await newUser();
+    const secret = generateTotpSecret();
+    const signedIn = await seconds();
+    expect(await startTotpEnrollment(idp.db, keyring, realmId, userId, secret, signedIn)).toEqual({
+      ok: true,
+    });
+    return { userId, secret, signedIn };
+  }
+
+  it('parallel guesses do not escape the limit of 5', async () => {
+    const { userId, signedIn } = await enrolled();
+    const results = await race(20, () =>
+      attemptTotp(idp.db, keyring, realmId, userId, 'wrong!', signedIn),
+    );
+    const reasons = results.map((result) => (result.ok ? 'ok' : result.reason));
+    expect(reasons.filter((reason) => reason === 'invalid_code')).toHaveLength(5);
+    expect(reasons.filter((reason) => reason === 'rate_limited')).toHaveLength(15);
+  });
+
+  it('one code works once, however many requests carry it', async () => {
+    const { userId, secret, signedIn } = await enrolled();
+    const now = new Date();
+    const code = totpCode(secret, totpStep(now));
+    const results = await race(4, () =>
+      attemptTotp(idp.db, keyring, realmId, userId, code, signedIn, { now }),
+    );
+    expect(results.filter((result) => result.ok)).toHaveLength(1);
+  });
+
+  it('parallel enrolments leave one pending factor', async () => {
+    const userId = await newUser();
+    const signedIn = await seconds();
+    await race(8, () =>
+      startTotpEnrollment(idp.db, keyring, realmId, userId, generateTotpSecret(), signedIn),
+    );
+    expect(
+      await scalar<number>(
+        'select count(*)::int as value from vrata.totp_credentials where user_id = $1',
+        [userId],
+      ),
+    ).toBe(1);
+  });
+
+  it('SEC-AUTH-07: an attempt waits for a revocation being committed, and is refused', async () => {
+    const { userId, secret, signedIn } = await enrolled();
+    const revoking = await adminRaw.connect();
+    try {
+      await revoking.query('begin');
+      await revoking.query('select vrata.revoke_user_grants($1, $2)', [realmId, userId]);
+      const now = new Date();
+      let settled = false;
+      const attempt = attemptTotp(
+        idp.db,
+        keyring,
+        realmId,
+        userId,
+        totpCode(secret, totpStep(now)),
+        signedIn,
+        { now },
+      ).finally(() => (settled = true));
+      await sleep(300);
+      expect(settled).toBe(false);
+      await revoking.query('commit');
+      expect(await attempt).toEqual({ ok: false, reason: 'revoked' });
+    } finally {
+      revoking.release();
+    }
+  });
+});
+
+describe('rows that must exist once', () => {
+  it('one account per e-mail, in any case', async () => {
+    const results = await race(10, (index) =>
+      registerUser(idp.db, {
+        realmId,
+        email: index % 2 === 0 ? 'same@example.test' : 'SAME@example.test',
+        passwordHash: OLD,
+      }),
+    );
+    expect(results.filter((result) => result.created)).toHaveLength(1);
+    expect(new Set(results.map((result) => result.userId)).size).toBe(1);
+  });
+
+  it('one active and one next signing key, also after parallel rotations', async () => {
+    const realm = await newRealm();
+    const algorithms = ['ES256'] as const;
+    await race(8, () => ensureSigningKeys(idp.db, keyring, realm, { algorithms }));
+    const states = async () =>
+      (
+        await owner.query<{ state: string }>(
+          'select state from vrata.signing_keys where realm_id = $1 order by state',
+          [realm],
+        )
+      ).rows.map((row) => row.state);
+    expect(await states()).toEqual(['active', 'next']);
+    const later = new Date(Date.now() + 91 * 24 * 60 * 60 * 1000);
+    await race(4, () => rotateSigningKeys(worker.db, realm, later));
+    expect(await states()).toEqual(['active', 'retired']);
+  });
+
+  it('SEC-AUTH-11: one first owner, however many operators run the bootstrap', async () => {
+    const results = await race(5, () => bootstrapOwner(admin.db, 'owner@example.test'));
+    expect(results.every((result) => result.ok)).toBe(true);
+    expect(results.filter((result) => result.ok && !result.reissued)).toHaveLength(1);
+    expect(await bootstrapOwner(admin.db, 'second@example.test')).toEqual({
+      ok: false,
+      reason: 'owner_exists',
+    });
+    expect(
+      await scalar<number>(
+        `select count(*)::int as value from vrata.user_roles ur
+           join vrata.roles r on r.id = ur.role_id where r.name = 'owner'`,
+      ),
+    ).toBe(1);
+  });
+});
+
+describe('outbox relay', () => {
+  it('two workers deliver every event once', async () => {
+    await race(30, () => newUser());
+    const seen: string[] = [];
+    const subscriber = {
+      name: 'recorder',
+      handles: ['user.created'],
+      handle: async (event: { readonly id: string }) => {
+        await sleep(2);
+        seen.push(event.id);
+      },
+    };
+    let left = 1;
+    for (let pass = 0; left > 0 && pass < 20; pass += 1) {
+      await race(2, () => relayOnce(worker.db, [subscriber], { batchSize: 10 }));
+      left = await scalar<number>(
+        'select count(*)::int as value from vrata.domain_events where dispatched_at is null',
+      );
+    }
+    expect(left).toBe(0);
+    expect(seen.length).toBeGreaterThanOrEqual(30);
+    expect(new Set(seen).size).toBe(seen.length);
+  });
+});

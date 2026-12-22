@@ -15,6 +15,7 @@
     "lint": "node scripts/turbo.mjs run lint && eslint --max-warnings=0 \"*.{js,mjs,cjs}\" scripts .claude/hooks",
     "typecheck": "node scripts/turbo.mjs run typecheck",
     "test": "node scripts/turbo.mjs run test --",
+    "test:integration": "node scripts/integration.mjs",
     "e2e": "pnpm --filter @vrata/e2e test",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
