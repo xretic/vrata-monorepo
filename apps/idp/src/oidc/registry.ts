@@ -50,6 +50,15 @@ export function createRealmProvider(
   provider.on('server_error', (_ctx, error) => {
     input.events?.failed(error);
   });
+  // oidc-provider keeps grants with offline_access when their user signs out. That is right for an
+  // app on a phone, not for administrators: signing out ends the console's access too.
+  if (input.realm === 'system') {
+    provider.on('authorization.success', (ctx) => {
+      const { client, session } = ctx.oidc;
+      if (client === undefined || session === undefined) return;
+      delete session.authorizationFor(client.clientId).persistsLogout;
+    });
+  }
   provider.use(fetchLogout(input.realm, input.publicAuthUrl));
   const callback = provider.callback();
   return {
