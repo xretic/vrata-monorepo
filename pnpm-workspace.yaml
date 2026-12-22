@@ -32,3 +32,14 @@ allowBuilds:
 
 # Transitive dependencies may not come from git repositories or tarball URLs.
 blockExoticSubdeps: true
+
+# Security fixes in transitive dependencies of development tools (none of them ships in an image)
+# whose latest release still asks for a vulnerable version. Each entry names the one parent it is
+# for. Remove an entry once the parent asks for a fixed version itself.
+overrides:
+  # GHSA-c859-jr93-m5j4, GHSA-g3hv-75wg-m249
+  '@stryker-mutator/core>minimatch': ^11.0.8
+  # GHSA-4mjr-xmp4-gh2g, GHSA-6pq8-jhm2-2vcw, GHSA-q8mj-m7cp-5q26, GHSA-x5fp-wj9c-mxmx
+  'typed-rest-client>qs': ^6.16.1
+  # GHSA-67mh-4wv8-2f99 (drizzle-kit)
+  '@esbuild-kit/core-utils>esbuild': ^0.25.0
