@@ -34,7 +34,8 @@ export function kekId(key: Uint8Array): string {
     .toString('hex');
 }
 
-/** Newest KEK first. Throws on an empty list, a bad id or key length, or a duplicate id. */
+/** Newest KEK first. Throws on an empty list, a bad id or key length, a key of zeros, or a
+ * duplicate id. */
 export function createKeyring(keks: readonly KeyEncryptionKey[]): Keyring {
   const [first] = keks;
   if (first === undefined) throw new RangeError('createKeyring: at least one KEK is required');
@@ -44,6 +45,7 @@ export function createKeyring(keks: readonly KeyEncryptionKey[]): Keyring {
     if (!(key instanceof Uint8Array) || key.length !== ENVELOPE.keyLength) {
       throw new RangeError(`createKeyring: key must be ${String(ENVELOPE.keyLength)} bytes`);
     }
+    if (key.every((byte) => byte === 0)) throw new RangeError('createKeyring: key is all zeros');
     if (map.has(id)) throw new RangeError('createKeyring: duplicate KEK id');
     map.set(id, Uint8Array.from(key));
   }

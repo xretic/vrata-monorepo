@@ -13,6 +13,16 @@ export const ARGON2 = Object.freeze({
 });
 
 /**
+ * The most a stored hash may ask for. The parameters come from the database: without a limit,
+ * somebody who can write there could make one sign-in allocate gigabytes.
+ */
+export const ARGON2_STORED_LIMITS = Object.freeze({
+  memoryCostKiB: 131_072,
+  timeCost: 10,
+  parallelism: 4,
+});
+
+/**
  * Upper bound for a password given to argon2, in UTF-8 bytes. Not a password policy (that is
  * @vrata/domain); it stops a multi-megabyte "password" from tying up a hashing slot.
  */

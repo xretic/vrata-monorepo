@@ -2,7 +2,7 @@
 // argon2id password hashing (ADR-0011, SEC-AUTH-01). PHC strings only.
 
 import { argon2id, hash, verify } from 'argon2';
-import { ARGON2, MAX_PASSWORD_BYTES } from './params.js';
+import { ARGON2, ARGON2_STORED_LIMITS, MAX_PASSWORD_BYTES } from './params.js';
 
 /** `$argon2id$v=19$m=…,t=…,p=…$salt$hash` with unpadded standard base64 parts. */
 const PHC = /^\$argon2id\$v=(\d+)\$m=(\d+),t=(\d+),p=(\d+)\$([A-Za-z0-9+/]+)\$([A-Za-z0-9+/]+)$/;
@@ -61,16 +61,26 @@ export async function hashPassword(password: string): Promise<string> {
   });
 }
 
+function affordable(params: PhcParams): boolean {
+  return (
+    params.memoryCostKiB <= ARGON2_STORED_LIMITS.memoryCostKiB &&
+    params.timeCost <= ARGON2_STORED_LIMITS.timeCost &&
+    params.parallelism <= ARGON2_STORED_LIMITS.parallelism
+  );
+}
+
 /**
  * Verifies a password against a stored PHC string. Returns false (never throws) for a wrong
- * password, an empty or oversized one, or a stored value that is not an argon2id PHC string, so
+ * password, an empty or oversized one, or a stored value that is not an argon2id PHC string or
+ * asks for more than `ARGON2_STORED_LIMITS`, so
  * every failure looks the same to the caller (SEC-AUTH-03 is the caller's job).
  */
 export async function verifyPassword(phc: string, password: string): Promise<boolean> {
   if (typeof phc !== 'string') throw new TypeError('verifyPassword: phc must be a string');
   const size = passwordBytes(password, 'verifyPassword');
   if (size === 0 || size > MAX_PASSWORD_BYTES) return false;
-  if (parsePhc(phc) === undefined) return false;
+  const params = parsePhc(phc);
+  if (params === undefined || !affordable(params)) return false;
   try {
     return await verify(phc, password);
   } catch {

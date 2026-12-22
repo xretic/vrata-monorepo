@@ -22,16 +22,20 @@ afterEach(() => {
 });
 
 describe('verifyPassword argon2 calls', () => {
-  it('passes a complete argon2id PHC string to argon2, whatever the cost parameters', async () => {
-    for (const params of ['m=65536,t=3,p=1', 'm=19456,t=12,p=16']) {
+  it('passes a complete argon2id PHC string to argon2, up to the limits for stored ones', async () => {
+    for (const params of ['m=65536,t=3,p=1', 'm=19456,t=2,p=1', 'm=131072,t=10,p=4']) {
       expect(await verifyPassword(phc(params), 'pw')).toBe(true);
     }
-    expect(verify).toHaveBeenCalledTimes(2);
+    expect(verify).toHaveBeenCalledTimes(3);
   });
 
   it.each([
     ['empty password', phc('m=65536,t=3,p=1'), ''],
     ['oversized password', phc('m=65536,t=3,p=1'), 'a'.repeat(MAX_PASSWORD_BYTES + 1)],
+    // Whoever can write to the database must not choose what a sign-in costs.
+    ['too much memory', phc('m=131073,t=3,p=1'), 'pw'],
+    ['too many passes', phc('m=65536,t=11,p=1'), 'pw'],
+    ['too many threads', phc('m=65536,t=3,p=5'), 'pw'],
     ['leading text', `x${phc('m=65536,t=3,p=1')}`, 'pw'],
     ['trailing text', `${phc('m=65536,t=3,p=1')}!`, 'pw'],
   ])('returns false without hashing for %s', async (_name, stored, password) => {
