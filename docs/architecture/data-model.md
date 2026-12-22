@@ -44,7 +44,7 @@ erDiagram
 | Table | Key columns | Notes |
 |---|---|---|
 | `realms` | `id`, `slug` (unique, `[a-z0-9-]{2,32}`), `display_name`, `settings jsonb`, `branding jsonb` | `settings` validated by a Zod schema in `contracts` (password policy, MFA policy, token TTLs, registration enabled). |
-| `users` | `id`, `realm_id`, `email`, `email_verified_at`, `display_name`, `status` (`active`/`disabled`), `created_at`, `last_login_at` | No password here. |
+| `users` | `id`, `realm_id`, `email`, `email_verified_at`, `display_name`, `status` (`active`/`disabled`), `created_at`, `last_login_at`, `sessions_revoked_at` | No password here. Sign-ins up to `sessions_revoked_at` no longer count (SEC-AUTH-07): set by a password reset, "sign out everywhere" and disabling a user. |
 | `password_credentials` | `user_id` (PK), `hash` (PHC string), `updated_at`, `must_change` | PHC string records algorithm and parameters, enabling rehash on login. |
 | `totp_credentials` | `id`, `user_id`, `secret_enc`, `last_used_step bigint`, `label`, `created_at`, `last_used_at`, `confirmed_at` | `last_used_step` prevents code replay. `confirmed_at` is null while enrollment waits for the first valid code (B1.16). |
 | `mfa_failures` | `user_id` (PK), `window_started_at`, `failures` | Second-factor attempt limit per user: 5 failures per 15 minutes (B1.16). idp only. |
@@ -101,7 +101,7 @@ the owner/superuser. All tables live in the `vrata` schema (owned by `vrata_owne
 |---|---|---|
 | `vrata_owner` | migrations only (one-off `migrate` job) | owns the schema; its password is given to no long-running service |
 | `vrata_idp` | idp | DML on auth tables; on `email_tokens` only `SELECT` and `UPDATE` (redeem), no `INSERT`; `INSERT` only on `audit_events` and `domain_events`; `SELECT` on config tables |
-| `vrata_admin` | admin-api | `SELECT, INSERT` on `realms` (no `UPDATE`); `SELECT` of the public columns of `signing_keys` only, no writes; `SELECT, INSERT, UPDATE (metadata, secret_enc, updated_at)` on `oidc_clients`; `SELECT, INSERT, UPDATE (status)` on `users`; no `DELETE` on users or credentials; DML on `roles`, `user_roles`; `INSERT, SELECT` on `audit_events`; `INSERT` on `domain_events`; no direct access to `oidc_payloads` (uses `SECURITY DEFINER` function `revoke_user_grants(realm_id, user_id)`, migration 0005, which deletes the user's sessions, grants and tokens in that realm and returns the count); no direct access to `email_tokens` (the bootstrap CLI uses `issue_admin_enrollment_token(user_id, token_hash)`, migration 0006: a 24-hour `reset_password` token, only for an active `system` realm user without a password or TOTP factor) |
+| `vrata_admin` | admin-api | `SELECT, INSERT` on `realms` (no `UPDATE`); `SELECT` of the public columns of `signing_keys` only, no writes; `SELECT, INSERT, UPDATE (metadata, secret_enc, updated_at)` on `oidc_clients`; `SELECT, INSERT, UPDATE (status)` on `users`; no `DELETE` on users or credentials; DML on `roles`, `user_roles`; `INSERT, SELECT` on `audit_events`; `INSERT` on `domain_events`; no direct access to `oidc_payloads` (uses `SECURITY DEFINER` function `revoke_user_grants(realm_id, user_id)`, migrations 0005 and 0009, which sets the user's `sessions_revoked_at`, deletes the user's sessions, grants and tokens in that realm and returns the count); no direct access to `email_tokens` (the bootstrap CLI uses `issue_admin_enrollment_token(user_id, token_hash)`, migration 0006: a 24-hour `reset_password` token, only for an active `system` realm user without a password or TOTP factor) |
 | `vrata_worker` | worker | `SELECT` what jobs need; `INSERT, UPDATE` on `email_tokens` (mints tokens, [ADR-0017](../adr/0017-domain-events-outbox.md)); `SELECT`, `UPDATE (dispatched_at, attempts, next_attempt_at)` on `domain_events` (relay) and `DELETE` of dispatched rows; `DELETE` expired rows in `oidc_payloads`, `email_tokens` |
 
 Phase 3 adds **row-level security** on `realm_id` for `vrata_admin`, with the realm set per
@@ -123,7 +123,7 @@ The chain is computed **by the database**, so a service cannot forge it and the 
   the format version.
 - Triggers refuse `UPDATE`, `DELETE` and `TRUNCATE` for everyone, the owner included;
   application roles also lack the grants (SEC-DATA-02). The trigger also sets `occurred_at` to
-  the database's `now()`, so a caller cannot backdate an event (migration 0007).
+  the database's `clock_timestamp()`, so a caller cannot backdate an event (migration 0007).
 - `vrata audit verify` (admin-api CLI, as `vrata_admin`) and the periodic job walk each
   realm's chain, recompute every hash with `@vrata/crypto` and report `hash_mismatch` (edited
   row), `broken_link` (edited row whose hash was recomputed) or `sequence_gap` (deleted row).
@@ -138,7 +138,8 @@ The chain is computed **by the database**, so a service cannot forge it and the 
 2. Every migration is forward-only and backwards-compatible with the previous app version
    (expand → migrate → contract), so rolling deploys work.
 3. Migrations never run at app start-up. A separate one-off `migrate` container runs them as
-   `vrata_owner`.
+   `vrata_owner` (`packages/db/src/migrate.ts`; on the host `pnpm db:migrate`). An advisory lock
+   makes a second job wait, then find nothing to do.
 4. Applied migrations are immutable. CI fails if a committed migration file changes.
 5. A migration that cannot follow expand → migrate → contract (for example a type change on
    a large table) starts with the line `-- vrata:requires-downtime` and is listed under

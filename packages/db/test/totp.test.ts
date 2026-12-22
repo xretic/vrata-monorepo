@@ -18,6 +18,8 @@ let acme: string;
 let beta: string;
 const HASH = '$argon2id$v=19$m=65536,t=3,p=1$c2FsdHNhbHQ$aGFzaGhhc2g';
 const now = new Date('2026-06-01T12:00:00Z');
+/** `loginTs` of the first step. */
+const SIGNED_IN = Math.floor(now.getTime() / 1000);
 const later = (ms: number) => new Date(now.getTime() + ms);
 
 const idp = <T>(work: () => Promise<T>) => t.as('vrata_idp', work);
@@ -29,10 +31,12 @@ async function user(email: string) {
 /** Enrolls and confirms a factor; returns its secret. */
 async function enrolled(userId: string) {
   const secret = generateTotpSecret();
-  await idp(() => startTotpEnrollment(t.db, keyring, acme, userId, secret));
+  await idp(() => startTotpEnrollment(t.db, keyring, acme, userId, secret, SIGNED_IN));
   const step = totpStep(now) - 1;
   expect(
-    await idp(() => attemptTotp(t.db, keyring, acme, userId, totpCode(secret, step), { now })),
+    await idp(() =>
+      attemptTotp(t.db, keyring, acme, userId, totpCode(secret, step), SIGNED_IN, { now }),
+    ),
   ).toEqual({
     ok: true,
     enrolled: true,
@@ -66,17 +70,54 @@ afterAll(async () => {
   await t.close();
 });
 
+describe('SEC-AUTH-07: a sign-in whose sessions were revoked', () => {
+  const revokeAt = (id: string, seconds: number) =>
+    t.pg.query(`update vrata.users set sessions_revoked_at = to_timestamp($2) where id = $1`, [
+      id,
+      seconds,
+    ]);
+  const factors = (id: string) =>
+    t.scalar<number>(
+      `select count(*)::int as value from vrata.totp_credentials
+        where user_id = $1 and confirmed_at is not null`,
+      [id],
+    );
+
+  it('cannot start or confirm a second factor; a later sign-in can', async () => {
+    const id = await user('revoked@example.test');
+    const secret = generateTotpSecret();
+    const start = (signedInAt: number) =>
+      idp(() => startTotpEnrollment(t.db, keyring, acme, id, secret, signedInAt));
+    const attempt = (signedInAt: number) =>
+      idp(() =>
+        attemptTotp(t.db, keyring, acme, id, totpCode(secret, totpStep(now)), signedInAt, { now }),
+      );
+    // Started in time, revoked before the first code.
+    expect(await start(SIGNED_IN)).toEqual({ ok: true });
+    await revokeAt(id, SIGNED_IN + 0.4);
+    expect(await attempt(SIGNED_IN)).toEqual({ ok: false, reason: 'revoked' });
+    expect(await start(SIGNED_IN)).toEqual({ ok: false, reason: 'revoked' });
+    expect(await factors(id)).toBe(0);
+    expect(await audit(id)).toEqual(['user.mfa_verified:failure:revoked']);
+
+    expect(await attempt(SIGNED_IN + 1)).toEqual({ ok: true, enrolled: true });
+    expect(await factors(id)).toBe(1);
+  });
+});
+
 describe('enrollment', () => {
   it('a pending factor counts only after its first valid code, which emits user.mfa_enrolled', async () => {
     const id = await user('enroll@example.test');
     const secret = generateTotpSecret();
-    expect(await idp(() => startTotpEnrollment(t.db, keyring, acme, id, secret))).toEqual({
+    expect(
+      await idp(() => startTotpEnrollment(t.db, keyring, acme, id, secret, SIGNED_IN)),
+    ).toEqual({
       ok: true,
     });
     expect(await idp(() => hasConfirmedTotp(t.db, acme, id))).toBe(false);
     expect(
       await idp(() =>
-        attemptTotp(t.db, keyring, acme, id, totpCode(secret, totpStep(now)), { now }),
+        attemptTotp(t.db, keyring, acme, id, totpCode(secret, totpStep(now)), SIGNED_IN, { now }),
       ),
     ).toEqual({
       ok: true,
@@ -96,9 +137,9 @@ describe('enrollment', () => {
   it('stores the seed encrypted and only once a user has no confirmed factor', async () => {
     const id = await user('seed@example.test');
     const secret = generateTotpSecret();
-    await idp(() => startTotpEnrollment(t.db, keyring, acme, id, secret));
+    await idp(() => startTotpEnrollment(t.db, keyring, acme, id, secret, SIGNED_IN));
     // A second start replaces the pending factor instead of adding one.
-    await idp(() => startTotpEnrollment(t.db, keyring, acme, id, generateTotpSecret()));
+    await idp(() => startTotpEnrollment(t.db, keyring, acme, id, generateTotpSecret(), SIGNED_IN));
     expect(
       await t.scalar<number>(
         `select count(*)::int as value from vrata.totp_credentials where user_id = $1`,
@@ -113,7 +154,7 @@ describe('enrollment', () => {
     // The replaced seed no longer works.
     expect(
       await idp(() =>
-        attemptTotp(t.db, keyring, acme, id, totpCode(secret, totpStep(now)), { now }),
+        attemptTotp(t.db, keyring, acme, id, totpCode(secret, totpStep(now)), SIGNED_IN, { now }),
       ),
     ).toEqual({
       ok: false,
@@ -123,13 +164,17 @@ describe('enrollment', () => {
     const done = await user('done@example.test');
     await enrolled(done);
     expect(
-      await idp(() => startTotpEnrollment(t.db, keyring, acme, done, generateTotpSecret())),
+      await idp(() =>
+        startTotpEnrollment(t.db, keyring, acme, done, generateTotpSecret(), SIGNED_IN),
+      ),
     ).toEqual({
       ok: false,
       reason: 'already_enrolled',
     });
     expect(
-      await idp(() => startTotpEnrollment(t.db, keyring, beta, done, generateTotpSecret())),
+      await idp(() =>
+        startTotpEnrollment(t.db, keyring, beta, done, generateTotpSecret(), SIGNED_IN),
+      ),
     ).toEqual({
       ok: false,
       reason: 'unknown_user',
@@ -143,17 +188,23 @@ describe('attemptTotp', () => {
     const secret = await enrolled(id);
     const step = totpStep(now);
     const code = totpCode(secret, step);
-    expect(await idp(() => attemptTotp(t.db, keyring, acme, id, code, { now }))).toEqual({
-      ok: true,
-      enrolled: false,
-    });
-    expect(await idp(() => attemptTotp(t.db, keyring, acme, id, code, { now }))).toEqual({
-      ok: false,
-      reason: 'invalid_code',
-    });
+    expect(await idp(() => attemptTotp(t.db, keyring, acme, id, code, SIGNED_IN, { now }))).toEqual(
+      {
+        ok: true,
+        enrolled: false,
+      },
+    );
+    expect(await idp(() => attemptTotp(t.db, keyring, acme, id, code, SIGNED_IN, { now }))).toEqual(
+      {
+        ok: false,
+        reason: 'invalid_code',
+      },
+    );
     // step - 1 was used at enrollment; step is used now; step + 1 is still fresh.
     expect(
-      await idp(() => attemptTotp(t.db, keyring, acme, id, totpCode(secret, step + 1), { now })),
+      await idp(() =>
+        attemptTotp(t.db, keyring, acme, id, totpCode(secret, step + 1), SIGNED_IN, { now }),
+      ),
     ).toEqual({
       ok: true,
       enrolled: false,
@@ -171,12 +222,16 @@ describe('attemptTotp', () => {
     const secret = await enrolled(id);
     for (let i = 0; i < 5; i += 1) {
       expect(
-        await idp(() => attemptTotp(t.db, keyring, acme, id, '000000', { now: later(i) })),
+        await idp(() =>
+          attemptTotp(t.db, keyring, acme, id, '000000', SIGNED_IN, { now: later(i) }),
+        ),
       ).toMatchObject({ ok: false });
     }
     const right = totpCode(secret, totpStep(later(60_000)));
     expect(
-      await idp(() => attemptTotp(t.db, keyring, acme, id, right, { now: later(60_000) })),
+      await idp(() =>
+        attemptTotp(t.db, keyring, acme, id, right, SIGNED_IN, { now: later(60_000) }),
+      ),
     ).toEqual({
       ok: false,
       reason: 'rate_limited',
@@ -184,7 +239,9 @@ describe('attemptTotp', () => {
     const after = later(15 * 60_000);
     expect(
       await idp(() =>
-        attemptTotp(t.db, keyring, acme, id, totpCode(secret, totpStep(after)), { now: after }),
+        attemptTotp(t.db, keyring, acme, id, totpCode(secret, totpStep(after)), SIGNED_IN, {
+          now: after,
+        }),
       ),
     ).toEqual({
       ok: true,
@@ -207,7 +264,7 @@ describe('attemptTotp', () => {
     // Testcontainers suite); it pins that a burst after a success is still counted in full.
     const burst = await Promise.all(
       Array.from({ length: 5 }, (_, i) =>
-        idp(() => attemptTotp(t.db, keyring, acme, id, '000000', { now: later(i) })),
+        idp(() => attemptTotp(t.db, keyring, acme, id, '000000', SIGNED_IN, { now: later(i) })),
       ),
     );
     expect(burst.every((result) => !result.ok)).toBe(true);
@@ -218,25 +275,33 @@ describe('attemptTotp', () => {
       ),
     ).toBe(5);
     expect(
-      await idp(() => attemptTotp(t.db, keyring, acme, id, '000000', { now: later(10) })),
+      await idp(() =>
+        attemptTotp(t.db, keyring, acme, id, '000000', SIGNED_IN, { now: later(10) }),
+      ),
     ).toEqual({ ok: false, reason: 'rate_limited' });
   });
 
   it('refuses users without a factor, of another realm, or disabled', async () => {
     const id = await user('none@example.test');
-    expect(await idp(() => attemptTotp(t.db, keyring, acme, id, '123456', { now }))).toEqual({
+    expect(
+      await idp(() => attemptTotp(t.db, keyring, acme, id, '123456', SIGNED_IN, { now })),
+    ).toEqual({
       ok: false,
       reason: 'not_enrolled',
     });
     const other = await user('elsewhere@example.test');
     const secret = await enrolled(other);
     const code = totpCode(secret, totpStep(now) + 1);
-    expect(await idp(() => attemptTotp(t.db, keyring, beta, other, code, { now }))).toEqual({
+    expect(
+      await idp(() => attemptTotp(t.db, keyring, beta, other, code, SIGNED_IN, { now })),
+    ).toEqual({
       ok: false,
       reason: 'not_enrolled',
     });
     await t.pg.query(`update vrata.users set status = 'disabled' where id = $1`, [other]);
-    expect(await idp(() => attemptTotp(t.db, keyring, acme, other, code, { now }))).toEqual({
+    expect(
+      await idp(() => attemptTotp(t.db, keyring, acme, other, code, SIGNED_IN, { now })),
+    ).toEqual({
       ok: false,
       reason: 'not_enrolled',
     });

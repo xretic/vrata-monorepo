@@ -298,11 +298,17 @@ describe('users', () => {
     });
   });
 
-  it('revokes sessions on request and audits it', async () => {
+  it('SEC-AUTH-07: revokes sessions on request, voids earlier sign-ins and audits it', async () => {
+    const revokedAt = (id: string) =>
+      t.scalar<Date | null>(`select sessions_revoked_at as value from vrata.users where id = $1`, [
+        id,
+      ]);
+    expect(await revokedAt(ann)).toBeNull();
     expect(await admin(() => revokeUserSessions(t.db, acme, ann, actor))).toEqual({
       ok: true,
       revoked: 1,
     });
+    expect(await revokedAt(ann)).toBeInstanceOf(Date);
     expect(await lastAudit(acme)).toMatchObject({
       action: 'user.sessions_revoked',
       target_id: ann,

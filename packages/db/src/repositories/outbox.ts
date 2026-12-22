@@ -69,6 +69,8 @@ export interface RelayOptions {
 export interface RelayResult {
   readonly dispatched: number;
   readonly failed: number;
+  /** Of `failed`: events that used up their last attempt and now wait for an operator. */
+  readonly dead: number;
 }
 
 /** Ten attempts spread over about four hours, so a mail server outage does not lose events. */
@@ -109,6 +111,7 @@ export async function relayOnce(
       .for('update', { skipLocked: true });
     let dispatched = 0;
     let failed = 0;
+    let dead = 0;
     for (const row of batch) {
       if (options.signal?.aborted === true) break;
       const parsed = parseDomainEvent(row.type, row.payload);
@@ -136,9 +139,10 @@ export async function relayOnce(
           })
           .where(eq(domainEvents.id, row.id));
         failed += 1;
+        if (row.attempts + 1 >= maxAttempts) dead += 1;
       }
     }
-    return { dispatched, failed };
+    return { dispatched, failed, dead };
   });
 }
 

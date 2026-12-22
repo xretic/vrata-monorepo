@@ -121,6 +121,7 @@ describe('findAccount', () => {
       email: 'ada@example.test',
       emailVerified: true,
       displayName: 'Ada',
+      sessionsRevokedAt: null,
     });
     expect(await findAccount(t.db, beta, id)).toBeUndefined();
     expect(await findAccount(t.db, acme, disabled)).toBeUndefined();

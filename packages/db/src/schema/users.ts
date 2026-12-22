@@ -27,6 +27,12 @@ export const users = vrata.table(
     status: text('status').notNull().default('active'),
     createdAt: createdAt(),
     lastLoginAt: timestamptz('last_login_at'),
+    /**
+     * Sign-ins up to this moment no longer count (SEC-AUTH-07). Deleting `oidc_payloads` rows is
+     * not enough: a request in flight writes its session back, and a login that was started but
+     * not finished has no row that names the user.
+     */
+    sessionsRevokedAt: timestamptz('sessions_revoked_at'),
   },
   (table) => [
     // citext compares case-insensitively, so this is uniqueness on (realm_id, lower(email)).

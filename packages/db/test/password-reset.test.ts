@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { findAccount } from '../src/repositories/accounts.js';
 import { createOidcPayloadStore } from '../src/repositories/oidc-payloads.js';
 import { mintEmailToken } from '../src/repositories/email-tokens.js';
 import { completePasswordReset, requestPasswordReset } from '../src/repositories/password-reset.js';
@@ -85,6 +86,7 @@ describe('completePasswordReset', () => {
       await store('Session').upsert('s2', { accountId: other, loginTs: 1 }, 600);
     });
     const token = await worker(() => mintEmailToken(t.db, id, 'reset_password'));
+    const before = Date.now() - 1_000; // the database has its own clock
     const seen: (string | undefined)[] = [];
     const result = await idp(() =>
       completePasswordReset(t.db, acme, token, (current) => {
@@ -109,6 +111,10 @@ describe('completePasswordReset', () => {
         [id],
       ),
     ).toBe(true);
+    // Sign-ins made before the reset are void even if their session row comes back.
+    const account = await idp(() => findAccount(t.db, acme, id));
+    expect(account?.sessionsRevokedAt?.getTime()).toBeGreaterThanOrEqual(before);
+    expect((await idp(() => findAccount(t.db, acme, other)))?.sessionsRevokedAt).toBeNull();
     // SEC-AUTH-06: single use.
     expect(await idp(() => completePasswordReset(t.db, acme, token, accept))).toEqual({
       ok: false,
@@ -128,6 +134,7 @@ describe('completePasswordReset', () => {
     ).toEqual({ ok: false, reason: 'same_as_previous' });
     expect(await hashOf(id)).toBe(OLD);
     expect(await eventsOf(id)).not.toContain('user.password_changed');
+    expect((await idp(() => findAccount(t.db, acme, id)))?.sessionsRevokedAt).toBeNull();
     expect(await idp(() => completePasswordReset(t.db, acme, token, accept))).toEqual({
       ok: true,
       userId: id,

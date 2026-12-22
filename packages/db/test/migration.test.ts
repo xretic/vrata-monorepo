@@ -5,7 +5,9 @@
 
 import { eq } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/pglite';
+import { migrate } from 'drizzle-orm/pglite/migrator';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { runMigrations } from '../src/run-migrations.js';
 import * as schema from '../src/schema/index.js';
 import {
   APP_ROLES as ROLES,
@@ -91,6 +93,20 @@ afterAll(async () => {
 });
 
 describe('migration', () => {
+  it('can run again: a second migrate job finds nothing to do', async () => {
+    const applied = () =>
+      scalar<number>('select count(*)::int as value from vrata.__drizzle_migrations');
+    const before = await applied();
+    const orm = drizzle({ client: db });
+    await as('vrata_owner', () => runMigrations(orm, (options) => migrate(orm, options)));
+    expect(await applied()).toBe(before);
+    expect(
+      await scalar<number>(
+        `select count(*)::int as value from pg_locks where locktype = 'advisory'`,
+      ),
+    ).toBe(0);
+  });
+
   it('creates every table in the vrata schema, none in public', async () => {
     const tables = await db.query<{ table_name: string; table_schema: string }>(
       `select table_schema, table_name from information_schema.tables
@@ -263,6 +279,11 @@ describe('SEC-DATA-02: least-privilege grants', () => {
     expect(await columnPrivilege('vrata_idp', 'users', 'last_login_at', 'UPDATE')).toBe(true);
     expect(await columnPrivilege('vrata_idp', 'users', 'email_verified_at', 'UPDATE')).toBe(true);
     expect(await columnPrivilege('vrata_idp', 'users', 'status', 'UPDATE')).toBe(false);
+    // Set by revoke_user_grants for admin-api, never directly.
+    expect(await columnPrivilege('vrata_idp', 'users', 'sessions_revoked_at', 'UPDATE')).toBe(true);
+    expect(await columnPrivilege('vrata_admin', 'users', 'sessions_revoked_at', 'UPDATE')).toBe(
+      false,
+    );
     expect(await columnPrivilege('vrata_admin', 'oidc_clients', 'metadata', 'UPDATE')).toBe(true);
     expect(await columnPrivilege('vrata_admin', 'oidc_clients', 'first_party', 'UPDATE')).toBe(
       false,

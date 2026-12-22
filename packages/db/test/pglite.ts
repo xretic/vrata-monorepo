@@ -5,12 +5,12 @@
 // production (18); the Testcontainers suite (B0.5) repeats these tests on PostgreSQL 18.
 
 import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 import { PGlite } from '@electric-sql/pglite';
 import { citext } from '@electric-sql/pglite/contrib/citext';
 import { drizzle } from 'drizzle-orm/pglite';
 import { migrate } from 'drizzle-orm/pglite/migrator';
 import type { Database } from '../src/repositories/audit.js';
+import { runMigrations } from '../src/run-migrations.js';
 
 export const APP_ROLES = ['vrata_idp', 'vrata_admin', 'vrata_worker'] as const;
 export type AppRole = (typeof APP_ROLES)[number];
@@ -59,12 +59,6 @@ export async function createTestDatabase(): Promise<TestDatabase> {
 
   await pg.exec(initSql(await scalar<string>('select current_database() as value')));
   const db = drizzle({ client: pg });
-  await as('vrata_owner', () =>
-    migrate(db, {
-      migrationsFolder: fileURLToPath(new URL('../migrations', import.meta.url)),
-      migrationsSchema: 'vrata',
-      migrationsTable: '__drizzle_migrations',
-    }),
-  );
+  await as('vrata_owner', () => runMigrations(db, (options) => migrate(db, options)));
   return { pg, db, as, scalar, close: () => pg.close() };
 }

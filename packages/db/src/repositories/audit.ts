@@ -3,6 +3,7 @@
 // (migration 0001); this module only inserts, and independently recomputes every hash with
 // @vrata/crypto when verifying.
 
+import { isIP } from 'node:net';
 import { safeEqual, sha256 } from '@vrata/crypto';
 import { and, asc, eq, gte, sql } from 'drizzle-orm';
 import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core';
@@ -31,6 +32,15 @@ export interface AuditEventInput {
 }
 
 /**
+ * The address as the `inet` column takes it. A link-local peer carries a zone (`fe80::1%eth0`)
+ * and a forwarded header can hold any text: neither may fail the sign-in being audited.
+ */
+function inetOrNull(ip: string | undefined): string | null {
+  const address = ip?.split('%', 1)[0];
+  return address !== undefined && isIP(address) !== 0 ? address : null;
+}
+
+/**
  * Appends one event. Must run in the same transaction as the change it records. Does not read
  * anything back: the idp and worker roles may insert but not select.
  */
@@ -42,7 +52,7 @@ export async function appendAuditEvent(db: Database, event: AuditEventInput): Pr
     action: event.action,
     targetType: event.targetType ?? null,
     targetId: event.targetId ?? null,
-    ip: event.ip ?? null,
+    ip: inetOrNull(event.ip),
     userAgent: event.userAgent ?? null,
     requestId: event.requestId ?? null,
     outcome: event.outcome,
