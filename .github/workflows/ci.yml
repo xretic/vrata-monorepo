@@ -141,6 +141,27 @@ jobs:
       - name: Integration tests
         run: pnpm test:integration
 
+  system:
+    name: System (service images, Caddy)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .node-version
+      # Random secrets and certificates of a local CA, for this run only.
+      - name: Local CA, certificates and secrets
+        run: |
+          sudo apt-get update && sudo apt-get install -y mkcert
+          node scripts/dev-setup.mjs
+      - name: Build the images and run the first administrator's journey
+        run: node scripts/system-test.mjs
+
   e2e:
     name: End-to-end (Playwright)
     needs: verify

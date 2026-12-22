@@ -49,5 +49,5 @@ Read first: `docs/architecture/services.md#appsworker--background-jobs-internal`
   scheduled, so `/readyz` can say that Valkey is down. Stop order: worker (finishes the
   running job; the relay stops after the current event and keeps what it delivered), queue, HTTP, connections.
 - `/readyz` is down without the database or Valkey (`dependencyCheck` in `@vrata/server`).
-- Tests fake the BullMQ ports; nothing here has run against a real Valkey yet (needs the
-  docker stack).
+- Unit tests fake the BullMQ ports; `integration/worker.test.ts` runs two replicas on a real
+  Valkey and PostgreSQL (`pnpm test:integration`).

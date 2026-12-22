@@ -16,6 +16,7 @@
     "typecheck": "node scripts/turbo.mjs run typecheck",
     "test": "node scripts/turbo.mjs run test --",
     "test:integration": "node scripts/integration.mjs",
+    "test:system": "node scripts/system-test.mjs",
     "e2e": "pnpm --filter @vrata/e2e test",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
