@@ -37,7 +37,7 @@ export interface AdminActor {
 
 const SECRET_BYTES = 32;
 
-const aad = (clientId: string) => ({
+export const clientSecretAad = (clientId: string) => ({
   table: 'oidc_clients',
   column: 'secret_enc',
   rowId: clientId,
@@ -66,7 +66,8 @@ const storedMetadata = z.looseObject({
     .transform((values) => values.filter(isGrantType)),
 });
 
-function metadataOf(spec: ClientSpec, type: ClientType): Record<string, unknown> {
+/** The metadata document oidc-provider reads, for a client this API can describe. */
+export function clientMetadata(spec: ClientSpec, type: ClientType): Record<string, unknown> {
   return {
     client_name: spec.name,
     redirect_uris: [...spec.redirectUris],
@@ -178,11 +179,11 @@ export async function createClient(
       .values({
         id: input.clientId,
         realmId,
-        metadata: metadataOf(input, input.type),
+        metadata: clientMetadata(input, input.type),
         secretEnc:
           secret === undefined
             ? null
-            : encrypt(keyring, new TextEncoder().encode(secret), aad(input.clientId)),
+            : encrypt(keyring, new TextEncoder().encode(secret), clientSecretAad(input.clientId)),
         firstParty: input.firstParty,
       })
       .onConflictDoNothing({ target: oidcClients.id })
@@ -226,7 +227,7 @@ export async function updateClient(
     const type: ClientType = current.confidential ? 'confidential' : 'public';
     // Keys this API does not manage (none in Phase 1, maybe set by the seed) are kept.
     const kept = z.looseObject({}).safeParse(current.metadata);
-    const metadata = { ...(kept.success ? kept.data : {}), ...metadataOf(spec, type) };
+    const metadata = { ...(kept.success ? kept.data : {}), ...clientMetadata(spec, type) };
     const [row] = await tx
       .update(oidcClients)
       .set({ metadata, updatedAt: sql`now()` })
@@ -271,7 +272,7 @@ export async function rotateClientSecret(
     const [row] = await tx
       .update(oidcClients)
       .set({
-        secretEnc: encrypt(keyring, new TextEncoder().encode(secret), aad(clientId)),
+        secretEnc: encrypt(keyring, new TextEncoder().encode(secret), clientSecretAad(clientId)),
         updatedAt: sql`now()`,
       })
       .where(

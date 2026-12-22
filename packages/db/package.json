@@ -23,7 +23,8 @@
     "test": "vitest run --coverage",
     "test:integration": "vitest run --config vitest.integration.config.ts",
     "db:generate": "drizzle-kit generate",
-    "db:migrate": "node --enable-source-maps dist/migrate.js"
+    "db:migrate": "node --enable-source-maps dist/migrate.js",
+    "db:seed": "node --enable-source-maps dist/seed.js"
   },
   "devDependencies": {
     "@electric-sql/pglite": "~0.6.3",

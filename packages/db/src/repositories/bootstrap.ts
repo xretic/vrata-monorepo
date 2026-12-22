@@ -25,6 +25,13 @@ export type BootstrapResult =
 
 const LOCK = 'vrata.admin_bootstrap';
 
+/** The realm of the administrators (ADR-0010). */
+export const SYSTEM_REALM = Object.freeze({
+  slug: 'system',
+  displayName: 'System',
+  settings: { mfa: { required: true } },
+});
+
 function audit(
   outcome: 'success' | 'failure',
   realmId: string,
@@ -47,14 +54,11 @@ export async function bootstrapOwner(db: Database, email: string): Promise<Boots
   return withEvents<BootstrapResult>(db, async (tx) => {
     // Two operators running the command at once: the second waits, then sees the first owner.
     await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${LOCK}, 0))`);
-    await tx
-      .insert(realms)
-      .values({ slug: 'system', displayName: 'System', settings: { mfa: { required: true } } })
-      .onConflictDoNothing({ target: realms.slug });
+    await tx.insert(realms).values(SYSTEM_REALM).onConflictDoNothing({ target: realms.slug });
     const [realm] = await tx
       .select({ id: realms.id })
       .from(realms)
-      .where(eq(realms.slug, 'system'));
+      .where(eq(realms.slug, SYSTEM_REALM.slug));
     if (realm === undefined) throw new Error('system realm missing after insert');
     await tx
       .insert(roles)
