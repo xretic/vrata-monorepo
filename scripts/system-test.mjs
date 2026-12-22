@@ -84,14 +84,33 @@ async function journey(compose) {
   const run = ['run', '--rm', '--no-deps', '--no-TTY'];
   const vrata = (...args) => compose([...run, 'admin-api', 'dist/cli/main.js', ...args], true);
 
+  // The passwords are of this run only.
+  const seed = () => compose(['run', '--rm', '--no-TTY', 'seed'], true);
+  const seeded = await seed();
+  const password = /^alice@example\.test: ([\w-]{43})$/m.exec(seeded.stdout)?.[1] ?? '';
+  if (!check('db:seed creates clients and users', seeded.code === 0 && password !== '')) return;
+  const reseeded = await seed();
+  check('db:seed can run again', reseeded.code === 0 && !reseeded.stdout.includes(password));
+
   const bootstrap = await vrata('admin', 'bootstrap', '--email', 'root@example.test');
   const link = bootstrap.stdout.trim().split('\n').at(-1) ?? '';
   if (!check('vrata admin bootstrap prints a link', bootstrap.code === 0)) return;
 
   const integration = path.join(root, 'apps', 'admin-api', 'integration');
-  const mount = ['--volume', `${integration}:/app/integration:ro`];
-  const walk = await compose([...run, ...mount, 'admin-api', 'integration/journey.ts', link]);
-  check('the journey of the first administrator', walk.code === 0);
+  const clientSecrets = ['console_client_secret', 'demo_client_secret'].flatMap((name) => [
+    '--volume',
+    `${path.join(root, '.secrets', name)}:/run/secrets/${name}:ro`,
+  ]);
+  const mount = ['--volume', `${integration}:/app/integration:ro`, ...clientSecrets];
+  const walk = await compose([
+    ...run,
+    ...mount,
+    'admin-api',
+    'integration/journey.ts',
+    link,
+    password,
+  ]);
+  check('the journeys of the first administrator and of a user', walk.code === 0);
 
   const again = await vrata('admin', 'bootstrap', '--email', 'second@example.test');
   check('SEC-AUTH-11: a second bootstrap is refused', again.code === 1 && again.stdout === '');

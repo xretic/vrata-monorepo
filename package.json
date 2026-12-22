@@ -25,12 +25,12 @@
     "knip": "knip",
     "verify": "pnpm format:check && pnpm license:check && pnpm lint && pnpm typecheck && pnpm depcruise && pnpm test",
     "db:generate": "pnpm --filter @vrata/db db:generate",
-    "db:migrate": "pnpm --filter @vrata/db db:migrate",
-    "db:seed": "pnpm --filter @vrata/db db:seed",
+    "db:migrate": "node scripts/dev-run.mjs migrate",
+    "db:seed": "node scripts/dev-run.mjs seed",
     "dev:setup": "node scripts/dev-setup.mjs",
     "docker:up": "docker compose -f compose.yaml -f compose.apps.yaml up --build",
     "docker:down": "docker compose -f compose.yaml -f compose.apps.yaml down",
-    "vrata": "pnpm --filter @vrata/admin-api cli",
+    "vrata": "node scripts/dev-run.mjs vrata",
     "changeset": "changeset"
   },
   "devDependencies": {
