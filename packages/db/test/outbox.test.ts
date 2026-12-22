@@ -144,8 +144,8 @@ describe('relayOnce', () => {
     const seen = recorder();
     const stopping: EventSubscriber = {
       ...seen.subscriber,
-      handle: async (event) => {
-        await seen.subscriber.handle(event);
+      handle: async (event, signal) => {
+        await seen.subscriber.handle(event, signal);
         if (seen.seen.length === 2) controller.abort();
       },
     };
@@ -237,10 +237,10 @@ describe('relayOnce', () => {
     const seen = recorder();
     const hanging: EventSubscriber = {
       ...seen.subscriber,
-      handle: (event) =>
+      handle: (event, signal) =>
         seen.seen.length === 0
           ? (seen.seen.push(event), new Promise<void>(() => undefined))
-          : seen.subscriber.handle(event),
+          : seen.subscriber.handle(event, signal),
     };
     expect(await relay([hanging], { deliveryTimeoutMs: 50 })).toEqual({
       dispatched: 1,
@@ -248,6 +248,29 @@ describe('relayOnce', () => {
       dead: 0,
     });
     expect(await count('vrata.domain_events', 'attempts = 1 and dispatched_at is null')).toBe(1);
+  });
+
+  it('tells a subscriber that its time is up, and does not start the next one', async () => {
+    await register('late@example.test');
+    const next = recorder();
+    let told = false;
+    const slow: EventSubscriber = {
+      name: 'slow',
+      handles: ['user.created'],
+      handle: (_event, signal) =>
+        new Promise((done) => {
+          signal.addEventListener('abort', () => {
+            told = true;
+            done();
+          });
+        }),
+    };
+    expect(await relay([slow, next.subscriber], { deliveryTimeoutMs: 50 })).toMatchObject({
+      dispatched: 0,
+      failed: 1,
+    });
+    expect(told).toBe(true);
+    expect(next.seen).toEqual([]);
   });
 
   it('takes at most batchSize events in one pass', async () => {

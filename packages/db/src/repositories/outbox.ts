@@ -182,21 +182,26 @@ function relayNext(
   });
 }
 
-/** True when every interested subscriber handled the event, each within the time limit. */
+/** True when every interested subscriber handled the event, all of them within the time limit. */
 async function deliver(
   event: DispatchedEvent,
   subscribers: readonly EventSubscriber[],
   timeoutMs: number,
 ): Promise<boolean> {
   const interested = subscribers.filter((subscriber) => subscriber.handles.includes(event.type));
+  const expired = new AbortController();
   let timer: NodeJS.Timeout | undefined;
   const timeout = new Promise<false>((resolve) => {
     timer = setTimeout(() => {
+      expired.abort();
       resolve(false);
     }, timeoutMs);
   });
   const all = async (): Promise<boolean> => {
-    for (const subscriber of interested) await subscriber.handle(event);
+    for (const subscriber of interested) {
+      if (expired.signal.aborted) return false;
+      await subscriber.handle(event, expired.signal);
+    }
     return true;
   };
   try {
