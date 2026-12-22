@@ -60,6 +60,21 @@ describe('maintenanceJobs', () => {
     ]);
   });
 
+  it('ends a relay run after its time budget, so other jobs get their turn', async () => {
+    const seen: AbortSignal[] = [];
+    const slow = vi.fn(async (signal: AbortSignal) => {
+      seen.push(signal);
+      await new Promise((done) => setTimeout(done, 40));
+      return { dispatched: 0, failed: 10, dead: 0 };
+    });
+    const [relay] = maintenanceJobs(deps({ relay: slow, relayBudgetMs: 100 }));
+    await relay?.run(signal);
+    expect(slow.mock.calls.length).toBeLessThan(20);
+    // relayOnce gets the same signal, so a pass ends in the middle of its batch too.
+    expect(seen[0]?.aborted).toBe(true);
+    expect(signal.aborted).toBe(false);
+  });
+
   it('relays while batches are full, up to a bound', async () => {
     const full = vi.fn(() => Promise.resolve({ dispatched: 8, failed: 2, dead: 0 }));
     const [relay] = maintenanceJobs(deps({ relay: full }));

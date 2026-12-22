@@ -21,8 +21,11 @@ export interface EventSubscriber {
   readonly name: string;
   /** Event types this subscriber wants (exact names). */
   readonly handles: readonly string[];
-  /** Throwing leaves the event undispatched; the relay retries it later. */
-  handle(event: DispatchedEvent): Promise<void>;
+  /**
+   * Throwing leaves the event undispatched; the relay retries it later. `signal` aborts when the
+   * delivery ran out of time and counts as failed: stop then, or the retry does the work twice.
+   */
+  handle(event: DispatchedEvent, signal: AbortSignal): Promise<void>;
 }
 
 export const eventsSubscriberPoint = defineExtensionPoint<EventSubscriber, 'many'>({
