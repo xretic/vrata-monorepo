@@ -962,6 +962,44 @@ describe('resource indicators (SEC-PROT-06)', () => {
   });
 
   it.each([
+    ['system', 400],
+    // Elsewhere offline access outlives the browser session, as OpenID Connect means it.
+    ['acme', 200],
+  ])('after signing out of the %s realm, a refresh answers %i', async (realm, status) => {
+    const resumed = await signIn('web', 'openid offline_access', {
+      realm,
+      extra: { prompt: 'consent' },
+    });
+    const code = redirectParams(resumed.headers.location).get('code') ?? '';
+    const issued = (await tokens(code, 'web', {}, realm)).json<{ refresh_token: string }>();
+    const refreshed = (token: string) =>
+      tokenRequest({ grant_type: 'refresh_token', refresh_token: token, client_id: 'web' }, realm);
+    const next = await refreshed(issued.refresh_token);
+    expect(next.statusCode).toBe(200);
+
+    const cookie = cookieHeader(resumed.headers['set-cookie']);
+    const logout = `/realms/${realm}/protocol/openid-connect/logout`;
+    const ask = await app.inject({ method: 'GET', url: logout, headers: { cookie } });
+    const page = new URL(ask.headers.location ?? '', PUBLIC_AUTH_URL);
+    const done = await app.inject({
+      method: 'POST',
+      url: `${logout}/confirm`,
+      headers: {
+        cookie,
+        origin: PUBLIC_AUTH_URL,
+        'content-type': 'application/x-www-form-urlencoded',
+      },
+      payload: new URLSearchParams({
+        xsrf: parseLogoutFragment(page.hash)?.xsrf ?? '',
+        logout: 'yes',
+      }).toString(),
+    });
+    expect(done.statusCode).toBe(200);
+    const { refresh_token: rotated } = next.json<{ refresh_token: string }>();
+    expect((await refreshed(rotated)).statusCode).toBe(status);
+  });
+
+  it.each([
     ['acme', ADMIN_API_RESOURCE, 'web'],
     ['system', 'https://evil.example/api', 'web'],
     ['system', 'vrata-admin-api', 'web'],

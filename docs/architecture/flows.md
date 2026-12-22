@@ -166,9 +166,9 @@ refuses it.
 - The confirmation page is rendered by `login`; the confirm action is a `fetch` call followed
   by `location.assign` (see [routing](routing-and-origins.md#redirects)).
 - Back-channel logout to clients that registered `backchannel_logout_uri` (Phase 3).
-- Console logout: revoke the refresh token at `/protocol/openid-connect/revoke`, delete the
-  server-side session, then RP-initiated logout. Offline tokens survive the end of the idp
-  session by design, so the idp does not revoke them here.
+- Console logout: delete the server-side session, then RP-initiated logout. In the `system` realm
+  signing out also revokes refresh tokens; in other realms a grant with `offline_access` outlives
+  the browser session, and the app revokes it itself (`/protocol/openid-connect/revoke`).
 
 ## 8. Machine-to-machine (client credentials)
 

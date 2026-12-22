@@ -79,7 +79,8 @@ test/                 integration tests (Testcontainers)
   `Client` adapter. First-party clients (`oidc_clients.first_party`) get an implicit grant of
   exactly the requested scopes in `loadExistingGrant`, so they skip consent, also when a later
   request asks for more scopes, the old grant was revoked or they send `prompt=consent` (needed
-  for `offline_access`, so for a refresh token; `interactionPolicyWith` in `mfa.ts`); third-party
+  for `offline_access`, so for a refresh token; `interactionPolicyWith` in `mfa.ts`). Signing out
+  of the `system` realm revokes such grants too (`registry.ts`). Third-party
   clients always go to the consent prompt.
 - Revocation (SEC-AUTH-07): `users.sessions_revoked_at` marks the last "sign out everywhere"
   (password reset, admin revocation, disabling). `accountFinder` finds no account for a session
