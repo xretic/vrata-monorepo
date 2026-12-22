@@ -1,104 +1,115 @@
 // SPDX-License-Identifier: Apache-2.0
-import fc from 'fast-check';
+import { argon2i, argon2id, hash } from 'argon2';
 import { describe, expect, it } from 'vitest';
-import { CryptoInputError } from './errors.js';
+import { MAX_PASSWORD_BYTES } from './params.js';
 import { hashPassword, needsRehash, verifyPassword } from './password.js';
+import { randomToken } from './random.js';
 
-const b64 = (length: number, fill = 1) =>
-  Buffer.alloc(length, fill).toString('base64').replace(/=+$/, '');
-const phc = ({ m = 65536, t = 3, p = 1, salt = b64(16), tag = b64(32) } = {}) =>
-  `$argon2id$v=19$m=${String(m)},t=${String(t)},p=${String(p)}$${salt}$${tag}`;
+// Generated at runtime; never a real password (tests rules).
+const password = `pw-${randomToken(16)}`;
 
 describe('hashPassword / verifyPassword', () => {
-  it('SEC-AUTH-01: stores argon2id m=64 MiB, t=3, p=1 with a 16-byte salt and a 32-byte tag', async () => {
-    const hash = await hashPassword('correct horse battery staple');
-
-    expect(hash).toMatch(
+  it('SEC-AUTH-01: produces an argon2id PHC string with m=64 MiB, t=3, p=1', async () => {
+    const phc = await hashPassword(password);
+    expect(phc).toMatch(
       /^\$argon2id\$v=19\$m=65536,t=3,p=1\$[A-Za-z0-9+/]{22}\$[A-Za-z0-9+/]{43}$/,
     );
-    expect(needsRehash(hash)).toBe(false);
+    expect(needsRehash(phc)).toBe(false);
   });
 
-  it('SEC-AUTH-01: verifies the right password and rejects any other (property)', async () => {
-    await fc.assert(
-      fc.asyncProperty(
-        fc.string({ unit: 'grapheme', minLength: 1, maxLength: 64 }),
-        fc.string({ unit: 'grapheme', minLength: 1, maxLength: 64 }),
-        async (password, other) => {
-          const hash = await hashPassword(password);
-          expect(await verifyPassword(hash, password)).toBe(true);
-          expect(await verifyPassword(hash, other)).toBe(other === password);
-        },
-      ),
-      { numRuns: 5 },
-    );
+  it('verifies the right password and rejects a wrong one', async () => {
+    const phc = await hashPassword(password);
+    expect(await verifyPassword(phc, password)).toBe(true);
+    expect(await verifyPassword(phc, `${password}x`)).toBe(false);
   });
 
   it('uses a fresh salt for every hash', async () => {
-    expect(await hashPassword('same')).not.toBe(await hashPassword('same'));
+    expect(await hashPassword(password)).not.toBe(await hashPassword(password));
   });
 
-  it('SEC-AUTH-01: verifies the argon2id known-answer hash of the reference implementation', async () => {
-    // phc-winner-argon2 src/test.c (Argon2 1.3, argon2id): password "password", salt "somesalt".
-    const reference =
-      '$argon2id$v=19$m=65536,t=2,p=1$c29tZXNhbHQ$CTFhFdXPJO1aFaMaO6Mm5c8y7cJHAph8ArZWb2GRPPc';
-
-    expect(await verifyPassword(reference, 'password')).toBe(true);
-    expect(await verifyPassword(reference, 'passwore')).toBe(false);
-    expect(needsRehash(reference)).toBe(true);
+  it('accepts passwords up to the byte limit and counts UTF-8 bytes', async () => {
+    const max = 'a'.repeat(MAX_PASSWORD_BYTES);
+    expect(await verifyPassword(await hashPassword(max), max)).toBe(true);
+    await expect(hashPassword('é'.repeat(MAX_PASSWORD_BYTES / 2 + 1))).rejects.toThrow(
+      new RangeError('hashPassword: password must be 1 to 4096 UTF-8 bytes'),
+    );
   });
 
-  it('refuses a password with a lone surrogate, which would match every other one', async () => {
-    await expect(hashPassword('pw\uD800')).rejects.toThrow(CryptoInputError);
-    await expect(verifyPassword(phc(), 'pw\uDFFF')).rejects.toThrow(CryptoInputError);
+  it('refuses to hash an empty, oversized or non-string password', async () => {
+    await expect(hashPassword('')).rejects.toThrow(RangeError);
+    await expect(hashPassword('a'.repeat(MAX_PASSWORD_BYTES + 1))).rejects.toThrow(RangeError);
+    await expect(hashPassword(1 as unknown as string)).rejects.toThrow(
+      new TypeError('hashPassword: password must be a string'),
+    );
   });
 
-  it.each([
-    ['an empty password', ''],
-    ['a password above 1024 bytes', 'ä'.repeat(513)],
-    ['a non-string password', 42 as unknown as string],
-  ])('refuses %s before hashing', async (_label, password) => {
-    await expect(hashPassword(password)).rejects.toThrow(CryptoInputError);
-    await expect(verifyPassword(phc(), password)).rejects.toThrow(CryptoInputError);
+  it('returns false for an empty or oversized password without hashing', async () => {
+    const phc = await hashPassword(password);
+    expect(await verifyPassword(phc, '')).toBe(false);
+    expect(await verifyPassword(phc, 'a'.repeat(MAX_PASSWORD_BYTES + 1))).toBe(false);
   });
-});
 
-describe('stored hash parsing', () => {
-  it.each([
-    ['another algorithm', phc().replace('argon2id', 'argon2i')],
-    ['another version', phc().replace('v=19', 'v=16')],
-    ['memory above 128 MiB', phc({ m: 131073 })],
-    ['a salt above 64 bytes', phc({ salt: b64(65) })],
-    ['passes above 10', phc({ t: 11 })],
-    ['parallelism above 4', phc({ p: 5 })],
-    ['memory below 8 KiB per lane', phc({ m: 31, p: 4 })],
-    ['a leading zero', phc().replace('t=3', 't=03')],
-    ['a zero', phc().replace('t=3', 't=0')],
-    ['base64 padding', phc({ salt: `${b64(16)}==` })],
-    ['non-canonical base64', phc({ salt: `${b64(16).slice(0, -1)}B` })],
-    ['a salt below 8 bytes', phc({ salt: b64(7) })],
-    ['a tag below 16 bytes', phc({ tag: b64(15) })],
-    ['a tag above 64 bytes', phc({ tag: b64(65) })],
-    ['trailing text', `${phc()}\n`],
-    ['not a string', undefined as unknown as string],
-  ])('refuses %s', async (_label, stored) => {
-    expect(() => needsRehash(stored)).toThrow(CryptoInputError);
-    await expect(verifyPassword(stored, 'x')).rejects.toThrow(CryptoInputError);
+  it('returns false for a stored value that is not argon2id', async () => {
+    const legacy = await hash(password, { type: argon2i });
+    expect(await verifyPassword(legacy, password)).toBe(false);
+    expect(await verifyPassword('', password)).toBe(false);
+    expect(await verifyPassword('plain-text-password', password)).toBe(false);
+  });
+
+  it('returns false when the reference implementation rejects a well-formed string', async () => {
+    // Matches the pattern, but a 1-byte salt is below argon2's minimum.
+    expect(await verifyPassword('$argon2id$v=19$m=65536,t=3,p=1$AA$AAAA', password)).toBe(false);
+  });
+
+  it('refuses non-string arguments', async () => {
+    await expect(verifyPassword(1 as unknown as string, password)).rejects.toThrow(
+      new TypeError('verifyPassword: phc must be a string'),
+    );
+    await expect(verifyPassword('x', 1 as unknown as string)).rejects.toThrow(
+      new TypeError('verifyPassword: password must be a string'),
+    );
   });
 });
 
 describe('needsRehash', () => {
+  const base = {
+    type: argon2id,
+    memoryCost: 65_536,
+    timeCost: 3,
+    parallelism: 1,
+    hashLength: 32,
+  } as const;
+
   it.each([
-    ['memory', phc({ m: 32768 })],
-    ['passes', phc({ t: 2 })],
-    ['parallelism', phc({ p: 2 })],
-    ['salt length', phc({ salt: b64(32) })],
-    ['tag length', phc({ tag: b64(64) })],
-  ])('is true when %s differs from today', (_label, stored) => {
-    expect(needsRehash(stored)).toBe(true);
+    ['memory', { memoryCost: 19_456 }],
+    ['time', { timeCost: 2 }],
+    ['parallelism', { parallelism: 4 }],
+    ['tag length', { hashLength: 16 }],
+    ['version', { version: 0x10 }],
+  ])('SEC-AUTH-01: is true when %s differs', async (_name, change) => {
+    expect(needsRehash(await hash(password, { ...base, ...change }))).toBe(true);
   });
 
-  it("is false for today's parameters", () => {
-    expect(needsRehash(phc())).toBe(false);
+  it('is true for a different salt length', async () => {
+    const phc = await hash(password, { ...base, salt: Buffer.alloc(32, 1) });
+    expect(needsRehash(phc)).toBe(true);
+  });
+
+  it('is true for anything that is not an argon2id PHC string', async () => {
+    expect(needsRehash(await hash(password, { type: argon2i }))).toBe(true);
+    expect(needsRehash('')).toBe(true);
+  });
+
+  it('only accepts a complete PHC string, without leading or trailing text', async () => {
+    const phc = await hashPassword(password);
+    expect(needsRehash(`x${phc}`)).toBe(true);
+    expect(needsRehash(`${phc}!`)).toBe(true);
+    expect(needsRehash(`${phc}\n`)).toBe(true);
+  });
+
+  it('refuses a non-string', () => {
+    expect(() => needsRehash(undefined as unknown as string)).toThrow(
+      new TypeError('needsRehash: phc must be a string'),
+    );
   });
 });

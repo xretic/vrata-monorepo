@@ -1,65 +1,75 @@
 // SPDX-License-Identifier: Apache-2.0
-// Destinations the egress guard refuses (SEC-NET-01, threat model A14). Data only, one row per
-// range with its reason; policy.test.ts has a test row for each. Sources: IANA IPv4 and IPv6
-// Special-Purpose Address Registries (RFC 6890), RFC 4291, RFC 6052, RFC 9637; rows outside
-// those registries cite the vendor's documentation.
+// Destinations the egress guard never connects to (SEC-NET-01). Data only: one entry per range,
+// each with a test in ranges.test.ts. Sources: IANA IPv4/IPv6 Special-Purpose Address
+// Registries (RFC 6890 and updates) plus cloud metadata endpoints.
 
-export interface AddressRange {
-  readonly cidr: string;
-  readonly reason: string;
+import { BlockList, isIPv4, isIPv6 } from 'node:net';
+
+interface Range {
+  readonly network: string;
+  readonly prefix: number;
+  readonly why: string;
 }
 
-/** IPv4 ranges that are not globally reachable, plus multicast and reserved space. */
-export const BLOCKED_IPV4: readonly AddressRange[] = [
-  { cidr: '0.0.0.0/8', reason: '"this network" (RFC 791); 0.0.0.0 reaches the local host' },
-  { cidr: '10.0.0.0/8', reason: 'private (RFC 1918)' },
-  { cidr: '100.64.0.0/10', reason: 'shared/CGNAT (RFC 6598); Alibaba Cloud metadata' },
-  { cidr: '127.0.0.0/8', reason: 'loopback (RFC 1122)' },
+export const BLOCKED_IPV4: readonly Range[] = Object.freeze([
+  { network: '0.0.0.0', prefix: 8, why: '"this" network' },
+  { network: '10.0.0.0', prefix: 8, why: 'private (RFC 1918)' },
+  { network: '100.64.0.0', prefix: 10, why: 'carrier-grade NAT, incl. Alibaba metadata' },
+  { network: '127.0.0.0', prefix: 8, why: 'loopback' },
   {
-    cidr: '168.63.129.16/32',
-    reason:
-      'Azure WireServer, a public address that reaches the platform agent API (Microsoft Learn: "What is IP address 168.63.129.16")',
+    network: '168.63.129.16',
+    prefix: 32,
+    why: 'Azure WireServer: a public address that reaches the platform agent API',
   },
-  { cidr: '169.254.0.0/16', reason: 'link-local (RFC 3927); AWS, GCP and Azure metadata' },
-  { cidr: '172.16.0.0/12', reason: 'private (RFC 1918)' },
-  { cidr: '192.0.0.0/24', reason: 'IETF protocol assignments (RFC 6890); Oracle Cloud metadata' },
-  { cidr: '192.0.2.0/24', reason: 'documentation TEST-NET-1 (RFC 5737)' },
-  { cidr: '192.88.99.0/24', reason: 'deprecated 6to4 relay anycast (RFC 7526)' },
-  { cidr: '192.168.0.0/16', reason: 'private (RFC 1918)' },
-  { cidr: '198.18.0.0/15', reason: 'benchmarking (RFC 2544)' },
-  { cidr: '198.51.100.0/24', reason: 'documentation TEST-NET-2 (RFC 5737)' },
-  { cidr: '203.0.113.0/24', reason: 'documentation TEST-NET-3 (RFC 5737)' },
-  { cidr: '224.0.0.0/4', reason: 'multicast (RFC 5771)' },
-  { cidr: '240.0.0.0/4', reason: 'reserved (RFC 1112) and limited broadcast' },
-];
+  { network: '169.254.0.0', prefix: 16, why: 'link-local, incl. AWS/GCP/Azure metadata' },
+  { network: '172.16.0.0', prefix: 12, why: 'private (RFC 1918)' },
+  { network: '192.0.0.0', prefix: 24, why: 'IETF protocol assignments' },
+  { network: '192.0.2.0', prefix: 24, why: 'documentation (TEST-NET-1)' },
+  { network: '192.88.99.0', prefix: 24, why: '6to4 relay anycast (deprecated)' },
+  { network: '192.168.0.0', prefix: 16, why: 'private (RFC 1918)' },
+  { network: '198.18.0.0', prefix: 15, why: 'benchmarking' },
+  { network: '198.51.100.0', prefix: 24, why: 'documentation (TEST-NET-2)' },
+  { network: '203.0.113.0', prefix: 24, why: 'documentation (TEST-NET-3)' },
+  { network: '224.0.0.0', prefix: 4, why: 'multicast' },
+  { network: '240.0.0.0', prefix: 4, why: 'reserved, incl. limited broadcast' },
+]);
 
 /**
- * IPv6 is an allow-list: only global unicast is reachable. Everything outside it is refused,
- * which covers ::, ::1, IPv4-mapped and -compatible forms, unique-local fc00::/7 (AWS metadata
- * fd00:ec2::254), link-local fe80::/10, multicast ff00::/8, discard 100::/64 and local-use
- * NAT64 64:ff9b:1::/48.
+ * IPv6 is allowed only inside global unicast 2000::/3 (everything else, including ::1, ::,
+ * IPv4-mapped ::ffff:0:0/96, NAT64 64:ff9b::/96, fc00::/7, fe80::/10 and ff00::/8, lies
+ * outside it). Inside 2000::/3 these ranges are still blocked.
  */
-export const IPV6_GLOBAL_UNICAST: AddressRange = {
-  cidr: '2000::/3',
-  reason: 'global unicast (RFC 4291)',
-};
+const IPV6_ALLOWED_SPACE: Range = Object.freeze({
+  network: '2000::',
+  prefix: 3,
+  why: 'global unicast',
+});
 
-/** Parts of 2000::/3 that are still not ordinary internet destinations. */
-export const BLOCKED_IPV6_GLOBAL: readonly AddressRange[] = [
-  {
-    cidr: '2001::/23',
-    reason: 'IETF protocol assignments: Teredo, benchmarking, ORCHID (RFC 2928)',
-  },
-  { cidr: '2001:db8::/32', reason: 'documentation (RFC 3849)' },
-  { cidr: '2002::/16', reason: '6to4, carries any IPv4 address (RFC 3056)' },
-  { cidr: '3fff::/20', reason: 'documentation (RFC 9637)' },
-];
+export const BLOCKED_IPV6: readonly Range[] = Object.freeze([
+  { network: '2001::', prefix: 23, why: 'IETF protocol assignments, incl. Teredo 2001::/32' },
+  { network: '2001:db8::', prefix: 32, why: 'documentation' },
+  { network: '2002::', prefix: 16, why: '6to4: embeds an IPv4 address' },
+  { network: '3fff::', prefix: 20, why: 'documentation (RFC 9637)' },
+]);
+
+function blockList(ranges: readonly Range[], type: 'ipv4' | 'ipv6'): BlockList {
+  const list = new BlockList();
+  for (const range of ranges) list.addSubnet(range.network, range.prefix, type);
+  return list;
+}
+
+const blockedV4 = blockList(BLOCKED_IPV4, 'ipv4');
+const blockedV6 = blockList(BLOCKED_IPV6, 'ipv6');
+const allowedV6 = blockList([IPV6_ALLOWED_SPACE], 'ipv6');
 
 /**
- * NAT64 well-known prefix (RFC 6052): IPv6-only networks reach IPv4 hosts through it. Its
- * last 32 bits are an IPv4 address, judged by BLOCKED_IPV4.
+ * True when `address` (an IP literal) may be connected to. Anything that is not a valid IPv4 or
+ * IPv6 literal is refused.
  */
-export const NAT64_WELL_KNOWN: AddressRange = {
-  cidr: '64:ff9b::/96',
-  reason: 'NAT64 well-known prefix (RFC 6052)',
-};
+export function isPublicAddress(address: string): boolean {
+  if (isIPv4(address)) return !blockedV4.check(address, 'ipv4');
+  if (isIPv6(address)) {
+    return allowedV6.check(address, 'ipv6') && !blockedV6.check(address, 'ipv6');
+  }
+  return false;
+}

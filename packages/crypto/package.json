@@ -2,7 +2,7 @@
   "name": "@vrata/crypto",
   "version": "0.0.0",
   "private": true,
-  "description": "The only place in Vrata that performs cryptographic operations: random tokens, hashing, constant-time comparison, argon2id, envelope encryption.",
+  "description": "The only cryptography in Vrata: tokens, hashes, argon2id passwords, envelope encryption.",
   "license": "Apache-2.0",
   "type": "module",
   "exports": {
@@ -16,11 +16,15 @@
   ],
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
+    "dev": "tsc -p tsconfig.build.json -w",
     "lint": "eslint --max-warnings=0 .",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "vitest run --coverage"
+    "test": "vitest run --coverage",
+    "mutation": "stryker run"
   },
   "devDependencies": {
+    "@stryker-mutator/core": "^10.1.1",
+    "@stryker-mutator/vitest-runner": "^10.1.1",
     "@types/node": "^26.6.11",
     "@vitest/coverage-v8": "^5.1.2",
     "@vrata/eslint-config": "workspace:*",
@@ -28,5 +32,8 @@
     "fast-check": "^4.11.0",
     "typescript": "~6.0.3",
     "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "argon2": "~0.45.2"
   }
 }

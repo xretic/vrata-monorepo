@@ -1,6 +1,8 @@
 # ADR-0019: Hash passwords with Node.js' built-in argon2id, not the `argon2` package
 
-- **Status:** Accepted
+- **Status:** Not in effect since 2026-12-23. It was implemented in an early `packages/crypto` on
+  `main`; the backend that replaced it uses the `argon2` package, as ADR-0011 says. The reasons
+  below still hold: taking it up again is an open decision.
 - **Date:** 2026-12-11
 - **Deciders:** Roma (delegated the Phase 1 implementation decisions on 2026-12-11; review on
   merge)

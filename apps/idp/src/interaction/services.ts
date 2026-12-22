@@ -1,0 +1,42 @@
+// SPDX-License-Identifier: Apache-2.0
+// What the interaction controllers need, injected by bootstrap (runtime.ts in production).
+
+import type { PasswordAuthenticator } from '../authn/password.js';
+import type { TotpService } from '../authn/totp.js';
+import type { WorkLimiter } from '../authn/work-limiter.js';
+import type { PasswordReset } from '../registration/password-reset.js';
+import type { Registration } from '../registration/registration.js';
+import type { ProviderRegistry } from '../oidc/registry.js';
+
+export interface LoginEvent {
+  readonly realmId: string;
+  readonly outcome: 'success' | 'failure';
+  /** Known only when the e-mail matched an account. The e-mail itself is never recorded. */
+  readonly userId?: string;
+  readonly reason?: string;
+  readonly clientId?: string;
+  readonly ip?: string;
+  readonly userAgent?: string;
+}
+
+export interface InteractionServices {
+  readonly passwords: PasswordAuthenticator;
+  /** Audit event; on success also records the login, in one transaction. */
+  login(event: LoginEvent): Promise<void>;
+  readonly registration: Registration;
+  readonly passwordReset: PasswordReset;
+  /** Second factor (B1.16). */
+  readonly totp: TotpService;
+  /** Bounds concurrent argon2 work (sign-in, registration, reset); unbounded when absent. */
+  readonly passwordWork?: WorkLimiter;
+  /** Redeems an e-mail verification token of the realm (B1.14). */
+  verifyEmail(realmId: string, token: string): Promise<{ readonly ok: boolean }>;
+}
+
+export interface InteractionDeps extends InteractionServices {
+  readonly registry: ProviderRegistry;
+  /** VRATA_PUBLIC_AUTH_URL: the only accepted Origin (SEC-SESS-03). */
+  readonly publicAuthUrl: string;
+}
+
+export const INTERACTION_DEPS = Symbol('INTERACTION_DEPS');

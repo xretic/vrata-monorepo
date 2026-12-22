@@ -49,9 +49,14 @@ const OUTBOUND_IMPORTS = {
 /**
  * Only files that no build ships: tsconfig.build.json leaves them out of dist, and
  * dependency-cruiser (test-code-not-in-production) stops other code from importing them.
- * `test/` is the folder next to src/, so src/test/ is not exempt.
+ * `test/` and `integration/` are the folders next to src/, so src/test/ is not exempt.
  */
-const TEST_FILES = ['**/*.test.{ts,tsx,js,mjs,cjs}', 'test/**', 'src/test-support/**'];
+const TEST_FILES = [
+  '**/*.test.{ts,tsx,js,mjs,cjs}',
+  'test/**',
+  'integration/**',
+  'src/test-support/**',
+];
 
 /**
  * @typedef {{

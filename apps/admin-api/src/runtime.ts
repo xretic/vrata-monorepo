@@ -1,0 +1,52 @@
+// SPDX-License-Identifier: Apache-2.0
+// Production wiring of admin-api: one pool for the vrata_admin database role, the KEK keyring
+// (client secrets), the guard (B1.19: public keys of the `system` realm, roles of the caller)
+// and the v1 storage services (B1.20).
+
+import type { AdminApiConfig } from '@vrata/config';
+import { loadKeyringFile } from '@vrata/crypto';
+import { createDatabase, findAdminRoles, loadPublicSigningKeys } from '@vrata/db';
+import type { HealthContributor } from '@vrata/extensions';
+import type { Logger } from '@vrata/logger';
+import { dependencyCheck } from '@vrata/server';
+import type { AdminAuthDeps } from './auth/admin.guard.js';
+import { createAdminTokenVerifier } from './auth/token.js';
+import { createAdminServices, type AdminServices } from './manage/services.js';
+
+/** Everything the /v1 API needs; without it only health is served. */
+export interface AdminApiDeps {
+  readonly auth: AdminAuthDeps;
+  readonly services: AdminServices;
+  /** Core readiness checks (database), reported next to those of extensions. */
+  readonly health?: readonly HealthContributor[];
+}
+
+export interface AdminRuntime extends AdminApiDeps {
+  close(): Promise<void>;
+}
+
+export function createAdminRuntime(
+  config: Pick<AdminApiConfig, 'database' | 'adminIssuer' | 'kekFile'>,
+  logger: Logger,
+): AdminRuntime {
+  const keyring = loadKeyringFile(config.kekFile);
+  const database = createDatabase(config.database, {
+    applicationName: 'vrata-admin-api',
+    onConnectionError: (error) => {
+      logger.warn({ err: error }, 'database connection lost');
+    },
+  });
+  const { db } = database;
+  return {
+    auth: {
+      verify: createAdminTokenVerifier({
+        issuer: config.adminIssuer,
+        loadKeys: () => loadPublicSigningKeys(db, 'system'),
+      }),
+      findRoles: (userId) => findAdminRoles(db, userId),
+    },
+    services: createAdminServices(db, keyring),
+    health: [dependencyCheck('database', () => database.ping())],
+    close: () => database.close(),
+  };
+}

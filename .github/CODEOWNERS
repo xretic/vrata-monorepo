@@ -29,7 +29,7 @@
 /packages/egress/                   @OWNER_ROMA
 /packages/db/                       @OWNER_ROMA
 /packages/domain/                   @OWNER_ROMA
-/packages/server-kit/               @OWNER_ROMA
+/packages/server/                   @OWNER_ROMA
 /apps/idp/                          @OWNER_ROMA
 /apps/admin-api/src/auth/           @OWNER_ROMA
 /apps/console/src/server/auth/      @OWNER_ROMA

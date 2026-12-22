@@ -1,41 +1,57 @@
 // SPDX-License-Identifier: Apache-2.0
-// The audit log: append-only and hash-chained per realm (SEC-DATA-05; written in B1.4).
-
 import { sql } from 'drizzle-orm';
 import { bigint, check, index, inet, jsonb, text, unique, uuid } from 'drizzle-orm/pg-core';
-import { at, bytea, vrata } from './columns.js';
-import { realms } from './identity.js';
+import { bytea, timestamptz, vrata } from './common.js';
+import { realms } from './realms.js';
 
+/**
+ * Append-only, hash-chained per realm (SEC-DATA-02, SEC-DATA-05). Applications may insert but
+ * never update or delete (grants; UPDATE and TRUNCATE are also refused by triggers).
+ *
+ * The chain is computed by the database, not by the caller: a BEFORE INSERT trigger
+ * (migration 0001) takes a per-realm advisory lock, sets `chain_seq` and `prev_hash` from the
+ * realm's last event and `hash = SHA-256(prev_hash || vrata.audit_canonical(row))`. Whatever
+ * the caller supplies for those three columns is overwritten.
+ */
 export const auditEvents = vrata.table(
   'audit_events',
   {
-    id: bigint({ mode: 'bigint' }).primaryKey().generatedAlwaysAsIdentity(),
-    realm_id: uuid()
+    id: bigint('id', { mode: 'bigint' }).primaryKey().generatedAlwaysAsIdentity(),
+    realmId: uuid('realm_id')
       .notNull()
-      .references(() => realms.id),
-    occurred_at: at().notNull().defaultNow(),
-    actor_type: text().notNull(),
-    actor_id: text(),
-    action: text().notNull(),
-    target_type: text(),
-    target_id: text(),
-    ip: inet(),
-    user_agent: text(),
-    request_id: text(),
-    outcome: text().notNull(),
-    details: jsonb().notNull().default({}),
-    /** Null only for the first event of a realm. */
-    prev_hash: bytea(),
-    hash: bytea().notNull(),
+      .references(() => realms.id, { onDelete: 'restrict' }),
+    occurredAt: timestamptz('occurred_at').notNull().defaultNow(),
+    actorType: text('actor_type').notNull(),
+    actorId: text('actor_id'),
+    action: text('action').notNull(),
+    targetType: text('target_type'),
+    targetId: text('target_id'),
+    ip: inet('ip'),
+    userAgent: text('user_agent'),
+    requestId: text('request_id'),
+    outcome: text('outcome').notNull(),
+    details: jsonb('details').notNull().default({}),
+    /** Position in the realm's chain, from 1. Set by the trigger. */
+    chainSeq: bigint('chain_seq', { mode: 'bigint' })
+      .notNull()
+      .$defaultFn(() => 0n),
+    /** Null only for the first event of a realm. Set by the trigger. */
+    prevHash: bytea('prev_hash'),
+    /** Set by the trigger; the placeholder only satisfies the insert type. */
+    hash: bytea('hash')
+      .notNull()
+      .$defaultFn(() => new Uint8Array(32)),
   },
-  (t) => [
-    check('audit_events_outcome_known', sql`${t.outcome} IN ('success', 'failure')`),
+  (table) => [
+    index('audit_events_realm_idx').on(table.realmId, table.id),
+    unique('audit_events_realm_chain_key').on(table.realmId, table.chainSeq),
+    index('audit_events_target_idx').on(table.realmId, table.targetType, table.targetId),
     check(
-      'audit_events_hashes_are_sha256',
-      sql`octet_length(${t.hash}) = 32 AND octet_length(${t.prev_hash}) = 32`,
+      'audit_events_actor_type_valid',
+      sql`actor_type in ('user', 'admin', 'client', 'system')`,
     ),
-    // Each event has one successor, and each realm one first event: the chain cannot fork.
-    unique('audit_events_chain_key').on(t.realm_id, t.prev_hash).nullsNotDistinct(),
-    index('audit_events_realm_occurred_at_idx').on(t.realm_id, t.occurred_at),
+    check('audit_events_outcome_valid', sql`outcome in ('success', 'failure')`),
+    check('audit_events_hash_length', sql`octet_length(hash) = 32`),
+    check('audit_events_prev_hash_length', sql`prev_hash is null or octet_length(prev_hash) = 32`),
   ],
 );

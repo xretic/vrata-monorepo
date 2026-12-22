@@ -1,0 +1,61 @@
+// SPDX-License-Identifier: Apache-2.0
+// Domain event catalog v1 (ADR-0017). Names are `<entity>.<past-tense verb>`, each with an
+// integer version. Payloads carry IDs and non-sensitive attributes only: never secrets, tokens,
+// password material or profiles (SEC-DATA-03). Schemas are strict, so an extra field (for
+// example a raw token added by mistake) is refused when the event is written.
+
+import { z } from 'zod';
+
+const id = z.uuid();
+const userOnly = z.strictObject({ userId: id });
+
+export const SESSION_REVOKED_REASONS = ['logout', 'password_reset', 'admin', 'user'] as const;
+
+export const EVENT_CATALOG = {
+  'user.created': { version: 1, payload: userOnly },
+  /** Someone tried to register an existing e-mail: the owner gets a notice, not a token. */
+  'user.registration_attempted': { version: 1, payload: userOnly },
+  /** The worker mints the verification token and sends the mail (ADR-0017 §4). */
+  'user.verification_requested': { version: 1, payload: userOnly },
+  'user.email_verified': { version: 1, payload: userOnly },
+  /** The worker mints the reset token and sends the mail. */
+  'user.password_reset_requested': { version: 1, payload: userOnly },
+  'user.password_changed': { version: 1, payload: userOnly },
+  /** A second factor was confirmed (B1.16): the worker sends the "MFA changed" notice. */
+  'user.mfa_enrolled': { version: 1, payload: userOnly },
+  'session.revoked': {
+    version: 1,
+    payload: z.strictObject({ userId: id, reason: z.enum(SESSION_REVOKED_REASONS) }),
+  },
+} as const;
+
+export type EventType = keyof typeof EVENT_CATALOG;
+export type EventPayload<T extends EventType> = z.infer<(typeof EVENT_CATALOG)[T]['payload']>;
+
+/** An event as a command emits it; `id`, time and version are added by the writer. */
+export type DomainEventInput = {
+  [T in EventType]: { readonly type: T; readonly payload: EventPayload<T> };
+}[EventType];
+
+export const EVENT_TYPES = Object.keys(EVENT_CATALOG) as readonly EventType[];
+
+export function isEventType(value: string): value is EventType {
+  return Object.hasOwn(EVENT_CATALOG, value);
+}
+
+export type ParsedEvent =
+  | { readonly ok: true; readonly event: DomainEventInput; readonly version: number }
+  | { readonly ok: false; readonly reason: 'unknown_type' | 'invalid_payload' };
+
+/** Validates an event against the catalog (on write, and again when a subscriber reads it). */
+export function parseDomainEvent(type: string, payload: unknown): ParsedEvent {
+  if (!isEventType(type)) return { ok: false, reason: 'unknown_type' };
+  const entry = EVENT_CATALOG[type];
+  const parsed = entry.payload.safeParse(payload);
+  if (!parsed.success) return { ok: false, reason: 'invalid_payload' };
+  return {
+    ok: true,
+    event: { type, payload: parsed.data } as DomainEventInput,
+    version: entry.version,
+  };
+}

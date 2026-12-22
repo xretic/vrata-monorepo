@@ -12,6 +12,10 @@ x-node-service: &node-service
   security_opt: ['no-new-privileges:true']
   tmpfs: [/tmp]
   pids_limit: 256
+  # Node.js as PID 1 ignores SIGTERM until a service has started and installed its handler.
+  init: true
+  # Longer than the services' own limit for a graceful stop (10 s).
+  stop_grace_period: 15s
   restart: unless-stopped
   volumes:
     - ./infra/certs/rootCA.pem:/certs/rootCA.pem:ro
@@ -67,6 +71,31 @@ services:
       postgres:
         condition: service_healthy
 
+  # Development data (`pnpm db:seed`), on request only:
+  #   docker compose -f compose.yaml -f compose.apps.yaml run --rm seed
+  seed:
+    <<: *node-service
+    profiles: [seed]
+    build:
+      context: .
+      dockerfile: infra/docker/node-service.Dockerfile
+      args:
+        PACKAGE: '@vrata/db'
+    command: ['dist/seed.js']
+    restart: 'no'
+    environment:
+      <<: *common-env
+      VRATA_DATABASE_USER: vrata_owner
+      VRATA_DATABASE_PASSWORD_FILE: /run/secrets/pg_owner
+      VRATA_KEK_FILE: /run/secrets/kek
+      VRATA_CONSOLE_CLIENT_SECRET_FILE: /run/secrets/console_client_secret
+      VRATA_DEMO_CLIENT_SECRET_FILE: /run/secrets/demo_client_secret
+    secrets: [pg_owner, kek, console_client_secret, demo_client_secret]
+    networks: [data]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
   idp:
     <<: *node-service
     build:
@@ -84,7 +113,7 @@ services:
       VRATA_COOKIE_KEYS_FILE: /run/secrets/cookie_keys
     secrets: [pg_idp, valkey_password, kek, cookie_keys]
     networks: [app, data]
-    mem_limit: 768m # argon2id: 64 MiB per hash, up to 128 MiB for a stored legacy hash (packages/crypto params.ts)
+    mem_limit: 768m # argon2id uses 64 MiB per concurrent hash
     healthcheck:
       <<: *node-healthcheck
       test:

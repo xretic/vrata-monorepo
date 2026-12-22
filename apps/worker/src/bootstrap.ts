@@ -1,55 +1,119 @@
 // SPDX-License-Identifier: Apache-2.0
-// Composition root of the worker (ADR-0014). The open-source entry point (main.ts) and
-// enterprise entry points (ee/apps/worker, Phase 4) call bootstrapWorker with a fixed list of
-// extensions; nothing is ever loaded from a path, a URL or an environment variable.
-//
-// Queue consumers arrive with B1.17; their shutdown step ("stop taking jobs, wait for the
-// running ones") then goes before the listener closes, so /readyz is 503 while jobs finish.
+// Reusable bootstrap (ADR-0014). Background jobs; one internal listener (:3002) for health and metrics.
 
+import 'reflect-metadata';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
-import { loadConfigOrExit, workerConfig, type WorkerConfig } from '@vrata/config';
-import type { VrataExtension } from '@vrata/extensions';
-import { createLogger, type Logger } from '@vrata/logger';
-import { startService } from '@vrata/server-kit';
-import { WorkerModule } from './worker.module.js';
+import { workerConfig, loadConfigOrExit, type WorkerConfig } from '@vrata/config';
+import {
+  createRegistry,
+  eventsSubscriberPoint,
+  healthContributorPoint,
+  type ExtensionRegistry,
+  type VrataExtension,
+} from '@vrata/extensions';
+import type { Logger } from '@vrata/logger';
+import {
+  createServiceApp,
+  nodeProcess,
+  onceStop,
+  runService,
+  type MetricsSource,
+  type ProcessPort,
+  type Stoppable,
+} from '@vrata/server';
+import { otelJobMetrics } from './maintenance/metrics.js';
+import { startMaintenance } from './maintenance/queue.js';
+import { WorkerModule } from './modules.js';
+import { createWorkerRuntime, type WorkerRuntime } from './runtime.js';
+
+const SERVICE = 'worker';
 
 export interface BootstrapOptions {
-  /** Fixed at build time: `[]` for the open-source build. */
+  /** Fixed in source code at build time (ADR-0014 rule 1). Empty in the open-source build. */
   readonly extensions: readonly VrataExtension[];
-  /** Defaults to the validated environment (`loadConfigOrExit(workerConfig)`). */
-  readonly config?: WorkerConfig;
-  /** Defaults to a JSON logger on stdout. */
-  readonly logger?: Logger;
-  /** Install SIGTERM/SIGINT handlers that call close(). Default true; tests pass false. */
-  readonly handleSignals?: boolean;
+  /** Served at `/metrics` on the internal listener; set by the bootstrap function. */
+  readonly metrics?: MetricsSource;
 }
 
-export interface WorkerServer {
+export interface WorkerApp {
+  readonly registry: ExtensionRegistry;
   readonly app: NestFastifyApplication;
-  /** Graceful shutdown: draining, listener, telemetry. Idempotent. */
-  close(): Promise<void>;
+  readonly runtime: WorkerRuntime | undefined;
 }
 
-export async function bootstrapWorker(options: BootstrapOptions): Promise<WorkerServer> {
-  const config = options.config ?? loadConfigOrExit(workerConfig);
-  const logger = options.logger ?? createLogger({ service: 'worker', level: config.logLevel });
-
-  const running = await startService({
-    service: 'worker',
+/** Builds and initialises the application without listening; fails fast on bad extensions. */
+export async function createWorkerApp(
+  logger: Logger,
+  options: BootstrapOptions,
+  /** Database and Valkey wiring (B1.18); without it only health is served (tests). */
+  createRuntime?: (registry: ExtensionRegistry) => WorkerRuntime,
+): Promise<WorkerApp> {
+  const registry = createRegistry({
+    points: [healthContributorPoint, eventsSubscriberPoint],
     extensions: options.extensions,
-    logger,
-    otlpEndpoint: config.otlpEndpoint,
-    handleSignals: options.handleSignals !== false,
-    listeners: (core) => [
-      {
-        name: 'internal',
-        module: WorkerModule.forRoot(core),
-        port: config.port,
-        // Only Docker's probe and Prometheus call the worker; no proxy ever forwards to it
-        // (SEC-NET-04).
-        trustedProxyCidrs: [],
-      },
-    ],
   });
-  return { app: running.apps.internal, close: () => running.close() };
+  const runtime = createRuntime?.(registry);
+  const app = await createServiceApp(
+    WorkerModule.forRoot(
+      [...(runtime?.health ?? []), ...registry.resolveAll(healthContributorPoint)],
+      options.metrics,
+    ),
+    // Internal network only: no reverse proxy in front, so no forwarded headers are trusted.
+    { trustedProxyCidrs: [] },
+    logger,
+  );
+  return { registry, app, runtime };
+}
+
+export interface RunningWorker extends Stoppable {
+  readonly service: WorkerApp;
+}
+
+/** Starts listening. Port 0 picks a free port (tests). */
+export async function startWorker(
+  config: Pick<WorkerConfig, 'port'>,
+  logger: Logger,
+  options: BootstrapOptions,
+  createRuntime?: (registry: ExtensionRegistry) => WorkerRuntime,
+): Promise<RunningWorker> {
+  const service = await createWorkerApp(logger, options, createRuntime);
+  const wired = service.runtime;
+  // First: scheduling waits for Valkey as long as it takes, and /readyz must say so meanwhile.
+  await service.app.listen({ port: config.port, host: '0.0.0.0' });
+  const maintenance =
+    wired === undefined
+      ? undefined
+      : await startMaintenance(wired.jobs, wired.ports, logger, otelJobMetrics());
+  logger.info(
+    {
+      port: config.port,
+      extensions: service.registry.active,
+      license: service.registry.license.state,
+    },
+    'worker started',
+  );
+  return {
+    service,
+    stop: onceStop(logger, SERVICE, async () => {
+      // Finish the running job first, then close connections.
+      await maintenance?.close();
+      await service.app.close();
+      await wired?.close();
+    }),
+  };
+}
+
+/** Entry point used by `main.ts`. Returns undefined when the process is exiting. */
+export function bootstrapWorker(
+  options: BootstrapOptions,
+  proc: ProcessPort<Readonly<WorkerConfig>> = nodeProcess(() => loadConfigOrExit(workerConfig)),
+): Promise<RunningWorker | undefined> {
+  return runService({
+    service: SERVICE,
+    proc,
+    start: (config, logger, metrics) =>
+      startWorker(config, logger, { ...options, metrics }, (registry) =>
+        createWorkerRuntime(config, registry.resolveAll(eventsSubscriberPoint), logger),
+      ),
+  });
 }

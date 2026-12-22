@@ -11,24 +11,14 @@ Read first: `docs/architecture/services.md#appsadmin-api--management-api-interna
 
 ```
 src/main.ts         open-source entry: bootstrapAdminApi({ extensions: [] })
-src/bootstrap.ts    composition root (ADR-0014), exported as @vrata/admin-api/bootstrap; one
-                    listener :3001 (internal network only) started by @vrata/server-kit
-src/app.module.ts   OpsModule at the root, global /v1 prefix, global guard
-src/auth/           🔴 deny-by-default guard today; JWT guard (system realm, aud, acr) and
-                    permission guard in B1.19
+src/bootstrap.ts    listener :3001 (internal network only), routes under /v1, health unprefixed
+src/auth/           🔴 JWT guard (system realm, aud, acr), permission guard
 src/realms/ src/clients/ src/users/ src/identity-providers/ src/keys/ src/audit/
-src/cli/            bootstrap and maintenance commands (`vrata admin …`)
+src/cli/            operator CLI (`vrata …`, bin of this package): `audit verify` (B1.4)
 ```
 
 ## Local rules
 
-- Until B1.19, `DenyUnlessPublicGuard` (global `APP_GUARD`) answers the uniform 401 for every
-  route without `@Public()`; only `/healthz`, `/readyz`, `/metrics` are public. B1.19 replaces
-  it; never remove it without that replacement.
-- `/v1` is a global prefix (`configureAdminApiApp`); only the three ops routes are excluded
-  (GET; Nest matches route templates at startup, case-insensitive, trailing slash ignored, so
-  never declare another route named like them). The prefix is routing, not access control.
-  A test lists every `@Public()` handler: adding one means changing that test on purpose. Forwarded headers are never trusted (`trustedProxyCidrs: []`).
 - Every route has the JWT guard and a permission guard. Write operations require MFA
   (`acr` ≥ `vrata:loa:2`).
 - Every query on tenant-owned data includes the realm the caller is allowed to manage; IDs in
@@ -39,3 +29,75 @@ src/cli/            bootstrap and maintenance commands (`vrata admin …`)
 - Every write produces an audit event with actor, target and outcome (no secret values).
 - Versioned routes: `/v1/...`. Breaking changes need a new version.
 - The OpenAPI document is generated from the contracts and checked into CI artifacts.
+
+## Authentication and permissions (B1.19)
+
+- `src/auth/token.ts`: `createAdminTokenVerifier` (jose). Accepts only JWT access tokens of the
+  `system` realm (`iss = adminIssuer`), `aud = vrata-admin-api`, `typ = at+jwt`, ES256, with
+  `sub`, `exp`, `iat`, `jti`, `client_id`, `scope`. Keys: `loadPublicSigningKeys(db, 'system')`
+  (public JWKs only, no network), cached 60 s; an unknown `kid` reloads at most every 30 s.
+  Every JOSE failure is the same refusal; a key-store failure is an error (500), not a 401.
+- `src/auth/admin.guard.ts`: `@AdminRoute(permission)` on every route (guard + declared
+  permission; a guarded route without one is denied). Order: bearer token → verify → scope
+  `admin` (else 403 `insufficient_scope`) → MFA for writes: `acr = vrata:loa:2` for any
+  permission but `read` **and** for any method but GET/HEAD (else 401
+  `insufficient_user_authentication`, `acr_values="vrata:loa:2"`, RFC 9470) → roles from the
+  database on every request (`findAdminRoles`: active `system` users only), so disabling an
+  admin works at once. Bodies are `unauthorized` / `forbidden`; reasons go in `WWW-Authenticate`.
+- Permissions (`src/auth/permissions.ts`): `viewer` → read; `admin` → read, write;
+  `owner` → read, write, manage_admins. They apply to every realm until RBAC (Phase 3), with
+  one exception: `write` in the `system` realm (its clients, such as the console, and its users,
+  who are the administrators) needs `manage_admins` (`requiredPermission`). Nobody can disable
+  themselves (409), and tokens whose `sub` equals `client_id` are refused.
+- `GET /v1/me`: sub, roles, permissions and whether the token shows MFA.
+- Without auth dependencies `createAdminApiApp` serves health only: no /v1 route exists without
+  its guard.
+
+## Management endpoints (B1.20)
+
+All under `/v1`, every one with `@AdminRoute`; bodies and queries are the Zod contracts in
+`@vrata/contracts/admin`, answers are mapped from storage types (never rows). Lists are pages
+`{ items, next }` (`limit` 1–100, default 50; `next` is null on the last page).
+
+| Route | Permission | Notes |
+|---|---|---|
+| `GET /v1/capabilities` | read | API version, features, license state, extensions (ADR-0014 §5) |
+| `GET /v1/realms/{realm}/clients` · `GET …/clients/{clientId}` | read | never contains a secret |
+| `POST /v1/realms/{realm}/clients` | write | `201 { client, clientSecret? }`: the secret is generated server-side and shown once; `409 conflict` for a taken `client_id` (unique across realms) |
+| `PUT …/clients/{clientId}` | write | replaces name, redirect URIs, grant types; type and secret stay |
+| `POST …/clients/{clientId}/secret` | write | `201 { clientSecret }`, the old secret stops working; `409` for public clients |
+| `GET /v1/realms/{realm}/users?email=&after=` · `GET …/users/{id}` | read | e-mail prefix search; details add `hasPassword`, `mfa` |
+| `POST …/users/{id}/disable` · `/enable` · `/revoke-sessions` | write | `{ revoked }`; disabling also revokes every session, grant and token |
+| `GET /v1/realms/{realm}/audit?before=&action=&targetType=&targetId=&actorId=` | read | newest first |
+
+- Clients are built from a spec, not raw metadata: `https` redirect URIs only, exact strings,
+  no fragment, credentials or wildcard (SEC-PROT-03); response type `code` only; public clients
+  use `token_endpoint_auth_method: none` (PKCE is enforced by the idp). Loopback `http` and
+  native schemes wait for a realm "development" flag. The contract knows `client_credentials`,
+  but the API answers 400 to it until the idp enables that grant: oidc-provider would refuse
+  every request of such a client.
+- Every write is audited in the target realm with the admin's `sub` and the request id, also
+  refusals such as a taken `client_id` (SEC-DATA-05). Revocation goes through the
+  `vrata.revoke_user_grants` function: vrata_admin has no access to `oidc_payloads`.
+- Storage: `src/manage/services.ts` binds the `@vrata/db` repositories to the admin pool and
+  the KEK keyring (`src/runtime.ts`). HTTP tests use `src/manage/test-services.ts`; storage
+  semantics are tested against PGlite in `@vrata/db`.
+- Not yet: the generated OpenAPI document and the CI check for breaking changes need a tool
+  (dependency approval pending); roles, realms, identity providers and signing keys come later.
+
+## Bootstrap CLI (B1.21)
+
+`pnpm vrata admin bootstrap --email <address>` (`src/cli/admin-bootstrap.ts`, SEC-AUTH-11):
+
+- There is no default administrator anywhere. The command creates the `system` realm if it does
+  not exist (`mfa.required: true`), the roles `owner`, `admin`, `viewer`, and an owner
+  without password, then prints a one-time link valid 24 hours to stdout:
+  `…/realms/system/account/reset-password#token=…`. The token is never logged; only its SHA-256
+  is stored (through `vrata.issue_admin_enrollment_token`, migration 0006).
+- The link sets the password through the idp's password reset (single use); the system realm
+  then forces TOTP enrollment at the first sign-in, so the owner ends with password + TOTP.
+- Refused (exit 1) as soon as an owner has set a password, or while another address is pending.
+  For the same pending address it prints a new link and the old one stops working. An address
+  of a system account with a password or a disabled one is refused too. Every run is audited
+  (`admin.bootstrap`, actor `system`/`cli`). A lock serialises concurrent runs.
+- The link opens the login app's reset page (F1.5, not built yet).

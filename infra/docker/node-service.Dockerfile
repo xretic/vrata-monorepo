@@ -7,8 +7,8 @@
 # Requirements on the package: `build` script producing dist/, `"files": ["dist"]` in its
 # package.json, entry point dist/main.js (or override CMD).
 #
-# Builder and runtime are both Debian 13 (glibc), so any native module built in the builder
-# loads in the runtime (none today: argon2id is node:crypto, ADR-0019). Renovate pins both base images by digest.
+# Builder and runtime are both Debian 13 (glibc), so native modules such as argon2 built in
+# the builder load in the runtime. Renovate pins both base images by digest.
 
 ARG NODE_IMAGE=node:26-trixie-slim
 ARG RUNTIME_IMAGE=gcr.io/distroless/nodejs26-debian13:nonroot
@@ -22,7 +22,10 @@ ENV PNPM_HOME=/pnpm \
     CI=true \
     TURBO_TELEMETRY_DISABLED=1
 # Node.js 25+ no longer ships Corepack; install pinned tool versions explicitly.
-RUN npm install --global --ignore-scripts "pnpm@${PNPM_VERSION}" "turbo@${TURBO_VERSION}"
+# Without its install script `pnpm` is a placeholder that only a shell can run, and turbo does not
+# use one: put the binary in place, for this package alone.
+RUN npm install --global --ignore-scripts "pnpm@${PNPM_VERSION}" "turbo@${TURBO_VERSION}" \
+ && node "$(npm root --global)/pnpm/install.js"
 WORKDIR /repo
 
 # ---------------------------------------------------------------------------------------------
@@ -40,6 +43,9 @@ COPY --from=prune /repo/out/pnpm-lock.yaml ./pnpm-lock.yaml
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
     pnpm install --frozen-lockfile
 COPY --from=prune /repo/out/full/ ./
+# `turbo prune` keeps only what a package.json names; the TypeScript settings are extended by path.
+COPY --from=prune /repo/tsconfig.base.json ./
+COPY --from=prune /repo/packages/tsconfig/library.json /repo/packages/tsconfig/nest.json ./packages/tsconfig/
 RUN turbo run build --filter="${PACKAGE}..."
 # Self-contained production folder: the package, its dist/ and production node_modules only.
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \

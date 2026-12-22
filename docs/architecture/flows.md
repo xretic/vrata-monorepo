@@ -91,6 +91,8 @@ the token). Additional rules:
 
 - The reset token is valid 30 minutes and single use; requesting a new one invalidates older
   ones.
+- A sign-in that started before the reset is void, even if it is finished after it or if a request
+  in flight writes its session back (`users.sessions_revoked_at`).
 - On successful reset: revoke **all** sessions and refresh tokens of the user, send a
   "your password was changed" e-mail, write an audit event.
 - If the user has MFA, a reset does **not** remove MFA; the next login still requires the
@@ -151,6 +153,12 @@ sequenceDiagram
     C-->>B: rendered page (no tokens)
 ```
 
+The console asks for `scope=openid offline_access admin` with `resource=urn:vrata:admin-api` and
+`prompt=consent`. oidc-provider issues a refresh token only for `offline_access`, and honours that
+only with `prompt=consent`; a first-party client is not shown the consent screen for it. The token
+request and every refresh carry the same `resource`, or the access token is opaque and admin-api
+refuses it.
+
 ## 7. Logout
 
 - RP-initiated logout at `/protocol/openid-connect/logout` with `id_token_hint` and an exact
@@ -158,7 +166,9 @@ sequenceDiagram
 - The confirmation page is rendered by `login`; the confirm action is a `fetch` call followed
   by `location.assign` (see [routing](routing-and-origins.md#redirects)).
 - Back-channel logout to clients that registered `backchannel_logout_uri` (Phase 3).
-- Console logout: delete the server-side session, then RP-initiated logout.
+- Console logout: delete the server-side session, then RP-initiated logout. In the `system` realm
+  signing out also revokes refresh tokens; in other realms a grant with `offline_access` outlives
+  the browser session, and the app revokes it itself (`/protocol/openid-connect/revoke`).
 
 ## 8. Machine-to-machine (client credentials)
 

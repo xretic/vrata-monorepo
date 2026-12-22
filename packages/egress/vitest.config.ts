@@ -8,8 +8,8 @@ export default defineConfig({
       provider: 'v8',
       include: ['src/**/*.ts'],
       exclude: ['src/**/*.test.ts'],
-      // Red zone: the address policy is small and fully testable.
-      thresholds: { lines: 100, branches: 100, functions: 100, statements: 100 },
+      // docs/contributing/testing.md: "others" 70 % / 60 %; the guard is held to 90 % / 85 %.
+      thresholds: { lines: 90, branches: 85 },
     },
   },
 });

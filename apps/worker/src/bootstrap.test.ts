@@ -1,48 +1,84 @@
 // SPDX-License-Identifier: Apache-2.0
-import { ModulesContainer } from '@nestjs/core';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { bootstrapWorker, type WorkerServer } from './bootstrap.js';
-import { captureLogger, testConfig } from './test-support/fixtures.js';
+import { Writable } from 'node:stream';
+import {
+  ExtensionBootstrapError,
+  contribute,
+  defineExtension,
+  healthContributorPoint,
+} from '@vrata/extensions';
+import { createLogger, type Logger } from '@vrata/logger';
+import { describe, expect, it, vi } from 'vitest';
+import { bootstrapWorker, createWorkerApp, startWorker } from './bootstrap.js';
 
-describe('bootstrapWorker({ extensions: [] })', () => {
-  const captured = captureLogger();
-  let server: WorkerServer;
-  let url: string;
-
-  beforeAll(async () => {
-    server = await bootstrapWorker({
-      extensions: [],
-      config: testConfig(),
-      logger: captured.logger,
-      handleSignals: false,
-    });
-    url = await server.app.getUrl();
+function memoryLogger(): { readonly logger: Logger; readonly lines: () => string } {
+  const chunks: string[] = [];
+  const destination = new Writable({
+    write(chunk: Buffer, _encoding, callback) {
+      chunks.push(chunk.toString('utf8'));
+      callback();
+    },
   });
+  return {
+    logger: createLogger({ service: 'worker-test', level: 'info', destination }),
+    lines: () => chunks.join(''),
+  };
+}
 
-  afterAll(async () => {
-    await server.close();
-  });
-
-  it('/healthz, /readyz and /metrics answer on the internal listener', async () => {
-    for (const path of ['/healthz', '/readyz', '/metrics']) {
-      expect((await fetch(`${url}${path}`)).status, path).toBe(200);
+describe('worker', () => {
+  it('serves liveness and readiness', async () => {
+    const { app } = await createWorkerApp(memoryLogger().logger, { extensions: [] });
+    try {
+      const fastify = app.getHttpAdapter().getInstance();
+      expect((await fastify.inject({ method: 'GET', url: '/healthz' })).statusCode).toBe(200);
+      expect((await fastify.inject({ method: 'GET', url: '/readyz' })).json()).toEqual({
+        status: 'up',
+        checks: [],
+      });
+    } finally {
+      await app.close();
     }
-    const listening = captured.records().find((record) => record['msg'] === 'worker listening');
-    expect(listening).toMatchObject({ internal_port: expect.any(Number) as unknown });
   });
 
-  it('serves no controllers but the ops ones', () => {
-    const controllers = [...server.app.get(ModulesContainer).values()].flatMap((module) =>
-      [...module.controllers.values()].map((wrapper: { readonly name: string }) => wrapper.name),
+  it('fails fast on an extension that targets an unknown point', async () => {
+    const broken = defineExtension({
+      name: 'broken',
+      version: '1.0.0',
+      requires: { entitlements: [] },
+      contributes: [
+        contribute(
+          { ...healthContributorPoint, id: 'unknown.point' },
+          { name: 'x', check: () => Promise.resolve({ status: 'up' as const }) },
+        ),
+      ],
+    });
+    await expect(
+      createWorkerApp(memoryLogger().logger, { extensions: [broken] }),
+    ).rejects.toBeInstanceOf(ExtensionBootstrapError);
+  });
+
+  it('listens and stops once', async () => {
+    const { logger, lines } = memoryLogger();
+    const running = await startWorker({ port: 0 }, logger, { extensions: [] });
+    expect(running.service.app.getHttpServer().address()).not.toBeNull();
+    await running.stop('SIGTERM');
+    await running.stop('SIGINT');
+    expect(lines()).toContain('worker started');
+    expect(lines().match(/worker shutting down/g)).toHaveLength(1);
+  });
+
+  it('SEC-DATA-04: exits with 1 when the configuration is invalid', async () => {
+    const exits: number[] = [];
+    const running = await bootstrapWorker(
+      { extensions: [] },
+      {
+        loadConfig: () => undefined,
+        exit: (code) => exits.push(code),
+        setExitCode: vi.fn(),
+        onceSignal: vi.fn(),
+        onCrash: vi.fn(),
+      },
     );
-
-    expect(controllers.sort()).toEqual(['HealthController', 'MetricsController']);
-  });
-
-  it('answers the uniform 404 for anything else', async () => {
-    const response = await fetch(`${url}/v1/jobs`);
-
-    expect(response.status).toBe(404);
-    expect(await response.json()).toMatchObject({ error: 'not_found' });
+    expect(running).toBeUndefined();
+    expect(exits).toEqual([1]);
   });
 });

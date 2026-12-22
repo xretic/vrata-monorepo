@@ -11,8 +11,9 @@ import {
 } from '../load.js';
 import { publicConfig } from '../public.js';
 import { adminApiConfig } from './admin-api.js';
-import { migrateConfig } from './migrate.js';
 import { idpConfig } from './idp.js';
+import { migrateConfig } from './migrate.js';
+import { seedConfig } from './seed.js';
 import { workerConfig } from './worker.js';
 
 // Obviously fake secrets, generated at runtime (tests rules). `.corp.internal` is a private-use
@@ -75,6 +76,24 @@ function problems<F extends Fields, T>(
   const result = loadConfig(spec, { env, readFile });
   return result.ok ? [] : result.problems;
 }
+
+describe('migrateConfig', () => {
+  it('needs only the database, with its password from a file in production', () => {
+    const env = {
+      VRATA_ENV: 'production',
+      VRATA_DATABASE_HOST: 'postgres',
+      VRATA_DATABASE_NAME: 'vrata',
+      VRATA_DATABASE_USER: 'vrata_owner',
+      VRATA_DATABASE_PASSWORD_FILE: '/run/secrets/pg',
+    };
+    const config = load(migrateConfig, env);
+    expect(config.database).toMatchObject({ host: 'postgres', port: 5432, user: 'vrata_owner' });
+    expect(JSON.stringify(config)).toContain('"password":"[REDACTED]"');
+    expect(
+      problems(migrateConfig, { ...env, VRATA_DATABASE_PASSWORD_FILE: undefined }),
+    ).toHaveLength(1);
+  });
+});
 
 describe('idpConfig', () => {
   it('loads a production configuration', () => {
@@ -314,10 +333,41 @@ describe('.env.example stays refused in production', () => {
   });
 });
 
-describe('migrateConfig', () => {
-  it('needs the database settings only, and keeps the owner password in a Secret', () => {
-    const config = load(migrateConfig, common);
-    expect(config.database.user).toBe('vrata_svc');
-    expect(JSON.stringify(config)).toContain('[REDACTED]');
+describe('seedConfig', () => {
+  const env = {
+    VRATA_ENV: 'development',
+    VRATA_DATABASE_HOST: '127.0.0.1',
+    VRATA_DATABASE_NAME: 'vrata',
+    VRATA_DATABASE_USER: 'vrata_owner',
+    VRATA_DATABASE_PASSWORD_FILE: '/run/secrets/pg',
+    VRATA_KEK_FILE: '.secrets/kek',
+    VRATA_PUBLIC_CONSOLE_URL: 'https://console.localhost',
+    VRATA_PUBLIC_DEMO_URL: 'https://demo.localhost',
+    VRATA_CONSOLE_CLIENT_SECRET: fakeSecret('console'),
+    VRATA_DEMO_CLIENT_SECRET: fakeSecret('demo'),
+  };
+
+  it('loads a development configuration', () => {
+    const config = load(seedConfig, env);
+    expect(config).toMatchObject({ publicDemoUrl: 'https://demo.localhost' });
+    expect(JSON.stringify(config)).not.toContain('fake-');
+  });
+
+  it('SEC-DATA-04: refuses production, also with values that would be valid there', () => {
+    const production = {
+      ...env,
+      VRATA_ENV: 'production',
+      VRATA_KEK_FILE: '/run/secrets/kek',
+      VRATA_PUBLIC_CONSOLE_URL: 'https://console.corp.internal',
+      VRATA_PUBLIC_DEMO_URL: 'https://demo.corp.internal',
+      VRATA_CONSOLE_CLIENT_SECRET: undefined,
+      VRATA_CONSOLE_CLIENT_SECRET_FILE: '/run/secrets/valkey',
+      VRATA_DEMO_CLIENT_SECRET: undefined,
+      VRATA_DEMO_CLIENT_SECRET_FILE: '/run/secrets/valkey',
+    };
+    expect(problems(seedConfig, production).map((problem) => problem.variable)).toEqual([
+      'VRATA_ENV',
+    ]);
+    expect(problems(seedConfig, { ...production, VRATA_ENV: undefined })).not.toEqual([]);
   });
 });

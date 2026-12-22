@@ -12,11 +12,9 @@ Read first: `docs/architecture/services.md#appsidp--identity-provider-public`,
 
 ```
 src/main.ts           open-source entry: bootstrapIdp({ extensions: [] })
-src/bootstrap.ts      composition root (ADR-0014), exported as @vrata/idp/bootstrap; listeners
-                      started by startService from @vrata/server-kit (HTTP defaults, errors,
-                      request IDs, health, metrics, shutdown live there)
-src/public/           module graph of the public listener :3000 (behind Caddy)
-src/internal/         module graph of the internal listener :3010 (never routed by Caddy)
+src/bootstrap.ts      reusable bootstrap (ADR-0014); public listener :3000, internal :3010
+src/modules.ts        module graph per listener (public / internal)
+src/http/             security headers, no-store, request logs, error filter, Nest logger
 src/oidc/             provider factory, adapter, config, findAccount, claims, keys
 src/interaction/      /realms/:realm/interaction/:uid/api/* controllers
 src/authn/            password, TOTP, WebAuthn, recovery code, e-mail OTP verifiers
@@ -25,6 +23,7 @@ src/registration/     sign-up, e-mail verification, password reset
 src/account/          account API (internal listener only)
 src/security/         origin guard, rate limits, ALTCHA, egress client
 src/audit/            audit writer usage
+src/health/           health, readiness, metrics (internal listener only)
 test/                 integration tests (Testcontainers)
 ```
 
@@ -43,38 +42,168 @@ test/                 integration tests (Testcontainers)
   transaction as the change (`withEvents`, ADR-0017) and the worker does the rest.
 - Every authentication outcome (success, failure reason, MFA, lockout/backoff, token reuse)
   writes an audit event.
-- No health/metrics/account routes on the public listener. Each listener is its own NestJS
-  application (`PublicModule`, `InternalModule`): a controller exists on a listener only if
-  that listener's module registers it, so never add internal controllers or `OpsModule` to
-  `PublicModule`.
-- Error responses are `{ "error": "<code>", "request_id": "<id>" }` from
-  `UniformErrorFilter` (and from `frameworkErrors` for URLs the router rejects before any
-  hook); never put exception messages, stacks or parser details in a response.
-- Never put secrets in exception messages: 5xx errors are logged with their message, and
-  redaction only catches sensitive keys and token-shaped strings, not free text.
-- `fastify` is pinned to the exact version `@nestjs/platform-fastify` depends on; update both
-  together, or two copies end up in the tree.
-- Fastify request logging stays off (it logs raw URLs with query strings). Instead
-  `request-context.ts` logs one `request completed` line per request with the route template,
-  status and duration (probes at `debug`).
-- Request IDs (`request-id.ts`): the idp makes every ID itself (boot time + one counter for
-  both listeners) and never reads `X-Request-Id` from the request: Caddy forwards a client's
-  header unchanged today. Caddy setting the header and the idp trusting it from the proxy
-  come together in B0.6. Responses carry the ID in `X-Request-Id` (except Fastify's own 503
-  while closing), and every log line written during the request has `request_id`.
-- Create pooled clients (database, Valkey) at startup, never lazily inside a request: they
-  would carry that request's log context into callbacks of later requests.
-- `/readyz` asks every `health.contributor@1` (2 s timeout each; a throw, hang or bad answer is
-  `down`; concurrent probes share one run): `degraded` stays 200, `down` or draining is 503,
-  and draining answers without running the checks.
-- `/metrics` serves `telemetry.scrapeMetrics()` from `@vrata/logger` (Prometheus text format,
-  works without an OTLP endpoint); its request line is logged at `debug`, like the probes.
-- A route without an auth guard carries `@Public()` and a comment saying why.
+- No health/metrics/account routes on the public listener.
+
+## OIDC layer (B1.7)
+
+- `src/oidc/configuration.ts`: `buildProviderConfiguration` (the pinned options above, Keycloak
+  routes, TTLs, cookie names, algorithm allow-list, `clientBasedCORS` with exact web origins of
+  registered redirect URIs, a script-free `renderError` that shows the error code only).
+  SEC-SESS-05: `ttl.Session` is a function of `SessionLimits` (oidc-provider re-saves the
+  session on every use, so its TTL is the idle timeout; the absolute limit counts from
+  `loginTs`): end users 14 days absolute, the `system` realm 30 minutes idle and 12 hours
+  absolute, its refresh tokens too (counted from `authTime`, the sign-in). A TTL is at least one
+  second and is renewed on use, so it cannot enforce the absolute limit alone: past it the login
+  prompt's `session_expired` check asks for a new sign-in and refreshing answers
+  `invalid_grant`. A second factor keeps the time of the sign-in (`login.ts`). Not yet per realm:
+  realm settings have no session fields (SEC-SESS-05 asks for that; open).
+- `src/oidc/registry.ts`: one provider per realm, cached; concurrent requests share one load;
+  unknown realms and failed loads are not cached; `invalidate(realm?)` and an
+  `InvalidationSource` for cross-instance invalidation. Until that source exists, production
+  rebuilds each realm's provider after 60 s (`maxAgeMs`), so edited settings and revoked keys
+  apply within a minute. A failed rebuild keeps serving the old provider, to concurrent requests
+  too, and retries on the next request.
+- `src/oidc/mount.ts`: an `onRequest` hook (before body parsing) hands
+  `/realms/{realm}/.well-known/*` and `/realms/{realm}/protocol/openid-connect/*` to the realm's
+  provider. It overwrites `Host` and every forwarded header from `VRATA_PUBLIC_AUTH_URL` and the
+  trusted-proxy client address, so `provider.proxy = true` trusts nothing client-supplied
+  (SEC-PROT-09). Everything else under `/realms` stays with Nest. It names the route for the
+  request log (`nameRoute`, known paths only) and adds `realm` to the log context.
+- `src/oidc/runtime.ts`: production wiring (idp database role, KEK keyring, `findRealmBySlug`,
+  `ensureSigningKeys` + `loadSigningKeys`, `createOidcPayloadStore`, `findClient`, `findAccount`).
+  `src/oidc/adapter.ts` turns a lost `consume` race (`AlreadyConsumedError`, the grant is already
+  revoked) into `invalid_grant` and audits it as `token.reuse_detected`. `refuseNul` answers
+  NUL characters (`state=%00`), which PostgreSQL cannot store, with a 4xx instead of a 500.
+- `src/oidc/accounts.ts` (B1.9): `accountFinder` (claims `sub`, `email`, `email_verified`,
+  `name`; the provider releases them by scope: `openid`, `email`, `profile`) and the read-only
+  `Client` adapter. First-party clients (`oidc_clients.first_party`) get an implicit grant of
+  exactly the requested scopes in `loadExistingGrant`, so they skip consent, also when a later
+  request asks for more scopes, the old grant was revoked or they send `prompt=consent` (needed
+  for `offline_access`, so for a refresh token; `interactionPolicyWith` in `mfa.ts`). Signing out
+  of the `system` realm revokes such grants too (`registry.ts`). Third-party
+  clients always go to the consent prompt.
+- Revocation (SEC-AUTH-07): `users.sessions_revoked_at` marks the last "sign out everywhere"
+  (password reset, admin revocation, disabling). `accountFinder` finds no account for a session
+  (`loginTs`), authorization code or refresh token (`authTime`) of a sign-in up to that second: the
+  code and token are `invalid_grant`, the session gets the login prompt (`session_revoked` check in
+  `mfa.ts`, which also covers disabled users). Deleting the `oidc_payloads` rows alone let a
+  request in flight write its session back. The password step records `login.ts` from before the
+  check, read from the database's clock like the revocation itself, and compares the stored hash
+  again after argon2 (`currentPasswordHash`), so a password checked before a reset never signs in
+  after it. A revoked sign-in cannot start or confirm a TOTP factor either: `startTotpEnrollment`
+  and `attemptTotp` get its `loginTs` and check it under a lock on the user row.
+- Tokens (B1.10): resource indicators are on; `resourceServersFor(realm)` gives the `system`
+  realm one server, `urn:vrata:admin-api` → JWT access tokens (`typ: at+jwt`, ES256,
+  `aud: vrata-admin-api`, scope `admin`, 5 minutes), for first-party clients only
+  (`firstPartyOnly`): a third-party client of the realm gets `invalid_target`. Other realms
+  have none, so any resource
+  is `invalid_target`; without a resource the access token is opaque (userinfo only). Refresh
+  tokens rotate on every use. A reused refresh token or authorization code revokes the whole
+  grant (`revokeGrantPolicy`) after an audit event `token.reuse_detected`; an audit failure is
+  logged and never stops the revocation.
+- Open: the Valkey implementation of `InvalidationSource` needs a Valkey client dependency
+  (decision pending); until then each instance picks up realm changes within the 60 s above. Provider
+  pages that need scripts or cross-origin form posts (`form_post` response mode) are limited by
+  the shared CSP `default-src 'none'; form-action 'self'`; relaxing it for those responses needs
+  a reviewed decision.
+- Sign-out (`src/oidc/logout.ts`, a `provider.use` middleware): oidc-provider's sign-out forms
+  never reach the browser, because the CSP runs no script and Chrome applies `form-action` to the
+  redirect after a form. Where the library would answer with one (`/logout`, or resuming a login
+  as another user) the browser goes to the login app's `/account/logout`, and
+  `POST …/logout/confirm` answers `{ redirectTo }` instead of a redirect, for the exact `Origin`
+  only (SEC-SESS-03, besides the xsrf secret), and writes the audit event `user.logout`. Contract: routing-and-origins.md and
+  `@vrata/contracts/links`. The page itself is F1.8 (frontend, not built yet).
+
+## Interaction API (B1.11)
+
+- Public listener, `/realms/{realm}/interaction/{uid}/api/*` (`src/interaction/`): `password`,
+  `consent`, `abort`. `JsonOriginGuard` requires `Origin` = `VRATA_PUBLIC_AUTH_URL` and
+  `application/json` (SEC-SESS-03); the interaction cookie must name the `uid` in the path.
+  Bodies and answers are the Zod contracts in `@vrata/contracts/interaction`: `{ redirectTo }` or
+  `{ error }` with a fixed code.
+- `password`: `src/authn/password.ts` verifies against a dummy argon2 hash when the account
+  is unknown, so unknown e-mail, wrong password and disabled account answer the same
+  `401 invalid_credentials` after the same work (SEC-AUTH-03); outdated hashes are rehashed
+  (SEC-AUTH-01); passwords over 128 characters are refused before hashing (SEC-AUTH-05). Every
+  attempt writes `user.login` (reason, client, address, never the typed e-mail); a success
+  also sets `last_login_at`, in the same transaction.
+- `consent` grants exactly what the prompt lists as missing; `abort` ends with
+  `access_denied`.
+- Internal listener: `GET /realms/{realm}/interaction/{uid}` returns the step to render
+  (`InteractionDetails`), with the browser's interaction cookie forwarded by the login app.
+- argon2 work (sign-in, registration, reset completion) runs through a per-instance
+  `WorkLimiter` (`src/authn/work-limiter.ts`: 4 at a time, 32 waiting); beyond that the answer
+  is 503 `rate_limited` with `Retry-After: 1` (SEC-AUTH-05, threat A15). A stopgap only: a
+  flood of 36 concurrent requests still blocks every sign-in on that instance.
+- Not yet: per-account and per-IP rate limits, backoff and ALTCHA (B1.12, needs the Valkey
+  client and `rate-limiter-flexible` approved); `select-account`. Until then the idp must not
+  face the public internet.
+
+## Registration and e-mail verification (B1.14)
+
+- `POST /realms/{realm}/interaction/{uid}/api/register` (public, same guard as sign-in): only
+  when `realms.settings.registration.enabled` (closed by default, `@vrata/contracts/realm-settings`);
+  otherwise `404 not_found`. The password must pass the realm policy (SEC-AUTH-02, length from
+  `@vrata/domain`): `400 { error: 'weak_password', reason }`. Then it is hashed in every case
+  and `registerUser` (`@vrata/db`) either creates an unverified user
+  (`user.created` + `user.verification_requested`) or, for a taken e-mail, only records
+  `user.registration_attempted` so the worker can tell the owner. Both answer
+  `200 { result: 'check_inbox' }` (SEC-AUTH-03).
+- `POST /realms/{realm}/account/verify-email` (internal listener, called by the login app with
+  the token from the link in the body): `verifyEmail` redeems the token once and sets
+  `email_verified_at` with `user.email_verified`; any bad token answers `400 invalid_token`.
+- Realm settings are parsed when the realm loads; invalid stored settings stop the realm from
+  loading instead of falling back to defaults.
+- Open: the breached-password blocklist is empty until its data source and licence are decided;
+  the length policy applies. Registration has no rate limit or ALTCHA yet (B1.12).
+
+## Password reset (B1.15)
+
+Internal listener, called by the login app's server:
+
+- `POST /realms/{realm}/account/password-reset/request` `{ email }`: always
+  `200 { result: 'check_inbox' }` (SEC-AUTH-03). For an active user, `requestPasswordReset`
+  emits `user.password_reset_requested` and the worker mints the 30-minute token (a newer
+  request invalidates the older link); unknown and disabled addresses leave only a failure audit
+  event, without the typed e-mail.
+- `POST /realms/{realm}/account/password-reset/complete` `{ token, password }`: the realm policy
+  is checked first (`400 weak_password`, without spending the token); then
+  `completePasswordReset` redeems the token once (SEC-AUTH-06), refuses the current password
+  (`weak_password` / `same_as_previous`, rolled back so the link still works), stores the new
+  hash, marks the address verified, deletes every `oidc_payloads` row of the user in the realm
+  (sessions, grants, codes, access and refresh tokens) and emits `user.password_changed` (the
+  worker sends the notice) and `session.revoked` (SEC-AUTH-07). MFA factors stay.
+- Limits: JWT access tokens for admin-api (5 minutes) cannot be recalled and expire on their own.
+  Client IP and user agent are not recorded for these calls until the login app forwards them.
+
+## Second factor: TOTP (B1.16)
+
+- `src/oidc/mfa.ts`: an `mfa` prompt between `login` and `consent` (oidc-provider's
+  interaction policy). It is due when the session's `amr` has no `otp` and the user has a
+  confirmed factor (`mfa_required`), or has none while the realm requires MFA or the client
+  sent `acr_values=vrata:loa:2` (`mfa_enrollment_required`). The `system` realm always requires
+  it: the loader sets it and `buildProviderConfiguration` refuses a system realm without it
+  (SEC-AUTH-11).
+- Interaction API: `POST …/api/totp` `{ code }` (spaces dropped) checks the code for the account
+  the password step signed in, then records `login` with `amr: ['pwd', 'otp']`,
+  `acr: 'vrata:loa:2'`; wrong code `401 invalid_credentials`, locked `429 rate_limited`.
+  `POST …/api/totp/enroll` (only with `mfa_enrollment_required`) returns the new secret once,
+  as base32 and as an `otpauth://` URI for the QR code; the first valid code confirms it.
+  The password step records `amr: ['pwd']`, `acr: 'vrata:loa:1'`.
+- Codes: `@vrata/crypto` (RFC 6238, window ±1); storage, replay protection, the 5-per-15-minutes
+  limit per user and the audit events: `attemptTotp` in `@vrata/db`.
+- ID tokens always carry `acr` and `amr` (released with the `openid` scope).
+- Known limits: after the password step the provider session already names the account with
+  `amr: ['pwd']`; the `mfa` prompt stops every authorization from completing until a code is
+  given, but future account pages must check `acr` themselves. JWT access tokens for a resource
+  server carry `acr` and `amr` (`extraTokenClaims`, B1.19); admin-api requires
+  `acr = vrata:loa:2` for writes. Recovery codes and passkeys are Phase 2, so a user
+  who loses the authenticator needs an administrator.
 
 ## Commands
 
 ```bash
-pnpm --filter @vrata/idp build && pnpm --filter @vrata/idp start   # host-mode dev with hot reload: B0.6
+pnpm --filter @vrata/idp dev
 pnpm --filter @vrata/idp test
-pnpm --filter @vrata/idp exec vitest run -t SEC-   # SEC- tests only; coverage needs the full run
+pnpm --filter @vrata/idp test -t SEC-
 ```

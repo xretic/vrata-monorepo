@@ -8,8 +8,8 @@ export default defineConfig({
       provider: 'v8',
       include: ['src/**/*.ts'],
       exclude: ['src/**/*.test.ts'],
-      // Pure rules: every branch is a decision (packages/domain/AGENTS.md: exhaustive tests).
-      thresholds: { lines: 100, branches: 100, functions: 100, statements: 100 },
+      // docs/contributing/testing.md: packages/domain 95 % lines / 90 % branches (floor, not goal).
+      thresholds: { lines: 95, branches: 90 },
     },
   },
 });

@@ -32,10 +32,10 @@ lockfile; Renovate keeps them current. "Why" links to the ADR where the choice w
 | Database | PostgreSQL 18 | [ADR-0007](adr/0007-storage.md) |
 | ORM / migrations | Drizzle ORM 0.45 + drizzle-kit (→ 1.0 when GA) | SQL migrations reviewed by humans |
 | DB driver | `pg` (node-postgres) | mature, supports `SET LOCAL` for RLS |
-| Cache / queues | Valkey 8, BullMQ, `rate-limiter-flexible` | |
-| Password hashing | argon2id from `node:crypto` | [ADR-0011](adr/0011-password-and-key-crypto.md), [ADR-0019](adr/0019-argon2-from-node-crypto.md) |
+| Cache / queues | Valkey 8, BullMQ 6 with `ioredis` (worker, B1.18), `rate-limiter-flexible` | `msgpackr-extract` (optional native add-on of BullMQ) is denied its install script; the pure JS path is used |
+| Password hashing | `argon2` (argon2id) | [ADR-0011](adr/0011-password-and-key-crypto.md) |
 | WebAuthn | `@simplewebauthn/server` | passkeys |
-| TOTP | `otpauth` | RFC 6238 |
+| TOTP | own code in `packages/crypto` (`node:crypto` HMAC) | RFC 6238; no dependency for a dozen lines pinned by the RFC test vectors (B1.16) |
 | Bot protection | ALTCHA (self-hosted proof-of-work) | no third-party tracking |
 | E-mail | Nodemailer + React Email templates | Mailpit in dev |
 | SAML (Phase 4) | `samlify` | |
@@ -60,7 +60,7 @@ lockfile; Renovate keeps them current. "Why" links to the ADR where the choice w
 | Level | Tool |
 |---|---|
 | Unit and integration | Vitest |
-| Real Postgres/Valkey in tests | throwaway Docker containers from `@vrata/testing` (no `testcontainers` package: install scripts in its dependencies) |
+| Real Postgres/Valkey in tests | Docker Compose (`pnpm test:integration`, `pnpm test:system`); no `testcontainers` package: install scripts in its dependencies |
 | Property-based | fast-check (crypto, parsers, policy rules) |
 | Mutation testing | Stryker (`packages/crypto`, password policy) |
 | End-to-end | Playwright (incl. WebAuthn virtual authenticator) |

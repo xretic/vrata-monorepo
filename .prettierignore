@@ -15,3 +15,5 @@ docs/**/*.md
 .claude/**/*.md
 apps/**/*.md
 packages/**/*.md
+**/.stryker-tmp
+**/reports

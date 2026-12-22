@@ -1,5 +1,5 @@
 {
-  "id": "c28d6024-c63c-41da-8327-019665108700",
+  "id": "5d8c97f6-c0a5-4f04-843f-2af0d382dd76",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -113,8 +113,8 @@
         }
       },
       "indexes": {
-        "audit_events_realm_occurred_at_idx": {
-          "name": "audit_events_realm_occurred_at_idx",
+        "audit_events_realm_idx": {
+          "name": "audit_events_realm_idx",
           "columns": [
             {
               "expression": "realm_id",
@@ -123,7 +123,34 @@
               "nulls": "last"
             },
             {
-              "expression": "occurred_at",
+              "expression": "id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "audit_events_target_idx": {
+          "name": "audit_events_target_idx",
+          "columns": [
+            {
+              "expression": "realm_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "target_type",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "target_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -147,30 +174,29 @@
           "columnsTo": [
             "id"
           ],
-          "onDelete": "no action",
+          "onDelete": "restrict",
           "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "audit_events_chain_key": {
-          "name": "audit_events_chain_key",
-          "nullsNotDistinct": true,
-          "columns": [
-            "realm_id",
-            "prev_hash"
-          ]
-        }
-      },
+      "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {
-        "audit_events_outcome_known": {
-          "name": "audit_events_outcome_known",
-          "value": "\"vrata\".\"audit_events\".\"outcome\" IN ('success', 'failure')"
+        "audit_events_actor_type_valid": {
+          "name": "audit_events_actor_type_valid",
+          "value": "actor_type in ('user', 'admin', 'client', 'system')"
         },
-        "audit_events_hashes_are_sha256": {
-          "name": "audit_events_hashes_are_sha256",
-          "value": "octet_length(\"vrata\".\"audit_events\".\"hash\") = 32 AND octet_length(\"vrata\".\"audit_events\".\"prev_hash\") = 32"
+        "audit_events_outcome_valid": {
+          "name": "audit_events_outcome_valid",
+          "value": "outcome in ('success', 'failure')"
+        },
+        "audit_events_hash_length": {
+          "name": "audit_events_hash_length",
+          "value": "octet_length(hash) = 32"
+        },
+        "audit_events_prev_hash_length": {
+          "name": "audit_events_prev_hash_length",
+          "value": "prev_hash is null or octet_length(prev_hash) = 32"
         }
       },
       "isRLSEnabled": false
@@ -186,12 +212,6 @@
           "notNull": true,
           "default": "uuidv7()"
         },
-        "realm_id": {
-          "name": "realm_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
         "user_id": {
           "name": "user_id",
           "type": "uuid",
@@ -204,17 +224,18 @@
           "primaryKey": false,
           "notNull": true
         },
-        "email": {
-          "name": "email",
-          "type": "citext",
-          "primaryKey": false,
-          "notNull": true
-        },
         "token_hash": {
           "name": "token_hash",
           "type": "bytea",
           "primaryKey": false,
           "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
         },
         "expires_at": {
           "name": "expires_at",
@@ -227,25 +248,12 @@
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
         }
       },
       "indexes": {
-        "email_tokens_realm_user_idx": {
-          "name": "email_tokens_realm_user_idx",
+        "email_tokens_user_purpose_idx": {
+          "name": "email_tokens_user_purpose_idx",
           "columns": [
-            {
-              "expression": "realm_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
             {
               "expression": "user_id",
               "isExpression": false,
@@ -264,8 +272,8 @@
           "method": "btree",
           "with": {}
         },
-        "email_tokens_expires_at_idx": {
-          "name": "email_tokens_expires_at_idx",
+        "email_tokens_expires_idx": {
+          "name": "email_tokens_expires_idx",
           "columns": [
             {
               "expression": "expires_at",
@@ -281,17 +289,15 @@
         }
       },
       "foreignKeys": {
-        "email_tokens_user_fk": {
-          "name": "email_tokens_user_fk",
+        "email_tokens_user_id_users_id_fk": {
+          "name": "email_tokens_user_id_users_id_fk",
           "tableFrom": "email_tokens",
           "tableTo": "users",
           "schemaTo": "vrata",
           "columnsFrom": [
-            "realm_id",
             "user_id"
           ],
           "columnsTo": [
-            "realm_id",
             "id"
           ],
           "onDelete": "cascade",
@@ -310,15 +316,292 @@
       },
       "policies": {},
       "checkConstraints": {
-        "email_tokens_purpose_known": {
-          "name": "email_tokens_purpose_known",
-          "value": "\"vrata\".\"email_tokens\".\"purpose\" IN ('verify_email', 'reset_password')"
+        "email_tokens_purpose_valid": {
+          "name": "email_tokens_purpose_valid",
+          "value": "purpose in ('verify_email', 'reset_password')"
         },
-        "email_tokens_hash_is_sha256": {
-          "name": "email_tokens_hash_is_sha256",
-          "value": "octet_length(\"vrata\".\"email_tokens\".\"token_hash\") = 32"
+        "email_tokens_hash_length": {
+          "name": "email_tokens_hash_length",
+          "value": "octet_length(token_hash) = 32"
         }
       },
+      "isRLSEnabled": false
+    },
+    "vrata.oidc_clients": {
+      "name": "oidc_clients",
+      "schema": "vrata",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "realm_id": {
+          "name": "realm_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "metadata": {
+          "name": "metadata",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "secret_enc": {
+          "name": "secret_enc",
+          "type": "bytea",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "first_party": {
+          "name": "first_party",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "oidc_clients_realm_idx": {
+          "name": "oidc_clients_realm_idx",
+          "columns": [
+            {
+              "expression": "realm_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "oidc_clients_realm_id_realms_id_fk": {
+          "name": "oidc_clients_realm_id_realms_id_fk",
+          "tableFrom": "oidc_clients",
+          "tableTo": "realms",
+          "schemaTo": "vrata",
+          "columnsFrom": [
+            "realm_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "vrata.oidc_payloads": {
+      "name": "oidc_payloads",
+      "schema": "vrata",
+      "columns": {
+        "realm_id": {
+          "name": "realm_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "type": {
+          "name": "type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "payload": {
+          "name": "payload",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "grant_id": {
+          "name": "grant_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "uid": {
+          "name": "uid",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "user_code": {
+          "name": "user_code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "consumed_at": {
+          "name": "consumed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "oidc_payloads_grant_idx": {
+          "name": "oidc_payloads_grant_idx",
+          "columns": [
+            {
+              "expression": "realm_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "type",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "grant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "oidc_payloads_uid_idx": {
+          "name": "oidc_payloads_uid_idx",
+          "columns": [
+            {
+              "expression": "realm_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "type",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "uid",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "oidc_payloads_user_code_idx": {
+          "name": "oidc_payloads_user_code_idx",
+          "columns": [
+            {
+              "expression": "realm_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "type",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "user_code",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "oidc_payloads_expires_idx": {
+          "name": "oidc_payloads_expires_idx",
+          "columns": [
+            {
+              "expression": "expires_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "oidc_payloads_realm_id_realms_id_fk": {
+          "name": "oidc_payloads_realm_id_realms_id_fk",
+          "tableFrom": "oidc_payloads",
+          "tableTo": "realms",
+          "schemaTo": "vrata",
+          "columnsFrom": [
+            "realm_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "oidc_payloads_pkey": {
+          "name": "oidc_payloads_pkey",
+          "columns": [
+            "realm_id",
+            "type",
+            "id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "vrata.password_credentials": {
@@ -329,12 +612,6 @@
           "name": "user_id",
           "type": "uuid",
           "primaryKey": true,
-          "notNull": true
-        },
-        "realm_id": {
-          "name": "realm_id",
-          "type": "uuid",
-          "primaryKey": false,
           "notNull": true
         },
         "hash": {
@@ -358,41 +635,17 @@
           "default": "now()"
         }
       },
-      "indexes": {
-        "password_credentials_realm_user_idx": {
-          "name": "password_credentials_realm_user_idx",
-          "columns": [
-            {
-              "expression": "realm_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "user_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
+      "indexes": {},
       "foreignKeys": {
-        "password_credentials_user_fk": {
-          "name": "password_credentials_user_fk",
+        "password_credentials_user_id_users_id_fk": {
+          "name": "password_credentials_user_id_users_id_fk",
           "tableFrom": "password_credentials",
           "tableTo": "users",
           "schemaTo": "vrata",
           "columnsFrom": [
-            "realm_id",
             "user_id"
           ],
           "columnsTo": [
-            "realm_id",
             "id"
           ],
           "onDelete": "cascade",
@@ -402,7 +655,12 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "password_credentials_hash_phc": {
+          "name": "password_credentials_hash_phc",
+          "value": "hash like '$argon2id$%'"
+        }
+      },
       "isRLSEnabled": false
     },
     "vrata.realms": {
@@ -473,7 +731,7 @@
       "checkConstraints": {
         "realms_slug_format": {
           "name": "realms_slug_format",
-          "value": "\"vrata\".\"realms\".\"slug\" ~ '^[a-z0-9-]{2,32}$'"
+          "value": "slug ~ '^[a-z0-9-]{2,32}$'"
         }
       },
       "isRLSEnabled": false
@@ -515,12 +773,20 @@
           "columnsTo": [
             "id"
           ],
-          "onDelete": "no action",
+          "onDelete": "restrict",
           "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
+        "roles_realm_name_key": {
+          "name": "roles_realm_name_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "realm_id",
+            "name"
+          ]
+        },
         "roles_realm_id_id_key": {
           "name": "roles_realm_id_id_key",
           "nullsNotDistinct": false,
@@ -528,18 +794,126 @@
             "realm_id",
             "id"
           ]
-        },
-        "roles_realm_id_name_key": {
-          "name": "roles_realm_id_name_key",
-          "nullsNotDistinct": false,
-          "columns": [
-            "realm_id",
-            "name"
-          ]
         }
       },
       "policies": {},
       "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "vrata.signing_keys": {
+      "name": "signing_keys",
+      "schema": "vrata",
+      "columns": {
+        "kid": {
+          "name": "kid",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "realm_id": {
+          "name": "realm_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "alg": {
+          "name": "alg",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "private_jwk_enc": {
+          "name": "private_jwk_enc",
+          "type": "bytea",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "public_jwk": {
+          "name": "public_jwk",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "state": {
+          "name": "state",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'next'"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "activated_at": {
+          "name": "activated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "retired_at": {
+          "name": "retired_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "signing_keys_one_active": {
+          "name": "signing_keys_one_active",
+          "columns": [
+            {
+              "expression": "realm_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "alg",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "state = 'active'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "signing_keys_realm_id_realms_id_fk": {
+          "name": "signing_keys_realm_id_realms_id_fk",
+          "tableFrom": "signing_keys",
+          "tableTo": "realms",
+          "schemaTo": "vrata",
+          "columnsFrom": [
+            "realm_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "signing_keys_alg_valid": {
+          "name": "signing_keys_alg_valid",
+          "value": "alg in ('RS256', 'ES256')"
+        },
+        "signing_keys_state_valid": {
+          "name": "signing_keys_state_valid",
+          "value": "state in ('next', 'active', 'retired')"
+        }
+      },
       "isRLSEnabled": false
     },
     "vrata.totp_credentials": {
@@ -553,12 +927,6 @@
           "notNull": true,
           "default": "uuidv7()"
         },
-        "realm_id": {
-          "name": "realm_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
         "user_id": {
           "name": "user_id",
           "type": "uuid",
@@ -571,12 +939,6 @@
           "primaryKey": false,
           "notNull": true
         },
-        "confirmed_at": {
-          "name": "confirmed_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
         "last_used_step": {
           "name": "last_used_step",
           "type": "bigint",
@@ -587,7 +949,7 @@
           "name": "label",
           "type": "text",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
         },
         "created_at": {
           "name": "created_at",
@@ -604,15 +966,9 @@
         }
       },
       "indexes": {
-        "totp_credentials_realm_user_idx": {
-          "name": "totp_credentials_realm_user_idx",
+        "totp_credentials_user_idx": {
+          "name": "totp_credentials_user_idx",
           "columns": [
-            {
-              "expression": "realm_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
             {
               "expression": "user_id",
               "isExpression": false,
@@ -627,17 +983,15 @@
         }
       },
       "foreignKeys": {
-        "totp_credentials_user_fk": {
-          "name": "totp_credentials_user_fk",
+        "totp_credentials_user_id_users_id_fk": {
+          "name": "totp_credentials_user_id_users_id_fk",
           "tableFrom": "totp_credentials",
           "tableTo": "users",
           "schemaTo": "vrata",
           "columnsFrom": [
-            "realm_id",
             "user_id"
           ],
           "columnsTo": [
-            "realm_id",
             "id"
           ],
           "onDelete": "cascade",
@@ -671,25 +1025,12 @@
           "type": "uuid",
           "primaryKey": false,
           "notNull": true
-        },
-        "granted_at": {
-          "name": "granted_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
         }
       },
       "indexes": {
         "user_roles_role_idx": {
           "name": "user_roles_role_idx",
           "columns": [
-            {
-              "expression": "realm_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
             {
               "expression": "role_id",
               "isExpression": false,
@@ -733,7 +1074,7 @@
             "realm_id",
             "id"
           ],
-          "onDelete": "no action",
+          "onDelete": "cascade",
           "onUpdate": "no action"
         }
       },
@@ -741,7 +1082,6 @@
         "user_roles_pkey": {
           "name": "user_roles_pkey",
           "columns": [
-            "realm_id",
             "user_id",
             "role_id"
           ]
@@ -808,7 +1148,29 @@
           "notNull": false
         }
       },
-      "indexes": {},
+      "indexes": {
+        "users_realm_email_key": {
+          "name": "users_realm_email_key",
+          "columns": [
+            {
+              "expression": "realm_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "email",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
       "foreignKeys": {
         "users_realm_id_realms_id_fk": {
           "name": "users_realm_id_realms_id_fk",
@@ -821,7 +1183,7 @@
           "columnsTo": [
             "id"
           ],
-          "onDelete": "no action",
+          "onDelete": "restrict",
           "onUpdate": "no action"
         }
       },
@@ -834,487 +1196,13 @@
             "realm_id",
             "id"
           ]
-        },
-        "users_realm_id_email_key": {
-          "name": "users_realm_id_email_key",
-          "nullsNotDistinct": false,
-          "columns": [
-            "realm_id",
-            "email"
-          ]
         }
       },
       "policies": {},
       "checkConstraints": {
-        "users_email_length": {
-          "name": "users_email_length",
-          "value": "char_length(\"vrata\".\"users\".\"email\"::text) <= 320"
-        },
-        "users_status_known": {
-          "name": "users_status_known",
-          "value": "\"vrata\".\"users\".\"status\" IN ('active', 'disabled')"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "vrata.oidc_clients": {
-      "name": "oidc_clients",
-      "schema": "vrata",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "uuidv7()"
-        },
-        "realm_id": {
-          "name": "realm_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "client_id": {
-          "name": "client_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "metadata": {
-          "name": "metadata",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "secret_enc": {
-          "name": "secret_enc",
-          "type": "bytea",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "first_party": {
-          "name": "first_party",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "oidc_clients_realm_id_realms_id_fk": {
-          "name": "oidc_clients_realm_id_realms_id_fk",
-          "tableFrom": "oidc_clients",
-          "tableTo": "realms",
-          "schemaTo": "vrata",
-          "columnsFrom": [
-            "realm_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "oidc_clients_realm_id_client_id_key": {
-          "name": "oidc_clients_realm_id_client_id_key",
-          "nullsNotDistinct": false,
-          "columns": [
-            "realm_id",
-            "client_id"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {
-        "oidc_clients_client_id_length": {
-          "name": "oidc_clients_client_id_length",
-          "value": "char_length(\"vrata\".\"oidc_clients\".\"client_id\") BETWEEN 1 AND 255"
-        },
-        "oidc_clients_metadata_has_no_secret": {
-          "name": "oidc_clients_metadata_has_no_secret",
-          "value": "NOT \"vrata\".\"oidc_clients\".\"metadata\" ? 'client_secret'"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "vrata.oidc_payloads": {
-      "name": "oidc_payloads",
-      "schema": "vrata",
-      "columns": {
-        "realm_id": {
-          "name": "realm_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "type": {
-          "name": "type",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "id_hash": {
-          "name": "id_hash",
-          "type": "bytea",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "payload_enc": {
-          "name": "payload_enc",
-          "type": "bytea",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "user_id": {
-          "name": "user_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "grant_id_hash": {
-          "name": "grant_id_hash",
-          "type": "bytea",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "uid_hash": {
-          "name": "uid_hash",
-          "type": "bytea",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "user_code_hash": {
-          "name": "user_code_hash",
-          "type": "bytea",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "expires_at": {
-          "name": "expires_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "consumed_at": {
-          "name": "consumed_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "oidc_payloads_user_idx": {
-          "name": "oidc_payloads_user_idx",
-          "columns": [
-            {
-              "expression": "realm_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "user_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "oidc_payloads_grant_idx": {
-          "name": "oidc_payloads_grant_idx",
-          "columns": [
-            {
-              "expression": "realm_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "grant_id_hash",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "oidc_payloads_uid_idx": {
-          "name": "oidc_payloads_uid_idx",
-          "columns": [
-            {
-              "expression": "realm_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "type",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "uid_hash",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "oidc_payloads_user_code_idx": {
-          "name": "oidc_payloads_user_code_idx",
-          "columns": [
-            {
-              "expression": "realm_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "type",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "user_code_hash",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "oidc_payloads_expires_at_idx": {
-          "name": "oidc_payloads_expires_at_idx",
-          "columns": [
-            {
-              "expression": "expires_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "oidc_payloads_realm_id_realms_id_fk": {
-          "name": "oidc_payloads_realm_id_realms_id_fk",
-          "tableFrom": "oidc_payloads",
-          "tableTo": "realms",
-          "schemaTo": "vrata",
-          "columnsFrom": [
-            "realm_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "oidc_payloads_user_fk": {
-          "name": "oidc_payloads_user_fk",
-          "tableFrom": "oidc_payloads",
-          "tableTo": "users",
-          "schemaTo": "vrata",
-          "columnsFrom": [
-            "realm_id",
-            "user_id"
-          ],
-          "columnsTo": [
-            "realm_id",
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "oidc_payloads_pkey": {
-          "name": "oidc_payloads_pkey",
-          "columns": [
-            "realm_id",
-            "type",
-            "id_hash"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "oidc_payloads_hashes_are_sha256": {
-          "name": "oidc_payloads_hashes_are_sha256",
-          "value": "octet_length(\"vrata\".\"oidc_payloads\".\"id_hash\") = 32 AND octet_length(\"vrata\".\"oidc_payloads\".\"grant_id_hash\") = 32\n          AND octet_length(\"vrata\".\"oidc_payloads\".\"uid_hash\") = 32 AND octet_length(\"vrata\".\"oidc_payloads\".\"user_code_hash\") = 32"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "vrata.signing_keys": {
-      "name": "signing_keys",
-      "schema": "vrata",
-      "columns": {
-        "kid": {
-          "name": "kid",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "uuidv7()"
-        },
-        "realm_id": {
-          "name": "realm_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "alg": {
-          "name": "alg",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "private_jwk_enc": {
-          "name": "private_jwk_enc",
-          "type": "bytea",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "public_jwk": {
-          "name": "public_jwk",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "state": {
-          "name": "state",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "activated_at": {
-          "name": "activated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "retired_at": {
-          "name": "retired_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "signing_keys_one_per_state": {
-          "name": "signing_keys_one_per_state",
-          "columns": [
-            {
-              "expression": "realm_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "alg",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "state",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "\"vrata\".\"signing_keys\".\"state\" IN ('next', 'active')",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "signing_keys_realm_idx": {
-          "name": "signing_keys_realm_idx",
-          "columns": [
-            {
-              "expression": "realm_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "signing_keys_realm_id_realms_id_fk": {
-          "name": "signing_keys_realm_id_realms_id_fk",
-          "tableFrom": "signing_keys",
-          "tableTo": "realms",
-          "schemaTo": "vrata",
-          "columnsFrom": [
-            "realm_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "signing_keys_state_known": {
-          "name": "signing_keys_state_known",
-          "value": "\"vrata\".\"signing_keys\".\"state\" IN ('next', 'active', 'retired', 'revoked')"
-        },
-        "signing_keys_alg_allowed": {
-          "name": "signing_keys_alg_allowed",
-          "value": "\"vrata\".\"signing_keys\".\"alg\" IN ('RS256', 'PS256', 'ES256', 'EdDSA')"
-        },
-        "signing_keys_public_jwk_is_public": {
-          "name": "signing_keys_public_jwk_is_public",
-          "value": "NOT \"vrata\".\"signing_keys\".\"public_jwk\" ?| ARRAY['d', 'p', 'q', 'dp', 'dq', 'qi', 'oth', 'k']"
+        "users_status_valid": {
+          "name": "users_status_valid",
+          "value": "status in ('active', 'disabled')"
         }
       },
       "isRLSEnabled": false

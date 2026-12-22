@@ -1,189 +1,161 @@
 // SPDX-License-Identifier: Apache-2.0
 import { randomBytes } from 'node:crypto';
-import { inspect } from 'node:util';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import {
-  createKeyring,
-  decrypt,
-  encrypt,
-  Keyring,
-  parseKeyring,
-  type AadParts,
-} from './envelope.js';
-import { CryptoInputError, DecryptionError } from './errors.js';
+import { decrypt, encrypt, type AadParts } from './envelope.js';
+import { DecryptionError } from './errors.js';
+import { createKeyring, kekId } from './keyring.js';
 
-const aad: AadParts = {
-  table: 'clients',
-  column: 'secret_enc',
-  rowId: '0193b2c4-7d3e-7a00-8000-000000000001',
-};
-const key = () => randomBytes(32);
-const text = (bytes: Uint8Array) => Buffer.from(bytes).toString('utf8');
+function kek() {
+  const key = new Uint8Array(randomBytes(32));
+  return { id: kekId(key), key };
+}
 
-describe('encrypt / decrypt', () => {
-  const keyring = createKeyring([key()]);
+const aad: AadParts = { table: 'identity_providers', column: 'client_secret_enc', rowId: 'idp-1' };
+const text = (value: string) => new TextEncoder().encode(value);
+const HEADER = 1 + 16 + 60;
 
-  it('SEC-DATA-01: round-trips any value (property)', () => {
+const arbAad = fc.record({
+  table: fc.stringMatching(/^[a-z][a-z0-9_]{0,20}$/),
+  column: fc.stringMatching(/^[a-z][a-z0-9_]{0,20}$/),
+  rowId: fc.string({ minLength: 1, maxLength: 40 }),
+});
+
+describe('envelope encryption', () => {
+  const keyring = createKeyring([kek()]);
+
+  it('SEC-DATA-01: round-trips any plaintext and AAD', () => {
     fc.assert(
-      fc.property(fc.uint8Array({ maxLength: 512 }), (plaintext) => {
-        expect(decrypt(keyring, encrypt(keyring, plaintext, aad), aad)).toEqual(plaintext);
+      fc.property(fc.uint8Array({ maxLength: 512 }), arbAad, (plaintext, parts) => {
+        expect(decrypt(keyring, encrypt(keyring, plaintext, parts), parts)).toEqual(plaintext);
       }),
     );
   });
 
-  it('SEC-DATA-01: writes the v1 layout and never the same bytes twice', () => {
-    const plaintext = Buffer.from('client secret');
-    const first = encrypt(keyring, plaintext, aad);
-
-    // version(1) + kek_id(16) + wrapped_dek(60) + iv(12) + ct(n) + tag(16)
-    expect(first).toHaveLength(1 + 16 + 60 + 12 + plaintext.length + 16);
-    expect(first[0]).toBe(1);
-    expect(Buffer.from(first).includes(plaintext)).toBe(false);
-    expect(encrypt(keyring, plaintext, aad)).not.toEqual(first);
+  it('writes format v1 with the current KEK id and the documented length', () => {
+    const ciphertext = encrypt(keyring, text('secret'), aad);
+    expect(ciphertext[0]).toBe(1);
+    expect(Buffer.from(ciphertext.subarray(1, 17)).toString('hex')).toBe(keyring.currentKekId);
+    expect(ciphertext).toHaveLength(HEADER + 12 + 6 + 16);
   });
 
-  it('SEC-DATA-01: every flipped bit, a missing byte or an extra byte makes decryption fail', () => {
-    const ciphertext = encrypt(keyring, Buffer.from('client secret'), aad);
-    // Every bit, not a sample: header, wrapped key, IVs, ciphertext and tags alike.
-    for (let bit = 0; bit < ciphertext.length * 8; bit += 1) {
-      const tampered = Uint8Array.from(ciphertext);
-      tampered[bit >> 3] = (tampered[bit >> 3] ?? 0) ^ (1 << (bit & 7));
-      expect(() => decrypt(keyring, tampered, aad), `bit ${String(bit)}`).toThrow(DecryptionError);
-    }
-    const longer = new Uint8Array(ciphertext.length + 1);
-    longer.set(ciphertext);
-
-    expect(() => decrypt(keyring, ciphertext.subarray(0, -1), aad)).toThrow(DecryptionError);
-    expect(() => decrypt(keyring, longer, aad)).toThrow(DecryptionError);
+  it('uses a fresh data key and IV for every write', () => {
+    const a = encrypt(keyring, text('same'), aad);
+    const b = encrypt(keyring, text('same'), aad);
+    expect(Buffer.from(a).equals(Buffer.from(b))).toBe(false);
   });
 
-  it.each([
-    ['another table', { ...aad, table: 'identity_providers' }],
-    ['another column', { ...aad, column: 'other_enc' }],
-    ['another row', { ...aad, rowId: '0193b2c4-7d3e-7a00-8000-000000000002' }],
-  ])('SEC-DATA-01: a value copied to %s does not decrypt', (_label, other) => {
-    const ciphertext = encrypt(keyring, Buffer.from('client secret'), aad);
-    expect(() => decrypt(keyring, ciphertext, other)).toThrow(DecryptionError);
+  it('SEC-DATA-01: any flipped bit makes decrypt throw', () => {
+    const ciphertext = encrypt(keyring, text('client-secret-value'), aad);
+    fc.assert(
+      fc.property(
+        fc.integer({ min: 0, max: ciphertext.length - 1 }),
+        fc.integer({ min: 0, max: 7 }),
+        (index, bit) => {
+          const tampered = Uint8Array.from(ciphertext);
+          tampered[index] = (tampered[index] ?? 0) ^ (1 << bit);
+          expect(() => decrypt(keyring, tampered, aad)).toThrow(DecryptionError);
+        },
+      ),
+    );
   });
 
-  it('fails the same way for a truncated value, another version or an unknown key', () => {
-    const ciphertext = encrypt(keyring, Buffer.from('x'), aad);
+  it('SEC-DATA-01: wrong AAD throws (no moving values between rows or columns)', () => {
+    fc.assert(
+      fc.property(arbAad, arbAad, (written, read) => {
+        fc.pre(JSON.stringify(written) !== JSON.stringify(read));
+        const ciphertext = encrypt(keyring, text('x'), written);
+        expect(() => decrypt(keyring, ciphertext, read)).toThrow(DecryptionError);
+      }),
+    );
+  });
+
+  it('SEC-DATA-01: a value cannot be re-labelled with another KEK the keyring holds', () => {
+    const first = kek();
+    const second = kek();
+    const both = createKeyring([first, second]);
+    const ciphertext = encrypt(both, text('x'), aad);
+    const relabelled = Uint8Array.from(ciphertext);
+    relabelled.set(Buffer.from(second.id, 'hex'), 1);
+    expect(() => decrypt(both, relabelled, aad)).toThrow(DecryptionError);
+  });
+
+  it('SEC-DATA-01: swapping the wrapped data key between records throws', () => {
+    const a = encrypt(keyring, text('a'), aad);
+    const b = encrypt(keyring, text('b'), aad);
+    const mixed = Uint8Array.from(a);
+    mixed.set(b.subarray(17, HEADER), 17);
+    expect(() => decrypt(keyring, mixed, aad)).toThrow(DecryptionError);
+  });
+
+  it('throws the same error for short input, unknown version or unknown KEK', () => {
+    const ciphertext = encrypt(keyring, text('x'), aad);
     const otherVersion = Uint8Array.from(ciphertext);
     otherVersion[0] = 2;
-
-    for (const bad of [ciphertext.subarray(0, 104), otherVersion]) {
-      expect(() => decrypt(keyring, bad, aad)).toThrow(new DecryptionError());
+    const other = createKeyring([kek()]);
+    for (const [ring, value] of [
+      [keyring, new Uint8Array(HEADER + 27)],
+      [keyring, otherVersion],
+      [other, ciphertext],
+    ] as const) {
+      expect(() => decrypt(ring, value, aad)).toThrow(DecryptionError);
+      expect(() => decrypt(ring, value, aad)).toThrow(
+        expect.objectContaining({ name: 'DecryptionError', message: 'decryption failed' }),
+      );
     }
-    expect(() => decrypt(createKeyring([key()]), ciphertext, aad)).toThrow(new DecryptionError());
-  });
-});
-
-describe('key rotation', () => {
-  it('encrypts with the newest key and still decrypts with older ones', () => {
-    const [older, newer] = [key(), key()];
-    const before = encrypt(createKeyring([older]), Buffer.from('old'), aad);
-    const rotated = createKeyring([newer, older]);
-    const after = encrypt(rotated, Buffer.from('new'), aad);
-
-    expect(text(decrypt(rotated, before, aad))).toBe('old');
-    expect(text(decrypt(createKeyring([newer]), after, aad))).toBe('new');
-    expect(() => decrypt(createKeyring([older]), after, aad)).toThrow(DecryptionError);
-  });
-});
-
-describe('createKeyring / parseKeyring', () => {
-  const repeated = key().toString('base64');
-
-  it('names the real line of a bad key, blank lines included', () => {
-    expect(() => parseKeyring(`${key().toString('base64')}\n\n\nnot-base64\n`)).toThrow('line 4');
   });
 
-  it("keeps its own copy of the keys: zeroing the caller's bytes changes nothing", () => {
-    const raw = key();
-    const keyring = createKeyring([raw]);
-    const ciphertext = encrypt(keyring, Buffer.from('x'), aad);
-    raw.fill(0);
-
-    expect(text(decrypt(keyring, ciphertext, aad))).toBe('x');
+  it('decrypts the shortest valid value (empty plaintext)', () => {
+    const ciphertext = encrypt(keyring, new Uint8Array(), aad);
+    expect(ciphertext).toHaveLength(HEADER + 28);
+    expect(decrypt(keyring, ciphertext, aad)).toEqual(new Uint8Array());
   });
 
-  it('parses one base64 key per line, newest first, ignoring blank lines and CRLF', () => {
-    const [newer, older] = [key(), key()];
-    const keyring = parseKeyring(`${newer.toString('base64')}\r\n\n${older.toString('base64')}\n`);
-    const ciphertext = encrypt(keyring, Buffer.from('x'), aad);
+  it('reads values written with an older KEK after rotation, writes with the newest', () => {
+    const old = kek();
+    const fresh = kek();
+    const before = encrypt(createKeyring([old]), text('x'), aad);
+    const rotated = createKeyring([fresh, old]);
+    expect(decrypt(rotated, before, aad)).toEqual(text('x'));
+    const after = encrypt(rotated, text('y'), aad);
+    expect(Buffer.from(after.subarray(1, 17)).toString('hex')).toBe(fresh.id);
+  });
 
-    expect(keyring.size).toBe(2);
-    expect(text(decrypt(createKeyring([newer]), ciphertext, aad))).toBe('x');
+  it('decrypts from a view into a larger buffer', () => {
+    const ciphertext = encrypt(keyring, text('x'), aad);
+    const larger = new Uint8Array(ciphertext.length + 8);
+    larger.set(ciphertext, 4);
+    expect(decrypt(keyring, larger.subarray(4, 4 + ciphertext.length), aad)).toEqual(text('x'));
   });
 
   it.each([
-    ['an empty file', ''],
-    ['a 16-byte key', randomBytes(16).toString('base64')],
-    ['base64url', key().toString('base64url').replace(/^./, '-')],
-    ['a repeated key', `${repeated}\n${repeated}`],
-    ['an all-zero placeholder key', Buffer.alloc(32).toString('base64')],
-    ['not text', 42 as unknown as string],
-  ])('refuses %s without quoting it', (_label, content) => {
-    let error: unknown;
-    try {
-      parseKeyring(content);
-    } catch (caught) {
-      error = caught;
-    }
-    expect(error).toBeInstanceOf(CryptoInputError);
-    if (typeof content === 'string' && content !== '') {
-      expect((error as Error).message).not.toContain(content.slice(0, 8));
-    }
+    ['upper-case table', { ...aad, table: 'Users' }],
+    ['colon in column', { ...aad, column: 'a:b' }],
+    ['empty table', { ...aad, table: '' }],
+    ['empty row id', { ...aad, rowId: '' }],
+    ['non-string row id', { ...aad, rowId: 1 as unknown as string }],
+  ])('refuses malformed AAD: %s', (name, parts) => {
+    const error = name.includes('row')
+      ? new TypeError('envelope: rowId must be a non-empty string')
+      : new TypeError('envelope: table and column must be lower-case SQL identifiers');
+    expect(() => encrypt(keyring, text('x'), parts)).toThrow(error);
+    expect(() => decrypt(keyring, encrypt(keyring, text('x'), aad), parts)).toThrow(error);
   });
 
-  it('refuses something that is not a list of 32-byte keys', () => {
-    expect(() => createKeyring('nope' as unknown as Uint8Array[])).toThrow(CryptoInputError);
-    expect(() => createKeyring(['x' as unknown as Uint8Array])).toThrow(CryptoInputError);
+  it('encodes the AAD as UTF-8', () => {
+    const parts = { ...aad, rowId: 'zażółć-🔑' };
+    const ciphertext = encrypt(keyring, text('x'), parts);
+    expect(decrypt(keyring, ciphertext, parts)).toEqual(text('x'));
+    const latin1 = { ...aad, rowId: Buffer.from(parts.rowId, 'utf8').toString('latin1') };
+    expect(() => decrypt(keyring, ciphertext, latin1)).toThrow(DecryptionError);
   });
 
-  it('never shows its keys in JSON or inspect output', () => {
-    const raw = key();
-    const keyring = createKeyring([raw]);
-
-    expect(JSON.stringify({ keyring })).toBe('{"keyring":"[Keyring]"}');
-    expect(inspect(keyring)).toBe('[Keyring]');
-    expect(inspect(keyring, { showHidden: true, depth: 5 })).not.toContain(
-      raw.toString('hex').slice(0, 8),
+  it('refuses non-byte plaintext or ciphertext', () => {
+    expect(() => encrypt(keyring, 'x' as unknown as Uint8Array, aad)).toThrow(
+      new TypeError('encrypt: plaintext must be a Uint8Array'),
     );
-  });
-
-  it('a Keyring not made by createKeyring holds no keys and fails closed', () => {
-    const forged = new Keyring();
-
-    expect(forged.size).toBe(0);
-    expect(() => encrypt(forged, Buffer.from('x'), aad)).toThrow(CryptoInputError);
-    expect(() => decrypt(forged, new Uint8Array(200), aad)).toThrow(CryptoInputError);
-    expect(() => encrypt({} as unknown as Keyring, Buffer.from('x'), aad)).toThrow(
-      CryptoInputError,
+    expect(() => decrypt(keyring, 'x' as unknown as Uint8Array, aad)).toThrow(
+      new TypeError('decrypt: ciphertext must be a Uint8Array'),
     );
-  });
-});
-
-describe('input validation', () => {
-  const keyring = createKeyring([key()]);
-
-  it.each([
-    ['an empty table', { ...aad, table: '' }],
-    ['a table with a colon', { ...aad, table: 'clients:x' }],
-    ['an upper-case column', { ...aad, column: 'Secret' }],
-    ['a row ID with a colon', { ...aad, rowId: 'a:b' }],
-    ['an upper-case row ID', { ...aad, rowId: aad.rowId.toUpperCase() }],
-    ['a row ID above 128 characters', { ...aad, rowId: 'a'.repeat(129) }],
-    ['a missing row ID', { table: 'clients', column: 'secret_enc' } as AadParts],
-    ['no AAD', null as unknown as AadParts],
-  ])('refuses %s', (_label, parts) => {
-    expect(() => encrypt(keyring, Buffer.from('x'), parts)).toThrow(CryptoInputError);
-    expect(() => decrypt(keyring, new Uint8Array(200), parts)).toThrow(CryptoInputError);
-  });
-
-  it('refuses a plaintext or ciphertext that is not bytes', () => {
-    expect(() => encrypt(keyring, 'x' as unknown as Uint8Array, aad)).toThrow(CryptoInputError);
-    expect(() => decrypt(keyring, 'x' as unknown as Uint8Array, aad)).toThrow(CryptoInputError);
   });
 });

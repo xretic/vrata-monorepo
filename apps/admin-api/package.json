@@ -2,7 +2,7 @@
   "name": "@vrata/admin-api",
   "version": "0.0.0",
   "private": true,
-  "description": "Vrata management API: internal network only, routes under /v1.",
+  "description": "Vrata management API: internal-only REST API under /v1.",
   "license": "Apache-2.0",
   "type": "module",
   "exports": {
@@ -16,22 +16,29 @@
   ],
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
-    "start": "node dist/main.js",
+    "dev": "node --watch --enable-source-maps dist/main.js",
+    "start": "node --enable-source-maps dist/main.js",
     "lint": "eslint --max-warnings=0 .",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "vitest run --coverage"
+    "test": "vitest run --coverage",
+    "cli": "node --enable-source-maps dist/cli/main.js"
   },
   "dependencies": {
     "@nestjs/common": "^12.6.3",
     "@nestjs/core": "^12.6.3",
     "@nestjs/platform-fastify": "^12.6.3",
     "@vrata/config": "workspace:*",
+    "@vrata/contracts": "workspace:*",
+    "@vrata/crypto": "workspace:*",
+    "@vrata/db": "workspace:*",
     "@vrata/extensions": "workspace:*",
     "@vrata/logger": "workspace:*",
-    "@vrata/server-kit": "workspace:*",
-    "fastify": "5.12.8",
+    "@vrata/server": "workspace:*",
+    "fastify": "^5.12.8",
+    "jose": "^6.3.1",
     "reflect-metadata": "^0.2.2",
-    "rxjs": "^7.8.2"
+    "rxjs": "^7.8.2",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",
@@ -40,5 +47,8 @@
     "eslint": "^10.16.0",
     "typescript": "~6.0.3",
     "vitest": "^5.1.2"
+  },
+  "bin": {
+    "vrata": "./dist/cli/main.js"
   }
 }

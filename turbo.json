@@ -24,14 +24,9 @@
     },
     "test": {
       "dependsOn": ["^build"],
-      "inputs": [
-        "$TURBO_DEFAULT$",
-        "$TURBO_ROOT$/infra/postgres/**",
-        "$TURBO_ROOT$/infra/valkey/**",
-        "$TURBO_ROOT$/compose*.yaml"
-      ],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/infra/postgres/**"],
       "outputs": ["coverage/**"],
-      "env": ["DOCKER_*", "CI", "VRATA_TEST_DOCKER"]
+      "env": ["CI"]
     },
     "db:generate": {
       "cache": false
