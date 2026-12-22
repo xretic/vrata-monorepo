@@ -33,6 +33,9 @@ describe('admin contracts', () => {
     'https://shop.example.test/a b',
     'https://shop.example.test\\cb',
     'https://sh\u00f6p.example.test/cb',
+    'https:shop.example.test/cb',
+    'https:/shop.example.test/cb',
+    'https:///shop.example.test/cb',
     `https://shop.example.test/${'a'.repeat(2048)}`,
   ])('SEC-PROT-03: refuses the redirect URI %s', (uri) => {
     expect(redirectUri.safeParse(uri).success).toBe(false);
