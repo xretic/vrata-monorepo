@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // B1.3: the development seed, and what a second run changes.
-import { createKeyring, kekId, randomToken, verifyPassword, type Keyring } from '@vrata/crypto';
+import { randomToken, verifyPassword } from '@vrata/crypto';
 import { realmSettings } from '@vrata/contracts/realm-settings';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { verifyAllAuditChains } from '../src/repositories/audit.js';
@@ -9,14 +9,11 @@ import { findClient } from '../src/repositories/clients.js';
 import { findPasswordLogin } from '../src/repositories/credentials.js';
 import { seedDevelopment, type DevSeedInput } from '../src/repositories/dev-seed.js';
 import { findRealmBySlug } from '../src/repositories/realms.js';
+import { testKeyring } from './keyring.js';
 import { createTestDatabase, type TestDatabase } from './pglite.js';
 
 let t: TestDatabase;
-const keyring = (): Keyring => {
-  const key = new Uint8Array(Buffer.from(randomToken(32), 'base64url'));
-  return createKeyring([{ id: kekId(key), key }]);
-};
-const kek = keyring();
+const kek = testKeyring();
 const input: DevSeedInput = {
   consoleUrl: 'https://console.localhost',
   demoUrl: 'https://demo.localhost',
@@ -101,7 +98,7 @@ describe('seedDevelopment', () => {
   });
 
   it('brings the clients in line with new addresses, secrets and a new KEK', async () => {
-    const ring = keyring();
+    const ring = testKeyring();
     const consoleSecret = randomToken();
     await seed({ consoleUrl: 'https://console.dev.localhost', consoleSecret }, ring);
     expect(await client('system', 'console', ring)).toMatchObject({

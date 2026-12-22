@@ -307,7 +307,12 @@ describe('SEC-DATA-02: least-privilege grants', () => {
     expect(await columnPrivilege('vrata_worker', 'oidc_payloads', 'expires_at', 'SELECT')).toBe(
       true,
     );
-    expect(await columnPrivilege('vrata_worker', 'oidc_payloads', 'payload', 'SELECT')).toBe(false);
+    expect(await columnPrivilege('vrata_worker', 'oidc_payloads', 'payload_enc', 'SELECT')).toBe(
+      false,
+    );
+    expect(await columnPrivilege('vrata_worker', 'oidc_payloads', 'account_id', 'SELECT')).toBe(
+      false,
+    );
     expect(
       await attempt('vrata_worker', 'DELETE FROM oidc_payloads WHERE expires_at < now()'),
     ).toBe('ok');

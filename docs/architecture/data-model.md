@@ -8,8 +8,8 @@ Drizzle schema files plus generated SQL migrations that are **reviewed as SQL**.
 
 - Primary keys: `uuid` generated as UUIDv7 (`uuidv7()` is built into PostgreSQL 18), so IDs
   sort by creation time and do not leak counts. Exceptions: `audit_events.id` (`bigint`
-  identity, for ordering and hash chaining) and `oidc_payloads.id` (string IDs chosen by
-  `oidc-provider`).
+  identity, for ordering and hash chaining) and `oidc_payloads.id` (the hash of
+  the ID chosen by `oidc-provider`).
 - **Every tenant-owned table has `realm_id` from day one**, even while only two realms exist.
   Adding it later is a painful migration. See [ADR-0010](../adr/0010-realms-from-day-one.md).
 - Timestamps: `timestamptz`, UTC, named `*_at`.
@@ -54,7 +54,7 @@ erDiagram
 | `federated_identities` | `id`, `user_id`, `identity_provider_id`, `subject`, `linked_at`, `last_login_at` | Unique `(identity_provider_id, subject)`. **Never keyed by e-mail.** |
 | `oidc_clients` | `id` (= `client_id`), `realm_id`, `metadata jsonb`, `secret_enc`, `first_party bool`, `created_at` | Metadata validated by `oidc-provider` on load. |
 | `signing_keys` | `kid`, `realm_id`, `alg`, `private_jwk_enc`, `public_jwk jsonb`, `state` (`next`/`active`/`retired`), timestamps | See rotation in [cryptography.md](../security/cryptography.md). |
-| `oidc_payloads` | `realm_id`, `type`, `id` (primary key together), `payload jsonb`, `grant_id`, `uid`, `user_code`, `expires_at`, `consumed_at` | Generic `oidc-provider` adapter storage. Every lookup is scoped by `realm_id`, so an opaque token of one realm is never found by another realm's provider. Indexes on `(realm_id, type, grant_id)`, `(realm_id, type, uid)`, `(realm_id, type, user_code)`, `(realm_id, payload->>'accountId')`, `expires_at`. Purged by the worker. |
+| `oidc_payloads` | `realm_id`, `type`, `id` (primary key together), `payload_enc`, `account_id`, `grant_id`, `uid`, `user_code`, `expires_at`, `consumed_at` | Generic `oidc-provider` adapter storage. Every lookup is scoped by `realm_id`, so an opaque token of one realm is never found by another realm's provider. Indexes on `(realm_id, type, grant_id)`, `(realm_id, type, uid)`, `(realm_id, type, user_code)`, `(realm_id, payload->>'accountId')`, `expires_at`. Purged by the worker. `id`, `grant_id`, `uid` and `user_code` are the SHA-256 of what `oidc-provider` chose, because that is the token itself; the payload is envelope-encrypted (threat A17). |
 | `email_tokens` | `id`, `user_id`, `purpose`, `token_hash`, `expires_at`, `used_at` | Single use. Created by the **worker** when it sends the mail ([ADR-0017](../adr/0017-domain-events-outbox.md)); a new token invalidates older ones of the same purpose. |
 | `roles`, `user_roles` | `roles(id, realm_id, name)`, `user_roles(realm_id, user_id, role_id)` | Composite foreign keys `(realm_id, user_id)` and `(realm_id, role_id)` make a cross-realm role assignment impossible. Phase 1 has fixed admin roles in the `system` realm; full RBAC in Phase 3. |
 | `audit_events` | `id bigint`, `realm_id`, `chain_seq`, `occurred_at`, `actor_type`, `actor_id`, `action`, `target_type`, `target_id`, `ip inet`, `user_agent`, `request_id`, `outcome`, `details jsonb`, `prev_hash bytea`, `hash bytea` | Append-only, hash-chained per realm. |
@@ -90,7 +90,7 @@ applies the real init script and migrations to PGlite. Column-level grants keep 
 roles that do not need them: `vrata_admin` cannot read `password_credentials.hash`,
 `totp_credentials.secret_enc` or `signing_keys.private_jwk_enc` (it holds the KEK for client
 secrets, so reading private keys would let a compromised admin-api forge tokens), `vrata_worker`
-cannot read `oidc_payloads.payload`, and `vrata_idp` may update only `email_tokens.used_at`.
+cannot read `oidc_payloads.payload_enc`, and `vrata_idp` may update only `email_tokens.used_at`.
 `UPDATE` on `users` and `oidc_clients` is column-level (migration 0007): no role can move a row
 to another realm or rename a realm. `vrata_owner` also has `CREATE` on the
 database, because the migrator runs `CREATE SCHEMA IF NOT EXISTS vrata` on every run. Applications never connect as

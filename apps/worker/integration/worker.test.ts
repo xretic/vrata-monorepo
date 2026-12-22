@@ -3,7 +3,7 @@
 // replicas, and a clean stop. Everything else in this app is tested with faked ports.
 
 import { loadConfigOrExit, workerConfig } from '@vrata/config';
-import { createOidcPayloadStore, registerUser, schema } from '@vrata/db';
+import { registerUser, schema } from '@vrata/db';
 import {
   contribute,
   defineExtension,
@@ -114,10 +114,13 @@ describe('the worker with two replicas', () => {
   });
 
   it('runs the purge as its own role', async () => {
-    const store = createOidcPayloadStore(idp.db, realmId, 'Session', {
-      now: () => Date.now() - 3_600_000,
+    await idp.db.insert(schema.oidcPayloads).values({
+      realmId,
+      type: 'Session',
+      id: 'long-gone',
+      payloadEnc: new Uint8Array(1),
+      expiresAt: new Date(Date.now() - 3_600_000),
     });
-    await store.upsert('long-gone', { accountId: 'x' }, 60);
     const purge = replicas[0]?.service.runtime?.jobs.find((job) => job.name === 'purge-expired');
     const counts = await purge?.run(new AbortController().signal);
     expect(counts?.['oidcPayloads']).toBeGreaterThanOrEqual(1);

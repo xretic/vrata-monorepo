@@ -3,8 +3,14 @@
 // (B1.6). Implements the adapter interface of oidc-provider 9; the semantics follow its
 // reference MemoryAdapter, and test/oidc-payloads.test.ts runs one contract suite against both.
 // Every query is scoped by realm: a token issued in one realm is never found by another.
+//
+// oidc-provider's IDs are the tokens themselves, so the table holds only their SHA-256, and the
+// payload, which repeats them, is envelope-encrypted: a leaked copy of the table, or the worker
+// that purges it, cannot sign in as anybody (threat A17). The IDs are 256-bit random values or
+// session IDs of 126 bits, so a plain hash is enough.
 
-import { and, eq, gt, inArray, isNull, or, sql } from 'drizzle-orm';
+import { decrypt, DecryptionError, encrypt, sha256, type Keyring } from '@vrata/crypto';
+import { and, eq, gt, inArray, isNull, or } from 'drizzle-orm';
 import { z } from 'zod';
 import { oidcPayloads } from '../schema/index.js';
 import type { Database } from './audit.js';
@@ -44,12 +50,20 @@ export class AlreadyConsumedError extends Error {
   }
 }
 
-/** DB JSON is validated on the way out (rule 3): a payload is always a JSON object. */
+/** Validated on the way in and out (rule 3): a payload is always a JSON object. */
 const payloadSchema = z.record(z.string(), z.unknown());
 
 function optionalString(payload: OidcPayload, key: string): string | null {
   const value = payload[key];
   return typeof value === 'string' ? value : null;
+}
+
+/** What the table has instead of an identifier of oidc-provider. */
+export const oidcIdHash = (id: string): string => Buffer.from(sha256(id)).toString('base64url');
+
+function optionalHash(payload: OidcPayload, key: string): string | null {
+  const value = optionalString(payload, key);
+  return value === null ? null : oidcIdHash(value);
 }
 
 export interface OidcPayloadStoreOptions {
@@ -59,17 +73,42 @@ export interface OidcPayloadStoreOptions {
 
 export function createOidcPayloadStore(
   db: Database,
+  keyring: Keyring,
   realmId: string,
   model: string,
   options: OidcPayloadStoreOptions = {},
 ): OidcAdapter {
   const now = options.now ?? Date.now;
   const row = (id: string) =>
-    and(eq(oidcPayloads.realmId, realmId), eq(oidcPayloads.type, model), eq(oidcPayloads.id, id));
+    and(
+      eq(oidcPayloads.realmId, realmId),
+      eq(oidcPayloads.type, model),
+      eq(oidcPayloads.id, oidcIdHash(id)),
+    );
+  const aad = (idHash: string) => ({
+    table: 'oidc_payloads',
+    column: 'payload_enc',
+    rowId: `${realmId}:${model}:${idHash}`,
+  });
+
+  /** Undefined when the KEK of the record is gone: its session or token has ended. */
+  function open(idHash: string, payloadEnc: Uint8Array): OidcPayload | undefined {
+    try {
+      const text = new TextDecoder().decode(decrypt(keyring, payloadEnc, aad(idHash)));
+      return payloadSchema.parse(JSON.parse(text));
+    } catch (error) {
+      if (error instanceof DecryptionError) return undefined;
+      throw error;
+    }
+  }
 
   async function findWhere(condition: ReturnType<typeof eq>): Promise<OidcPayload | undefined> {
     const [found] = await db
-      .select({ payload: oidcPayloads.payload })
+      .select({
+        id: oidcPayloads.id,
+        payloadEnc: oidcPayloads.payloadEnc,
+        consumedAt: oidcPayloads.consumedAt,
+      })
       .from(oidcPayloads)
       .where(
         and(
@@ -80,7 +119,9 @@ export function createOidcPayloadStore(
         ),
       )
       .limit(1);
-    return found === undefined ? undefined : payloadSchema.parse(found.payload);
+    const payload = found && open(found.id, found.payloadEnc);
+    if (payload === undefined || found?.consumedAt == null) return payload;
+    return { ...payload, consumed: Math.floor(found.consumedAt.getTime() / 1000) };
   }
 
   async function revokeByGrantId(grantId: string): Promise<void> {
@@ -89,7 +130,7 @@ export function createOidcPayloadStore(
       .where(
         and(
           eq(oidcPayloads.realmId, realmId),
-          eq(oidcPayloads.grantId, grantId),
+          eq(oidcPayloads.grantId, oidcIdHash(grantId)),
           inArray(oidcPayloads.type, GRANTABLE),
         ),
       );
@@ -99,15 +140,15 @@ export function createOidcPayloadStore(
    * What oidc-provider does on reuse (helpers/revoke.js): the grant itself and every token of it.
    * Without the Grant row, tokens the winning request saves afterwards are refused too.
    */
-  async function revokeGrant(grantId: string): Promise<void> {
+  async function revokeGrant(grantIdHash: string): Promise<void> {
     await db
       .delete(oidcPayloads)
       .where(
         and(
           eq(oidcPayloads.realmId, realmId),
           or(
-            and(eq(oidcPayloads.grantId, grantId), inArray(oidcPayloads.type, GRANTABLE)),
-            and(eq(oidcPayloads.type, 'Grant'), eq(oidcPayloads.id, grantId)),
+            and(eq(oidcPayloads.grantId, grantIdHash), inArray(oidcPayloads.type, GRANTABLE)),
+            and(eq(oidcPayloads.type, 'Grant'), eq(oidcPayloads.id, grantIdHash)),
           ),
         ),
       );
@@ -121,26 +162,32 @@ export function createOidcPayloadStore(
       }
       const checked = payloadSchema.parse(payload);
       const consumed = checked['consumed'];
+      const idHash = oidcIdHash(id);
       const values = {
-        payload: checked,
-        grantId: optionalString(checked, 'grantId'),
-        uid: optionalString(checked, 'uid'),
-        userCode: optionalString(checked, 'userCode'),
+        payloadEnc: encrypt(
+          keyring,
+          new TextEncoder().encode(JSON.stringify(checked)),
+          aad(idHash),
+        ),
+        accountId: optionalString(checked, 'accountId'),
+        grantId: optionalHash(checked, 'grantId'),
+        uid: optionalHash(checked, 'uid'),
+        userCode: optionalHash(checked, 'userCode'),
         expiresAt: new Date(now() + expiresIn * 1000),
         consumedAt: typeof consumed === 'number' ? new Date(consumed * 1000) : null,
       };
       await db
         .insert(oidcPayloads)
-        .values({ realmId, type: model, id, ...values })
+        .values({ realmId, type: model, id: idHash, ...values })
         .onConflictDoUpdate({
           target: [oidcPayloads.realmId, oidcPayloads.type, oidcPayloads.id],
           set: values,
         });
     },
 
-    find: (id) => findWhere(eq(oidcPayloads.id, id)),
-    findByUid: (uid) => findWhere(eq(oidcPayloads.uid, uid)),
-    findByUserCode: (userCode) => findWhere(eq(oidcPayloads.userCode, userCode)),
+    find: (id) => findWhere(eq(oidcPayloads.id, oidcIdHash(id))),
+    findByUid: (uid) => findWhere(eq(oidcPayloads.uid, oidcIdHash(uid))),
+    findByUserCode: (userCode) => findWhere(eq(oidcPayloads.userCode, oidcIdHash(userCode))),
 
     async consume(id) {
       const epochSeconds = Math.floor(now() / 1000);
@@ -148,10 +195,8 @@ export function createOidcPayloadStore(
       // parallel requests with the same code or refresh token both pass its check.
       const [won] = await db
         .update(oidcPayloads)
-        .set({
-          consumedAt: new Date(epochSeconds * 1000),
-          payload: sql`${oidcPayloads.payload} || jsonb_build_object('consumed', ${epochSeconds}::bigint)`,
-        })
+        // `find` adds it to the payload, which only this process can read.
+        .set({ consumedAt: new Date(epochSeconds * 1000) })
         .where(and(row(id), isNull(oidcPayloads.consumedAt)))
         .returning({ id: oidcPayloads.id });
       if (won !== undefined) return;

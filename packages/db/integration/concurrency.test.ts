@@ -101,8 +101,8 @@ describe('SEC-DATA-05: audit chain', () => {
 describe('SEC-PROT-04/05: a code or refresh token used in parallel', () => {
   it('has one winner, and the grant is revoked', async () => {
     const grantId = randomToken();
-    const tokens = createOidcPayloadStore(idp.db, realmId, 'RefreshToken');
-    const grants = createOidcPayloadStore(idp.db, realmId, 'Grant');
+    const tokens = createOidcPayloadStore(idp.db, keyring, realmId, 'RefreshToken');
+    const grants = createOidcPayloadStore(idp.db, keyring, realmId, 'Grant');
     await grants.upsert(grantId, { accountId: 'a' }, 600);
     await tokens.upsert('parallel', { accountId: 'a', grantId }, 600);
     const results = await Promise.allSettled(
