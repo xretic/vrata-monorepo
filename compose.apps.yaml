@@ -12,6 +12,10 @@ x-node-service: &node-service
   security_opt: ['no-new-privileges:true']
   tmpfs: [/tmp]
   pids_limit: 256
+  # Node.js as PID 1 ignores SIGTERM until a service has started and installed its handler.
+  init: true
+  # Longer than the services' own limit for a graceful stop (10 s).
+  stop_grace_period: 15s
   restart: unless-stopped
   volumes:
     - ./infra/certs/rootCA.pem:/certs/rootCA.pem:ro

@@ -5,8 +5,8 @@
 set -eu
 
 secret() {
-  # Read a Docker secret file and strip the trailing newline.
-  tr -d '\n' < "/run/secrets/$1"
+  # Read a Docker secret file and strip the trailing newline (CRLF too: the services do).
+  tr -d '\r\n' < "/run/secrets/$1"
 }
 
 psql -v ON_ERROR_STOP=1 \
