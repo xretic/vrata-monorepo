@@ -87,6 +87,9 @@ jobs:
       - name: Unit and integration tests (Testcontainers uses the runner's Docker)
         run: pnpm test
 
+      - name: Security tests on their own (B1.22)
+        run: pnpm test -t SEC-
+
       - name: Build
         run: pnpm build
 

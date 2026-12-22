@@ -303,6 +303,14 @@ describe('users', () => {
       t.scalar<Date | null>(`select sessions_revoked_at as value from vrata.users where id = $1`, [
         id,
       ]);
+    // Also when run alone (`pnpm test -t SEC-`): the same record as in the test above.
+    await t.as('vrata_idp', () =>
+      createOidcPayloadStore(t.db, acme, 'Session').upsert(
+        's2',
+        { accountId: ann, loginTs: 1 },
+        600,
+      ),
+    );
     expect(await revokedAt(ann)).toBeNull();
     expect(await admin(() => revokeUserSessions(t.db, acme, ann, actor))).toEqual({
       ok: true,
