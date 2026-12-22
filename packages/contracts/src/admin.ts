@@ -3,6 +3,7 @@
 // are additive only; enum-like fields documented as "may grow" can gain values.
 
 import { z } from 'zod';
+import { storable } from './text.js';
 
 const MAX_PAGE = 100;
 
@@ -11,7 +12,12 @@ export const realmSlug = z.string().regex(/^[a-z0-9][a-z0-9-]{0,62}$/);
 export const clientIdParam = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._-]{2,63}$/);
 export const userIdParam = z.uuid();
 
+const MAX_BIGINT = '9223372036854775807';
+
 const limit = z.coerce.number().int().min(1).max(MAX_PAGE).default(50);
+
+/** Printable ASCII: a URI percent-encodes everything else (RFC 3986). */
+const URI_CHARACTERS = /^[\x21-\x7e]*$/;
 
 /**
  * SEC-PROT-03: redirect URIs are compared as exact strings by oidc-provider. Here they must be
@@ -24,6 +30,9 @@ export const redirectUri = z
   .refine(
     (value) => {
       if (value.includes('*')) return false;
+      // The URL parser drops tabs, newlines and outer spaces and reads a backslash as `/`, but the
+      // stored string is what a client's redirect_uri is compared with.
+      if (value.includes('\\') || !URI_CHARACTERS.test(value)) return false;
       let url: URL;
       try {
         url = new URL(value);
@@ -55,7 +64,7 @@ export const CLIENT_GRANT_TYPES = [
 ] as const;
 
 const clientSpecFields = {
-  name: z.string().trim().min(1).max(100),
+  name: storable(z.string().trim().min(1).max(100)),
   redirectUris: uriList,
   postLogoutRedirectUris: uriList.default([]),
   grantTypes: z
@@ -126,13 +135,16 @@ export const clientCreatedResponse = z.strictObject({
 });
 export const clientSecretResponse = z.strictObject({ clientSecret: z.string() });
 
-export const pageQuery = z.strictObject({ limit, after: z.string().max(64).optional() });
+export const pageQuery = z.strictObject({
+  limit,
+  after: storable(z.string().max(64)).optional(),
+});
 
 export const userSearchQuery = z.strictObject({
   limit,
   after: z.uuid().optional(),
   /** Prefix of the e-mail address, case-insensitive. */
-  email: z.string().trim().min(1).max(254).optional(),
+  email: storable(z.string().trim().min(1).max(254)).optional(),
 });
 
 export const userResponse = z.strictObject({
@@ -160,11 +172,14 @@ export const auditQuery = z.strictObject({
   before: z
     .string()
     .regex(/^[1-9][0-9]{0,18}$/)
+    .refine((id) => id.length < MAX_BIGINT.length || id <= MAX_BIGINT, {
+      error: 'must fit a 64-bit id',
+    })
     .optional(),
-  action: z.string().max(100).optional(),
-  targetType: z.string().max(50).optional(),
-  targetId: z.string().max(200).optional(),
-  actorId: z.string().max(200).optional(),
+  action: storable(z.string().max(100)).optional(),
+  targetType: storable(z.string().max(50)).optional(),
+  targetId: storable(z.string().max(200)).optional(),
+  actorId: storable(z.string().max(200)).optional(),
 });
 
 export const auditEventResponse = z.strictObject({
