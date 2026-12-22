@@ -5,6 +5,8 @@ export default defineConfig({
   test: {
     include: ['src/**/*.test.ts'],
     setupFiles: ['reflect-metadata'],
+    // Real argon2id (64 MiB) and RSA keys: over the default 5 s on a busy machine.
+    testTimeout: 20_000,
     coverage: {
       provider: 'v8',
       include: ['src/**/*.ts'],
