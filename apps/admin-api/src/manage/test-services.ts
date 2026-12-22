@@ -94,7 +94,7 @@ export function fakeServices() {
     },
     searchUsers: (realmId, query) => {
       record('searchUsers', [realmId, query]);
-      return Promise.resolve(query.limit === 1 ? [user] : [user]);
+      return Promise.resolve([user]);
     },
     getUser: (_realmId, userId) => Promise.resolve(userId === USER_ID ? user : undefined),
     setUserStatus: (realmId, userId, status, actor) => {
@@ -113,7 +113,7 @@ export function fakeServices() {
     },
     queryAudit: (realmId, query) => {
       record('queryAudit', [realmId, query]);
-      return Promise.resolve([event]);
+      return Promise.resolve([event, { ...event, id: '6' }].slice(0, query.limit));
     },
   };
   return { services, calls, secrets };

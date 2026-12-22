@@ -19,7 +19,7 @@ import { Admin, AdminRoute, type AdminPrincipal } from '../auth/admin.guard.js';
 import {
   actorOf,
   InjectServices,
-  nextCursor,
+  readPage,
   parse,
   realmId,
   userBody,
@@ -45,8 +45,12 @@ export class UsersController {
   async search(@Param('realm') realm: unknown, @Query() query: unknown) {
     const id = await realmId(this.#services, realm, realmSlug);
     const input = parse(userSearchQuery, query);
-    const items = await this.#services.searchUsers(id, input);
-    return { items: items.map(userBody), next: nextCursor(items, input.limit, (u) => u.id) };
+    return readPage(
+      input.limit,
+      (limit) => this.#services.searchUsers(id, { ...input, limit }),
+      (user) => user.id,
+      userBody,
+    );
   }
 
   @Get(':userId')

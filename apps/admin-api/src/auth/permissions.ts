@@ -17,7 +17,7 @@ export function permissionsOf(roles: readonly AdminRole[]): ReadonlySet<Permissi
 }
 
 /** The realm whose users are the administrators; its configuration is theirs to protect. */
-export const SYSTEM_REALM = 'system';
+const SYSTEM_REALM = 'system';
 
 /**
  * What a route really needs in a realm. Changing the `system` realm (its clients, such as the

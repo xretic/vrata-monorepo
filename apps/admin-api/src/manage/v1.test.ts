@@ -172,11 +172,20 @@ describe('/v1/realms/{realm}/clients', () => {
     expect(taken.json()).toEqual({ error: 'conflict' });
   });
 
-  it('pages with a cursor when the page is full', async () => {
+  it('pages with a cursor only when another item follows', async () => {
     roles.set(ADMIN_ID, ['viewer']);
-    expect((await call('GET', 'realms/acme/clients?limit=1')).json()).toMatchObject({
-      next: 'shop',
-    });
+    const list = async (limit: number) =>
+      (await call('GET', `realms/acme/clients?limit=${String(limit)}`)).json<{
+        items: { clientId: string }[];
+        next: string | null;
+      }>();
+    const all = await list(100);
+    expect(all.items.length).toBeGreaterThan(1);
+    // A page that is exactly full and the last one: no cursor to an empty page.
+    expect((await list(all.items.length)).next).toBeNull();
+    const first = await list(1);
+    expect(first.items).toHaveLength(1);
+    expect(first.next).toBe('shop');
     expect((await call('GET', 'realms/acme/clients?limit=0')).statusCode).toBe(400);
   });
 
@@ -249,11 +258,12 @@ describe('/v1/realms/{realm}/users', () => {
     const page = await call('GET', 'realms/acme/users?email=ann&limit=1');
     expect(pageOf(userResponse).parse(page.json())).toMatchObject({
       items: [{ id: USER_ID }],
-      next: USER_ID,
+      next: null,
     });
     expect(fake.calls.at(-1)).toMatchObject({
       method: 'searchUsers',
-      args: [REALM_ID, { email: 'ann', limit: 1 }],
+      // One more than asked for, to know whether another page follows.
+      args: [REALM_ID, { email: 'ann', limit: 2 }],
     });
     const one = await call('GET', `realms/acme/users/${USER_ID}`);
     expect(userDetailsResponse.parse(one.json())).toMatchObject({ hasPassword: true, mfa: false });
@@ -336,7 +346,7 @@ describe('/v1/realms/{realm}/audit', () => {
       args: [
         REALM_ID,
         {
-          limit: 1,
+          limit: 2,
           before: 42n,
           action: 'client.created',
           targetType: 'client',
@@ -346,7 +356,7 @@ describe('/v1/realms/{realm}/audit', () => {
       ],
     });
     await call('GET', 'realms/acme/audit');
-    expect(fake.calls.at(-1)).toEqual({ method: 'queryAudit', args: [REALM_ID, { limit: 50 }] });
+    expect(fake.calls.at(-1)).toEqual({ method: 'queryAudit', args: [REALM_ID, { limit: 51 }] });
     expect((await call('GET', 'realms/acme/audit?before=abc')).statusCode).toBe(400);
     expect((await call('GET', 'realms/acme/audit?unknown=1')).statusCode).toBe(400);
   });

@@ -24,7 +24,7 @@ import {
 } from '@vrata/contracts/admin';
 import type { FastifyRequest } from 'fastify';
 import { Admin, AdminRoute, type AdminPrincipal } from '../auth/admin.guard.js';
-import { actorOf, clientBody, InjectServices, nextCursor, parse, realmId } from './http.js';
+import { actorOf, clientBody, InjectServices, readPage, parse, realmId } from './http.js';
 import type { AdminServices } from './services.js';
 
 /**
@@ -49,8 +49,12 @@ export class ClientsController {
   async list(@Param('realm') realm: unknown, @Query() query: unknown) {
     const id = await realmId(this.#services, realm, realmSlug);
     const page = parse(pageQuery, query);
-    const items = await this.#services.listClients(id, page);
-    return { items: items.map(clientBody), next: nextCursor(items, page.limit, (c) => c.clientId) };
+    return readPage(
+      page.limit,
+      (limit) => this.#services.listClients(id, { ...page, limit }),
+      (client) => client.clientId,
+      clientBody,
+    );
   }
 
   @Get(':clientId')
