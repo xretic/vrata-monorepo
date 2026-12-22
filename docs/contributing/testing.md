@@ -29,7 +29,8 @@ CI runs it on every PR. Everything that one connection can show stays in the fas
 and Caddy, and takes the first administrator from `vrata admin bootstrap` through password, TOTP and
 token refresh to admin-api (`apps/admin-api/integration/journey.ts`). It covers what no other test
 reaches: the Dockerfiles, the Compose files, Caddy's routes and headers, the operator CLI and a clean
-stop. It needs Docker and `pnpm dev:setup`; CI runs it on every PR.
+stop. CI, which runs it on every PR, adds `--production`: the same images started from
+`compose.prod.yaml` with secrets owned as the docs ask. It needs Docker and `pnpm dev:setup`.
 
 ## Coverage thresholds (CI-enforced)
 
