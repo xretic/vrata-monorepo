@@ -24,6 +24,8 @@ export interface ProcessPort<C> {
   exit(code: number): void;
   setExitCode(code: number): void;
   onceSignal(signal: NodeJS.Signals, handler: (signal: NodeJS.Signals) => void): void;
+  /** Calls `handler` for an exception or promise rejection nothing else caught. */
+  onCrash(handler: (error: unknown) => void): void;
   /** Log destination; stdout when undefined. */
   readonly logDestination?: LoggerOptions['destination'];
 }
@@ -40,6 +42,10 @@ export function nodeProcess<C>(loadConfig: () => C): ProcessPort<C> {
     },
     onceSignal: (signal, handler) => {
       process.once(signal, handler);
+    },
+    // Unhandled rejections arrive here too: Node turns them into uncaught exceptions.
+    onCrash: (handler) => {
+      process.on('uncaughtException', handler);
     },
   };
 }
@@ -76,6 +82,12 @@ export async function runService<C extends RuntimeSettings, R extends Stoppable>
     level: config.logLevel,
     ...(proc.logDestination === undefined ? {} : { destination: proc.logDestination }),
   });
+  // Node would print the raw error to stderr, bound query parameters included (SEC-DATA-03). The
+  // state is unknown after that, so the process ends all the same.
+  proc.onCrash((error) => {
+    logger.fatal({ err: error }, `${service} crashed`);
+    proc.exit(1);
+  });
   const telemetry = startTelemetry({ service, otlpEndpoint: config.otlpEndpoint });
 
   let running: R;
@@ -93,7 +105,11 @@ export async function runService<C extends RuntimeSettings, R extends Stoppable>
   return running;
 }
 
-/** SIGTERM/SIGINT: stop, flush telemetry; exit with 1 anyway after `timeoutMs`. */
+/**
+ * SIGTERM/SIGINT: stop, flush telemetry; exit with 1 anyway after `timeoutMs`. The timer keeps
+ * running after a clean stop: it does not hold the process, but ends one that a forgotten
+ * connection or timer would keep alive.
+ */
 export function installShutdown(
   running: Stoppable,
   telemetry: Telemetry,
@@ -112,11 +128,9 @@ export function installShutdown(
       .then(() => telemetry.shutdown())
       .then(
         () => {
-          clearTimeout(force);
           proc.setExitCode(0);
         },
         (error: unknown) => {
-          clearTimeout(force);
           logger.error({ err: error }, 'shutdown failed');
           proc.setExitCode(1);
         },

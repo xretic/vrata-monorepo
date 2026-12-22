@@ -75,6 +75,7 @@ describe('admin-api', () => {
         exit: (code) => exits.push(code),
         setExitCode: vi.fn(),
         onceSignal: vi.fn(),
+        onCrash: vi.fn(),
       },
     );
     expect(running).toBeUndefined();

@@ -4,9 +4,10 @@ import { Controller, Get, Module, Req } from '@nestjs/common';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import type { HealthContributor } from '@vrata/extensions';
 import { createLogger, type Logger } from '@vrata/logger';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createServiceApp } from './app.js';
 import { HealthModule } from './health.js';
+import { nameRoute } from './security.js';
 
 function memoryLogger(): { readonly logger: Logger; readonly lines: () => string } {
   const chunks: string[] = [];
@@ -116,6 +117,42 @@ describe('HealthModule', () => {
 });
 
 describe('HTTP hardening', () => {
+  it('limits how long a client may take to send a request', async () => {
+    const server = (await create(HealthModule.forRoot([]))).getHttpServer() as {
+      requestTimeout: number;
+      headersTimeout: number;
+    };
+    expect(server.requestTimeout).toBe(30_000);
+    expect(server.headersTimeout).toBe(30_000);
+  });
+
+  it('logs a hijacked request under the name its handler gives it', async () => {
+    const { logger, lines } = memoryLogger();
+    app = await createServiceApp(
+      HealthModule.forRoot([]),
+      {
+        trustedProxyCidrs: [],
+        configure: (fastify) => {
+          fastify.addHook('onRequest', (request, reply, done) => {
+            if (!request.url.startsWith('/mounted/')) {
+              done();
+              return;
+            }
+            nameRoute(request, '/mounted/:thing');
+            void reply.hijack();
+            reply.raw.end('ok');
+          });
+        },
+      },
+      logger,
+    );
+    await inject(app, '/mounted/secret-thing?code=x');
+    await vi.waitFor(() => {
+      expect(lines()).toContain('"route":"/mounted/:thing"');
+    });
+    expect(lines()).not.toContain('secret-thing');
+  });
+
   it('SEC-WEB-02/03: sends security headers and no-store', async () => {
     const response = await inject(await create(HealthModule.forRoot([])), '/healthz');
     const headers = response.headers;

@@ -18,6 +18,9 @@ const DEFAULT_BODY_LIMIT_BYTES = 64 * 1024;
 
 const REQUEST_ID_BYTES = 16;
 
+/** Time to receive a whole request; Fastify has no limit by default (slow-body attacks). */
+const REQUEST_TIMEOUT_MS = 30_000;
+
 export interface ServiceAppOptions {
   /** Reverse proxies whose forwarded headers are trusted (SEC-NET-04); empty = none. */
   readonly trustedProxyCidrs: readonly string[];
@@ -42,6 +45,9 @@ export async function createServiceApp(
   const adapter = new FastifyAdapter({
     trustProxy: options.trustedProxyCidrs.length > 0 ? [...options.trustedProxyCidrs] : false,
     bodyLimit: options.bodyLimitBytes ?? DEFAULT_BODY_LIMIT_BYTES,
+    requestTimeout: REQUEST_TIMEOUT_MS,
+    // Node's own default is 60 s, longer than the limit above that it is part of.
+    http: { headersTimeout: REQUEST_TIMEOUT_MS },
     // Requests are logged once, by the onResponse hook, through the redacting logger.
     logger: false,
     // Fastify counts from `req-1` in every process: the same ID would name unrelated requests in

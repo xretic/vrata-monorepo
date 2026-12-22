@@ -206,6 +206,7 @@ describe('bootstrapIdp', () => {
         exit: (code: number) => exits.push(code),
         setExitCode: vi.fn(),
         onceSignal: vi.fn(),
+        onCrash: vi.fn(),
       },
     };
   }

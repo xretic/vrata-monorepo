@@ -4,10 +4,21 @@
 
 import helmet from '@fastify/helmet';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
+import type { FastifyRequest } from 'fastify';
 import { requestLogFields, runWithLogContext, type Logger } from '@vrata/logger';
 
 /** HSTS max-age: two years (SEC-WEB-02). */
 const HSTS_MAX_AGE_SECONDS = 63_072_000;
+
+const routeNames = new WeakMap<FastifyRequest, string>();
+
+/**
+ * Names the route of a request that a hook answers itself (the idp's mounted oidc-provider), which
+ * Fastify's router knows nothing about. Pass a template, never the URL (SEC-DATA-03).
+ */
+export function nameRoute(request: FastifyRequest, template: string): void {
+  routeNames.set(request, template);
+}
 
 export async function applyHttpSecurity(
   app: NestFastifyApplication,
@@ -49,7 +60,7 @@ export async function applyHttpSecurity(
       requestLogFields({
         method: request.method,
         // Route template only; unmatched paths are logged as `(unmatched)` (SEC-DATA-03).
-        routeTemplate: request.routeOptions.url,
+        routeTemplate: routeNames.get(request) ?? request.routeOptions.url,
         statusCode: reply.statusCode,
         durationMs: reply.elapsedTime,
       }),
