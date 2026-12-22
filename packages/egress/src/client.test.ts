@@ -87,6 +87,9 @@ beforeAll(async () => {
         host: req.headers.host,
         authorization: req.headers.authorization ?? null,
         cookie: req.headers.cookie ?? null,
+        apiKey: req.headers['x-api-key'] ?? null,
+        accept: req.headers.accept ?? null,
+        contentType: req.headers['content-type'] ?? null,
         body,
       }),
     );
@@ -267,11 +270,30 @@ describe('redirects', () => {
     expect(result.ok && result.response.url).toBe(at('other.test', '/echo'));
   });
 
+  it('SEC-NET-01: drops every header it does not know to be harmless when the origin changes', async () => {
+    const result = await client.request(at('idp.test', '/to-other'), {
+      headers: { 'X-Api-Key': 'test-only', Accept: 'application/json' },
+    });
+    expect(parsed(result)).toMatchObject({ apiKey: null, accept: 'application/json' });
+  });
+
+  it('SEC-NET-01: never repeats a POST body to another origin', async () => {
+    const result = await client.request(at('idp.test', '/to-other'), {
+      method: 'POST',
+      body: 'client_secret=test-only',
+    });
+    expect(result).toEqual({ ok: false, error: 'blocked_destination' });
+  });
+
   it('turns POST into GET after 303 and after 302', async () => {
     for (const path of ['/see-other', '/found']) {
-      const result = await client.request(at('idp.test', path), { method: 'POST', body: 'x' });
+      const result = await client.request(at('idp.test', path), {
+        method: 'POST',
+        headers: { 'content-type': 'text/plain' },
+        body: 'x',
+      });
       const echoed = parsed(result);
-      expect(echoed).toMatchObject({ method: 'GET', body: '' });
+      expect(echoed).toMatchObject({ method: 'GET', body: '', contentType: null });
     }
   });
 
