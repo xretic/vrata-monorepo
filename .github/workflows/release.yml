@@ -75,8 +75,20 @@ jobs:
           cache-from: type=gha,scope=${{ matrix.image }}
           cache-to: type=gha,mode=max,scope=${{ matrix.image }}
 
-      - name: Scan image (Trivy)
+      - name: Scan image for amd64 (Trivy)
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        env:
+          TRIVY_PLATFORM: linux/amd64
+        with:
+          image-ref: ${{ env.IMAGE }}@${{ steps.build.outputs.digest }}
+          severity: CRITICAL
+          exit-code: '1'
+          ignore-unfixed: true
+
+      - name: Scan image for arm64 (Trivy)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        env:
+          TRIVY_PLATFORM: linux/arm64
         with:
           image-ref: ${{ env.IMAGE }}@${{ steps.build.outputs.digest }}
           severity: CRITICAL
@@ -96,14 +108,44 @@ jobs:
           subject-digest: ${{ steps.build.outputs.digest }}
           push-to-registry: true
 
-      - name: Publish the version tags
+      - name: Remember what to tag
         env:
           DIGEST: ${{ steps.build.outputs.digest }}
           TAGS: ${{ steps.meta.outputs.tags }}
+          NAME: ${{ matrix.image }}
         run: |
-          while read -r tag; do
-            docker buildx imagetools create --tag "$tag" "${IMAGE}@${DIGEST}"
+          mkdir release
+          while read -r tag; do echo "$tag ${IMAGE}@${DIGEST}"; done <<< "$TAGS" > "release/$NAME"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: release-${{ matrix.image }}
+          path: release/
+          retention-days: 1
+
+  # A version appears only when every image of it was built, scanned and signed.
+  tags:
+    name: Publish the version tags
+    needs: images
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      packages: write
+    steps:
+      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5
+        with:
+          pattern: release-*
+          path: release
+          merge-multiple: true
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - run: |
+          cat release/* | while read -r tag source; do
+            docker buildx imagetools create --tag "$tag" "$source"
             # The tag must name exactly what was scanned and signed.
             published=$(docker buildx imagetools inspect "$tag" --format '{{.Manifest.Digest}}')
-            test "$published" = "$DIGEST"
-          done <<< "$TAGS"
+            test "$published" = "${source#*@}"
+          done
