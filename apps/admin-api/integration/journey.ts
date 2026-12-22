@@ -132,6 +132,8 @@ async function journey(link: string): Promise<void> {
       });
     deepEqual(await json(await complete()), { result: 'password_changed' });
     deepEqual(await json(await complete(), 400), { error: 'invalid_token' });
+    // A sign-in in the very second of the reset is void (SEC-AUTH-07); a person is never that fast.
+    await new Promise((done) => setTimeout(done, 1_100));
   });
 
   await step('the console client exists (what the seed will do, B1.3)', async () => {
