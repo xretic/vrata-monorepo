@@ -89,5 +89,6 @@ export function totpUri(input: {
     digits: String(TOTP.digits),
     period: String(TOTP.periodSeconds),
   });
-  return `otpauth://totp/${label}?${query.toString()}`;
+  // URLSearchParams writes a space as `+`, which authenticator apps show literally ("Vrata+acme").
+  return `otpauth://totp/${label}?${query.toString().replaceAll('+', '%20')}`;
 }
