@@ -160,8 +160,14 @@ jobs:
         run: |
           sudo apt-get update && sudo apt-get install -y mkcert
           node scripts/dev-setup.mjs
-      - name: Build the images and run the first administrator's journey
-        run: node scripts/system-test.mjs
+      # Owner and mode as compose.prod.yaml and docs/security/secrets.md ask for.
+      - name: Production secrets
+        run: |
+          sudo install -d /etc/vrata/secrets
+          sudo install -o root -g 65532 -m 0440 .secrets/* /etc/vrata/secrets/
+          sudo install -o root -g 65532 -m 0440 /dev/null /etc/vrata/secrets/smtp_password
+      - name: Build the images, run the first administrator's journey, start production
+        run: node scripts/system-test.mjs --production
 
   e2e:
     name: End-to-end (Playwright)
