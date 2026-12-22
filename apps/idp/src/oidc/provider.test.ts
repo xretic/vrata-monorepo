@@ -528,6 +528,29 @@ describe('code flow with clients and accounts (B1.9)', () => {
       expect((await again(cookie, 'openid', 'demo')).headers.location).toMatch(LOGIN_APP);
     });
 
+    // offline_access needs prompt=consent: the console could otherwise get no refresh token.
+    it('a first-party client gets a refresh token with prompt=consent and no consent screen', async () => {
+      const { cookie } = await session('openid');
+      const scope = 'openid offline_access';
+      const response = await again(cookie, scope, 'web', { prompt: 'consent' });
+      const code = redirectParams(response.headers.location).get('code') ?? '';
+      const issued = (await tokens(code)).json<{ refresh_token: string }>();
+      expect((await refresh(issued.refresh_token)).statusCode).toBe(200);
+      // Without the prompt oidc-provider drops the scope, as OpenID Connect asks.
+      const silent = await again(cookie, scope);
+      const plain = redirectParams(silent.headers.location).get('code') ?? '';
+      expect((await tokens(plain)).json()).not.toHaveProperty('refresh_token');
+    });
+
+    it('prompt=consent still asks for a third-party client, though it has consent already', async () => {
+      const resumed = await signIn('demo', 'openid', { consent: { scope: 'openid' } });
+      expect(resumed.headers.location).toContain('code=');
+      const cookie = cookieHeader(resumed.headers['set-cookie']);
+      expect((await again(cookie, 'openid', 'demo')).headers.location).toContain('code=');
+      const asked = await again(cookie, 'openid', 'demo', { prompt: 'consent' });
+      expect(asked.headers.location).toMatch(LOGIN_APP);
+    });
+
     it('SEC-SESS-05: past the absolute limit it asks for a new sign-in, however active', async () => {
       const { cookie, stored } = await session('openid');
       const day = 24 * 3_600;
@@ -908,6 +931,34 @@ describe('resource indicators (SEC-PROT-06)', () => {
       keys: { kid: string }[];
     }>();
     expect(jwks.keys.map((key) => key.kid)).toContain(header['kid']);
+  });
+
+  it('the console flow: refreshing gives another admin token that still shows MFA', async () => {
+    const resumed = await signIn('web', 'openid offline_access admin', {
+      realm: 'system',
+      extra: { resource: ADMIN_API_RESOURCE, prompt: 'consent' },
+    });
+    const resource = { resource: ADMIN_API_RESOURCE };
+    const code = redirectParams(resumed.headers.location).get('code') ?? '';
+    const first = (await tokens(code, 'web', resource, 'system')).json<{ refresh_token: string }>();
+    const refreshed = await tokenRequest(
+      {
+        grant_type: 'refresh_token',
+        refresh_token: first.refresh_token,
+        client_id: 'web',
+        ...resource,
+      },
+      'system',
+    );
+    expect(refreshed.statusCode).toBe(200);
+    const body = refreshed.json<{ access_token: string; refresh_token: string }>();
+    expect(body.refresh_token).not.toBe(first.refresh_token);
+    expect(decodeJwt(body.access_token).payload).toMatchObject({
+      aud: 'vrata-admin-api',
+      scope: 'admin',
+      acr: 'vrata:loa:2',
+      amr: ['pwd', 'otp'],
+    });
   });
 
   it.each([
