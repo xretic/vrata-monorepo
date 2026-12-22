@@ -20,6 +20,7 @@ export default {
         'contracts',
         'config',
         'logger',
+        'server',
         'ui',
         'testing',
         'e2e',

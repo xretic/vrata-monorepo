@@ -4,7 +4,7 @@
 
 import { Module, type DynamicModule } from '@nestjs/common';
 import type { HealthContributor } from '@vrata/extensions';
-import { HealthModule } from '@vrata/server';
+import { HealthModule, type MetricsSource } from '@vrata/server';
 import {
   AccountController,
   InteractionController,
@@ -34,11 +34,12 @@ export class PublicModule {
 export class InternalModule {
   static forRoot(
     contributors: readonly HealthContributor[],
+    metrics?: MetricsSource,
     interaction?: InteractionDeps,
   ): DynamicModule {
     return {
       module: InternalModule,
-      imports: [HealthModule.forRoot(contributors)],
+      imports: [HealthModule.forRoot(contributors, metrics)],
       ...(interaction === undefined
         ? {}
         : {

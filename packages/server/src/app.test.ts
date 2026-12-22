@@ -109,10 +109,9 @@ describe('HealthModule', () => {
     expect(response.body).not.toContain('postgres://');
   });
 
-  it('metrics is not implemented yet', async () => {
+  it('has no metrics without telemetry', async () => {
     const response = await inject(await create(HealthModule.forRoot([])), '/metrics');
-    expect(response.statusCode).toBe(501);
-    expect(response.json()).toEqual({ error: 'not_implemented' });
+    expect(response.statusCode).toBe(404);
   });
 });
 
@@ -283,6 +282,23 @@ describe('SEC-NET-04: the client address', () => {
       headers: { 'x-forwarded-for': forwarded },
     });
     expect(response.json()).toEqual({ ip: expected });
+  });
+});
+
+describe('/metrics', () => {
+  it('serves what the telemetry collects as Prometheus text', async () => {
+    const source = { scrapeMetrics: () => Promise.resolve('up 1\n') };
+    const response = await inject(await create(HealthModule.forRoot([], source)), '/metrics');
+    expect(response.statusCode).toBe(200);
+    expect(response.headers['content-type']).toBe('text/plain; version=0.0.4; charset=utf-8');
+    expect(response.body).toBe('up 1\n');
+  });
+
+  it('SEC-DATA-03: a failed collection is a bare 500', async () => {
+    const source = { scrapeMetrics: () => Promise.reject(new Error('collector-detail')) };
+    const response = await inject(await create(HealthModule.forRoot([], source)), '/metrics');
+    expect(response.statusCode).toBe(500);
+    expect(response.json()).toEqual({ error: 'server_error' });
   });
 });
 

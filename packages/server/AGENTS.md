@@ -17,7 +17,7 @@ idp's HTTP hardening, so it is red zone: every change needs Roma's review.
   - request context (`request_id`) and one log line per response with the route template only.
 - `HealthModule.forRoot(contributors)`: `/healthz` (liveness, no dependencies), `/readyz`
   (`health.contributor@1` checks with a 2 s timeout; 503 when any is down; names and statuses
-  only; `dependencyCheck(name, ping)` builds a contributor), `/metrics` (501 until the Prometheus exporter decision). Mount it **only** on a listener
+  only; `dependencyCheck(name, ping)` builds a contributor), `/metrics` (Prometheus text from the service's telemetry). Mount it **only** on a listener
   the edge cannot reach (SEC-NET-02).
 - `runService({ service, proc, start })`: config (or exit 1), logger, telemetry, start (or log a
   fatal line and exit 1), SIGTERM/SIGINT handling with a 10 s upper bound.

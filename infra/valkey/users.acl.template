@@ -1,0 +1,2 @@
+user default off resetpass -@all
+user vrata on >{{password}} ~vrata:* &* +@all -flushall -flushdb -debug -shutdown -config|set -config|rewrite -acl -module -save -bgsave -bgrewriteaof -replicaof -slaveof -monitor -failover -keys

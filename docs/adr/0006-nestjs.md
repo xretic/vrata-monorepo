@@ -1,6 +1,6 @@
 # ADR-0006: NestJS 12 with the Fastify adapter for backend services
 
-- **Status:** Accepted
+- **Status:** Accepted; the "SWC for compilation" part is superseded by [ADR-0018](0018-tsc-builds-for-nestjs.md)
 - **Date:** 2026-12-07
 
 ## Context

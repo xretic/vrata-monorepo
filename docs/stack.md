@@ -51,7 +51,7 @@ lockfile; Renovate keeps them current. "Why" links to the ADR where the choice w
 | Components | shadcn/ui (Radix primitives), in `packages/ui` | accessible by default |
 | Forms | React Hook Form + Zod resolvers | same schemas as backend |
 | Data fetching (console client components) | TanStack Query | against BFF route handlers only |
-| i18n | next-intl | `en`, `cs`, `uk`, `ru` from Phase 1 |
+| i18n | use-intl (the core of next-intl, same author and API) | `en`, `cs`, `uk`, `ru` from Phase 1. next-intl 4.17 adds a native compiler and a package with an install script, which `strictDepBuilds` refuses; the login pages need only server-side translation (F0.4) |
 | WebAuthn (browser) | `@simplewebauthn/browser` | |
 | Icons | lucide-react | |
 
@@ -60,7 +60,7 @@ lockfile; Renovate keeps them current. "Why" links to the ADR where the choice w
 | Level | Tool |
 |---|---|
 | Unit and integration | Vitest |
-| Real Postgres/Valkey in tests | Testcontainers |
+| Real Postgres/Valkey in tests | Docker Compose (`pnpm test:integration`, `pnpm test:system`); no `testcontainers` package: install scripts in its dependencies |
 | Property-based | fast-check (crypto, parsers, policy rules) |
 | Mutation testing | Stryker (`packages/crypto`, password policy) |
 | End-to-end | Playwright (incl. WebAuthn virtual authenticator) |

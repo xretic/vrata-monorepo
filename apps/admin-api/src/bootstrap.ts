@@ -16,6 +16,7 @@ import {
   nodeProcess,
   onceStop,
   runService,
+  type MetricsSource,
   type ProcessPort,
   type Stoppable,
 } from '@vrata/server';
@@ -29,6 +30,8 @@ const SERVICE = 'admin-api';
 export interface BootstrapOptions {
   /** Fixed in source code at build time (ADR-0014 rule 1). Empty in the open-source build. */
   readonly extensions: readonly VrataExtension[];
+  /** Served at `/metrics` on the internal listener; set by the bootstrap function. */
+  readonly metrics?: MetricsSource;
 }
 
 export interface AdminApiApp {
@@ -50,6 +53,7 @@ export async function createAdminApiApp(
   const app = await createServiceApp(
     AdminApiModule.forRoot(
       [...(deps?.health ?? []), ...registry.resolveAll(healthContributorPoint)],
+      options.metrics,
       deps === undefined ? undefined : { deps, capabilities: capabilitiesOf(registry) },
     ),
     // Internal network only: no reverse proxy in front, so no forwarded headers are trusted.
@@ -113,7 +117,7 @@ export function bootstrapAdminApi(
   return runService({
     service: SERVICE,
     proc,
-    start: (config, logger) =>
-      startAdminApi(config, logger, options, createAdminRuntime(config, logger)),
+    start: (config, logger, metrics) =>
+      startAdminApi(config, logger, { ...options, metrics }, createAdminRuntime(config, logger)),
   });
 }

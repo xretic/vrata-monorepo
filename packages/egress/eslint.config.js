@@ -5,5 +5,5 @@ import { node } from '@vrata/eslint-config/node';
 export default [
   { ignores: ['dist/**', 'coverage/**', 'reports/**', '.stryker-tmp/**'] },
   ...base,
-  ...node(),
+  ...node({ allowOutboundHttp: true }),
 ];

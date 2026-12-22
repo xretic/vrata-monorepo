@@ -58,7 +58,7 @@ export interface Stoppable {
 export interface RunServiceOptions<C extends RuntimeSettings, R extends Stoppable> {
   readonly service: string;
   readonly proc: ProcessPort<C>;
-  start(config: C, logger: Logger): Promise<R>;
+  start(config: C, logger: Logger, telemetry: Telemetry): Promise<R>;
 }
 
 /** The runtime part of every service configuration (@vrata/config RuntimeConfig). */
@@ -88,11 +88,11 @@ export async function runService<C extends RuntimeSettings, R extends Stoppable>
     logger.fatal({ err: error }, `${service} crashed`);
     proc.exit(1);
   });
-  const telemetry = startTelemetry({ service, otlpEndpoint: config.otlpEndpoint });
+  const telemetry = startTelemetry({ service, otlpEndpoint: config.otlpEndpoint, logger });
 
   let running: R;
   try {
-    running = await options.start(config, logger);
+    running = await options.start(config, logger, telemetry);
   } catch (error: unknown) {
     // Logged through the redacting logger, never printed raw (SEC-DATA-03).
     logger.fatal({ err: error }, `${service} failed to start`);

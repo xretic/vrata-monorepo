@@ -24,8 +24,9 @@
     },
     "test": {
       "dependsOn": ["^build"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/infra/postgres/**"],
       "outputs": ["coverage/**"],
-      "env": ["TESTCONTAINERS_*", "DOCKER_HOST", "CI"]
+      "env": ["CI"]
     },
     "db:generate": {
       "cache": false

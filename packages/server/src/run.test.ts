@@ -50,7 +50,11 @@ function fakeProcess(config: RuntimeSettings | null = settings): FakeProcess {
   };
 }
 
-const telemetry: Telemetry = { enabled: false, shutdown: () => Promise.resolve() };
+const telemetry: Telemetry = {
+  enabled: false,
+  scrapeMetrics: () => Promise.resolve(''),
+  shutdown: () => Promise.resolve(),
+};
 const silent = createLogger({ service: 'run-test', level: 'silent' });
 
 describe('runService', () => {
@@ -94,6 +98,11 @@ describe('runService', () => {
     expect(proc.logs()).toContain('svc crashed');
     expect(proc.logs()).toContain(query);
     expect(proc.logs()).not.toContain('ada@example.test');
+    // The fake process lives on, and OpenTelemetry registers once per process: release it.
+    proc.handlers.get('SIGTERM')?.('SIGTERM');
+    await vi.waitFor(() => {
+      expect(proc.exitCodes).toEqual([0]);
+    });
   });
 
   it('starts and installs signal handlers', async () => {

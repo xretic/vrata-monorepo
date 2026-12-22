@@ -11,7 +11,7 @@ one. Template: [template.md](template.md). Create one with the `/adr` skill in C
 | [0003](0003-runtime-and-language.md) | Node.js 26 LTS and TypeScript 6 (TypeScript 7 later) | Accepted |
 | [0004](0004-monorepo-tooling.md) | pnpm workspaces + Turborepo | Accepted |
 | [0005](0005-oidc-provider.md) | Use `oidc-provider` for the protocol core | Accepted |
-| [0006](0006-nestjs.md) | NestJS 12 with the Fastify adapter for backend services | Accepted |
+| [0006](0006-nestjs.md) | NestJS 12 with the Fastify adapter for backend services | Accepted (compilation part superseded by 0018) |
 | [0007](0007-storage.md) | PostgreSQL 18 + Drizzle ORM; Valkey + BullMQ | Accepted |
 | [0008](0008-same-origin-login.md) | Hosted login UI on the same origin as the OIDC endpoints | Accepted |
 | [0009](0009-console-bff.md) | Admin console as backend-for-frontend | Accepted |
@@ -23,3 +23,5 @@ one. Template: [template.md](template.md). Create one with the `/adr` skill in C
 | [0015](0015-license-keys.md) | Offline signed license keys for enterprise entitlements | **Proposed** |
 | [0016](0016-versioning-and-support.md) | Versioning, compatibility and support policy | **Proposed** |
 | [0017](0017-domain-events-outbox.md) | Domain events through a transactional outbox | **Proposed** |
+| [0018](0018-tsc-builds-for-nestjs.md) | Build NestJS services with tsc and test them with Vite's Oxc, not SWC | Accepted |
+| [0019](0019-argon2-from-node-crypto.md) | Hash passwords with Node.js' built-in argon2id, not the `argon2` package | Not in effect: `packages/crypto` uses `argon2` |

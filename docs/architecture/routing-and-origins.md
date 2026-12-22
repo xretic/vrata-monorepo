@@ -100,6 +100,7 @@ to one exact host).
 | oidc-provider resume | idp | `/realms/{realm}/protocol/openid-connect/auth/{uid}` | Lax | Same as above. |
 | account BFF session | login | `/` | Lax | `__Host-vrata-{realm}-account`. Opaque ID; tokens live server-side in Valkey, encrypted. |
 | console BFF session | console | `/` | Lax | `__Host-vrata-console`. Opaque ID; tokens live server-side in Valkey, encrypted. |
+| Language choice | login, console (browser JS) | `/` | Lax | `__Host-vrata-locale`, one of `en`, `cs`, `uk`, `ru`. Not `HttpOnly` (the language menu sets it); the server accepts only a supported value. Holds nothing secret. |
 | CSRF (if double-submit is used) | login, console | `/` | Strict | Not `HttpOnly` (the page must read it). |
 
 Cookie names and options are set explicitly in config; **do not rely on library defaults**.

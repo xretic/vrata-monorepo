@@ -4,11 +4,14 @@
 
 import { Module, type DynamicModule } from '@nestjs/common';
 import type { HealthContributor } from '@vrata/extensions';
-import { HealthModule } from '@vrata/server';
+import { HealthModule, type MetricsSource } from '@vrata/server';
 
 @Module({})
 export class WorkerModule {
-  static forRoot(contributors: readonly HealthContributor[]): DynamicModule {
-    return { module: WorkerModule, imports: [HealthModule.forRoot(contributors)] };
+  static forRoot(
+    contributors: readonly HealthContributor[],
+    metrics?: MetricsSource,
+  ): DynamicModule {
+    return { module: WorkerModule, imports: [HealthModule.forRoot(contributors, metrics)] };
   }
 }
