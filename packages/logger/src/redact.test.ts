@@ -19,6 +19,18 @@ function nest(key: string, levels: number): Record<string, unknown> {
 
 const toSnake = (key: string) => key.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`);
 
+describe('SEC-DATA-03: password hashes', () => {
+  // The shape of an argon2id hash; not one of any password.
+  const phc = `$argon2id$v=19$m=65536,t=3,p=1$${'c2FsdA'.repeat(3)}$${'aGFzaA'.repeat(7)}`;
+
+  it('are replaced under any key and inside a text, as a whole', () => {
+    expect(redactDeep({ hash: phc, note: `stored ${phc}, checked` })).toEqual({
+      hash: REDACTED,
+      note: `stored ${REDACTED} checked`,
+    });
+  });
+});
+
 describe('SEC-DATA-03: database errors', () => {
   // The shape of drizzle-orm's DrizzleQueryError with a node-postgres error as its cause.
   function queryError() {
