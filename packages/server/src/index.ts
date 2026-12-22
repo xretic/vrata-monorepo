@@ -4,6 +4,7 @@ export { errorBody, type ErrorBody } from './exception.filter.js';
 export { HealthModule } from './health.js';
 export { PublicRoute } from './public-route.js';
 export { checkReadiness, dependencyCheck, type ReadinessReport } from './readiness.js';
+export { nameRoute } from './security.js';
 export {
   installShutdown,
   nodeProcess,

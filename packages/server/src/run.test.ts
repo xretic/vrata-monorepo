@@ -17,6 +17,7 @@ interface FakeProcess extends ProcessPort<RuntimeSettings> {
   readonly exitCodes: number[];
   readonly logs: () => string;
   readonly handlers: Map<NodeJS.Signals, (signal: NodeJS.Signals) => void>;
+  readonly crash: (error: unknown) => void;
 }
 
 const settings: RuntimeSettings = { logLevel: 'info', otlpEndpoint: undefined };
@@ -26,11 +27,16 @@ function fakeProcess(config: RuntimeSettings | null = settings): FakeProcess {
   const exitCodes: number[] = [];
   const chunks: string[] = [];
   const handlers = new Map<NodeJS.Signals, (signal: NodeJS.Signals) => void>();
+  let onCrash: ((error: unknown) => void) | undefined;
   return {
     loadConfig: () => config ?? undefined,
     exit: (code) => exits.push(code),
     setExitCode: (code) => exitCodes.push(code),
     onceSignal: (signal, handler) => handlers.set(signal, handler),
+    onCrash: (handler) => {
+      onCrash = handler;
+    },
+    crash: (error) => onCrash?.(error),
     logDestination: new Writable({
       write(chunk: Buffer, _encoding, callback) {
         chunks.push(chunk.toString('utf8'));
@@ -70,6 +76,26 @@ describe('runService', () => {
     expect(proc.logs()).not.toContain(jwt);
   });
 
+  it('SEC-DATA-03: an uncaught error is logged without its data, and ends the process', async () => {
+    const proc = fakeProcess();
+    await runService({
+      service: 'svc',
+      proc,
+      start: () => Promise.resolve({ stop: () => Promise.resolve() }),
+    });
+    const query = 'select 1 where email = $1';
+    proc.crash(
+      Object.assign(new Error(`Failed query: ${query}\nparams: ada@example.test`), {
+        query,
+        params: ['ada@example.test'],
+      }),
+    );
+    expect(proc.exits).toEqual([1]);
+    expect(proc.logs()).toContain('svc crashed');
+    expect(proc.logs()).toContain(query);
+    expect(proc.logs()).not.toContain('ada@example.test');
+  });
+
   it('starts and installs signal handlers', async () => {
     const proc = fakeProcess();
     const stop = vi.fn(() => Promise.resolve());
@@ -100,6 +126,22 @@ describe('installShutdown', () => {
     await vi.waitFor(() => {
       expect(proc.exitCodes).toEqual([1]);
     });
+  });
+
+  it('ends a process that something keeps alive after a clean stop', async () => {
+    vi.useFakeTimers();
+    try {
+      const proc = fakeProcess();
+      installShutdown({ stop: () => Promise.resolve() }, telemetry, silent, proc, 50);
+      proc.handlers.get('SIGTERM')?.('SIGTERM');
+      await vi.advanceTimersByTimeAsync(10);
+      expect(proc.exitCodes).toEqual([0]);
+      expect(proc.exits).toEqual([]);
+      await vi.advanceTimersByTimeAsync(60);
+      expect(proc.exits).toEqual([1]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('exits with 1 when shutdown hangs past the timeout', async () => {
@@ -148,6 +190,10 @@ describe('nodeProcess', () => {
   it('uses the given config loader and records the exit code without exiting', () => {
     const proc = nodeProcess(() => settings);
     expect(proc.loadConfig()).toBe(settings);
+    const handler = vi.fn();
+    proc.onCrash(handler);
+    expect(process.listeners('uncaughtException')).toContain(handler);
+    process.off('uncaughtException', handler);
     const previous = process.exitCode;
     try {
       proc.setExitCode(0);
