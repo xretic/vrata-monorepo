@@ -65,8 +65,14 @@ function withPasswordWork<T>(
 }
 
 function busy(reply: FastifyReply): InteractionError {
+  // SEC-AUTH-05: 503, not 429. The server is busy; this client did nothing wrong.
   void reply.header('retry-after', '1');
-  return fail(reply, { status: 429, error: 'rate_limited' });
+  return fail(reply, { status: 503, error: 'rate_limited' });
+}
+
+/** A request parameter to show, dropped when it is longer than the contract allows. */
+function shown(value: unknown, maxLength: number): string | undefined {
+  return typeof value === 'string' && value.length <= maxLength ? value : undefined;
 }
 
 function stringList(value: unknown): string[] {
@@ -78,6 +84,14 @@ function stringList(value: unknown): string[] {
 /** The signed-in account of an `mfa` interaction, or undefined in any other step. */
 function mfaAccount(details: Details): string | undefined {
   return details.prompt.name === 'mfa' ? details.session?.accountId : undefined;
+}
+
+/** When the session behind an `mfa` step signed in; undefined if it is gone or changed hands. */
+async function signedInAt(loaded: Loaded, accountId: string): Promise<number | undefined> {
+  const uid = loaded.details.session?.uid;
+  if (uid === undefined) return undefined;
+  const session = await loaded.realm.provider.Session.findByUid(uid);
+  return session?.accountId === accountId ? session.loginTs : undefined;
 }
 
 /** Loads the interaction named by the cookie and checks it is the one in the path. */
@@ -165,13 +179,15 @@ export class InteractionController {
       return fail(reply, { status: 401, error: 'invalid_credentials' });
     }
     await this.#deps.login({ ...context, outcome: 'success', userId: result.userId });
-    return finish(
-      loaded,
-      request,
-      reply,
-      { login: { accountId: result.userId, amr: ['pwd'], acr: ACR.singleFactor } },
-      false,
-    );
+    // SEC-AUTH-07: the sign-in counts from before the check. Without `ts` oidc-provider takes the
+    // time the browser comes back, so a password checked before a reset would sign in after it.
+    const login = {
+      accountId: result.userId,
+      amr: ['pwd'],
+      acr: ACR.singleFactor,
+      ts: result.signedInAt,
+    };
+    return finish(loaded, request, reply, { login }, false);
   }
 
   /** B1.16: the second step of a login; the account is the one the first step signed in. */
@@ -190,13 +206,23 @@ export class InteractionController {
     if ('error' in loaded) return fail(reply, loaded);
     const accountId = mfaAccount(loaded.details);
     if (accountId === undefined) return fail(reply, { status: 400, error: 'invalid_request' });
-    const result = await this.#deps.totp.attempt(loaded.realm.realmId, accountId, input.data.code, {
-      ip: request.ip,
-      ...(request.headers['user-agent'] === undefined
-        ? {}
-        : { userAgent: request.headers['user-agent'] }),
-    });
+    const ts = await signedInAt(loaded, accountId);
+    if (ts === undefined) return fail(reply, { status: 400, error: 'interaction_expired' });
+    const result = await this.#deps.totp.attempt(
+      loaded.realm.realmId,
+      accountId,
+      input.data.code,
+      ts,
+      {
+        ip: request.ip,
+        ...(request.headers['user-agent'] === undefined
+          ? {}
+          : { userAgent: request.headers['user-agent'] }),
+      },
+    );
     if (!result.ok) {
+      if (result.reason === 'revoked')
+        return fail(reply, { status: 400, error: 'interaction_expired' });
       if (result.reason === 'rate_limited')
         return fail(reply, { status: 429, error: 'rate_limited' });
       if (result.reason === 'not_enrolled')
@@ -206,21 +232,7 @@ export class InteractionController {
     const amr = [...new Set([...stringList(loaded.details.session?.amr ?? ['pwd']), 'otp'])];
     // SEC-SESS-05: the second factor adds to the sign-in, it does not start a new one. Without
     // `ts` oidc-provider would count the absolute session limit and `auth_time` from now.
-    const uidOfSession = loaded.details.session?.uid;
-    const session =
-      uidOfSession === undefined
-        ? undefined
-        : await loaded.realm.provider.Session.findByUid(uidOfSession);
-    // Revoked while the user was typing the code.
-    if (session?.accountId !== accountId || session.loginTs === undefined)
-      return fail(reply, { status: 400, error: 'interaction_expired' });
-    return finish(
-      loaded,
-      request,
-      reply,
-      { login: { accountId, amr, acr: ACR.mfa, ts: session.loginTs } },
-      false,
-    );
+    return finish(loaded, request, reply, { login: { accountId, amr, acr: ACR.mfa, ts } }, false);
   }
 
   /** B1.16: starts setting up an authenticator app when the realm requires one and none exists. */
@@ -242,7 +254,9 @@ export class InteractionController {
     if (accountId === undefined || !loaded.details.prompt.reasons.includes(MFA_REASONS.enroll)) {
       return fail(reply, { status: 400, error: 'invalid_request' });
     }
-    const started = await this.#deps.totp.enroll(loaded.realm.realmId, realm, accountId);
+    const ts = await signedInAt(loaded, accountId);
+    if (ts === undefined) return fail(reply, { status: 400, error: 'interaction_expired' });
+    const started = await this.#deps.totp.enroll(loaded.realm.realmId, realm, accountId, ts);
     if (!started.ok) return fail(reply, { status: 400, error: 'invalid_request' });
     return { secret: started.secret, uri: started.uri };
   }
@@ -372,8 +386,9 @@ export class InteractionDetailsController {
     const { details } = loaded;
     const clientId = String(details.params['client_id']);
     const client = await loaded.realm.provider.Client.find(clientId);
-    const scope = details.params['scope'];
-    const loginHint = details.params['login_hint'];
+    // Longer than the contract: the login app would refuse the whole answer.
+    const scope = shown(details.params['scope'], 2_048);
+    const loginHint = shown(details.params['login_hint'], 254);
     return {
       uid: details.uid,
       prompt: {
@@ -387,8 +402,8 @@ export class InteractionDetailsController {
         ...(typeof client?.clientName === 'string' ? { clientName: client.clientName } : {}),
       },
       params: {
-        ...(typeof scope === 'string' ? { scope } : {}),
-        ...(typeof loginHint === 'string' ? { loginHint } : {}),
+        ...(scope === undefined ? {} : { scope }),
+        ...(loginHint === undefined ? {} : { loginHint }),
       },
     };
   }

@@ -18,6 +18,7 @@ export const ACCOUNT: AccountView = {
   email: 'ada@example.test',
   emailVerified: true,
   displayName: 'Ada',
+  sessionsRevokedAt: null,
 };
 
 const publicClient = (clientId: string, firstParty: boolean): AdapterPayload => ({
@@ -68,6 +69,8 @@ export async function testRealmProvider(
   mfa: MfaPolicy | undefined = realm === 'system'
     ? { required: true, hasFactor: () => Promise.resolve(true) }
     : undefined,
+  findAccount: (sub: string) => AccountView | undefined = (sub) =>
+    sub === ACCOUNT.id ? ACCOUNT : undefined,
 ): Promise<RealmProvider> {
   // Both algorithms, as ensureSigningKeys provides them (B1.8); RS256 is the client default.
   const keys = await Promise.all([generateSigningKey('RS256'), generateSigningKey('ES256')]);
@@ -90,9 +93,7 @@ export async function testRealmProvider(
       },
       ...(events === undefined ? {} : { events }),
       ...(mfa === undefined ? {} : { mfa }),
-      findAccount: accountFinder((sub) =>
-        Promise.resolve(sub === ACCOUNT.id ? ACCOUNT : undefined),
-      ),
+      findAccount: accountFinder((sub) => Promise.resolve(findAccount(sub))),
     },
     `${realm}-id`,
     realmSettings.parse({ registration: { enabled: realm === 'acme' } }),

@@ -8,6 +8,7 @@ import {
   appendAuditEvent,
   createDatabase,
   createOidcPayloadStore,
+  currentPasswordHash,
   ensureSigningKeys,
   findAccount,
   findClient,
@@ -49,7 +50,7 @@ export interface OidcRuntime {
 }
 
 /**
- * argon2id at 64 MiB per call: 4 at a time (256 MiB) and 32 waiting per instance; more get 429
+ * argon2id at 64 MiB per call: 4 at a time (256 MiB) and 32 waiting per instance; more get 503
  * until B1.12 rate limiting exists.
  */
 const PASSWORD_WORK = Object.freeze({ concurrency: 4, queue: 32 });
@@ -146,6 +147,7 @@ export async function createOidcRuntime(
   const blocklist = createBlocklist([]);
   const passwords = await createPasswordAuthenticator({
     findLogin: (realmId, email) => findPasswordLogin(db, realmId, email),
+    currentHash: (userId) => currentPasswordHash(db, userId),
     rehash: (userId, checkedHash, hash) => updatePasswordHash(db, userId, checkedHash, hash),
   });
   return {
@@ -161,10 +163,10 @@ export async function createOidcRuntime(
       }),
       verifyEmail: (realmId, token) => verifyEmail(db, realmId, token),
       totp: createTotpService({
-        start: (realmId, userId, secret) =>
-          startTotpEnrollment(db, keyring, realmId, userId, secret),
-        attempt: (realmId, userId, code, request) =>
-          attemptTotp(db, keyring, realmId, userId, code, { request }),
+        start: (realmId, userId, secret, signedInAt) =>
+          startTotpEnrollment(db, keyring, realmId, userId, secret, signedInAt),
+        attempt: (realmId, userId, code, signedInAt, request) =>
+          attemptTotp(db, keyring, realmId, userId, code, signedInAt, { request }),
         accountLabel: async (realmId, userId) => (await findAccount(db, realmId, userId))?.email,
       }),
       passwordReset: createPasswordReset({

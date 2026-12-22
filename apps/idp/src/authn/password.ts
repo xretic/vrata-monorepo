@@ -3,23 +3,32 @@
 // disabled user and a wrong password all give the same answer after the same argon2 work
 // (a dummy hash stands in for the missing one). SEC-AUTH-01: outdated hashes are replaced.
 
-import { hashPassword, needsRehash, randomToken, verifyPassword } from '@vrata/crypto';
+import { hashPassword, needsRehash, randomToken, safeEqual, verifyPassword } from '@vrata/crypto';
 import { MAX_PASSWORD_LENGTH, normalizePassword, passwordLength } from '@vrata/domain';
 
 export interface StoredLogin {
   readonly userId: string;
   readonly hash: string;
   readonly active: boolean;
+  /** When it was read, in epoch seconds of the database's clock. */
+  readonly readAt: number;
 }
 
 export interface PasswordAuthDeps {
   findLogin(realmId: string, email: string): Promise<StoredLogin | undefined>;
+  /** The stored hash now, after any password change that is just being committed. */
+  currentHash(userId: string): Promise<string | undefined>;
   /** Replaces `checkedHash` only if it is still stored (a reset may have won meanwhile). */
   rehash(userId: string, checkedHash: string, hash: string): Promise<void>;
 }
 
 type PasswordAuthResult =
-  | { readonly ok: true; readonly userId: string }
+  | {
+      readonly ok: true;
+      readonly userId: string;
+      /** The time of the sign-in: from before the password was checked (SEC-AUTH-07). */
+      readonly signedInAt: number;
+    }
   | {
       readonly ok: false;
       /** For the audit log only; the client always sees `invalid_credentials`. */
@@ -49,10 +58,19 @@ export async function createPasswordAuthenticator(
       if (login === undefined) return { ok: false, reason: 'unknown_account' };
       if (!valid) return { ok: false, reason: 'wrong_password', userId: login.userId };
       if (!login.active) return { ok: false, reason: 'disabled', userId: login.userId };
-      if (needsRehash(login.hash)) {
-        await deps.rehash(login.userId, login.hash, await hashPassword(normalized));
+      // SEC-AUTH-07: argon2 takes a while. If the password was reset meanwhile, the old one must
+      // not sign in after "everything was revoked". (Another login may have rehashed it, too.)
+      const current = await deps.currentHash(login.userId);
+      if (
+        current === undefined ||
+        (!safeEqual(current, login.hash) && !(await verifyPassword(current, normalized)))
+      ) {
+        return { ok: false, reason: 'wrong_password', userId: login.userId };
       }
-      return { ok: true, userId: login.userId };
+      if (needsRehash(current)) {
+        await deps.rehash(login.userId, current, await hashPassword(normalized));
+      }
+      return { ok: true, userId: login.userId, signedInAt: login.readAt };
     },
   };
 }
