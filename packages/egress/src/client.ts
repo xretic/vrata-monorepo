@@ -104,15 +104,19 @@ export function createEgressClient(options: EgressOptions = {}): EgressClient {
     resolve(hostname).then(
       (addresses) => {
         // Refuse if *any* address is not allowed: a mixed answer is a rebinding attempt.
-        const first = addresses[0];
+        const [first] = addresses;
         if (first === undefined || !addresses.every(allowed)) {
           callback(Object.assign(new Error('blocked destination'), { code: BLOCKED }), '');
           return;
         }
-        const family = isIP(first);
-        const entry: LookupAddress = { address: first, family };
-        if (lookupOptions.all === true) callback(null, [entry]);
-        else callback(null, first, family);
+        // All of them were checked, so the socket may try each: a host whose first address is an
+        // unreachable IPv6 one still answers over IPv4.
+        const entries = addresses.map((address): LookupAddress => ({
+          address,
+          family: isIP(address),
+        }));
+        if (lookupOptions.all === true) callback(null, entries);
+        else callback(null, first, isIP(first));
       },
       (error: unknown) => {
         callback(error instanceof Error ? error : new Error('lookup failed'), '');

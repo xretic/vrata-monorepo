@@ -31,6 +31,8 @@ const dns: Record<string, readonly string[]> = {
   'metadata.test': ['169.254.169.254'],
   'mixed.test': ['127.0.0.1', '10.0.0.1'],
   'empty.test': [],
+  // Nothing listens on ::1: the first address is refused.
+  'dual.test': ['::1', '127.0.0.1'],
 };
 const resolve: Resolver = vi.fn((hostname: string) => {
   const addresses = dns[hostname];
@@ -68,6 +70,7 @@ beforeAll(async () => {
       'mixed.test',
       'empty.test',
       'missing.test',
+      'dual.test',
     ],
   };
   client = createEgressClient({
@@ -154,6 +157,17 @@ describe('egress client', () => {
     const result = await client.request(at('idp.test', '/echo'));
     expect(result.ok).toBe(true);
     expect(resolve).toHaveBeenCalledWith('idp.test');
+  });
+
+  it('tries the next checked address when the first one is unreachable', async () => {
+    const dual = createEgressClient({
+      resolve,
+      allowHttpHosts: ['dual.test'],
+      allowedPrivateAddresses: ['::1', '127.0.0.1'],
+    });
+    const result = await dual.request(at('dual.test', '/json'));
+    expect(result).toMatchObject({ ok: true, response: { status: 200 } });
+    await dual.close();
   });
 
   it('sends a POST body and headers', async () => {
