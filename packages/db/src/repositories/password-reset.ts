@@ -6,7 +6,7 @@
 import { and, eq, sql } from 'drizzle-orm';
 import { oidcPayloads, passwordCredentials, users } from '../schema/index.js';
 import { appendAuditEvent, type Database } from './audit.js';
-import { redeemEmailToken } from './email-tokens.js';
+import { redeemEmailToken, voidEmailTokens } from './email-tokens.js';
 import { withEvents } from './outbox.js';
 
 export interface RequestContext {
@@ -84,8 +84,9 @@ class Rollback extends Error {
 /**
  * Redeems a reset token of the realm and, if `choose` accepts the new password, stores it,
  * revokes every `oidc-provider` record of the user in the realm (sessions, grants, codes, access
- * and refresh tokens) and every sign-in made so far, marks the address verified (the token proved the mailbox) and emits
- * `user.password_changed` and `session.revoked`. Any refusal rolls everything back, so the token
+ * and refresh tokens) and every sign-in made so far, voids the user's other reset links, marks the
+ * address verified (the token proved the mailbox) and emits `user.password_changed` and
+ * `session.revoked`. Any refusal rolls everything back, so the token
  * stays usable for another attempt. MFA factors are not touched.
  */
 export async function completePasswordReset(
@@ -134,6 +135,8 @@ export async function completePasswordReset(
           ...(user.emailVerifiedAt === null ? { emailVerifiedAt: now } : {}),
         })
         .where(and(eq(users.realmId, realmId), eq(users.id, user.id)));
+      // Another link that is still out there must not undo the password just chosen.
+      await voidEmailTokens(tx, user.id, 'reset_password', now);
       const revoked = await tx
         .delete(oidcPayloads)
         .where(

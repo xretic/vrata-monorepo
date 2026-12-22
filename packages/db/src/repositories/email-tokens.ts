@@ -4,7 +4,7 @@
 // the worker's memory and in the e-mail.
 
 import { randomToken, sha256 } from '@vrata/crypto';
-import { and, eq, gt, isNull } from 'drizzle-orm';
+import { and, eq, gt, isNull, sql } from 'drizzle-orm';
 import { emailTokens } from '../schema/index.js';
 import type { Database } from './audit.js';
 
@@ -21,7 +21,8 @@ const TOKEN_FORMAT = /^[A-Za-z0-9_-]{43}$/;
 
 /**
  * Mints a token for `userId` and returns the raw value for the e-mail. In one transaction it
- * deletes the user's older tokens of the same purpose, so only the newest link works.
+ * deletes the user's older tokens of the same purpose, so only the newest link works. The lock is
+ * for two workers that mint for one user at once: neither would see, and delete, the other's row.
  */
 export async function mintEmailToken(
   db: Database,
@@ -31,6 +32,8 @@ export async function mintEmailToken(
 ): Promise<string> {
   const token = randomToken();
   await db.transaction(async (tx) => {
+    const lock = `vrata.email_tokens:${purpose}:${userId}`;
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${lock}, 0))`);
     await tx
       .delete(emailTokens)
       .where(and(eq(emailTokens.userId, userId), eq(emailTokens.purpose, purpose)));
@@ -42,6 +45,25 @@ export async function mintEmailToken(
     });
   });
   return token;
+}
+
+/** Makes every unused token of the user for this purpose worthless, once it has served. */
+export async function voidEmailTokens(
+  db: Database,
+  userId: string,
+  purpose: EmailTokenPurpose,
+  now: Date = new Date(),
+): Promise<void> {
+  await db
+    .update(emailTokens)
+    .set({ usedAt: now })
+    .where(
+      and(
+        eq(emailTokens.userId, userId),
+        eq(emailTokens.purpose, purpose),
+        isNull(emailTokens.usedAt),
+      ),
+    );
 }
 
 export type RedeemResult = { readonly ok: true; readonly userId: string } | { readonly ok: false };
