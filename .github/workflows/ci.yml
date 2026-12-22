@@ -1,6 +1,6 @@
 # Main CI: formatting, lint, types, architecture rules, tests, build.
-# Actions are referenced by version tag here; Renovate's `helpers:pinGitHubActionDigests`
-# preset pins them to full commit SHAs in its first PR (SEC-SUP-02). Merge that PR first.
+# Actions are pinned to full commit SHAs (SEC-SUP-02; .github/zizmor.yml enforces it). Renovate's
+# `helpers:pinGitHubActionDigests` preset updates them together with the version comment.
 
 name: CI
 
@@ -30,14 +30,14 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           fetch-depth: 0 # needed to compare migrations against the PR base
           persist-credentials: false
 
-      - uses: pnpm/action-setup@v4 # reads the version from package.json "packageManager"
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4, reads the version from package.json "packageManager"
 
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
           node-version-file: .node-version
           cache: pnpm
@@ -128,7 +128,7 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
       # Skips the rest of the job until the e2e package exists (Phase 0, task F0.5).
@@ -136,9 +136,9 @@ jobs:
         run: |
           if [ -f e2e/package.json ]; then echo "enabled=true" >> "$GITHUB_OUTPUT"; else echo "enabled=false" >> "$GITHUB_OUTPUT"; fi
       - if: steps.check.outputs.enabled == 'true'
-        uses: pnpm/action-setup@v4
+        uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
       - if: steps.check.outputs.enabled == 'true'
-        uses: actions/setup-node@v5
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
           node-version-file: .node-version
           cache: pnpm
@@ -161,7 +161,7 @@ jobs:
       - name: Service logs on failure
         if: failure() && steps.check.outputs.enabled == 'true'
         run: docker compose -f compose.yaml -f compose.apps.yaml logs --no-color > compose-logs.txt
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: failure() && steps.check.outputs.enabled == 'true'
         with:
           name: e2e-report
