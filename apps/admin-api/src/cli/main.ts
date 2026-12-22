@@ -4,6 +4,7 @@
 
 import { adminApiConfig, loadConfigOrExit } from '@vrata/config';
 import { bootstrapOwner, createDatabase, verifyAllAuditChains } from '@vrata/db';
+import { createLogger } from '@vrata/logger';
 import { parseBootstrapArgs, runAdminBootstrap } from './admin-bootstrap.js';
 import { reportAuditChains } from './audit-verify.js';
 
@@ -42,4 +43,11 @@ async function main(args: readonly string[]): Promise<number> {
   }
 }
 
-process.exitCode = await main(process.argv.slice(2));
+try {
+  process.exitCode = await main(process.argv.slice(2));
+} catch (error) {
+  // Through the redacting logger: a raw database error prints the bound parameters
+  // (SEC-DATA-03).
+  createLogger({ service: 'vrata-cli', level: 'error' }).fatal({ err: error }, 'command failed');
+  process.exitCode = 1;
+}

@@ -73,7 +73,9 @@ All under `/v1`, every one with `@AdminRoute`; bodies and queries are the Zod co
 - Clients are built from a spec, not raw metadata: `https` redirect URIs only, exact strings,
   no fragment, credentials or wildcard (SEC-PROT-03); response type `code` only; public clients
   use `token_endpoint_auth_method: none` (PKCE is enforced by the idp). Loopback `http` and
-  native schemes wait for a realm "development" flag.
+  native schemes wait for a realm "development" flag. The contract knows `client_credentials`,
+  but the API answers 400 to it until the idp enables that grant: oidc-provider would refuse
+  every request of such a client.
 - Every write is audited in the target realm with the admin's `sub` and the request id, also
   refusals such as a taken `client_id` (SEC-DATA-05). Revocation goes through the
   `vrata.revoke_user_grants` function: vrata_admin has no access to `oidc_payloads`.
