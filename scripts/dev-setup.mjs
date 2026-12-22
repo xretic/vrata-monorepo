@@ -9,13 +9,20 @@
 //   4. Local TLS certificates with mkcert for *.localhost hosts
 //   5. Turborepo telemetry off for this machine (`turbo telemetry disable`)
 //
-// Dev secret files are written world-readable (0644) because containers run as different
+// Dev secret files and the TLS key are world-readable (0644) because containers run as different
 // non-root users and Docker Compose bind-mounts secret files with host permissions.
 // Production uses root-owned files with restricted modes (docs/security/secrets.md).
 
 import { execFileSync, spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  writeFileSync,
+} from 'node:fs';
 import path from 'node:path';
 
 const root = process.cwd();
@@ -126,6 +133,8 @@ if (!hasMkcert) {
   } else {
     log('certificates exist, left unchanged');
   }
+  // mkcert makes the key readable by its owner only; Caddy's container is somebody else on Linux.
+  chmodSync(keyFile, 0o644);
   const caRoot = execFileSync('mkcert', ['-CAROOT'], { encoding: 'utf8' }).trim();
   copyFileSync(path.join(caRoot, 'rootCA.pem'), path.join(certDir, 'rootCA.pem'));
   log(
