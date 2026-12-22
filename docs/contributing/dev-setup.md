@@ -80,15 +80,25 @@ Grafana at https://grafana.localhost with logs, traces and metrics from all serv
 | `pnpm e2e` | Playwright against the running stack |
 | `pnpm db:generate` | generate a migration from schema changes (red zone) |
 | `pnpm db:migrate` | apply migrations |
-| `pnpm db:seed` | seed dev data (refuses to run in production) |
+| `pnpm db:seed` | dev data: realms, clients, users; safe to run again, refuses to run in production |
+| `pnpm db:seed --new-passwords` | the same, and new passwords for the dev users |
 | `pnpm dev:reset` | stop stack, delete dev volumes, start fresh |
 
 ## Dev accounts (seeded, development only)
 
 | Realm | E-mail | How to sign in |
 |---|---|---|
-| `default` | `alice@example.test` | password printed by `pnpm db:seed` |
+| `default` | `alice@example.test`, `bob@example.test` | password printed by the first `pnpm db:seed`; only its hash is stored |
 | `system` | none seeded | run `pnpm vrata admin bootstrap --email you@example.test` and open the printed link |
+
+The seed also creates the clients of the apps, with the secrets from `.secrets/`: `console` in
+`system` (first-party) and `demo-rp` in `default` (third-party, so signing in asks for consent).
+Registration is open in `default`. If the secrets, `VRATA_PUBLIC_CONSOLE_URL` or
+`VRATA_PUBLIC_DEMO_URL` change, run it again.
+
+`pnpm db:migrate`, `pnpm db:seed` and `pnpm vrata` build what they need and take their settings from
+`.env` and `.secrets/` (`scripts/dev-run.mjs`). With everything in containers, seed with
+`docker compose -f compose.yaml -f compose.apps.yaml run --rm seed`.
 
 ## Troubleshooting
 

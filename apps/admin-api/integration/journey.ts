@@ -1,14 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
-// The first administrator's journey through the running containers (scripts/system-test.mjs): from
-// the bootstrap link to managing Vrata, the way the console will do it, through Caddy and TLS.
+// Two journeys through the running containers (scripts/system-test.mjs), through Caddy and TLS: the
+// first administrator from the bootstrap link to managing Vrata, the way the console does it, and a
+// seeded user signing in to the demo app.
 //
-// Runs inside the admin-api image (`node integration/journey.ts <bootstrap link>`), so it has that
-// service's configuration, networks and packages. No test runner: the image has none.
+// Runs inside the admin-api image (`node integration/journey.ts <bootstrap link> <password>`), so it
+// has that service's configuration, networks and packages. No test runner: the image has none.
 
 import { deepEqual, equal, match, notEqual, ok } from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { adminApiConfig, loadConfigOrExit } from '@vrata/config';
-import { loadKeyringFile, randomToken, totpCode, totpStep } from '@vrata/crypto';
-import { createClient, createDatabase, findRealmBySlug } from '@vrata/db';
+import { randomToken, totpCode, totpStep } from '@vrata/crypto';
 
 const config = loadConfigOrExit(adminApiConfig);
 const ISSUER = config.adminIssuer;
@@ -19,7 +20,7 @@ const ADMIN_API = 'http://admin-api:3001';
 /** Caddy's fixed address (compose.yaml): the only proxy the idp trusts. */
 const CADDY = '10.213.0.10';
 const RESOURCE = 'urn:vrata:admin-api';
-const REDIRECT_URI = 'https://console.example.test/auth/callback';
+const REDIRECT_URI = 'https://console.localhost/auth/callback';
 // RFC 7636 appendix B example pair.
 const CHALLENGE = 'E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM';
 const VERIFIER = 'dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk';
@@ -94,13 +95,14 @@ interface Tokens {
   readonly access_token: string;
   readonly refresh_token: string;
 }
-let clientSecret = '';
+/** What the console and the demo app read, and what the seed gave their clients. */
+const clientSecret = (name: string) => readFileSync(`/run/secrets/${name}`, 'utf8').trim();
+const basic = (id: string, secret: string) =>
+  `Basic ${Buffer.from(`${id}:${encodeURIComponent(secret)}`).toString('base64')}`;
 const tokenRequest = (form: Record<string, string>) =>
   fetch(`${OIDC}/token`, {
     method: 'POST',
-    headers: {
-      authorization: `Basic ${Buffer.from(`console:${encodeURIComponent(clientSecret)}`).toString('base64')}`,
-    },
+    headers: { authorization: basic('console', clientSecret('console_client_secret')) },
     body: new URLSearchParams({ resource: RESOURCE, ...form }),
   });
 const refresh = (token: string) =>
@@ -134,32 +136,6 @@ async function journey(link: string): Promise<void> {
     deepEqual(await json(await complete(), 400), { error: 'invalid_token' });
     // A sign-in in the very second of the reset is void (SEC-AUTH-07); a person is never that fast.
     await new Promise((done) => setTimeout(done, 1_100));
-  });
-
-  await step('the console client exists (what the seed will do, B1.3)', async () => {
-    const database = createDatabase(config.database, { maxConnections: 1 });
-    try {
-      const realm = await findRealmBySlug(database.db, 'system');
-      const created = await createClient(
-        database.db,
-        loadKeyringFile(config.kekFile),
-        realm?.id ?? '',
-        {
-          clientId: 'console',
-          type: 'confidential',
-          firstParty: true,
-          name: 'Console',
-          redirectUris: [REDIRECT_URI],
-          postLogoutRedirectUris: [],
-          grantTypes: ['authorization_code', 'refresh_token'],
-        },
-        { adminId: 'system-test' },
-      );
-      ok(created.ok);
-      clientSecret = created.secret ?? '';
-    } finally {
-      await database.close();
-    }
   });
 
   await step('the edge serves discovery with its own headers and hides the internals', async () => {
@@ -278,8 +254,61 @@ async function journey(link: string): Promise<void> {
   });
 }
 
+/** Alice of the `default` realm signs in to the demo app, a third-party client. */
+async function visit(password: string): Promise<void> {
+  const issuer = `${ORIGIN}/realms/default`;
+  const redirectUri = 'https://demo.localhost/auth/callback';
+
+  const callback = await step(
+    'a user signs in to the demo app and is asked to consent',
+    async () => {
+      const start = await browser(
+        `${issuer}/protocol/openid-connect/auth?${new URLSearchParams({
+          client_id: 'demo-rp',
+          redirect_uri: redirectUri,
+          response_type: 'code',
+          scope: 'openid email',
+          code_challenge: CHALLENGE,
+          code_challenge_method: 'S256',
+        }).toString()}`,
+      );
+      const credentials = { email: 'Alice@example.test', password };
+      const login = await interact(location(start), 'password', credentials);
+      const { redirectTo } = await json<{ redirectTo: string }>(login);
+      const consent = location(await browser(redirectTo));
+      match(consent, /\/realms\/default\/interaction\/[\w-]+$/);
+      const granted = await json<{ redirectTo: string }>(await interact(consent, 'consent', {}));
+      return new URL(location(await browser(granted.redirectTo)));
+    },
+  );
+
+  await step('the demo app learns who it is', async () => {
+    equal(`${callback.origin}${callback.pathname}`, redirectUri, callback.href);
+    const response = await fetch(`${issuer}/protocol/openid-connect/token`, {
+      method: 'POST',
+      headers: { authorization: basic('demo-rp', clientSecret('demo_client_secret')) },
+      body: new URLSearchParams({
+        grant_type: 'authorization_code',
+        code: callback.searchParams.get('code') ?? '',
+        redirect_uri: redirectUri,
+        code_verifier: VERIFIER,
+      }),
+    });
+    const { access_token: token } = await json<{ access_token: string }>(response);
+    const userinfo = await fetch(`${issuer}/protocol/openid-connect/userinfo`, {
+      headers: { authorization: `Bearer ${token}` },
+    });
+    const claims = await json<Record<string, unknown>>(userinfo);
+    deepEqual([claims['email'], claims['email_verified']], ['alice@example.test', true]);
+    // Not an administrator: admin-api accepts tokens of the `system` realm only.
+    equal((await api('/me', token)).status, 401);
+  });
+}
+
 try {
   await journey(process.argv[2] ?? '');
+  jar.clear();
+  await visit(process.argv[3] ?? '');
 } catch (error) {
   process.stderr.write(`FAIL  ${steps.at(-1) ?? 'start'}\n`);
   throw error;

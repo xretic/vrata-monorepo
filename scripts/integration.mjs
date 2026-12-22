@@ -80,6 +80,10 @@ async function main() {
   // Two migrate jobs at once: one waits for the other (packages/db/src/run-migrations.ts).
   const migrate = () => node(['packages/db/dist/migrate.js'], as('owner'));
   if (!(await Promise.all([migrate(), migrate()])).every(Boolean)) return false;
+  // The commands of a developer's first run (docs/contributing/dev-setup.md), the seed twice.
+  for (const command of ['migrate', 'seed', 'seed']) {
+    if (!(await node(['scripts/dev-run.mjs', command]))) return false;
+  }
 
   let ok = true;
   for (const name of PACKAGES) {

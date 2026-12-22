@@ -71,6 +71,31 @@ services:
       postgres:
         condition: service_healthy
 
+  # Development data (`pnpm db:seed`), on request only:
+  #   docker compose -f compose.yaml -f compose.apps.yaml run --rm seed
+  seed:
+    <<: *node-service
+    profiles: [seed]
+    build:
+      context: .
+      dockerfile: infra/docker/node-service.Dockerfile
+      args:
+        PACKAGE: '@vrata/db'
+    command: ['dist/seed.js']
+    restart: 'no'
+    environment:
+      <<: *common-env
+      VRATA_DATABASE_USER: vrata_owner
+      VRATA_DATABASE_PASSWORD_FILE: /run/secrets/pg_owner
+      VRATA_KEK_FILE: /run/secrets/kek
+      VRATA_CONSOLE_CLIENT_SECRET_FILE: /run/secrets/console_client_secret
+      VRATA_DEMO_CLIENT_SECRET_FILE: /run/secrets/demo_client_secret
+    secrets: [pg_owner, kek, console_client_secret, demo_client_secret]
+    networks: [data]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
   idp:
     <<: *node-service
     build:
