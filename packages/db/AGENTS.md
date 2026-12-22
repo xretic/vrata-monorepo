@@ -48,8 +48,11 @@ cover the outcome, not the waiting.
   `ping()` is for readiness checks.
 - `appendAuditEvent(db, event)` / `verifyAuditChain(db, realmId)` /
   `verifyAllAuditChains(db)` (B1.4): see docs/architecture/data-model.md#audit-hash-chain.
-- `createOidcPayloadStore(db, realmId, model)` (B1.6): the `oidc-provider` adapter for one realm
-  and model; the provider factory (B1.7) passes `(model) => createOidcPayloadStore(db, realm, model)`
+- `createOidcPayloadStore(db, keyring, realmId, model)` (B1.6): the `oidc-provider` adapter for one
+  realm and model. Its IDs are the tokens themselves, so the table has only their SHA-256
+  (`oidcIdHash`) and the payload is envelope-encrypted (AAD `oidc_payloads/payload_enc/realm:model:id`,
+  threat A17); `account_id` is in clear for signing out everywhere. A record whose KEK is gone is
+  not found. The provider factory (B1.7) passes one store per model
   as `adapter`. Semantics follow upstream's reference MemoryAdapter:
   `test/oidc-payloads.test.ts` runs one contract suite against both. Every record must expire
   (a missing TTL is refused), expired records are not found, and every query is scoped by realm.

@@ -7,9 +7,13 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import {
   AlreadyConsumedError,
   createOidcPayloadStore,
+  oidcIdHash,
   type OidcAdapter,
 } from '../src/repositories/oidc-payloads.js';
+import { testKeyring } from './keyring.js';
 import { createTestDatabase, type TestDatabase } from './pglite.js';
+
+const kek = testKeyring();
 
 type AdapterFactory = (model: string) => OidcAdapter;
 const HOUR = 3_600;
@@ -150,14 +154,14 @@ describe('oidc_payloads store', () => {
 
   adapterContract(
     'oidc_payloads (PGlite, as vrata_idp)',
-    () => (model) => createOidcPayloadStore(t.db, realmId, model),
+    () => (model) => createOidcPayloadStore(t.db, kek, realmId, model),
   );
 
   it('never finds or revokes another realm’s records', async () => {
     const otherRealm = await t.as('vrata_owner', () => newRealm());
     await t.pg.exec('SET ROLE vrata_idp; SET search_path = vrata;');
-    const here = (model: string) => createOidcPayloadStore(t.db, realmId, model);
-    const there = (model: string) => createOidcPayloadStore(t.db, otherRealm, model);
+    const here = (model: string) => createOidcPayloadStore(t.db, kek, realmId, model);
+    const there = (model: string) => createOidcPayloadStore(t.db, kek, otherRealm, model);
     await here('AccessToken').upsert('at-x', payload('at-x', { grantId: 'g-x' }), HOUR);
     await here('Session').upsert('s-x', payload('s-x', { uid: 'uid-x' }), HOUR);
     expect(await there('AccessToken').find('at-x')).toBeUndefined();
@@ -170,9 +174,9 @@ describe('oidc_payloads store', () => {
 
   it('SEC-PROT-04/05: of two redemptions of one token only one wins; the loser revokes the grant', async () => {
     await t.pg.exec('SET ROLE vrata_idp; SET search_path = vrata;');
-    const refresh = createOidcPayloadStore(t.db, realmId, 'RefreshToken');
-    const access = createOidcPayloadStore(t.db, realmId, 'AccessToken');
-    const grants = createOidcPayloadStore(t.db, realmId, 'Grant');
+    const refresh = createOidcPayloadStore(t.db, kek, realmId, 'RefreshToken');
+    const access = createOidcPayloadStore(t.db, kek, realmId, 'AccessToken');
+    const grants = createOidcPayloadStore(t.db, kek, realmId, 'Grant');
     await grants.upsert('g-race', payload('g-race'), HOUR);
     await refresh.upsert('rt-race', payload('rt-race', { grantId: 'g-race' }), HOUR);
     await access.upsert('at-race', payload('at-race', { grantId: 'g-race' }), HOUR);
@@ -189,10 +193,59 @@ describe('oidc_payloads store', () => {
     expect(await grants.find('g-race')).toBeUndefined();
   });
 
+  it('SEC-DATA-01: a copy of the table contains no identifier and no payload', async () => {
+    const secret = {
+      token: 'refresh-token-value',
+      grantId: 'grant-value',
+      uid: 'uid-value',
+      userCode: 'CODE-VALUE',
+      cookie: 'session-cookie-value',
+    };
+    const store = createOidcPayloadStore(t.db, kek, realmId, 'RefreshToken');
+    const { token, ...rest } = secret;
+    await store.upsert(token, payload(token, { ...rest, accountId: 'user-1' }), HOUR);
+    const row = await t.as('vrata_owner', () =>
+      t.pg.query<{ text: string; payload: Uint8Array; account_id: string }>(
+        `select row_to_json(p)::text as text, payload_enc as payload, account_id
+           from oidc_payloads p where realm_id = $1`,
+        [realmId],
+      ),
+    );
+    await t.pg.exec('SET ROLE vrata_idp; SET search_path = vrata;');
+    const stored = row.rows[0];
+    const bytes = Buffer.from(stored?.payload ?? []).toString('latin1');
+    for (const value of Object.values(secret)) {
+      expect(stored?.text, value).not.toContain(value);
+      expect(bytes, value).not.toContain(value);
+    }
+    // What signing out everywhere needs is there in clear.
+    expect(stored?.account_id).toBe('user-1');
+    expect(await store.find(token)).toMatchObject(rest);
+  });
+
+  it('SEC-DATA-01: a payload opens only in its own row, and only with its KEK', async () => {
+    const store = createOidcPayloadStore(t.db, kek, realmId, 'RefreshToken');
+    await store.upsert('mine', payload('mine', { accountId: 'attacker' }), HOUR);
+    await store.upsert('theirs', payload('theirs', { accountId: 'victim' }), HOUR);
+    // Somebody with write access to the table copies another user's record over their own.
+    await t.as('vrata_owner', () =>
+      t.pg.query(
+        `update oidc_payloads a set payload_enc = b.payload_enc
+           from oidc_payloads b where a.realm_id = $1 and b.realm_id = $1 and a.id = $2 and b.id = $3`,
+        [realmId, oidcIdHash('mine'), oidcIdHash('theirs')],
+      ),
+    );
+    await t.pg.exec('SET ROLE vrata_idp; SET search_path = vrata;');
+    expect(await store.find('mine')).toBeUndefined();
+    expect(await store.find('theirs')).toMatchObject({ accountId: 'victim' });
+    const other = createOidcPayloadStore(t.db, testKeyring(), realmId, 'RefreshToken');
+    expect(await other.find('theirs')).toBeUndefined();
+  });
+
   it.each([0, -1, Number.NaN, Number.POSITIVE_INFINITY])(
     'refuses to store a record that never expires (expiresIn %s)',
     async (expiresIn) => {
-      const store = createOidcPayloadStore(t.db, realmId, 'Grant');
+      const store = createOidcPayloadStore(t.db, kek, realmId, 'Grant');
       await expect(store.upsert('g', payload('g'), expiresIn)).rejects.toThrow(
         new TypeError('oidc_payloads: Grant needs a positive expiresIn'),
       );
@@ -200,7 +253,7 @@ describe('oidc_payloads store', () => {
   );
 
   it('keeps the consumed time when a consumed record is saved again', async () => {
-    const store = createOidcPayloadStore(t.db, realmId, 'AuthorizationCode', {
+    const store = createOidcPayloadStore(t.db, kek, realmId, 'AuthorizationCode', {
       now: () => START.getTime(),
     });
     await store.upsert('c', payload('c'), 60);
@@ -210,8 +263,8 @@ describe('oidc_payloads store', () => {
     await store.upsert('c', consumed ?? {}, 60);
     const consumedAt = await t.as('vrata_owner', () =>
       t.scalar<Date>(
-        `select consumed_at as value from oidc_payloads where realm_id = $1 and id = 'c'`,
-        [realmId],
+        `select consumed_at as value from oidc_payloads where realm_id = $1 and id = $2`,
+        [realmId, oidcIdHash('c')],
       ),
     );
     expect(consumedAt).toEqual(START);

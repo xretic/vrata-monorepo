@@ -11,16 +11,18 @@ import {
   updateClient,
 } from '../src/repositories/client-admin.js';
 import { findClient } from '../src/repositories/clients.js';
-import { createOidcPayloadStore } from '../src/repositories/oidc-payloads.js';
+import { createOidcPayloadStore, oidcIdHash } from '../src/repositories/oidc-payloads.js';
 import {
   getUser,
   revokeUserSessions,
   searchUsers,
   setUserStatus,
 } from '../src/repositories/user-admin.js';
+import { testKeyring } from './keyring.js';
 import { createTestDatabase, type TestDatabase } from './pglite.js';
 
 let t: TestDatabase;
+const kek = testKeyring();
 let keyring: Keyring;
 let acme: string;
 let beta: string;
@@ -257,7 +259,8 @@ describe('users', () => {
   });
 
   it('disabling revokes every session and token of the user in that realm only', async () => {
-    const store = (realmId: string, model: string) => createOidcPayloadStore(t.db, realmId, model);
+    const store = (realmId: string, model: string) =>
+      createOidcPayloadStore(t.db, kek, realmId, model);
     await t.as('vrata_idp', async () => {
       await store(acme, 'Session').upsert('s1', { accountId: bob, loginTs: 1 }, 600);
       await store(acme, 'RefreshToken').upsert('r1', { accountId: bob, grantId: 'g1' }, 600);
@@ -269,7 +272,7 @@ describe('users', () => {
       revoked: 2,
     });
     const left = await t.pg.query<{ id: string }>(`select id from vrata.oidc_payloads order by id`);
-    expect(left.rows.map((row) => row.id)).toEqual(['s2', 's3']);
+    expect(left.rows.map((row) => row.id)).toEqual([oidcIdHash('s2'), oidcIdHash('s3')].sort());
     expect(await admin(() => getUser(t.db, acme, bob))).toMatchObject({ status: 'disabled' });
     expect(await lastAudit(acme)).toMatchObject({
       action: 'user.disabled',
@@ -305,7 +308,7 @@ describe('users', () => {
       ]);
     // Also when run alone (`pnpm test -t SEC-`): the same record as in the test above.
     await t.as('vrata_idp', () =>
-      createOidcPayloadStore(t.db, acme, 'Session').upsert(
+      createOidcPayloadStore(t.db, kek, acme, 'Session').upsert(
         's2',
         { accountId: ann, loginTs: 1 },
         600,

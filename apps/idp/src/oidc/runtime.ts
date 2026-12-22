@@ -127,7 +127,7 @@ export async function createOidcRuntime(
   const adapterFor =
     (realmId: string): AdapterFactory =>
     (model) =>
-      refuseLostConsumeRace(createOidcPayloadStore(db, realmId, model), (lost) => {
+      refuseLostConsumeRace(createOidcPayloadStore(db, keyring, realmId, model), (lost) => {
         void appendAuditEvent(db, {
           realmId,
           actorType: 'system',

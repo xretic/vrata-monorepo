@@ -1,13 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { findAccount } from '../src/repositories/accounts.js';
-import { createOidcPayloadStore } from '../src/repositories/oidc-payloads.js';
+import { createOidcPayloadStore, oidcIdHash } from '../src/repositories/oidc-payloads.js';
 import { mintEmailToken } from '../src/repositories/email-tokens.js';
 import { completePasswordReset, requestPasswordReset } from '../src/repositories/password-reset.js';
 import { registerUser, verifyEmail } from '../src/repositories/registration.js';
+import { testKeyring } from './keyring.js';
 import { createTestDatabase, type TestDatabase } from './pglite.js';
 
 let t: TestDatabase;
+const kek = testKeyring();
 let acme: string;
 let beta: string;
 const OLD = '$argon2id$v=19$m=65536,t=3,p=1$c2FsdHNhbHQ$b2xkb2xkb2xk';
@@ -77,7 +79,7 @@ describe('completePasswordReset', () => {
   it('SEC-AUTH-07: changes the password and revokes every session, grant and token of the user only', async () => {
     const id = await user('reset@example.test');
     const other = await user('other@example.test');
-    const store = (model: string) => createOidcPayloadStore(t.db, acme, model);
+    const store = (model: string) => createOidcPayloadStore(t.db, kek, acme, model);
     await idp(async () => {
       await store('Session').upsert('s1', { accountId: id, loginTs: 1 }, 600);
       await store('Grant').upsert('g1', { accountId: id }, 600);
@@ -101,7 +103,7 @@ describe('completePasswordReset', () => {
       (await t.pg.query<{ id: string }>(`select id from vrata.oidc_payloads order by id`)).rows.map(
         (row) => row.id,
       ),
-    ).toEqual(['s2']);
+    ).toEqual([oidcIdHash('s2')]);
     expect(await eventsOf(id)).toEqual(
       expect.arrayContaining(['user.password_changed', 'session.revoked']),
     );

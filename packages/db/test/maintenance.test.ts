@@ -38,7 +38,7 @@ describe('purgeExpired', () => {
       ['live', hours(1)],
     ] as const) {
       await t.pg.query(
-        `insert into vrata.oidc_payloads (realm_id, type, id, payload, expires_at) values ($1, 'Session', $2, '{}', $3)`,
+        `insert into vrata.oidc_payloads (realm_id, type, id, payload_enc, expires_at) values ($1, 'Session', $2, '', $3)`,
         [realm, id, expires],
       );
     }
@@ -98,7 +98,7 @@ describe('purgeExpired', () => {
   it('works in bounded batches and continues on the next run', async () => {
     for (let index = 0; index < 7; index += 1) {
       await t.pg.query(
-        `insert into vrata.oidc_payloads (realm_id, type, id, payload, expires_at) values ($1, 'Grant', $2, '{}', $3)`,
+        `insert into vrata.oidc_payloads (realm_id, type, id, payload_enc, expires_at) values ($1, 'Grant', $2, '', $3)`,
         [realm, `g-${String(index)}`, hours(-1)],
       );
     }

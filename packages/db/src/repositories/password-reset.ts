@@ -139,12 +139,7 @@ export async function completePasswordReset(
       await voidEmailTokens(tx, user.id, 'reset_password', now);
       const revoked = await tx
         .delete(oidcPayloads)
-        .where(
-          and(
-            eq(oidcPayloads.realmId, realmId),
-            sql`${oidcPayloads.payload}->>'accountId' = ${user.id}`,
-          ),
-        )
+        .where(and(eq(oidcPayloads.realmId, realmId), eq(oidcPayloads.accountId, user.id)))
         .returning({ type: oidcPayloads.type });
       return {
         result: user.id,
