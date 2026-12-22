@@ -29,8 +29,8 @@ SSRF-safe outbound HTTP client used by `idp` (upstream IdPs, client `jwks_uri`, 
   Anything that is not a canonical IP literal is refused.
 - `src/client.ts`: `createEgressClient(options)` → `{ request(url, init), close() }`. An undici
   `Agent` whose `connect.lookup` resolves the host, refuses the connection when **any** resolved
-  address is not public, and hands the checked address to the socket (no second lookup, so no
-  rebinding window). IP-literal hosts are checked before connecting; the WHATWG URL parser has
+  address is not public, and hands the checked addresses to the socket (no second lookup, so no
+  rebinding window; Node tries the next one when the first is unreachable). IP-literal hosts are checked before connecting; the WHATWG URL parser has
   already turned `127.1`, `0x7f.0.0.1`, `0177.0.0.1` and `2130706433` into dotted quads.
   Redirects are followed by hand (max 3), re-checked each hop, and only
   `accept`, `accept-language` and `user-agent` survive a change of origin (custom credential
