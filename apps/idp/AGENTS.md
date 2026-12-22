@@ -52,14 +52,17 @@ test/                 integration tests (Testcontainers)
   SEC-SESS-05: `ttl.Session` is a function of `SessionLimits` (oidc-provider re-saves the
   session on every use, so its TTL is the idle timeout; the absolute limit counts from
   `loginTs`): end users 14 days absolute, the `system` realm 30 minutes idle and 12 hours
-  absolute, its refresh tokens too (counted from `authTime`, the sign-in). Not yet per realm:
+  absolute, its refresh tokens too (counted from `authTime`, the sign-in). A TTL is at least one
+  second and is renewed on use, so it cannot enforce the absolute limit alone: past it the login
+  prompt's `session_expired` check asks for a new sign-in and refreshing answers
+  `invalid_grant`. A second factor keeps the time of the sign-in (`login.ts`). Not yet per realm:
   realm settings have no session fields (SEC-SESS-05 asks for that; open).
 - `src/oidc/registry.ts`: one provider per realm, cached; concurrent requests share one load;
   unknown realms and failed loads are not cached; `invalidate(realm?)` and an
   `InvalidationSource` for cross-instance invalidation. Until that source exists, production
   rebuilds each realm's provider after 60 s (`maxAgeMs`), so edited settings and revoked keys
-  apply within a minute. A failed rebuild keeps serving the old provider and retries on the
-  next request.
+  apply within a minute. A failed rebuild keeps serving the old provider, to concurrent requests
+  too, and retries on the next request.
 - `src/oidc/mount.ts`: an `onRequest` hook (before body parsing) hands
   `/realms/{realm}/.well-known/*` and `/realms/{realm}/protocol/openid-connect/*` to the realm's
   provider. It overwrites `Host` and every forwarded header from `VRATA_PUBLIC_AUTH_URL` and the
@@ -68,12 +71,14 @@ test/                 integration tests (Testcontainers)
 - `src/oidc/runtime.ts`: production wiring (idp database role, KEK keyring, `findRealmBySlug`,
   `ensureSigningKeys` + `loadSigningKeys`, `createOidcPayloadStore`, `findClient`, `findAccount`).
   `src/oidc/adapter.ts` turns a lost `consume` race (`AlreadyConsumedError`, the grant is already
-  revoked) into `invalid_grant` and audits it as `token.reuse_detected`.
+  revoked) into `invalid_grant` and audits it as `token.reuse_detected`. `refuseNul` answers
+  NUL characters (`state=%00`), which PostgreSQL cannot store, with a 4xx instead of a 500.
 - `src/oidc/accounts.ts` (B1.9): `accountFinder` (claims `sub`, `email`, `email_verified`,
   `name`; the provider releases them by scope: `openid`, `email`, `profile`) and the read-only
   `Client` adapter. First-party clients (`oidc_clients.first_party`) get an implicit grant of
-  exactly the requested scopes in `loadExistingGrant`, so they skip consent; third-party clients
-  always go to the consent prompt.
+  exactly the requested scopes in `loadExistingGrant`, so they skip consent, also when a later
+  request asks for more scopes or the old grant was revoked; third-party clients always go to
+  the consent prompt.
 - Tokens (B1.10): resource indicators are on; `resourceServersFor(realm)` gives the `system`
   realm one server, `urn:vrata:admin-api` → JWT access tokens (`typ: at+jwt`, ES256,
   `aud: vrata-admin-api`, scope `admin`, 5 minutes), for first-party clients only
@@ -84,7 +89,7 @@ test/                 integration tests (Testcontainers)
   grant (`revokeGrantPolicy`) after an audit event `token.reuse_detected`; an audit failure is
   logged and never stops the revocation.
 - Open: the Valkey implementation of `InvalidationSource` needs a Valkey client dependency
-  (decision pending); until then each instance picks up realm changes only on restart. Provider
+  (decision pending); until then each instance picks up realm changes within the 60 s above. Provider
   pages that need scripts or cross-origin form posts (`form_post` response mode) are limited by
   the shared CSP `default-src 'none'; form-action 'self'`; relaxing it for those responses needs
   a reviewed decision.

@@ -62,11 +62,26 @@ export function mfaPrompt(policy: MfaPolicy): interactionPolicy.Prompt {
   );
 }
 
-/** oidc-provider's login and consent prompts with `mfa` between them. */
+/**
+ * oidc-provider's login and consent prompts with `mfa` between them. SEC-SESS-05: a session older
+ * than `maxAgeSeconds` asks for a new sign-in. Its TTL alone cannot end it: oidc-provider needs a
+ * TTL of at least a second and renews it on every request.
+ */
 export function interactionPolicyWith(
   policy: MfaPolicy | undefined,
+  maxAgeSeconds: number,
 ): interactionPolicy.DefaultPolicy {
+  const { Check } = interactionPolicy;
   const prompts = interactionPolicy.base();
+  prompts.get('login')?.checks.add(
+    // The error is what prompt=none answers; a check added later does not inherit the prompt's.
+    new Check('session_expired', 'The session expired', 'login_required', (ctx) => {
+      const loginTs = ctx.oidc.session?.loginTs;
+      return typeof loginTs === 'number' && Date.now() / 1000 - loginTs >= maxAgeSeconds
+        ? Check.REQUEST_PROMPT
+        : Check.NO_NEED_TO_PROMPT;
+    }),
+  );
   if (policy !== undefined) prompts.add(mfaPrompt(policy), 1);
   return prompts;
 }

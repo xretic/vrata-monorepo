@@ -221,6 +221,7 @@ describe('bootstrapIdp', () => {
     const runtime = {
       registry: createProviderRegistry({ load: () => Promise.resolve(undefined) }),
       publicAuthUrl: 'https://auth.example.test',
+      health: [],
       close: vi.fn(() => Promise.resolve()),
     };
     const running = await bootstrapIdp({ extensions: [] }, fake.port, () =>

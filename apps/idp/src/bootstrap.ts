@@ -10,6 +10,7 @@ import {
   createRegistry,
   healthContributorPoint,
   type ExtensionRegistry,
+  type HealthContributor,
   type VrataExtension,
 } from '@vrata/extensions';
 import type { Logger } from '@vrata/logger';
@@ -37,6 +38,8 @@ export interface BootstrapOptions {
 export interface OidcMount extends MountOptions {
   /** Adds the interaction API (public) and interaction details (internal). */
   readonly interaction?: InteractionServices;
+  /** Core readiness checks (database), reported next to those of extensions. */
+  readonly health?: readonly HealthContributor[];
 }
 
 /** What `createIdpApps` needs from the configuration; tests pass just this. */
@@ -84,7 +87,10 @@ export async function createIdpApps(
     logger,
   );
   const internalApp = await createServiceApp(
-    InternalModule.forRoot(registry.resolveAll(healthContributorPoint), interaction),
+    InternalModule.forRoot(
+      [...(oidc?.health ?? []), ...registry.resolveAll(healthContributorPoint)],
+      interaction,
+    ),
     appOptions,
     logger,
   );

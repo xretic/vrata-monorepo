@@ -4,7 +4,31 @@
 // already revoked the grant, this file only turns that into the protocol's `invalid_grant`.
 
 import { AlreadyConsumedError, type OidcAdapter } from '@vrata/db';
-import { errors } from 'oidc-provider';
+import { errors, type Adapter } from 'oidc-provider';
+
+const NUL = String.fromCharCode(0);
+
+function hasNul(value: unknown): boolean {
+  if (typeof value === 'string') return value.includes(NUL);
+  if (Array.isArray(value)) return value.some(hasNul);
+  return typeof value === 'object' && value !== null && Object.values(value).some(hasNul);
+}
+
+/**
+ * PostgreSQL stores no NUL character in text or JSON. Request parameters (`state=%00`,
+ * `code=%00`) reach the storage unchanged, so without this every such request is a 500: nothing
+ * can be found under such an ID, and nothing that contains one is accepted.
+ */
+export function refuseNul<A extends Pick<Adapter, 'find' | 'upsert'>>(adapter: A): A {
+  return {
+    ...adapter,
+    find: (id: string) => (hasNul(id) ? Promise.resolve(undefined) : adapter.find(id)),
+    upsert: (id: string, payload: Parameters<A['upsert']>[1], expiresIn: number) =>
+      hasNul(payload)
+        ? Promise.reject(new errors.InvalidRequest('NUL characters are not allowed'))
+        : adapter.upsert(id, payload, expiresIn),
+  };
+}
 
 export function refuseLostConsumeRace(
   adapter: OidcAdapter,

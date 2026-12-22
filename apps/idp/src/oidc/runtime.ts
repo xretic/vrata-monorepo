@@ -25,7 +25,9 @@ import {
   verifyEmail,
 } from '@vrata/db';
 import { createBlocklist } from '@vrata/domain';
+import type { HealthContributor } from '@vrata/extensions';
 import type { Logger } from '@vrata/logger';
+import { dependencyCheck } from '@vrata/server';
 import type { AdapterFactory } from 'oidc-provider';
 import { createPasswordAuthenticator } from '../authn/password.js';
 import { createWorkLimiter } from '../authn/work-limiter.js';
@@ -42,6 +44,7 @@ export interface OidcRuntime {
   readonly registry: ProviderRegistry;
   readonly publicAuthUrl: string;
   readonly interaction?: InteractionServices;
+  readonly health: readonly HealthContributor[];
   close(): Promise<void>;
 }
 
@@ -98,7 +101,12 @@ export async function createOidcRuntime(
   logger: Logger,
 ): Promise<OidcRuntime> {
   const keyring = loadKeyringFile(config.kekFile);
-  const database = createDatabase(config.database, { applicationName: 'vrata-idp' });
+  const database = createDatabase(config.database, {
+    applicationName: 'vrata-idp',
+    onConnectionError: (error) => {
+      logger.warn({ err: error }, 'database connection lost');
+    },
+  });
   const { db } = database;
   const adapterFor =
     (realmId: string): AdapterFactory =>
@@ -129,7 +137,7 @@ export async function createOidcRuntime(
       hasTotp: (realmId, userId) => hasConfirmedTotp(db, realmId, userId),
       auditTokenReuse: (realmId, event) => appendAuditEvent(db, tokenReuseAudit(realmId, event)),
       reportError: (error) => {
-        logger.error({ err: error }, 'oidc event handler failed');
+        logger.error({ err: error }, 'oidc provider error');
       },
     }),
   });
@@ -143,6 +151,7 @@ export async function createOidcRuntime(
   return {
     registry,
     publicAuthUrl: config.publicAuthUrl,
+    health: [dependencyCheck('database', () => database.ping())],
     interaction: {
       passwords,
       passwordWork: createWorkLimiter(PASSWORD_WORK),

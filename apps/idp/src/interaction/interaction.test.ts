@@ -18,7 +18,11 @@ import { createPasswordAuthenticator } from '../authn/password.js';
 import { createPasswordReset } from '../registration/password-reset.js';
 import { createRegistration } from '../registration/registration.js';
 import { createIdpApps, type IdpApps } from '../bootstrap.js';
-import { createProviderRegistry } from '../oidc/registry.js';
+import {
+  createProviderRegistry,
+  type ProviderRegistry,
+  type RealmProvider,
+} from '../oidc/registry.js';
 import { ACCOUNT, PUBLIC_AUTH_URL, REDIRECT_URI, testRealmProvider } from '../oidc/test-support.js';
 import type { LoginEvent } from './services.js';
 
@@ -73,6 +77,8 @@ const totp = createTotpService({
   accountLabel: () => Promise.resolve(ACCOUNT.email),
 });
 
+let registry: ProviderRegistry;
+
 beforeAll(async () => {
   // acme allows registration; beta does not (test-support).
   const providers = new Map([
@@ -86,7 +92,7 @@ beforeAll(async () => {
       }),
     ],
   ]);
-  const registry = createProviderRegistry({
+  registry = createProviderRegistry({
     load: (realm) => Promise.resolve(providers.get(realm)),
   });
   const hash = await hashPassword(PASSWORD);
@@ -694,6 +700,40 @@ describe('TOTP second factor in the system realm (B1.16)', () => {
     expect(locked.statusCode).toBe(429);
     expect(locked.json()).toEqual({ error: 'rate_limited' });
     mfaFailures.clear();
+  });
+
+  it('SEC-SESS-05: the second factor keeps the time of the sign-in and needs its session', async () => {
+    const system = (await registry.get('system'))?.provider;
+    if (system === undefined) throw new Error('no provider');
+    const enrolled = factors.get(ACCOUNT.id);
+    if (enrolled === undefined) throw new Error('enroll first');
+    type Session = InstanceType<RealmProvider['provider']['Session']>;
+    const step = async (change: (session: Session) => Promise<void>) => {
+      factors.set(ACCOUNT.id, { ...enrolled, lastUsedStep: 0 });
+      const { uid, cookie } = await afterPassword();
+      const id = /vrata-system-session=([^;]+)/.exec(cookie)?.[1] ?? '';
+      const session = await system.Session.find(id);
+      if (session === undefined) throw new Error('no session');
+      await change(session);
+      const code = totpCode(enrolled.secret, now());
+      return { cookie, response: await send(uid, 'totp', { code }, cookie) };
+    };
+    const signedInAt = Math.floor(Date.now() / 1000) - 3_600;
+    const { cookie, response } = await step(async (session) => {
+      session.loginTs = signedInAt;
+      await session.persist();
+    });
+    const final = await resume(response.json<{ redirectTo: string }>().redirectTo, cookie);
+    expect(new URL(final.headers.location ?? '').searchParams.has('code')).toBe(true);
+    const after = mergeCookies(cookie, cookieHeader(final.headers['set-cookie']));
+    const id = /vrata-system-session=([^;]+)/.exec(after)?.[1] ?? '';
+    expect(await system.Session.find(id)).toMatchObject({
+      loginTs: signedInAt,
+      amr: ['pwd', 'otp'],
+    });
+
+    const revoked = await step((session) => session.destroy());
+    expect(revoked.response.json()).toEqual({ error: 'interaction_expired' });
   });
 
   it('refuses TOTP calls outside an mfa step and malformed bodies', async () => {

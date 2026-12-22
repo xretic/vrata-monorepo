@@ -43,6 +43,11 @@ export function createRealmProvider(
     buildProviderConfiguration(input),
   );
   provider.proxy = true;
+  // oidc-provider answers a bare server_error and reports the cause (a failed query, a bug) only
+  // as this event.
+  provider.on('server_error', (_ctx, error) => {
+    input.events?.failed(error);
+  });
   const callback = provider.callback();
   return {
     realm: input.realm,
@@ -100,10 +105,12 @@ export function createProviderRegistry(options: ProviderRegistryOptions): Provid
       // Concurrent requests share one load; failures and unknown realms are not cached. A failed
       // rebuild of a stale entry keeps serving the old provider (a database outage must not take
       // discovery and JWKS down), and the next request tries again.
-      const entry = options.load(realm);
+      // The fallback is part of the cached entry, so every request that shares it is covered.
+      const loading = options.load(realm);
+      const entry = cached === undefined ? loading : loading.catch(() => cached);
       cache.set(realm, entry);
       loadedAt.set(entry, now());
-      entry.then(
+      loading.then(
         (loaded) => {
           if (loaded === undefined && cache.get(realm) === entry) cache.delete(realm);
         },
@@ -113,8 +120,7 @@ export function createProviderRegistry(options: ProviderRegistryOptions): Provid
           else cache.set(realm, cached);
         },
       );
-      if (cached === undefined) return entry;
-      return entry.catch(() => cached);
+      return entry;
     },
     invalidate,
     close() {

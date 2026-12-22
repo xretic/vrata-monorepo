@@ -441,6 +441,89 @@ describe('code flow with clients and accounts (B1.9)', () => {
     },
   );
 
+  describe('with an existing session', () => {
+    /** Signs in to `web` with the scope and returns what a browser holds afterwards. */
+    async function session(scope: string) {
+      const resumed = await signIn('web', scope);
+      expect(redirectParams(resumed.headers.location).get('code')).toEqual(expect.any(String));
+      const cookie = cookieHeader(resumed.headers['set-cookie']);
+      const id = /vrata-acme-session=([^;]+)/.exec(cookie)?.[1] ?? '';
+      const stored = await realmProvider.provider.Session.find(id);
+      if (stored === undefined) throw new Error('no session');
+      return { cookie, stored };
+    }
+    const again = (
+      cookie: string,
+      scope: string,
+      clientId = 'web',
+      extra: Record<string, string> = {},
+    ) => {
+      const query = new URLSearchParams({
+        client_id: clientId,
+        redirect_uri: REDIRECT_URI,
+        scope,
+        response_type: 'code',
+        code_challenge: CHALLENGE,
+        code_challenge_method: 'S256',
+        ...extra,
+      });
+      return app.inject({
+        method: 'GET',
+        url: `${AUTH}?${query.toString()}`,
+        headers: { cookie },
+      });
+    };
+    const LOGIN_APP = /^\/realms\/acme\/interaction\/[\w-]+$/;
+
+    it('a first-party client that asks for more scopes is not sent to the consent screen', async () => {
+      const { cookie } = await session('openid');
+      const response = await again(cookie, 'openid email');
+      const code = redirectParams(response.headers.location).get('code') ?? '';
+      const { access_token: token } = (await tokens(code)).json<{ access_token: string }>();
+      expect((await userinfo(token)).json()).toMatchObject({ email: ACCOUNT.email });
+    });
+
+    it('nor one whose grant was revoked in the meantime', async () => {
+      const { cookie, stored } = await session('openid');
+      const grantId = stored.grantIdFor('web') ?? '';
+      await (await realmProvider.provider.Grant.find(grantId))?.destroy();
+      const response = await again(cookie, 'openid');
+      expect(redirectParams(response.headers.location).get('code')).toEqual(expect.any(String));
+    });
+
+    it('a third-party client still is', async () => {
+      const { cookie } = await session('openid');
+      expect((await again(cookie, 'openid', 'demo')).headers.location).toMatch(LOGIN_APP);
+    });
+
+    it('SEC-SESS-05: past the absolute limit it asks for a new sign-in, however active', async () => {
+      const { cookie, stored } = await session('openid');
+      const day = 24 * 3_600;
+      const now = Math.floor(Date.now() / 1000);
+      stored.loginTs = now - 14 * day + 60;
+      await stored.persist();
+      expect((await again(cookie, 'openid')).headers.location).toMatch(/[?&]code=/);
+      stored.loginTs = now - 14 * day;
+      await stored.persist();
+      expect((await again(cookie, 'openid')).headers.location).toMatch(LOGIN_APP);
+      const silent = await again(cookie, 'openid', 'web', { prompt: 'none' });
+      expect(redirectParams(silent.headers.location).get('error')).toBe('login_required');
+    });
+  });
+
+  it('reports the cause of a server_error, which the client never sees', async () => {
+    failed.mockClear();
+    const cause = new Error('connection lost');
+    const find = vi.spyOn(realmProvider.provider.AuthorizationCode, 'find');
+    find.mockRejectedValueOnce(cause);
+    const response = await tokens('any-code');
+    find.mockRestore();
+    expect(response.statusCode).toBe(500);
+    expect(response.body).not.toContain('connection lost');
+    expect(failed).toHaveBeenCalledWith(cause);
+    failed.mockClear();
+  });
+
   it('a third-party client goes back to the login app for consent and gets no code', async () => {
     const resumed = await signIn('demo', 'openid email');
     expect(resumed.statusCode).toBe(303);
