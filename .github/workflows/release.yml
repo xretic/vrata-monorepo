@@ -67,8 +67,8 @@ jobs:
             PACKAGE=${{ matrix.package }}
             PACKAGE_DIR=${{ matrix.dir }}
           platforms: linux/amd64,linux/arm64
-          push: true
-          tags: ${{ steps.meta.outputs.tags }}
+          # By digest only: nobody can pull it by version before it is scanned and signed.
+          outputs: type=image,name=${{ env.IMAGE }},push-by-digest=true,name-canonical=true,push=true
           labels: ${{ steps.meta.outputs.labels }}
           sbom: true
           provenance: mode=max
@@ -95,3 +95,15 @@ jobs:
           subject-name: ${{ env.IMAGE }}
           subject-digest: ${{ steps.build.outputs.digest }}
           push-to-registry: true
+
+      - name: Publish the version tags
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+          TAGS: ${{ steps.meta.outputs.tags }}
+        run: |
+          while read -r tag; do
+            docker buildx imagetools create --tag "$tag" "${IMAGE}@${DIGEST}"
+            # The tag must name exactly what was scanned and signed.
+            published=$(docker buildx imagetools inspect "$tag" --format '{{.Manifest.Digest}}')
+            test "$published" = "$DIGEST"
+          done <<< "$TAGS"
