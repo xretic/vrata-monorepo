@@ -3,6 +3,7 @@
 // rotate (services.md: "shown once"); the list and get answers never contain one.
 
 import {
+  BadRequestException,
   Body,
   ConflictException,
   Controller,
@@ -25,6 +26,15 @@ import type { FastifyRequest } from 'fastify';
 import { Admin, AdminRoute, type AdminPrincipal } from '../auth/admin.guard.js';
 import { actorOf, clientBody, InjectServices, nextCursor, parse, realmId } from './http.js';
 import type { AdminServices } from './services.js';
+
+/**
+ * The idp has the client_credentials grant switched off, and oidc-provider refuses a client whose
+ * metadata names a grant it does not know: every sign-in of such a client would fail. Refused
+ * here until the idp offers the grant.
+ */
+function refuseUnsupportedGrants(spec: { readonly grantTypes: readonly string[] }): void {
+  if (spec.grantTypes.includes('client_credentials')) throw new BadRequestException();
+}
 
 @Controller('realms/:realm/clients')
 export class ClientsController {
@@ -62,6 +72,7 @@ export class ClientsController {
   ) {
     const id = await realmId(this.#services, realm, realmSlug);
     const input = parse(clientCreateRequest, body);
+    refuseUnsupportedGrants(input);
     const result = await this.#services.createClient(id, input, actorOf(admin, request));
     if (!result.ok) throw new ConflictException();
     return {
@@ -83,6 +94,7 @@ export class ClientsController {
     const id = await realmId(this.#services, realm, realmSlug);
     const target = parse(clientIdParam, clientId);
     const spec = parse(clientUpdateRequest, body);
+    refuseUnsupportedGrants(spec);
     const client = await this.#services.updateClient(id, target, spec, actorOf(admin, request));
     if (client === undefined) throw new NotFoundException();
     return clientBody(client);

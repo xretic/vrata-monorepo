@@ -49,7 +49,7 @@ export async function createAdminApiApp(
   });
   const app = await createServiceApp(
     AdminApiModule.forRoot(
-      registry.resolveAll(healthContributorPoint),
+      [...(deps?.health ?? []), ...registry.resolveAll(healthContributorPoint)],
       deps === undefined ? undefined : { deps, capabilities: capabilitiesOf(registry) },
     ),
     // Internal network only: no reverse proxy in front, so no forwarded headers are trusted.
@@ -113,6 +113,7 @@ export function bootstrapAdminApi(
   return runService({
     service: SERVICE,
     proc,
-    start: (config, logger) => startAdminApi(config, logger, options, createAdminRuntime(config)),
+    start: (config, logger) =>
+      startAdminApi(config, logger, options, createAdminRuntime(config, logger)),
   });
 }

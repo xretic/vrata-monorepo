@@ -6,6 +6,9 @@
 import type { AdminApiConfig } from '@vrata/config';
 import { loadKeyringFile } from '@vrata/crypto';
 import { createDatabase, findAdminRoles, loadPublicSigningKeys } from '@vrata/db';
+import type { HealthContributor } from '@vrata/extensions';
+import type { Logger } from '@vrata/logger';
+import { dependencyCheck } from '@vrata/server';
 import type { AdminAuthDeps } from './auth/admin.guard.js';
 import { createAdminTokenVerifier } from './auth/token.js';
 import { createAdminServices, type AdminServices } from './manage/services.js';
@@ -14,6 +17,8 @@ import { createAdminServices, type AdminServices } from './manage/services.js';
 export interface AdminApiDeps {
   readonly auth: AdminAuthDeps;
   readonly services: AdminServices;
+  /** Core readiness checks (database), reported next to those of extensions. */
+  readonly health?: readonly HealthContributor[];
 }
 
 export interface AdminRuntime extends AdminApiDeps {
@@ -22,9 +27,15 @@ export interface AdminRuntime extends AdminApiDeps {
 
 export function createAdminRuntime(
   config: Pick<AdminApiConfig, 'database' | 'adminIssuer' | 'kekFile'>,
+  logger: Logger,
 ): AdminRuntime {
   const keyring = loadKeyringFile(config.kekFile);
-  const database = createDatabase(config.database, { applicationName: 'vrata-admin-api' });
+  const database = createDatabase(config.database, {
+    applicationName: 'vrata-admin-api',
+    onConnectionError: (error) => {
+      logger.warn({ err: error }, 'database connection lost');
+    },
+  });
   const { db } = database;
   return {
     auth: {
@@ -35,6 +46,7 @@ export function createAdminRuntime(
       findRoles: (userId) => findAdminRoles(db, userId),
     },
     services: createAdminServices(db, keyring),
+    health: [dependencyCheck('database', () => database.ping())],
     close: () => database.close(),
   };
 }

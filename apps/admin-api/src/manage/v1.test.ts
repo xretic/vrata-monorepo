@@ -2,6 +2,7 @@
 // B1.20: the v1 management endpoints over HTTP, with the real guard and token checks and an
 // in-memory storage fake (storage itself is tested against PGlite in @vrata/db).
 import { Writable } from 'node:stream';
+import { ModulesContainer } from '@nestjs/core';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import {
   auditEventResponse,
@@ -83,6 +84,31 @@ const shop = {
   grantTypes: ['authorization_code', 'refresh_token'],
 };
 
+describe('every route', () => {
+  it('declares a permission or is deliberately public', () => {
+    const open: string[] = [];
+    let guarded = 0;
+    for (const module of app.get(ModulesContainer).values()) {
+      for (const { metatype } of module.controllers.values()) {
+        if (typeof metatype !== 'function') continue;
+        const prototype = metatype.prototype as Record<string, unknown>;
+        for (const name of Object.getOwnPropertyNames(prototype)) {
+          const handler = prototype[name];
+          if (name === 'constructor') continue;
+          if (typeof handler !== 'function' || !Reflect.hasMetadata('path', handler)) continue;
+          const has = (key: string) =>
+            Reflect.hasMetadata(key, handler) || Reflect.hasMetadata(key, metatype);
+          // The guard itself denies a route that has it but declares no permission.
+          if (has('vrata:admin-permission') && has('__guards__')) guarded += 1;
+          else if (!has('vrata:public-route')) open.push(`${metatype.name}.${name}`);
+        }
+      }
+    }
+    expect(open).toEqual([]);
+    expect(guarded).toBeGreaterThan(10);
+  });
+});
+
 describe('GET /v1/capabilities', () => {
   it('describes the community build to any administrator', async () => {
     roles.set(ADMIN_ID, ['viewer']);
@@ -119,6 +145,21 @@ describe('/v1/realms/{realm}/clients', () => {
     const one = await call('GET', 'realms/acme/clients/shop');
     expect(clientResponse.parse(one.json())).toMatchObject({ name: 'Shop' });
     for (const response of [list, one]) expect(response.body).not.toContain('secret-');
+  });
+
+  it('refuses the client_credentials grant, which the idp does not offer', async () => {
+    roles.set(ADMIN_ID, ['admin']);
+    const body = { ...shop, clientId: 'machine', grantTypes: ['client_credentials'] };
+    expect((await call('POST', 'realms/acme/clients', { body })).statusCode).toBe(400);
+    const spec = {
+      name: body.name,
+      redirectUris: body.redirectUris,
+      grantTypes: body.grantTypes,
+    };
+    expect((await call('PUT', 'realms/acme/clients/shop', { body: spec })).statusCode).toBe(400);
+    expect(fake.calls.some((c) => JSON.stringify(c.args).includes('client_credentials'))).toBe(
+      false,
+    );
   });
 
   it('creates public clients without a secret and refuses a taken id with 409', async () => {
