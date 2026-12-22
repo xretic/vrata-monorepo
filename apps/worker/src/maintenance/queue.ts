@@ -80,7 +80,12 @@ export function maintenanceProcessor(
       const counts = await definition.run(stopping);
       metrics.run(job.name, 'success', clock() - started);
       metrics.items(job.name, counts);
-      logger.debug({ job: job.name, jobId: job.id, counts }, 'maintenance job done');
+      const line = { job: job.name, jobId: job.id, counts };
+      // The run succeeded, but some items did not. A dead event is never tried again, so somebody
+      // has to look at it.
+      if ((counts['dead'] ?? 0) > 0) logger.error(line, 'maintenance job gave up on items');
+      else if ((counts['failed'] ?? 0) > 0) logger.warn(line, 'maintenance job had failures');
+      else logger.debug(line, 'maintenance job done');
       return counts;
     } catch (error) {
       metrics.run(job.name, 'failure', clock() - started);

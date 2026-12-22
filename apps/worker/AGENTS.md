@@ -38,7 +38,8 @@ Read first: `docs/architecture/services.md#appsworker--background-jobs-internal`
   B1.17 will be core defaults, so the relay then always runs.
 - `src/maintenance/queue.ts`: queue `maintenance`, prefix `vrata:bull`, one scheduler per job
   (`upsertJobScheduler`), concurrency 1 per replica, `attempts: 1` (the next tick retries),
-  `removeOnComplete`, last 100 failures kept. On start it removes the schedulers of jobs this
+  `removeOnComplete`, last 100 failures kept. A run whose relay left events undelivered logs a
+  warning, one that gave an event up for good (`dead`) an error: somebody has to look at it. On start it removes the schedulers of jobs this
   version does not have (during a rolling update the older replica must not start last).
   BullMQ and ioredis errors go to the logger, never to stderr.
 - Metrics (OpenTelemetry, exported over OTLP when configured): `vrata.maintenance.runs`

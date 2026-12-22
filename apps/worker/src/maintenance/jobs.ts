@@ -39,14 +39,16 @@ export function maintenanceJobs(deps: MaintenanceDeps): readonly ScheduledJob[] 
     run: async (signal) => {
       let dispatched = 0;
       let failed = 0;
+      let dead = 0;
       for (let pass = 0; pass < MAX_RELAY_PASSES; pass += 1) {
         if (signal.aborted) break;
         const result = await deps.relay(signal);
         dispatched += result.dispatched;
         failed += result.failed;
+        dead += result.dead;
         if (result.dispatched + result.failed < deps.relayBatchSize) break;
       }
-      return { dispatched, failed };
+      return { dispatched, failed, dead };
     },
   };
   const purge: ScheduledJob = {

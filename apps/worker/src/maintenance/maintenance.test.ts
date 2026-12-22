@@ -23,7 +23,7 @@ function logger() {
 
 function deps(overrides: Partial<MaintenanceDeps> = {}): MaintenanceDeps {
   return {
-    relay: () => Promise.resolve({ dispatched: 0, failed: 0 }),
+    relay: () => Promise.resolve({ dispatched: 0, failed: 0, dead: 0 }),
     purge: () => Promise.resolve({ oidcPayloads: 3, emailTokens: 1, domainEvents: 0 }),
     rotateKeys: () => Promise.resolve([{ actions: ['a', 'b'] }, { actions: [] }]),
     hasSubscribers: true,
@@ -61,18 +61,20 @@ describe('maintenanceJobs', () => {
   });
 
   it('relays while batches are full, up to a bound', async () => {
-    const full = vi.fn(() => Promise.resolve({ dispatched: 8, failed: 2 }));
+    const full = vi.fn(() => Promise.resolve({ dispatched: 8, failed: 2, dead: 0 }));
     const [relay] = maintenanceJobs(deps({ relay: full }));
-    expect(await relay?.run(signal)).toEqual({ dispatched: 160, failed: 40 });
+    expect(await relay?.run(signal)).toEqual({ dispatched: 160, failed: 40, dead: 0 });
     expect(full).toHaveBeenCalledTimes(20);
 
     const results = [
-      { dispatched: 10, failed: 0 },
-      { dispatched: 3, failed: 0 },
+      { dispatched: 10, failed: 0, dead: 0 },
+      { dispatched: 3, failed: 0, dead: 0 },
     ];
-    const draining = vi.fn(() => Promise.resolve(results.shift() ?? { dispatched: 0, failed: 0 }));
+    const draining = vi.fn(() =>
+      Promise.resolve(results.shift() ?? { dispatched: 0, failed: 0, dead: 0 }),
+    );
     const [again] = maintenanceJobs(deps({ relay: draining }));
-    expect(await again?.run(signal)).toEqual({ dispatched: 13, failed: 0 });
+    expect(await again?.run(signal)).toEqual({ dispatched: 13, failed: 0, dead: 0 });
     expect(draining).toHaveBeenCalledTimes(2);
   });
 
@@ -80,10 +82,10 @@ describe('maintenanceJobs', () => {
     const stopping = new AbortController();
     const full = vi.fn(() => {
       stopping.abort();
-      return Promise.resolve({ dispatched: 10, failed: 0 });
+      return Promise.resolve({ dispatched: 10, failed: 0, dead: 0 });
     });
     const [relay] = maintenanceJobs(deps({ relay: full }));
-    expect(await relay?.run(stopping.signal)).toEqual({ dispatched: 10, failed: 0 });
+    expect(await relay?.run(stopping.signal)).toEqual({ dispatched: 10, failed: 0, dead: 0 });
     expect(full).toHaveBeenCalledOnce();
   });
 
@@ -109,6 +111,18 @@ describe('maintenanceProcessor', () => {
       ['purge-expired', { oidcPayloads: 3, emailTokens: 1, domainEvents: 0 }],
     ]);
     expect(log.text()).toContain('maintenance job done');
+  });
+
+  it.each([
+    [{ dispatched: 1, failed: 0, dead: 0 }, 'debug', 'maintenance job done'],
+    [{ dispatched: 1, failed: 2, dead: 0 }, 'warn', 'maintenance job had failures'],
+    [{ dispatched: 1, failed: 2, dead: 1 }, 'error', 'maintenance job gave up on items'],
+  ])('reports undelivered events: %j at level %s', async (counts, level, message) => {
+    const log = logger();
+    const jobs = maintenanceJobs(deps({ relay: () => Promise.resolve(counts) }));
+    const process = maintenanceProcessor(jobs, log.logger, recordingMetrics().metrics, signal);
+    await process({ id: '1', name: 'outbox-relay' });
+    expect(JSON.parse(log.text())).toMatchObject({ level, msg: message, counts });
   });
 
   it('fails a job that throws or is unknown, and records the failure', async () => {
