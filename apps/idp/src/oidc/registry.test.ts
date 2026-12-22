@@ -164,6 +164,7 @@ describe('createRealmLoader', () => {
       findClient,
       findAccount,
       hasTotp: () => Promise.resolve(false),
+      auditSignOut: () => Promise.resolve(),
       auditTokenReuse: () => Promise.resolve(),
       reportError: () => undefined,
     });

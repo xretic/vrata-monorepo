@@ -7,10 +7,16 @@ import { createLogger } from '@vrata/logger';
 import { Writable } from 'node:stream';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createIdpApps, type IdpApps } from '../bootstrap.js';
-import { ADMIN_API_RESOURCE, SIGNING_ALG_ALLOW_LIST, type TokenReuse } from './configuration.js';
+import {
+  ADMIN_API_RESOURCE,
+  SIGNING_ALG_ALLOW_LIST,
+  type SignedOut,
+  type TokenReuse,
+} from './configuration.js';
 import { createProviderRegistry } from './registry.js';
 import {
   ACCOUNT,
+  API_SECRET,
   POST_LOGOUT_URI,
   PUBLIC_AUTH_URL,
   REDIRECT_URI,
@@ -30,6 +36,7 @@ let app: NestFastifyApplication;
 let realmProvider: RealmProvider;
 let systemProvider: RealmProvider;
 const reuses: TokenReuse[] = [];
+const signOuts: SignedOut[] = [];
 const failed = vi.fn();
 let failAudit = false;
 /** ACCOUNT as the acme realm's database has it; undefined = disabled. */
@@ -42,6 +49,11 @@ const logged: string[] = [];
 beforeAll(async () => {
   // RSA-3072 key generation takes a moment.
   const events = {
+    signedOut: (event: SignedOut) => {
+      if (failAudit) return Promise.reject(new Error('audit store down'));
+      signOuts.push(event);
+      return Promise.resolve();
+    },
     tokenReuse: (event: TokenReuse) => {
       if (failAudit) return Promise.reject(new Error('audit store down'));
       reuses.push(event);
@@ -247,7 +259,7 @@ describe('authorization endpoint', () => {
     expect(response.statusCode).toBe(400);
   });
 
-  it('a valid request goes to the login app with realm-scoped, secure cookies (no dev interactions)', async () => {
+  it('SEC-SESS-01: a valid request goes to the login app with realm-scoped, secure cookies', async () => {
     const response = await authorize({
       response_type: 'code',
       code_challenge: CHALLENGE,
@@ -523,6 +535,46 @@ describe('code flow with clients and accounts (B1.9)', () => {
       expect(redirectParams(response.headers.location).get('code')).toEqual(expect.any(String));
     });
 
+    it('SEC-SESS-01: the session cookie is pinned to the host and hidden from scripts', async () => {
+      const resumed = await signIn('web', 'openid');
+      const cookie = ([] as string[])
+        .concat(resumed.headers['set-cookie'] ?? [])
+        .find((value) => value.startsWith('__Host-vrata-acme-session='));
+      const attributes = (cookie ?? '').toLowerCase().split('; ').slice(1);
+      expect(attributes).toEqual(
+        expect.arrayContaining(['path=/', 'secure', 'httponly', 'samesite=lax']),
+      );
+      expect(cookie).not.toMatch(/domain=/i);
+    });
+
+    it('SEC-SESS-02: signing in again gives the session a new identifier; the old one is void', async () => {
+      const { cookie, stored } = await session('openid');
+      const start = await again(cookie, 'openid', 'web', { prompt: 'login' });
+      const uid = /\/interaction\/([\w-]+)$/.exec(start.headers.location ?? '')?.[1] ?? '';
+      const interaction = await realmProvider.provider.Interaction.find(uid);
+      if (interaction === undefined) throw new Error('no interaction');
+      interaction.result = { login: { accountId: ACCOUNT.id } };
+      await interaction.save(600);
+      // The first sign-in also left cookies that it cleared: a browser sends only the live ones.
+      const live = cookieHeader(start.headers['set-cookie'])
+        .split('; ')
+        .filter((value) => !value.includes('-session'))
+        .concat(cookie.split('; ').filter((value) => value.includes('-session')));
+      const resumed = await app.inject({
+        method: 'GET',
+        url: `${AUTH}/${uid}`,
+        headers: { cookie: live.join('; ') },
+      });
+      expect(resumed.headers.location).toContain('code=');
+      const fresh = /vrata-acme-session=([^;]+)/.exec(
+        cookieHeader(resumed.headers['set-cookie']),
+      )?.[1];
+      expect(fresh).toEqual(expect.any(String));
+      expect(fresh).not.toBe(stored.jti);
+      expect(await realmProvider.provider.Session.find(stored.jti)).toBeUndefined();
+      expect((await again(cookie, 'openid')).headers.location).toMatch(LOGIN_APP);
+    });
+
     it('a third-party client still is', async () => {
       const { cookie } = await session('openid');
       expect((await again(cookie, 'openid', 'demo')).headers.location).toMatch(LOGIN_APP);
@@ -678,6 +730,53 @@ describe('code flow with clients and accounts (B1.9)', () => {
         redirectTo: `${POST_LOGOUT_URI}?state=bye-1`,
       });
       expect(await session()).toBeUndefined();
+    });
+
+    it('SEC-DATA-05: records who signed out, and that staying signed in is no sign-out', async () => {
+      const { cookie, session } = await signedIn();
+      const start = async () =>
+        page(
+          (await app.inject({ method: 'GET', url: RP_LOGOUT, headers: { cookie } })).headers
+            .location,
+        ).xsrf;
+      signOuts.length = 0;
+      const { xsrf } = page(
+        (await app.inject({ method: 'GET', url: RP_LOGOUT, headers: { cookie } })).headers.location,
+      );
+      const headers = { origin: PUBLIC_AUTH_URL, 'user-agent': 'Browser/1' };
+      expect((await confirm(cookie, { xsrf, logout: 'yes' }, headers)).statusCode).toBe(200);
+      expect(await session()).toBeUndefined();
+      expect(signOuts).toEqual([
+        { accountId: ACCOUNT.id, clientId: 'web', ip: '127.0.0.1', userAgent: 'Browser/1' },
+      ]);
+
+      // Nobody is signed in now: finishing the same page again records nothing.
+      const anonymous = await start();
+      await confirm(cookie, { xsrf: anonymous, logout: 'yes' });
+      const again = await signedIn();
+      const stay = await app.inject({
+        method: 'GET',
+        url: RP_LOGOUT,
+        headers: { cookie: again.cookie },
+      });
+      await confirm(again.cookie, { xsrf: page(stay.headers.location).xsrf });
+      expect(signOuts).toHaveLength(1);
+    });
+
+    it('signs the user out although the audit store is down, and reports it', async () => {
+      const { cookie, session } = await signedIn();
+      const ask = await app.inject({ method: 'GET', url: RP_LOGOUT, headers: { cookie } });
+      failed.mockClear();
+      failAudit = true;
+      try {
+        const { xsrf } = page(ask.headers.location);
+        expect((await confirm(cookie, { xsrf, logout: 'yes' })).statusCode).toBe(200);
+      } finally {
+        failAudit = false;
+      }
+      expect(await session()).toBeUndefined();
+      expect(failed).toHaveBeenCalledWith(new Error('audit store down'));
+      failed.mockClear();
     });
 
     it('does not ask when nobody is signed in', async () => {
@@ -837,6 +936,54 @@ describe('code flow with clients and accounts (B1.9)', () => {
     const body = response.json<Record<string, string>>();
     expect(body['error']).toBe('invalid_client');
     expect(JSON.stringify(body)).not.toMatch(/nobody|not found|unknown/i);
+  });
+});
+
+describe('SEC-PROT-11: introspection and revocation', () => {
+  const endpoint = (path: string, form: Record<string, string>, authorization?: string) =>
+    app.inject({
+      method: 'POST',
+      url: `/realms/acme/protocol/openid-connect/${path}`,
+      headers: {
+        'content-type': 'application/x-www-form-urlencoded',
+        ...(authorization === undefined ? {} : { authorization }),
+      },
+      payload: new URLSearchParams(form).toString(),
+    });
+  const basic = (secret: string) => `Basic ${Buffer.from(`api:${secret}`).toString('base64')}`;
+  async function accessToken() {
+    const code = redirectParams((await signIn('web', 'openid')).headers.location).get('code') ?? '';
+    return (await tokens(code)).json<{ access_token: string }>().access_token;
+  }
+
+  it('answer nobody without client authentication', async () => {
+    const token = await accessToken();
+    for (const path of ['token/introspect', 'revoke']) {
+      expect((await endpoint(path, { token })).statusCode, path).toBe(400);
+      const wrong = await endpoint(path, { token }, basic('wrong'));
+      expect(wrong.statusCode, path).toBe(401);
+      expect(wrong.json(), path).toMatchObject({ error: 'invalid_client' });
+      // A confidential client cannot get by with its name alone.
+      expect((await endpoint(path, { token, client_id: 'api' })).statusCode, path).toBe(401);
+    }
+    expect((await userinfo(token)).statusCode).toBe(200);
+  });
+
+  it('introspection is for confidential clients: a public one learns nothing, even of its own', async () => {
+    const token = await accessToken();
+    const open = await endpoint('token/introspect', { token, client_id: 'web' });
+    expect(open.json()).toEqual({ active: false });
+    const known = await endpoint('token/introspect', { token }, basic(API_SECRET));
+    expect(known.json()).toMatchObject({ active: true, sub: ACCOUNT.id, client_id: 'web' });
+  });
+
+  it('a client revokes its own tokens only', async () => {
+    const token = await accessToken();
+    await endpoint('revoke', { token, client_id: 'demo' });
+    expect((await endpoint('revoke', { token }, basic(API_SECRET))).statusCode).toBe(400);
+    expect((await userinfo(token)).statusCode).toBe(200);
+    expect((await endpoint('revoke', { token, client_id: 'web' })).statusCode).toBe(200);
+    expect((await userinfo(token)).statusCode).toBe(401);
   });
 });
 

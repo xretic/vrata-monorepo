@@ -7,7 +7,7 @@ import { realmSettings } from '@vrata/contracts/realm-settings';
 import type { AdapterFactory, AdapterPayload } from 'oidc-provider';
 import { refuseNul } from './adapter.js';
 import { accountFinder, clientAdapter, type AccountView } from './accounts.js';
-import type { TokenReuse } from './configuration.js';
+import type { SignedOut, TokenReuse } from './configuration.js';
 import { createRealmProvider, type RealmProvider } from './registry.js';
 
 type Jwk = Readonly<Record<string, string>>;
@@ -28,6 +28,8 @@ export interface RealmLoaderDeps {
   findAccount(realmId: string, sub: string): Promise<AccountView | undefined>;
   /** Whether the user has a confirmed second factor (B1.16). */
   hasTotp(realmId: string, userId: string): Promise<boolean>;
+  /** Audit of a sign-out (SEC-DATA-05). */
+  auditSignOut(realmId: string, event: SignedOut): Promise<void>;
   /** Audit of a reused refresh token or authorization code (SEC-PROT-04/05). */
   auditTokenReuse(realmId: string, event: TokenReuse): Promise<void>;
   /** Logs an internal error of the provider or an event handler; never throws. */
@@ -54,6 +56,7 @@ export function createRealmLoader(
         jwks: privateJwks,
         adapter: (model) => refuseNul(model === 'Client' ? clients : storage(model)),
         events: {
+          signedOut: (event) => deps.auditSignOut(realm.id, event),
           tokenReuse: (event) => deps.auditTokenReuse(realm.id, event),
           failed: (error) => {
             deps.reportError(error);

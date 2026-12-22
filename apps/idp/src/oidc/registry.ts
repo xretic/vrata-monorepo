@@ -59,7 +59,7 @@ export function createRealmProvider(
       delete session.authorizationFor(client.clientId).persistsLogout;
     });
   }
-  provider.use(fetchLogout(input.realm, input.publicAuthUrl));
+  provider.use(fetchLogout(input.realm, input.publicAuthUrl, input.events));
   const callback = provider.callback();
   return {
     realm: input.realm,
