@@ -115,4 +115,11 @@ describe('generateTotpSecret and totpUri', () => {
       period: '30',
     });
   });
+
+  it('encodes a space as %20: apps show a `+` in the issuer as it is', () => {
+    const uri = totpUri({ secret: RFC_SECRET, issuer: 'Vrata acme', account: 'a+b@example.test' });
+    expect(uri).toContain('issuer=Vrata%20acme');
+    expect(uri).toContain('otpauth://totp/Vrata%20acme:a%2Bb%40example.test?');
+    expect(uri).not.toContain('+');
+  });
 });
