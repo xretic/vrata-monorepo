@@ -4,11 +4,12 @@
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { createLogger } from '@vrata/logger';
 import { Writable } from 'node:stream';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createIdpApps, type IdpApps } from '../bootstrap.js';
 import { ADMIN_API_RESOURCE, SIGNING_ALG_ALLOW_LIST, type TokenReuse } from './configuration.js';
 import { createProviderRegistry } from './registry.js';
 import { ACCOUNT, PUBLIC_AUTH_URL, REDIRECT_URI, testRealmProvider } from './test-support.js';
+import type { AccountView } from './accounts.js';
 import type { RealmProvider } from './registry.js';
 
 const ISSUER = `${PUBLIC_AUTH_URL}/realms/acme`;
@@ -24,6 +25,10 @@ let systemProvider: RealmProvider;
 const reuses: TokenReuse[] = [];
 const failed = vi.fn();
 let failAudit = false;
+/** ACCOUNT as the acme realm's database has it; undefined = disabled. */
+let account: AccountView | undefined = ACCOUNT;
+/** Log lines of the public listener. */
+const logged: string[] = [];
 
 beforeAll(async () => {
   // RSA-3072 key generation takes a moment.
@@ -36,7 +41,9 @@ beforeAll(async () => {
     failed,
   };
   [realmProvider, systemProvider] = await Promise.all([
-    testRealmProvider('acme', events),
+    testRealmProvider('acme', events, undefined, (sub) =>
+      sub === ACCOUNT.id ? account : undefined,
+    ),
     testRealmProvider('system'),
   ]);
   const registry = createProviderRegistry({
@@ -47,9 +54,10 @@ beforeAll(async () => {
   });
   const logger = createLogger({
     service: 'idp-test',
-    level: 'fatal',
+    level: 'info',
     destination: new Writable({
-      write: (_c, _e, done) => {
+      write: (chunk: Buffer, _e, done) => {
+        logged.push(chunk.toString('utf8'));
         done();
       },
     }),
@@ -524,6 +532,114 @@ describe('code flow with clients and accounts (B1.9)', () => {
       const silent = await again(cookie, 'openid', 'web', { prompt: 'none' });
       expect(redirectParams(silent.headers.location).get('error')).toBe('login_required');
     });
+  });
+
+  describe('SEC-AUTH-07: a sign-in made before the sessions were revoked', () => {
+    const seconds = () => Math.floor(Date.now() / 1000);
+    afterEach(() => {
+      account = ACCOUNT;
+    });
+    const auth = (cookie: string, extra: Record<string, string> = {}) =>
+      app.inject({
+        method: 'GET',
+        url: `${AUTH}?${new URLSearchParams({
+          client_id: 'web',
+          redirect_uri: REDIRECT_URI,
+          scope: 'openid',
+          response_type: 'code',
+          code_challenge: CHALLENGE,
+          code_challenge_method: 'S256',
+          ...extra,
+        }).toString()}`,
+        headers: { cookie },
+      });
+
+    // The records are all still there: what a request in flight leaves behind when it saves its
+    // session or token after the revocation deleted them.
+    it('is asked to sign in again, though its session record exists', async () => {
+      const cookie = cookieHeader((await signIn('web', 'openid')).headers['set-cookie']);
+      expect((await auth(cookie)).headers.location).toContain('code=');
+      account = { ...ACCOUNT, sessionsRevokedAt: new Date() };
+      expect((await auth(cookie)).headers.location).toMatch(/^\/realms\/acme\/interaction\//);
+      const silent = await auth(cookie, { prompt: 'none' });
+      expect(redirectParams(silent.headers.location).get('error')).toBe('login_required');
+      // Revoked before this sign-in: no effect.
+      account = { ...ACCOUNT, sessionsRevokedAt: new Date((seconds() - 60) * 1000) };
+      expect((await auth(cookie)).headers.location).toContain('code=');
+    });
+
+    it('cannot redeem its authorization code or refresh token', async () => {
+      const code = redirectParams((await signIn('web', 'openid')).headers.location).get('code');
+      const resumed = await signIn('web', 'openid offline_access', {
+        extra: { prompt: 'consent' },
+        consent: { scope: 'openid offline_access' },
+      });
+      const offline = redirectParams(resumed.headers.location).get('code') ?? '';
+      const { refresh_token: refreshToken } = (await tokens(offline)).json<{
+        refresh_token: string;
+      }>();
+      account = { ...ACCOUNT, sessionsRevokedAt: new Date() };
+      for (const response of [await tokens(code ?? ''), await refresh(refreshToken)]) {
+        expect(response.statusCode).toBe(400);
+        expect(response.json()).toMatchObject({ error: 'invalid_grant' });
+      }
+    });
+
+    it('a disabled account with a session left goes to sign-in, not to a server error', async () => {
+      const cookie = cookieHeader((await signIn('web', 'openid')).headers['set-cookie']);
+      account = undefined;
+      const response = await auth(cookie);
+      expect(response.statusCode).toBe(303);
+      expect(response.headers.location).toMatch(/^\/realms\/acme\/interaction\//);
+      expect(failed).not.toHaveBeenCalled();
+    });
+  });
+
+  it('asks before signing out, on pages without external resources or scripts', async () => {
+    const cookie = cookieHeader((await signIn('web', 'openid')).headers['set-cookie']);
+    const url = '/realms/acme/protocol/openid-connect/logout';
+    const ask = await app.inject({ method: 'GET', url, headers: { cookie } });
+    expect(ask.statusCode).toBe(200);
+    expect(ask.headers['content-type']).toMatch(/^text\/html/);
+    expect(ask.body).not.toMatch(/<script|<style|@import|googleapis/);
+    expect(ask.body).toContain(`action="${ISSUER}/protocol/openid-connect/logout/confirm"`);
+    const xsrf = /name="xsrf" value="([^"]+)"/.exec(ask.body)?.[1] ?? '';
+    const jar =
+      ask.headers['set-cookie'] === undefined ? cookie : cookieHeader(ask.headers['set-cookie']);
+    const confirmed = await app.inject({
+      method: 'POST',
+      url: `${url}/confirm`,
+      headers: { cookie: jar, 'content-type': 'application/x-www-form-urlencoded' },
+      payload: new URLSearchParams({ xsrf, logout: 'yes' }).toString(),
+    });
+    expect(confirmed.statusCode).toBe(303);
+    const done = await app.inject({
+      method: 'GET',
+      url: new URL(confirmed.headers.location ?? '').pathname,
+    });
+    expect(done.statusCode).toBe(200);
+    // "No" leads here as well: the page must not say that the user is signed out.
+    expect(done.body).toContain('Your choice was saved');
+    expect(done.body).not.toMatch(/<script|<style|@import|https?:/);
+  });
+
+  it('SEC-DATA-03: logs protocol requests by route, without parameters or IDs', async () => {
+    logged.length = 0;
+    const resumed = await signIn('web', 'openid');
+    const code = redirectParams(resumed.headers.location).get('code') ?? '';
+    await tokens(code);
+    await app.inject({ method: 'GET', url: '/realms/acme/protocol/openid-connect/made-up' });
+    await vi.waitFor(() => {
+      const routes = logged.map((line) => (JSON.parse(line) as { route?: string }).route);
+      expect(routes).toEqual([
+        '/realms/:realm/protocol/openid-connect/auth',
+        '/realms/:realm/protocol/openid-connect/auth/:uid',
+        '/realms/:realm/protocol/openid-connect/token',
+        '(unmatched)',
+      ]);
+    });
+    expect(logged.join('')).not.toContain(code);
+    expect(logged.join('')).not.toContain('made-up');
   });
 
   it('reports the cause of a server_error, which the client never sees', async () => {

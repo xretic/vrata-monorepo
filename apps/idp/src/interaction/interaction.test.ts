@@ -4,6 +4,7 @@
 import { Writable } from 'node:stream';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { hashPassword, randomToken, totpCode, totpStep, verifyTotp } from '@vrata/crypto';
+import { interactionDetails } from '@vrata/contracts/interaction';
 import { createLogger } from '@vrata/logger';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
@@ -39,6 +40,8 @@ const VERIFY_TOKEN = randomToken();
 const RESET_TOKEN = randomToken();
 const resetRequests: string[] = [];
 let storedHash = '';
+/** users.sessions_revoked_at of ACCOUNT in the acme realm. */
+let sessionsRevokedAt: Date | null = null;
 /** When set, the password-work limiter is full (A15). */
 let saturated = false;
 
@@ -50,14 +53,20 @@ interface Factor {
 }
 const factors = new Map<string, Factor>();
 const mfaFailures = new Map<string, MfaFailureState>();
+/** When ACCOUNT's sessions in the system realm were revoked, in seconds; 0 = never. */
+let systemRevokedAt = 0;
 const totp = createTotpService({
-  start: (_realmId, userId, secret) => {
+  start: (_realmId, userId, secret, signedInAt) => {
+    if (signedInAt <= systemRevokedAt) return Promise.resolve({ ok: false });
     if (factors.get(userId)?.confirmed === true) return Promise.resolve({ ok: false });
     factors.set(userId, { secret, confirmed: false });
     return Promise.resolve({ ok: true });
   },
-  attempt: (_realmId, userId, code) => {
+  attempt: (_realmId, userId, code, signedInAt) => {
     const now = new Date();
+    if (signedInAt <= systemRevokedAt) {
+      return Promise.resolve({ ok: false, reason: 'revoked' as const });
+    }
     if (!mfaAttemptAllowed(mfaFailures.get(userId), now).allowed) {
       return Promise.resolve({ ok: false, reason: 'rate_limited' as const });
     }
@@ -82,7 +91,12 @@ let registry: ProviderRegistry;
 beforeAll(async () => {
   // acme allows registration; beta does not (test-support).
   const providers = new Map([
-    ['acme', await testRealmProvider()],
+    [
+      'acme',
+      await testRealmProvider('acme', undefined, undefined, (sub) =>
+        sub === ACCOUNT.id ? { ...ACCOUNT, sessionsRevokedAt } : undefined,
+      ),
+    ],
     ['beta', await testRealmProvider('beta')],
     [
       'system',
@@ -100,8 +114,11 @@ beforeAll(async () => {
   const passwords = await createPasswordAuthenticator({
     findLogin: (_realmId, email) =>
       Promise.resolve(
-        email === ACCOUNT.email ? { userId: ACCOUNT.id, hash, active: true } : undefined,
+        email === ACCOUNT.email
+          ? { userId: ACCOUNT.id, hash, active: true, readAt: Math.floor(Date.now() / 1000) }
+          : undefined,
       ),
+    currentHash: () => Promise.resolve(hash),
     rehash: () => Promise.resolve(),
   });
   const logger = createLogger({
@@ -186,7 +203,12 @@ function mergeCookies(...headers: string[]): string {
 }
 
 /** Starts an authorization request; returns the interaction uid and its cookies. */
-async function start(clientId = 'web', scope = 'openid email', realm = 'acme') {
+async function start(
+  clientId = 'web',
+  scope = 'openid email',
+  realm = 'acme',
+  extra: Record<string, string> = {},
+) {
   const query = new URLSearchParams({
     client_id: clientId,
     redirect_uri: REDIRECT_URI,
@@ -195,6 +217,7 @@ async function start(clientId = 'web', scope = 'openid email', realm = 'acme') {
     response_type: 'code',
     code_challenge: CHALLENGE,
     code_challenge_method: 'S256',
+    ...extra,
   });
   const response = await app.inject({
     method: 'GET',
@@ -248,7 +271,7 @@ describe('SEC-SESS-03: only same-origin JSON calls change state', () => {
 });
 
 describe('SEC-AUTH-05: a saturated instance turns password work away (A15)', () => {
-  it('answers 429 rate_limited with Retry-After to sign-in and registration, without hashing', async () => {
+  it('answers 503 rate_limited with Retry-After to sign-in and registration, without hashing', async () => {
     saturated = true;
     try {
       const before = { events: events.length, registered: registered.length };
@@ -267,7 +290,7 @@ describe('SEC-AUTH-05: a saturated instance turns password work away (A15)', () 
         second.cookie,
       );
       for (const response of [signIn, register]) {
-        expect(response.statusCode).toBe(429);
+        expect(response.statusCode).toBe(503);
         expect(response.json()).toEqual({ error: 'rate_limited' });
         expect(response.headers['retry-after']).toBe('1');
       }
@@ -332,6 +355,21 @@ describe('POST password', () => {
     expect(new URL(resumed.headers.location ?? '').searchParams.get('code')).toEqual(
       expect.any(String),
     );
+  });
+
+  it('SEC-AUTH-07: a password checked before the sessions were revoked does not sign in after', async () => {
+    const { uid, cookie } = await start();
+    const login = await post(uid, 'password', { email: ACCOUNT.email, password: PASSWORD }, cookie);
+    const { redirectTo } = login.json<{ redirectTo: string }>();
+    try {
+      sessionsRevokedAt = new Date();
+      // The browser comes back in a later second than the revocation.
+      await new Promise((done) => setTimeout(done, 1_100));
+      const resumed = await resume(redirectTo, cookie);
+      expect(resumed.headers.location).toMatch(/^\/realms\/acme\/interaction\/[\w-]+$/);
+    } finally {
+      sessionsRevokedAt = null;
+    }
   });
 
   it('refuses malformed bodies and steps that are not due', async () => {
@@ -417,6 +455,20 @@ describe('POST consent and abort', () => {
 });
 
 describe('interaction details', () => {
+  it('leave out a login_hint longer than the contract, which the login app would refuse', async () => {
+    const hinted = async (hint: string) => {
+      const { uid, cookie } = await start('web', 'openid', 'acme', { login_hint: hint });
+      const response = await internal.inject({
+        method: 'GET',
+        url: `/realms/acme/interaction/${uid}`,
+        headers: { cookie },
+      });
+      return interactionDetails.parse(response.json()).params.loginHint;
+    };
+    expect(await hinted('ada@example.test')).toBe('ada@example.test');
+    expect(await hinted('x'.repeat(255))).toBeUndefined();
+  });
+
   it('are served on the internal listener only', async () => {
     const { uid, cookie } = await start();
     const details = await internal.inject({
@@ -680,11 +732,12 @@ describe('TOTP second factor in the system realm (B1.16)', () => {
     });
     // Enrollment is closed once a factor exists.
     expect((await send(uid, 'totp/enroll', {}, cookie)).statusCode).toBe(400);
-    // The code used at enrollment (this step) is spent; the next step's code works once.
-    expect(
-      (await send(uid, 'totp', { code: totpCode(factor.secret, now()) }, cookie)).statusCode,
-    ).toBe(401);
-    const next = totpCode(factor.secret, now() + 1);
+    // The code used at enrollment is spent; the next step's code works once. Counted from the used
+    // step, not from now: another 30-second step may have begun since.
+    const used = factor.lastUsedStep ?? 0;
+    const spent = totpCode(factor.secret, used);
+    expect((await send(uid, 'totp', { code: spent }, cookie)).statusCode).toBe(401);
+    const next = totpCode(factor.secret, used + 1);
     expect((await send(uid, 'totp', { code: next }, cookie)).statusCode).toBe(200);
   });
 
@@ -734,6 +787,23 @@ describe('TOTP second factor in the system realm (B1.16)', () => {
 
     const revoked = await step((session) => session.destroy());
     expect(revoked.response.json()).toEqual({ error: 'interaction_expired' });
+  });
+
+  it('SEC-AUTH-07: a revoked sign-in binds no factor, though its session is still there', async () => {
+    const before = new Map(factors);
+    factors.clear();
+    try {
+      const { uid, cookie } = await afterPassword();
+      systemRevokedAt = Math.floor(Date.now() / 1000);
+      expect((await send(uid, 'totp/enroll', {}, cookie)).statusCode).toBe(400);
+      const attempt = await send(uid, 'totp', { code: '123456' }, cookie);
+      expect(attempt.statusCode).toBe(400);
+      expect(attempt.json()).toEqual({ error: 'interaction_expired' });
+      expect(factors.size).toBe(0);
+    } finally {
+      systemRevokedAt = 0;
+      for (const [id, factor] of before) factors.set(id, factor);
+    }
   });
 
   it('refuses TOTP calls outside an mfa step and malformed bodies', async () => {

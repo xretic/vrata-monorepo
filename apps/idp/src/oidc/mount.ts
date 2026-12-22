@@ -4,11 +4,31 @@
 // oidc-provider reads form posts itself. Everything else under /realms (interaction API, broker
 // callbacks) stays with Nest controllers.
 
+import { runWithLogContext } from '@vrata/logger';
+import { nameRoute } from '@vrata/server';
 import type { FastifyInstance } from 'fastify';
+import { ROUTES } from './configuration.js';
 import type { ProviderRegistry } from './registry.js';
 
 const PROVIDER_PATH =
   /^\/realms\/([^/?#]+)(\/(?:\.well-known|protocol\/openid-connect)(?:[/?#].*)?)$/;
+
+const LOGGED_PATHS: ReadonlySet<string> = new Set([
+  ...Object.values(ROUTES),
+  `${ROUTES.end_session}/confirm`,
+  `${ROUTES.end_session}/success`,
+  '/.well-known/openid-configuration',
+  '/.well-known/oauth-authorization-server',
+]);
+
+/** The template for the request log: only known paths, never an ID or anything a client made up. */
+function routeTemplate(rest: string): string | undefined {
+  const path = rest.split('?', 1)[0] ?? '';
+  if (LOGGED_PATHS.has(path)) return `/realms/:realm${path}`;
+  return path.startsWith(`${ROUTES.authorization}/`)
+    ? `/realms/:realm${ROUTES.authorization}/:uid`
+    : undefined;
+}
 
 export interface MountOptions {
   readonly registry: ProviderRegistry;
@@ -30,6 +50,8 @@ export function mountRealmProviders(fastify: FastifyInstance, options: MountOpti
     // Unknown realm: fall through to Nest, which answers a bare 404.
     if (realmProvider === undefined) return;
 
+    const template = routeTemplate(rest);
+    if (template !== undefined) nameRoute(request, template);
     void reply.hijack();
     const raw = request.raw;
     // SEC-PROT-09: URLs in discovery and redirects come from configuration, never from the
@@ -45,6 +67,7 @@ export function mountRealmProviders(fastify: FastifyInstance, options: MountOpti
     raw.url = rest;
     // SEC-WEB-03; the provider may set its own value for specific responses.
     reply.raw.setHeader('cache-control', 'no-store');
-    await realmProvider.handle(raw, reply.raw);
+    // A verified slug (the realm exists), so it may appear in the log lines of this request.
+    await runWithLogContext({ realm }, () => realmProvider.handle(raw, reply.raw));
   });
 }

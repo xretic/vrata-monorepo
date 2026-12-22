@@ -67,7 +67,8 @@ test/                 integration tests (Testcontainers)
   `/realms/{realm}/.well-known/*` and `/realms/{realm}/protocol/openid-connect/*` to the realm's
   provider. It overwrites `Host` and every forwarded header from `VRATA_PUBLIC_AUTH_URL` and the
   trusted-proxy client address, so `provider.proxy = true` trusts nothing client-supplied
-  (SEC-PROT-09). Everything else under `/realms` stays with Nest.
+  (SEC-PROT-09). Everything else under `/realms` stays with Nest. It names the route for the
+  request log (`nameRoute`, known paths only) and adds `realm` to the log context.
 - `src/oidc/runtime.ts`: production wiring (idp database role, KEK keyring, `findRealmBySlug`,
   `ensureSigningKeys` + `loadSigningKeys`, `createOidcPayloadStore`, `findClient`, `findAccount`).
   `src/oidc/adapter.ts` turns a lost `consume` race (`AlreadyConsumedError`, the grant is already
@@ -79,6 +80,16 @@ test/                 integration tests (Testcontainers)
   exactly the requested scopes in `loadExistingGrant`, so they skip consent, also when a later
   request asks for more scopes or the old grant was revoked; third-party clients always go to
   the consent prompt.
+- Revocation (SEC-AUTH-07): `users.sessions_revoked_at` marks the last "sign out everywhere"
+  (password reset, admin revocation, disabling). `accountFinder` finds no account for a session
+  (`loginTs`), authorization code or refresh token (`authTime`) of a sign-in up to that second: the
+  code and token are `invalid_grant`, the session gets the login prompt (`session_revoked` check in
+  `mfa.ts`, which also covers disabled users). Deleting the `oidc_payloads` rows alone let a
+  request in flight write its session back. The password step records `login.ts` from before the
+  check, read from the database's clock like the revocation itself, and compares the stored hash
+  again after argon2 (`currentPasswordHash`), so a password checked before a reset never signs in
+  after it. A revoked sign-in cannot start or confirm a TOTP factor either: `startTotpEnrollment`
+  and `attemptTotp` get its `loginTs` and check it under a lock on the user row.
 - Tokens (B1.10): resource indicators are on; `resourceServersFor(realm)` gives the `system`
   realm one server, `urn:vrata:admin-api` → JWT access tokens (`typ: at+jwt`, ES256,
   `aud: vrata-admin-api`, scope `admin`, 5 minutes), for first-party clients only
@@ -92,7 +103,11 @@ test/                 integration tests (Testcontainers)
   (decision pending); until then each instance picks up realm changes within the 60 s above. Provider
   pages that need scripts or cross-origin form posts (`form_post` response mode) are limited by
   the shared CSP `default-src 'none'; form-action 'self'`; relaxing it for those responses needs
-  a reviewed decision.
+  a reviewed decision. Two places are broken in browsers until then: `/logout` without a session
+  and signing in as another user answer with oidc-provider's self-submitting form, whose script
+  the CSP blocks (an empty page); and Chrome applies `form-action` to redirects, so after the
+  sign-out form it does not follow a `post_logout_redirect_uri` on another origin.
+  routing-and-origins.md wants logout driven by `fetch`, which nothing implements yet.
 
 ## Interaction API (B1.11)
 
@@ -113,7 +128,7 @@ test/                 integration tests (Testcontainers)
   (`InteractionDetails`), with the browser's interaction cookie forwarded by the login app.
 - argon2 work (sign-in, registration, reset completion) runs through a per-instance
   `WorkLimiter` (`src/authn/work-limiter.ts`: 4 at a time, 32 waiting); beyond that the answer
-  is 429 `rate_limited` with `Retry-After: 1` (SEC-AUTH-05, threat A15). A stopgap only: a
+  is 503 `rate_limited` with `Retry-After: 1` (SEC-AUTH-05, threat A15). A stopgap only: a
   flood of 36 concurrent requests still blocks every sign-in on that instance.
 - Not yet: per-account and per-IP rate limits, backoff and ALTCHA (B1.12, needs the Valkey
   client and `rate-limiter-flexible` approved); `select-account`. Until then the idp must not
@@ -155,8 +170,6 @@ Internal listener, called by the login app's server:
   worker sends the notice) and `session.revoked` (SEC-AUTH-07). MFA factors stay.
 - Limits: JWT access tokens for admin-api (5 minutes) cannot be recalled and expire on their own.
   Client IP and user agent are not recorded for these calls until the login app forwards them.
-  The revocation scans the realm's `oidc_payloads` by `payload->>'accountId'`; an index on it
-  is a follow-up if resets get slow.
 
 ## Second factor: TOTP (B1.16)
 

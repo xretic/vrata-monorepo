@@ -38,7 +38,7 @@ const CLIENT_AUTH_METHODS: readonly ClientAuthMethod[] = Object.freeze([
 ]);
 
 /** Keycloak-compatible paths under the issuer (docs/architecture/routing-and-origins.md). */
-const ROUTES = Object.freeze({
+export const ROUTES = Object.freeze({
   authorization: '/protocol/openid-connect/auth',
   token: '/protocol/openid-connect/token',
   userinfo: '/protocol/openid-connect/userinfo',
@@ -133,6 +133,18 @@ function escapeHtml(value: string): string {
 /** Only the error code is shown: descriptions can echo request input. */
 const ERROR_CODE = /^[a-z_]{1,64}$/;
 
+/** A page without styles, scripts or external resources: the CSP allows none of them. */
+function page(title: string, body: string): string {
+  return `<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><title>${title}</title><meta name="viewport" content="width=device-width, initial-scale=1"></head>
+<body>
+<h1>${title}</h1>
+${body}
+</body>
+</html>`;
+}
+
 /**
  * Error page for browser-facing endpoints: no external resources, no scripts, no description
  * (it may echo request parameters), the error code only when it is a plain OAuth code.
@@ -141,15 +153,32 @@ export function renderError(ctx: KoaContextWithOIDC, out: ErrorOut): void {
   const code =
     typeof out.error === 'string' && ERROR_CODE.test(out.error) ? out.error : 'server_error';
   ctx.type = 'html';
-  ctx.body = `<!DOCTYPE html>
-<html lang="en">
-<head><meta charset="utf-8"><title>Sign-in error</title><meta name="viewport" content="width=device-width, initial-scale=1"></head>
-<body>
-<h1>Sign-in error</h1>
-<p>The request could not be completed. Return to the application and try again.</p>
-<p>Error code: <code>${escapeHtml(code)}</code></p>
-</body>
-</html>`;
+  ctx.body = page(
+    'Sign-in error',
+    `<p>The request could not be completed. Return to the application and try again.</p>
+<p>Error code: <code>${escapeHtml(code)}</code></p>`,
+  );
+}
+
+/**
+ * Asks before signing out. `form` is oidc-provider's own markup (id `op.logoutForm`). Its default
+ * page loads a font from Google, which no auth page may do.
+ */
+function logoutSource(ctx: KoaContextWithOIDC, form: string): void {
+  ctx.type = 'html';
+  ctx.body = page(
+    'Sign out',
+    `<p>Do you want to sign out?</p>
+${form}
+<button type="submit" form="op.logoutForm" name="logout" value="yes">Yes, sign out</button>
+<button type="submit" form="op.logoutForm">No, stay signed in</button>`,
+  );
+}
+
+/** Shown after either answer to the question above, so it must not claim which one it was. */
+function postLogoutSuccessSource(ctx: KoaContextWithOIDC): void {
+  ctx.type = 'html';
+  ctx.body = page('Done', '<p>Your choice was saved. You can close this page.</p>');
 }
 
 /**
@@ -482,7 +511,7 @@ export function buildProviderConfiguration(input: RealmProviderInput): Configura
       // SEC-PROT-11: both require client authentication (oidc-provider's default policy).
       introspection: { enabled: true },
       revocation: { enabled: true },
-      rpInitiatedLogout: { enabled: true },
+      rpInitiatedLogout: { enabled: true, logoutSource, postLogoutSuccessSource },
       userinfo: { enabled: true },
       // SEC-PROT-06: access tokens for a resource server are JWTs with its `aud`, 5 minutes.
       // Without a resource, the access token is opaque and only good for userinfo.
