@@ -62,7 +62,14 @@ export function startTotpEnrollment(
   secret: Uint8Array,
 ): Promise<EnrollmentStart> {
   return db.transaction(async (tx) => {
-    if (!(await activeUser(tx, realmId, userId))) return { ok: false, reason: 'unknown_user' };
+    // The user row is the lock: two parallel enrolments must not both insert a pending factor
+    // (the user would scan one secret while the other is the one checked).
+    const [user] = await tx
+      .select({ id: users.id })
+      .from(users)
+      .where(and(eq(users.realmId, realmId), eq(users.id, userId), eq(users.status, 'active')))
+      .for('update');
+    if (user === undefined) return { ok: false, reason: 'unknown_user' };
     if (await hasConfirmedTotp(tx, realmId, userId)) {
       return { ok: false, reason: 'already_enrolled' };
     }

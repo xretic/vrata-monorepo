@@ -6,6 +6,7 @@ import { Logger as NestLogger } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
 import type { FastifyInstance } from 'fastify';
+import { randomToken } from '@vrata/crypto';
 import type { Logger } from '@vrata/logger';
 import { PublicErrorFilter } from './exception.filter.js';
 import { HEALTH_PATHS } from './health.js';
@@ -14,6 +15,8 @@ import { applyHttpSecurity } from './security.js';
 
 /** Request bodies are small JSON documents and form posts. */
 const DEFAULT_BODY_LIMIT_BYTES = 64 * 1024;
+
+const REQUEST_ID_BYTES = 16;
 
 export interface ServiceAppOptions {
   /** Reverse proxies whose forwarded headers are trusted (SEC-NET-04); empty = none. */
@@ -41,6 +44,9 @@ export async function createServiceApp(
     bodyLimit: options.bodyLimitBytes ?? DEFAULT_BODY_LIMIT_BYTES,
     // Requests are logged once, by the onResponse hook, through the redacting logger.
     logger: false,
+    // Fastify counts from `req-1` in every process: the same ID would name unrelated requests in
+    // the logs and in the audit trail after a restart or on another replica.
+    genReqId: () => randomToken(REQUEST_ID_BYTES),
     // Answer 503 to new requests while closing (graceful shutdown).
     return503OnClosing: true,
   });

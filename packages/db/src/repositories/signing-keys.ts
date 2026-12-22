@@ -169,7 +169,10 @@ export async function rotateSigningKeys(
   });
 }
 
-/** worker: rotation for every realm (the scheduled job, B1.18). */
+/**
+ * worker: rotation for every realm (the scheduled job, B1.18). A realm that fails does not keep
+ * the others from rotating; the job still fails afterwards, so the problem is seen.
+ */
 export async function rotateAllSigningKeys(
   db: Database,
   now: Date = new Date(),
@@ -177,11 +180,19 @@ export async function rotateAllSigningKeys(
 ): Promise<{ readonly realmId: string; readonly actions: RotationAction[] }[]> {
   const all = await db.select({ id: realms.id }).from(realms);
   const results = [];
+  const errors: unknown[] = [];
   for (const realm of all) {
-    results.push({
-      realmId: realm.id,
-      actions: await rotateSigningKeys(db, realm.id, now, policy),
-    });
+    try {
+      results.push({
+        realmId: realm.id,
+        actions: await rotateSigningKeys(db, realm.id, now, policy),
+      });
+    } catch (error) {
+      errors.push(error);
+    }
+  }
+  if (errors.length > 0) {
+    throw new AggregateError(errors, `key rotation failed for ${String(errors.length)} realm(s)`);
   }
   return results;
 }

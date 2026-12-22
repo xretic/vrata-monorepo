@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import type { HealthContributor, HealthResult } from '@vrata/extensions';
 import { describe, expect, it } from 'vitest';
-import { checkReadiness } from './readiness.js';
+import { checkReadiness, dependencyCheck } from './readiness.js';
 
 function contributor(name: string, check: () => Promise<HealthResult>): HealthContributor {
   return { name, check };
@@ -27,6 +27,17 @@ describe('checkReadiness', () => {
       contributor('a', () => Promise.reject(new Error('connection refused'))),
     ]);
     expect(report).toEqual({ status: 'down', checks: [{ name: 'a', status: 'down' }] });
+  });
+
+  it('a dependency is up while its ping resolves', async () => {
+    const report = await checkReadiness([
+      dependencyCheck('database', () => Promise.resolve()),
+      dependencyCheck('valkey', () => Promise.reject(new Error('gone'))),
+    ]);
+    expect(report.checks).toEqual([
+      { name: 'database', status: 'up' },
+      { name: 'valkey', status: 'down' },
+    ]);
   });
 
   it('counts a hanging check as down after the timeout', async () => {

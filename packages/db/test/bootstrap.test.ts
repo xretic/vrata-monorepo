@@ -160,6 +160,28 @@ describe('SEC-AUTH-11: bootstrapOwner', () => {
     }
   });
 
+  it('lets the operator recover when the last owner is disabled, but not while one is active', async () => {
+    const fresh = await createTestDatabase();
+    try {
+      const bootstrap = (email: string) =>
+        fresh.as('vrata_admin', () => bootstrapOwner(fresh.db, email));
+      const lost = await bootstrap('lost@example.test');
+      if (!lost.ok) throw new Error('refused');
+      await fresh.pg.query(
+        `insert into vrata.password_credentials (user_id, hash) values ($1, $2)`,
+        [lost.userId, HASH],
+      );
+      expect(await bootstrap('rescue@example.test')).toEqual({ ok: false, reason: 'owner_exists' });
+      await fresh.pg.query(`update vrata.users set status = 'disabled' where id = $1`, [
+        lost.userId,
+      ]);
+      expect(await bootstrap('lost@example.test')).toEqual({ ok: false, reason: 'email_in_use' });
+      expect(await bootstrap('rescue@example.test')).toMatchObject({ ok: true, reissued: false });
+    } finally {
+      await fresh.close();
+    }
+  });
+
   it('SEC-DATA-02: the token function is vrata_admin only and refuses anyone but a pending system user', async () => {
     const may = (role: string) =>
       t.scalar<boolean>(

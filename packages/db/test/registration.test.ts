@@ -119,6 +119,12 @@ describe('verifyEmail', () => {
       await idp(() => verifyEmail(t.db, acme, token, new Date(Date.now() + 25 * 3_600_000))),
     ).toEqual({ ok: false });
     expect(await idp(() => verifyEmail(t.db, acme, 'not-a-token'))).toEqual({ ok: false });
+    // Nor for a disabled account; the token survives until the account is enabled again.
+    const setStatus = (status: string) =>
+      t.pg.query('update vrata.users set status = $1 where id = $2', [status, userId]);
+    await setStatus('disabled');
+    expect(await idp(() => verifyEmail(t.db, acme, token))).toEqual({ ok: false });
+    await setStatus('active');
     expect(await idp(() => verifyEmail(t.db, beta, token))).toEqual({ ok: false });
     expect(await idp(() => verifyEmail(t.db, acme, token))).toEqual({ ok: true, userId });
   });

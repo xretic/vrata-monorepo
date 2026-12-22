@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+import { sql } from 'drizzle-orm';
 import { index, jsonb, primaryKey, text, uuid } from 'drizzle-orm/pg-core';
 import { timestamptz, vrata } from './common.js';
 import { realms } from './realms.js';
@@ -30,5 +31,7 @@ export const oidcPayloads = vrata.table(
     index('oidc_payloads_uid_idx').on(table.realmId, table.type, table.uid),
     index('oidc_payloads_user_code_idx').on(table.realmId, table.type, table.userCode),
     index('oidc_payloads_expires_idx').on(table.expiresAt),
+    // Password reset, disabling a user and "sign out everywhere" delete by account.
+    index('oidc_payloads_account_idx').on(table.realmId, sql`(payload->>'accountId')`),
   ],
 );

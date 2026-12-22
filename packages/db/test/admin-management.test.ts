@@ -140,6 +140,27 @@ describe('clients', () => {
     expect(await admin(() => getClient(t.db, acme, 'shop'))).toMatchObject({ clientId: 'shop' });
   });
 
+  it('one damaged client document does not hide the others', async () => {
+    const damage = (value: string) =>
+      t.pg.query(
+        `update vrata.oidc_clients
+            set metadata = jsonb_set(metadata, '{redirect_uris}', $1::jsonb) where id = 'spa'`,
+        [value],
+      );
+    await t.pg.exec(`update vrata.oidc_clients
+      set metadata = jsonb_set(metadata, '{grant_types}', '["authorization_code", "future"]')
+      where id = 'spa'`);
+    expect(await admin(() => getClient(t.db, acme, 'spa'))).toMatchObject({
+      grantTypes: ['authorization_code'],
+      redirectUris: spec.redirectUris,
+    });
+    await damage('"not a list"');
+    const all = await admin(() => listClients(t.db, acme, { limit: 10 }));
+    expect(all.map((c) => c.clientId)).toEqual(['shop', 'spa']);
+    expect(all[1]?.redirectUris).toEqual([]);
+    await damage(JSON.stringify(spec.redirectUris));
+  });
+
   it('updates the spec, keeps type and secret, and audits which fields changed', async () => {
     const before = await t.as('vrata_idp', () => findClient(t.db, keyring, acme, 'shop'));
     const updated = await admin(() =>

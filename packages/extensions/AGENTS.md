@@ -21,7 +21,7 @@ Build-time extension points for enterprise modules (task B0.9, [ADR-0014](../../
 | Point | Cardinality | Failure | Core default |
 |---|---|---|---|
 | `license.state@1` | one | closed (= community) | `communityLicense` |
-| `health.contributor@1` | many | open | none yet (DB/Valkey checks arrive with B0.4/B0.5) |
+| `health.contributor@1` | many | open | database (all services) and Valkey (worker), added by each `runtime.ts` |
 | `events.subscriber@1` | many | open | none yet (the e-mail subscriber arrives with B1.17); ADR-0017 |
 
 ## Rules

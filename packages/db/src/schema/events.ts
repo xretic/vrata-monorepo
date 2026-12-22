@@ -25,6 +25,8 @@ export const domainEvents = vrata.table(
     traceContext: text('trace_context'),
     dispatchedAt: timestamptz('dispatched_at'),
     attempts: integer('attempts').notNull().default(0),
+    /** After a failed attempt: not delivered again before this time (backoff). */
+    nextAttemptAt: timestamptz('next_attempt_at'),
   },
   (table) => [
     // The relay reads only undispatched rows, oldest first.
