@@ -71,8 +71,13 @@ export const EGRESS_DEFAULTS = Object.freeze({
 });
 
 const REDIRECTS = new Set([301, 302, 303, 307, 308]);
-/** Never sent to another origin after a redirect. */
-const CREDENTIAL_HEADERS = ['authorization', 'cookie', 'proxy-authorization'];
+/**
+ * All that is sent to another origin after a redirect. An allow-list: credentials also travel in
+ * headers this package cannot know (`x-api-key`, `private-token`, webhook signatures).
+ */
+const CROSS_ORIGIN_HEADERS = ['accept', 'accept-language', 'user-agent'];
+/** Describe a body, so they go when it does. */
+const BODY_HEADERS = ['content-type', 'content-length', 'content-encoding'];
 const BLOCKED = 'EGRESS_BLOCKED';
 
 class Failure extends Error {
@@ -184,16 +189,16 @@ export function createEgressClient(options: EgressOptions = {}): EgressClient {
         } catch {
           throw new Failure('invalid_url');
         }
-        if (url.origin !== origin) {
-          headers = Object.fromEntries(
-            Object.entries(headers).filter(
-              ([name]) => !CREDENTIAL_HEADERS.includes(name.toLowerCase()),
-            ),
-          );
-        }
         if (response.statusCode === 303 || (method === 'POST' && response.statusCode <= 302)) {
           method = 'GET';
           body = undefined;
+          headers = withHeaders(headers, (name) => !BODY_HEADERS.includes(name));
+        }
+        if (url.origin !== origin) {
+          // 307 and 308 repeat the request, body included (a token request carries a secret):
+          // only the origin the caller named may see it.
+          if (method !== 'GET' || body !== undefined) throw new Failure('blocked_destination');
+          headers = withHeaders(headers, (name) => CROSS_ORIGIN_HEADERS.includes(name));
         }
         continue;
       }
@@ -234,6 +239,13 @@ export function createEgressClient(options: EgressOptions = {}): EgressClient {
     },
     close: () => agent.close(),
   };
+}
+
+function withHeaders(
+  headers: Readonly<Record<string, string>>,
+  keep: (lowerCaseName: string) => boolean,
+): Record<string, string> {
+  return Object.fromEntries(Object.entries(headers).filter(([name]) => keep(name.toLowerCase())));
 }
 
 function flattenHeaders(headers: Dispatcher.ResponseData['headers']): Record<string, string> {

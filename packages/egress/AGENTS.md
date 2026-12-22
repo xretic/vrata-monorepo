@@ -10,7 +10,7 @@ SSRF-safe outbound HTTP client used by `idp` (upstream IdPs, client `jwks_uri`, 
   and connect). Rejects private, loopback, link-local, CGNAT, multicast, reserved, unique-local
   IPv6, IPv4-mapped IPv6 variants and cloud metadata addresses.
 - Re-applies all checks on every redirect; maximum 3 redirects; never forwards credentials
-  across origins.
+  or a request body across origins.
 - Timeouts (connect 3 s, total 10 s by default), maximum response size (1 MiB default),
   allowed content types per call site.
 - Returns typed errors (`blocked_destination`, `timeout`, `too_large`, `bad_status`).
@@ -32,8 +32,10 @@ SSRF-safe outbound HTTP client used by `idp` (upstream IdPs, client `jwks_uri`, 
   address is not public, and hands the checked address to the socket (no second lookup, so no
   rebinding window). IP-literal hosts are checked before connecting; the WHATWG URL parser has
   already turned `127.1`, `0x7f.0.0.1`, `0177.0.0.1` and `2130706433` into dotted quads.
-  Redirects are followed by hand (max 3), re-checked each hop, and `authorization`, `cookie`
-  and `proxy-authorization` are dropped when the origin changes.
+  Redirects are followed by hand (max 3), re-checked each hop, and only
+  `accept`, `accept-language` and `user-agent` survive a change of origin (custom credential
+  headers cannot be listed). A 307/308 that would repeat a POST at another origin is a
+  `blocked_destination`.
 - Results are typed: `{ ok: true, response }` or `{ ok: false, error }` with `invalid_url`,
   `blocked_destination`, `too_many_redirects`, `timeout`, `too_large`, `bad_status`,
   `bad_content_type`, `network_error`. Nothing is logged here; callers log host and path only.
