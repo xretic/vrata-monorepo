@@ -26,6 +26,13 @@ export const REDACTED_KEYS = [
   'privateKey',
   /** The cancel key of a PostgreSQL connection. */
   'secretKey',
+  'privateJwk',
+  'passwordHash',
+  'currentPassword',
+  'clientAssertion',
+  'idTokenHint',
+  'logoutToken',
+  'cookieKeys',
 ] as const;
 
 const normalize = (key: string): string => key.toLowerCase().replace(/[-_]/g, '');
@@ -54,7 +61,7 @@ const JWT_INLINE = /\beyJ[\w-]*\.[\w-]+\.[\w-]*/g;
  * bearer credentials and JWTs inside a longer text are replaced where they appear
  * (`refresh failed for eyJ…` → `refresh failed for [REDACTED]`).
  */
-export function redactText(text: string): string {
+function redactText(text: string): string {
   if (looksLikeCredential(text)) return REDACTED;
   return cutParameters(text)
     .replace(BEARER_INLINE, `Bearer ${REDACTED}`)
