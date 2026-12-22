@@ -93,6 +93,23 @@ export function interactionPolicyWith(
           : Check.NO_NEED_TO_PROMPT,
       ),
     );
+  // First-party clients skip the consent screen, also when they ask for it: `offline_access` is
+  // granted only together with `prompt=consent`, so the console could get no refresh token without
+  // showing the administrator a consent screen for Vrata itself. (OIDC Core §11 allows this when
+  // the client is trusted.) loadExistingGrant grants what they request.
+  const consent = prompts.get('consent')?.checks;
+  consent?.remove('consent_prompt');
+  consent?.add(
+    new Check('consent_prompt', 'consent prompt was not resolved', 'consent_required', (ctx) => {
+      const { client, prompts: requested } = ctx.oidc;
+      return client?.metadata()['first_party'] !== true &&
+        requested.has('consent') &&
+        ctx.oidc.promptPending('consent')
+        ? Check.REQUEST_PROMPT
+        : Check.NO_NEED_TO_PROMPT;
+    }),
+    0,
+  );
   if (policy !== undefined) prompts.add(mfaPrompt(policy), 1);
   return prompts;
 }
