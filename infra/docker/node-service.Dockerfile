@@ -22,7 +22,10 @@ ENV PNPM_HOME=/pnpm \
     CI=true \
     TURBO_TELEMETRY_DISABLED=1
 # Node.js 25+ no longer ships Corepack; install pinned tool versions explicitly.
-RUN npm install --global --ignore-scripts "pnpm@${PNPM_VERSION}" "turbo@${TURBO_VERSION}"
+# Without its install script `pnpm` is a placeholder that only a shell can run, and turbo does not
+# use one: put the binary in place, for this package alone.
+RUN npm install --global --ignore-scripts "pnpm@${PNPM_VERSION}" "turbo@${TURBO_VERSION}" \
+ && node "$(npm root --global)/pnpm/install.js"
 WORKDIR /repo
 
 # ---------------------------------------------------------------------------------------------
