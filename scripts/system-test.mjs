@@ -65,6 +65,30 @@ async function withProject(name, files, env, work) {
   await clean();
 }
 
+/** What each running container was really given, not what the Compose file says. */
+async function checkHardening(compose, title) {
+  const ids = await compose(['ps', '--quiet'], true);
+  const inspected = await docker(['inspect', ...ids.stdout.split('\n').filter(Boolean)], {
+    capture: true,
+  });
+  const weak = [];
+  for (const { Config, HostConfig } of JSON.parse(inspected.stdout)) {
+    const name = Config.Labels['com.docker.compose.service'];
+    const facts = {
+      'writable root filesystem': !HostConfig.ReadonlyRootfs,
+      'keeps capabilities': !HostConfig.CapDrop?.includes('ALL'),
+      'may gain privileges': !HostConfig.SecurityOpt?.some((option) =>
+        option.startsWith('no-new-privileges'),
+      ),
+      privileged: HostConfig.Privileged,
+      // PostgreSQL, Valkey and Caddy are not our images; in production the first two do not either.
+      'runs as root': SERVICES.includes(name) && !/^[1-9]\d*:/.test(Config.User),
+    };
+    for (const [fact, bad] of Object.entries(facts)) if (bad) weak.push(`${name} ${fact}`);
+  }
+  check(`SEC-NET-03: ${title}`, inspected.code === 0 && weak.length === 0, weak.join(', '));
+}
+
 async function checkStop(compose) {
   const started = Date.now();
   await compose(['stop', ...SERVICES]);
@@ -79,6 +103,7 @@ async function checkStop(compose) {
 async function journey(compose) {
   const up = await compose(['up', '--build', '--detach', '--wait', 'caddy', ...SERVICES]);
   if (!check('images build, services become ready', up.code === 0)) return;
+  await checkHardening(compose, 'containers are read-only, unprivileged and not root');
 
   /** The CLI in a new container of the admin-api image, with that service's configuration. */
   const run = ['run', '--rm', '--no-deps', '--no-TTY'];
@@ -124,7 +149,9 @@ async function productionStart(compose) {
   const caddyfile = await compose(['run', '--rm', '--no-deps', '--no-TTY', 'caddy', ...valid]);
   check('production: Caddyfile.prod is valid', caddyfile.code === 0);
   const up = await compose(['up', '--detach', '--wait', ...SERVICES]);
-  if (check('production: services become ready', up.code === 0)) await checkStop(compose);
+  if (!check('production: services become ready', up.code === 0)) return;
+  await checkHardening(compose, 'production containers too');
+  await checkStop(compose);
 }
 
 const DEVELOPMENT = 'vrata-system';

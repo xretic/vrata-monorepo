@@ -49,7 +49,8 @@ than no test, because it gives false confidence.
 1. Tests for the success path.
 2. Tests for each failure path that matters for security (wrong input, expired, replayed,
    wrong realm, wrong client, missing permission).
-3. If it implements a `SEC-*` rule: a test named with the ID.
+3. If it implements a `SEC-*` rule: a test named with the ID. `pnpm sec:check` (part of
+   `pnpm verify`) fails when a Phase 0 or 1 rule has neither such a test nor a stated reason.
 4. If it fixes a vulnerability: a regression test that fails before the fix.
 
 ## e2e specifics

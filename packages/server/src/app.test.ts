@@ -243,6 +243,49 @@ class EchoController {
 @Module({ controllers: [EchoController] })
 class EchoModule {}
 
+@Controller()
+class AddressController {
+  @Get('address')
+  address(@Req() request: { readonly ip: string }): { readonly ip: string } {
+    return { ip: request.ip };
+  }
+}
+
+@Module({ controllers: [AddressController] })
+class AddressModule {}
+
+describe('SEC-NET-04: the client address', () => {
+  // The audit log and, later, rate limits rely on it.
+  it.each([
+    ['no proxy is trusted', [], '10.213.0.10', '203.0.113.9', '10.213.0.10'],
+    [
+      'the peer is no trusted proxy',
+      ['10.213.0.10/32'],
+      '10.213.0.11',
+      '203.0.113.9',
+      '10.213.0.11',
+    ],
+    ['the peer is the proxy', ['10.213.0.10/32'], '10.213.0.10', '203.0.113.9', '203.0.113.9'],
+    // Caddy appends the address it saw to whatever the client had sent.
+    [
+      'the client forged an entry',
+      ['10.213.0.10/32'],
+      '10.213.0.10',
+      '192.0.2.1, 203.0.113.9',
+      '203.0.113.9',
+    ],
+  ])('when %s', async (_name, trustedProxyCidrs, remoteAddress, forwarded, expected) => {
+    app = await createServiceApp(AddressModule, { trustedProxyCidrs }, memoryLogger().logger);
+    const response = await app.inject({
+      method: 'GET',
+      url: '/address',
+      remoteAddress,
+      headers: { 'x-forwarded-for': forwarded },
+    });
+    expect(response.json()).toEqual({ ip: expected });
+  });
+});
+
 describe('malformed requests', () => {
   const JSON_TYPE = 'application/json';
 
