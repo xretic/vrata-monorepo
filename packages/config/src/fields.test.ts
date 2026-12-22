@@ -126,7 +126,7 @@ describe('cidrList (trusted proxies)', () => {
     '::ffff:0.0.0.0/97',
     '::ffff:10.0.0.0/103',
   ])(
-    'SEC-AUTH-04: refuses ranges broader than /8, which add up to trusting every client (%s)',
+    'SEC-NET-04: refuses ranges broader than /8, which add up to trusting every client (%s)',
     (raw) => {
       expect(cidrList().parse(raw, prod)).toBeUndefined();
     },

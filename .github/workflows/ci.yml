@@ -51,6 +51,9 @@ jobs:
       - name: License headers (SPDX, ADR-0012)
         run: pnpm license:check
 
+      - name: Security rules have tests (B1.22)
+        run: pnpm sec:check
+
       - name: DCO sign-off on every commit (CONTRIBUTING.md)
         if: github.event_name == 'pull_request'
         env:
