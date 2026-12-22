@@ -18,7 +18,7 @@
       "entry": ["src/index.ts", "src/migrate.ts", "integration/*.test.ts"]
     },
     "apps/admin-api": {
-      "entry": ["src/main.ts", "src/cli/main.ts"]
+      "entry": ["src/main.ts", "src/cli/main.ts", "integration/*.ts"]
     }
   }
 }
