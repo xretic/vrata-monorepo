@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // SEC-DATA-03: no secrets in logs. Values are replaced by key, at any depth, and by shape
-// (bearer tokens, JWTs). Adding a new secret field anywhere in the codebase means adding its key
+// (bearer tokens, JWTs, password hashes). Adding a new secret field anywhere in the codebase means adding its key
 // here (packages/logger/AGENTS.md).
 
 export const REDACTED = '[REDACTED]';
@@ -47,25 +47,30 @@ const BEARER = /^\s*bearer\s+\S+/i;
 /** Three base64url segments, the first starting like a JSON header: a JWT or JWS. */
 const JWT = /^eyJ[\w-]*\.[\w-]+\.[\w-]*$/;
 
+/** A password hash in PHC form (`$argon2id$v=19$...`): enough to guess the password offline. */
+const PASSWORD_HASH = /^\$argon2(?:id|i|d)\$\S+$/;
+
 /** True when the string looks like a credential whatever key it is under. */
 export function looksLikeCredential(value: string): boolean {
-  return BEARER.test(value) || JWT.test(value);
+  return BEARER.test(value) || JWT.test(value) || PASSWORD_HASH.test(value);
 }
 
 /** The same shapes inside a longer text: log messages, error messages and stacks. */
 const BEARER_INLINE = /\bbearer\s+[^\s"',;]+/gi;
 const JWT_INLINE = /\beyJ[\w-]*\.[\w-]+\.[\w-]*/g;
+const PASSWORD_HASH_INLINE = /\$argon2(?:id|i|d)\$[^\s"';)]+/g;
 
 /**
  * Returns `text` safe to log: a credential-shaped string becomes `[REDACTED]` as a whole;
- * bearer credentials and JWTs inside a longer text are replaced where they appear
+ * bearer credentials, JWTs and password hashes inside a longer text are replaced in place
  * (`refresh failed for eyJ…` → `refresh failed for [REDACTED]`).
  */
 function redactText(text: string): string {
   if (looksLikeCredential(text)) return REDACTED;
   return cutParameters(text)
     .replace(BEARER_INLINE, `Bearer ${REDACTED}`)
-    .replace(JWT_INLINE, REDACTED);
+    .replace(JWT_INLINE, REDACTED)
+    .replace(PASSWORD_HASH_INLINE, REDACTED);
 }
 
 const MAX_DEPTH = 10;

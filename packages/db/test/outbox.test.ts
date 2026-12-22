@@ -12,6 +12,7 @@ import {
 import { InvalidDomainEventError, relayOnce, withEvents } from '../src/repositories/outbox.js';
 import { users } from '../src/schema/index.js';
 import { createTestDatabase, type TestDatabase } from './pglite.js';
+import type { Database } from '../src/repositories/audit.js';
 
 let t: TestDatabase;
 let realmId = '';
@@ -203,28 +204,59 @@ describe('relayOnce', () => {
     });
   });
 
-  it('loses nothing when the relay dies mid-batch, and redelivers with the same id', async () => {
+  it('a relay that dies in mid-pass keeps what it delivered; the event in hand comes again', async () => {
     await register('crash-1@example.test');
     await register('crash-2@example.test');
     await register('crash-3@example.test');
     const first = recorder();
-    // A dead process never commits: the relay's transaction is rolled back from outside.
-    await expect(
-      t.as('vrata_worker', () =>
+    // The connection is lost after the second delivery, before its commit.
+    const sameDatabase = Object.create(t.db) as Database;
+    const dying = Object.assign(sameDatabase, {
+      transaction: ((work) =>
         t.db.transaction(async (tx) => {
-          await relayOnce(tx, [first.subscriber], { batchSize: 2 });
-          throw new Error('process killed');
-        }),
-      ),
-    ).rejects.toThrow('process killed');
-    expect(first.seen).toHaveLength(2);
-    expect(await count('vrata.domain_events', 'dispatched_at is null')).toBe(3);
+          const result = await work(tx);
+          if (first.seen.length === 2) throw new Error('connection lost');
+          return result;
+        })) satisfies Database['transaction'],
+    });
+    await expect(t.as('vrata_worker', () => relayOnce(dying, [first.subscriber]))).rejects.toThrow(
+      'connection lost',
+    );
+    expect(await count('vrata.domain_events', 'dispatched_at is null')).toBe(2);
 
     const second = recorder();
-    expect(await relay([second.subscriber])).toEqual({ dispatched: 3, failed: 0, dead: 0 });
-    expect(second.seen.map((event) => event.id)).toEqual(
-      expect.arrayContaining(first.seen.map((event) => event.id)),
-    );
+    expect(await relay([second.subscriber])).toEqual({ dispatched: 2, failed: 0, dead: 0 });
+    // The same id, so an idempotent subscriber can tell.
+    expect(second.seen[0]?.id).toBe(first.seen[1]?.id);
+    expect(second.seen.map((event) => event.id)).not.toContain(first.seen[0]?.id);
+  });
+
+  it('gives up on a delivery that hangs, counts it as failed and goes on with the next event', async () => {
+    await register('hang@example.test');
+    await register('fine@example.test');
+    const seen = recorder();
+    const hanging: EventSubscriber = {
+      ...seen.subscriber,
+      handle: (event) =>
+        seen.seen.length === 0
+          ? (seen.seen.push(event), new Promise<void>(() => undefined))
+          : seen.subscriber.handle(event),
+    };
+    expect(await relay([hanging], { deliveryTimeoutMs: 50 })).toEqual({
+      dispatched: 1,
+      failed: 1,
+      dead: 0,
+    });
+    expect(await count('vrata.domain_events', 'attempts = 1 and dispatched_at is null')).toBe(1);
+  });
+
+  it('takes at most batchSize events in one pass', async () => {
+    await register('batch-1@example.test');
+    await register('batch-2@example.test');
+    await register('batch-3@example.test');
+    const { subscriber } = recorder();
+    expect(await relay([subscriber], { batchSize: 2 })).toMatchObject({ dispatched: 2 });
+    expect(await relay([subscriber], { batchSize: 2 })).toMatchObject({ dispatched: 1 });
   });
 
   it('the worker may change only the delivery columns', async () => {

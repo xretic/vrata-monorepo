@@ -58,12 +58,14 @@ cover the outcome, not the waiting.
 - `withEvents(db, work)` (B1.25, ADR-0017): runs `work(tx)`, which returns
   `{ result, audit, events }`, and writes the audit event and the catalog-validated domain
   events in the same transaction. Every state-changing command uses it.
-- `relayOnce(db, subscribers, { batchSize, maxAttempts, retryBaseMs, signal })` (B1.25): one
-  relay pass (`FOR UPDATE SKIP LOCKED`, at least once, exponential backoff in
-  `next_attempt_at`, dead after `maxAttempts`, counted in `dead`). The maintenance queue
+- `relayOnce(db, subscribers, { batchSize, maxAttempts, retryBaseMs, deliveryTimeoutMs, signal })`
+  (B1.25): one relay pass, a transaction per event (`FOR UPDATE SKIP LOCKED`), so a crash
+  delivers only the event in hand again; at least once, a delivery over 30 s counts as failed,
+  exponential backoff in `next_attempt_at`, dead after `maxAttempts`, counted in `dead`. The maintenance queue
   (B1.18) schedules it in the worker.
 - `mintEmailToken` (worker) / `redeemEmailToken` (idp) (SEC-AUTH-06): hash-only storage,
-  newest token wins, single-use redemption in one UPDATE.
+  newest token wins (minting for one user is serialised), single-use redemption in one UPDATE.
+  `completePasswordReset` voids the user's other reset links (`voidEmailTokens`).
 - Signing keys (B1.8): `ensureSigningKeys` (idp: generates missing active/next keys, encrypts
   the private JWK with AAD signing_keys/private_jwk_enc/kid), `loadSigningKeys` (idp: private
   JWKs active first for `oidc-provider`, plus the public JWKS), `rotateSigningKeys` /

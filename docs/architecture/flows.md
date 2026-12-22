@@ -153,6 +153,12 @@ sequenceDiagram
     C-->>B: rendered page (no tokens)
 ```
 
+The console asks for `scope=openid offline_access admin` with `resource=urn:vrata:admin-api` and
+`prompt=consent`. oidc-provider issues a refresh token only for `offline_access`, and honours that
+only with `prompt=consent`; a first-party client is not shown the consent screen for it. The token
+request and every refresh carry the same `resource`, or the access token is opaque and admin-api
+refuses it.
+
 ## 7. Logout
 
 - RP-initiated logout at `/protocol/openid-connect/logout` with `id_token_hint` and an exact
@@ -160,7 +166,9 @@ sequenceDiagram
 - The confirmation page is rendered by `login`; the confirm action is a `fetch` call followed
   by `location.assign` (see [routing](routing-and-origins.md#redirects)).
 - Back-channel logout to clients that registered `backchannel_logout_uri` (Phase 3).
-- Console logout: delete the server-side session, then RP-initiated logout.
+- Console logout: revoke the refresh token at `/protocol/openid-connect/revoke`, delete the
+  server-side session, then RP-initiated logout. Offline tokens survive the end of the idp
+  session by design, so the idp does not revoke them here.
 
 ## 8. Machine-to-machine (client credentials)
 

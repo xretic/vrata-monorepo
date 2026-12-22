@@ -4,7 +4,7 @@ import { findAccount } from '../src/repositories/accounts.js';
 import { createOidcPayloadStore } from '../src/repositories/oidc-payloads.js';
 import { mintEmailToken } from '../src/repositories/email-tokens.js';
 import { completePasswordReset, requestPasswordReset } from '../src/repositories/password-reset.js';
-import { registerUser } from '../src/repositories/registration.js';
+import { registerUser, verifyEmail } from '../src/repositories/registration.js';
 import { createTestDatabase, type TestDatabase } from './pglite.js';
 
 let t: TestDatabase;
@@ -155,6 +155,27 @@ describe('completePasswordReset', () => {
     await t.pg.query(`update vrata.users set status = 'disabled' where id = $1`, [id]);
     expect(await idp(() => completePasswordReset(t.db, acme, reset, accept))).toEqual(refused);
     expect(await hashOf(id)).toBe(OLD);
+  });
+
+  it('SEC-AUTH-06: voids every other reset link of the user, but no verification link', async () => {
+    const id = await user('links@example.test');
+    const first = await worker(() => mintEmailToken(t.db, id, 'reset_password'));
+    const verify = await worker(() => mintEmailToken(t.db, id, 'verify_email'));
+    // A second valid link, as two workers minting at the same moment used to leave.
+    const second = 'B'.repeat(43);
+    await t.pg.query(
+      `insert into vrata.email_tokens (user_id, purpose, token_hash, expires_at)
+       values ($1, 'reset_password', sha256(convert_to($2, 'UTF8')), now() + interval '30 min')`,
+      [id, second],
+    );
+    expect(await idp(() => completePasswordReset(t.db, acme, first, accept))).toMatchObject({
+      ok: true,
+    });
+    expect(await idp(() => completePasswordReset(t.db, acme, second, accept))).toEqual({
+      ok: false,
+      reason: 'invalid_token',
+    });
+    expect(await idp(() => verifyEmail(t.db, acme, verify))).toMatchObject({ ok: true });
   });
 
   it('a newer request invalidates the older link', async () => {
