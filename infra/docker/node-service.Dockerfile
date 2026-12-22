@@ -40,6 +40,9 @@ COPY --from=prune /repo/out/pnpm-lock.yaml ./pnpm-lock.yaml
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
     pnpm install --frozen-lockfile
 COPY --from=prune /repo/out/full/ ./
+# `turbo prune` keeps only what a package.json names; the TypeScript settings are extended by path.
+COPY --from=prune /repo/tsconfig.base.json ./
+COPY --from=prune /repo/packages/tsconfig/library.json /repo/packages/tsconfig/nest.json ./packages/tsconfig/
 RUN turbo run build --filter="${PACKAGE}..."
 # Self-contained production folder: the package, its dist/ and production node_modules only.
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
