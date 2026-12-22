@@ -113,6 +113,21 @@ describe('discovery', () => {
     expect(JSON.stringify(discovery)).not.toContain('evil.example');
   });
 
+  // GHSA-hmmp-q352-cg4j: koa builds ctx.href from an unchecked Host header, so these values
+  // would move the authority to evil.example. mount.ts replaces the header before koa reads it.
+  it.each(['/', '?', '#', '\\'])(
+    'SEC-PROT-09: a Host with "%s" does not reach generated URLs',
+    async (separator) => {
+      const host = `evil.example${separator}${new URL(PUBLIC_AUTH_URL).host}`;
+      const headers = { host, 'x-forwarded-host': host };
+      const url = '/realms/acme/.well-known/openid-configuration';
+      const honest = await app.inject({ method: 'GET', url });
+      const forged = await app.inject({ method: 'GET', url, headers });
+      expect(honest.statusCode).toBe(200);
+      expect(forged.json()).toEqual(honest.json());
+    },
+  );
+
   it('SEC-PROT-01/02/10: only code, only S256, no registration, Keycloak paths', async () => {
     const discovery = (
       await app.inject({ method: 'GET', url: '/realms/acme/.well-known/openid-configuration' })
