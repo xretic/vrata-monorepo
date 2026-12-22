@@ -151,6 +151,38 @@ describe('SEC-PROT-08: signing keys', () => {
     ]);
   });
 
+  it('rotates the other realms when one fails, and still reports the failure', async () => {
+    const [broken, healthy] = [await newRealm(), await newRealm()];
+    for (const [kid, realm] of [
+      ['broken-next', broken],
+      ['healthy-next', healthy],
+    ]) {
+      await t.pg.query(
+        `insert into vrata.signing_keys (kid, realm_id, alg, private_jwk_enc, public_jwk, state)
+         values ($1, $2, 'ES256', '\\x00', '{}', 'next')`,
+        [kid, realm],
+      );
+    }
+    await t.pg.exec(`
+      create function public.refuse() returns trigger language plpgsql as
+        $$ begin raise exception 'refused'; end $$;
+      create trigger refuse before update on vrata.signing_keys
+        for each row when (old.kid = 'broken-next') execute function public.refuse()`);
+    try {
+      await expect(
+        t.as('vrata_worker', () => rotateAllSigningKeys(t.db, new Date())),
+      ).rejects.toThrow('key rotation failed for 1 realm(s)');
+    } finally {
+      await t.pg.exec(
+        'drop trigger refuse on vrata.signing_keys; drop function public.refuse() cascade',
+      );
+    }
+    const state = (kid: string) =>
+      t.scalar<string>('select state as value from vrata.signing_keys where kid = $1', [kid]);
+    expect(await state('healthy-next')).toBe('active');
+    expect(await state('broken-next')).toBe('next');
+  });
+
   it('refuses to load a key encrypted for another row or with another KEK', async () => {
     const realm = await newRealm();
     await ensure(realm, new Date());

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { Writable } from 'node:stream';
-import { Controller, Get, Module } from '@nestjs/common';
+import { Controller, Get, Module, Req } from '@nestjs/common';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import type { HealthContributor } from '@vrata/extensions';
 import { createLogger, type Logger } from '@vrata/logger';
@@ -55,6 +55,28 @@ function inject(target: NestFastifyApplication, url: string, method: 'GET' | 'PO
 afterEach(async () => {
   await app?.close();
   app = undefined;
+});
+
+@Controller()
+class RequestIdController {
+  @Get('id')
+  id(@Req() request: { readonly id: string }): { id: string } {
+    return { id: request.id };
+  }
+}
+
+@Module({ controllers: [RequestIdController] })
+class RequestIdModule {}
+
+describe('request ids', () => {
+  it('SEC-DATA-05: are unguessable and unique across processes, for the audit trail', async () => {
+    const target = await create(RequestIdModule);
+    const ids = await Promise.all(
+      [1, 2].map(async () => (await inject(target, '/id')).json<{ id: string }>().id),
+    );
+    expect(new Set(ids).size).toBe(2);
+    for (const id of ids) expect(id).toMatch(/^[\w-]{22}$/);
+  });
 });
 
 describe('HealthModule', () => {

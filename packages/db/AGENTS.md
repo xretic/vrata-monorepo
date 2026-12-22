@@ -39,6 +39,9 @@ suite (B0.5) and is still open.
 
 ## Repositories
 
+- `createDatabase(config, { onConnectionError })`: always pass a logger callback. Broken
+  connections are reported there; without the listeners it installs they would end the process.
+  `ping()` is for readiness checks.
 - `appendAuditEvent(db, event)` / `verifyAuditChain(db, realmId)` /
   `verifyAllAuditChains(db)` (B1.4): see docs/architecture/data-model.md#audit-hash-chain.
 - `createOidcPayloadStore(db, realmId, model)` (B1.6): the `oidc-provider` adapter for one realm
@@ -52,8 +55,9 @@ suite (B0.5) and is still open.
 - `withEvents(db, work)` (B1.25, ADR-0017): runs `work(tx)`, which returns
   `{ result, audit, events }`, and writes the audit event and the catalog-validated domain
   events in the same transaction. Every state-changing command uses it.
-- `relayOnce(db, subscribers, { batchSize, maxAttempts, signal })` (B1.25): one relay pass
-  (`FOR UPDATE SKIP LOCKED`, at least once, dead after `maxAttempts`). The maintenance queue
+- `relayOnce(db, subscribers, { batchSize, maxAttempts, retryBaseMs, signal })` (B1.25): one
+  relay pass (`FOR UPDATE SKIP LOCKED`, at least once, exponential backoff in
+  `next_attempt_at`, dead after `maxAttempts`). The maintenance queue
   (B1.18) schedules it in the worker.
 - `mintEmailToken` (worker) / `redeemEmailToken` (idp) (SEC-AUTH-06): hash-only storage,
   newest token wins, single-use redemption in one UPDATE.

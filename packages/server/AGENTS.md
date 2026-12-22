@@ -17,7 +17,7 @@ idp's HTTP hardening, so it is red zone: every change needs the lead maintainer'
   - request context (`request_id`) and one log line per response with the route template only.
 - `HealthModule.forRoot(contributors)`: `/healthz` (liveness, no dependencies), `/readyz`
   (`health.contributor@1` checks with a 2 s timeout; 503 when any is down; names and statuses
-  only), `/metrics` (501 until the Prometheus exporter decision). Mount it **only** on a listener
+  only; `dependencyCheck(name, ping)` builds a contributor), `/metrics` (501 until the Prometheus exporter decision). Mount it **only** on a listener
   the edge cannot reach (SEC-NET-02).
 - `runService({ service, proc, start })`: config (or exit 1), logger, telemetry, start (or log a
   fatal line and exit 1), SIGTERM/SIGINT handling with a 10 s upper bound.
@@ -27,5 +27,5 @@ idp's HTTP hardening, so it is red zone: every change needs the lead maintainer'
 
 - No business logic and no database access here: only process and HTTP plumbing.
 - Never read `process.env` (the config loader is injected) and never use `node:crypto`.
-- Request IDs are Fastify's per-listener counter until `@vrata/crypto` exists (B1.1); then they
-  become random.
+- Request IDs are random (`randomToken`), so one ID means one request across restarts and
+  replicas; the audit trail stores them. An ID sent by the client is never used.

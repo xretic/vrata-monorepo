@@ -6,6 +6,11 @@ import type { HealthContributor, HealthResult } from '@vrata/extensions';
 
 const READINESS_TIMEOUT_MS = 2_000;
 
+/** A contributor for a dependency the service cannot work without: `ping` rejects when it is down. */
+export function dependencyCheck(name: string, ping: () => Promise<unknown>): HealthContributor {
+  return { name, check: () => ping().then(() => ({ status: 'up' as const })) };
+}
+
 interface ReadinessCheck {
   readonly name: string;
   readonly status: HealthResult['status'];

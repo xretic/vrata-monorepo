@@ -67,7 +67,11 @@ export async function bootstrapOwner(db: Database, email: string): Promise<Boots
       .from(userRoles)
       .innerJoin(users, and(eq(users.id, userRoles.userId), eq(users.realmId, userRoles.realmId)))
       .innerJoin(roles, and(eq(roles.id, userRoles.roleId), eq(roles.realmId, userRoles.realmId)))
-      .where(and(eq(userRoles.realmId, realm.id), eq(roles.name, 'owner')));
+      .where(
+        // A disabled owner can neither sign in nor enable anyone: only active ones count, so the
+        // operator can recover when the last one is gone.
+        and(eq(userRoles.realmId, realm.id), eq(roles.name, 'owner'), eq(users.status, 'active')),
+      );
     const [existing] = await tx
       .select({ id: users.id, status: users.status, hasPassword })
       .from(users)

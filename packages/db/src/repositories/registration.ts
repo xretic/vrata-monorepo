@@ -92,7 +92,8 @@ class NotVerified extends Error {}
 
 /**
  * Redeems a verification token and marks the address verified, with audit and domain event, in
- * one transaction. A token of another realm rolls back and stays usable where it belongs.
+ * one transaction. A token of another realm rolls back and stays usable where it belongs; so
+ * does the token of a disabled user, until the account is enabled again.
  */
 export async function verifyEmail(
   db: Database,
@@ -107,7 +108,13 @@ export async function verifyEmail(
       const [user] = await tx
         .update(users)
         .set({ emailVerifiedAt: now })
-        .where(and(eq(users.realmId, realmId), eq(users.id, redeemed.userId)))
+        .where(
+          and(
+            eq(users.realmId, realmId),
+            eq(users.id, redeemed.userId),
+            eq(users.status, 'active'),
+          ),
+        )
         .returning({ id: users.id });
       if (user === undefined) throw new NotVerified();
       return {

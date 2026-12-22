@@ -43,14 +43,27 @@ const aad = (clientId: string) => ({
   rowId: clientId,
 });
 
-/** The stored document, read back leniently: unknown keys stay with oidc-provider. */
+const GRANT_TYPES: readonly unknown[] = [
+  'authorization_code',
+  'refresh_token',
+  'client_credentials',
+] satisfies ClientGrantType[];
+const isGrantType = (value: unknown): value is ClientGrantType => GRANT_TYPES.includes(value);
+
+/**
+ * The stored document, read back leniently, field by field: a value this version does not know
+ * must hide neither the client's other fields (saving the form would lose them) nor the other
+ * clients of the page. Unknown keys stay with oidc-provider.
+ */
 const storedMetadata = z.looseObject({
-  client_name: z.string().optional(),
-  redirect_uris: z.array(z.string()).default([]),
-  post_logout_redirect_uris: z.array(z.string()).default([]),
+  client_name: z.string().optional().catch(undefined),
+  redirect_uris: z.array(z.string()).default([]).catch([]),
+  post_logout_redirect_uris: z.array(z.string()).default([]).catch([]),
   grant_types: z
-    .array(z.enum(['authorization_code', 'refresh_token', 'client_credentials']))
-    .default(['authorization_code']),
+    .array(z.unknown())
+    .default(['authorization_code'])
+    .catch([])
+    .transform((values) => values.filter(isGrantType)),
 });
 
 function metadataOf(spec: ClientSpec, type: ClientType): Record<string, unknown> {
@@ -84,7 +97,8 @@ interface Row {
 }
 
 function summaryOf(row: Row): ClientSummary {
-  const metadata = storedMetadata.parse(row.metadata);
+  const parsed = storedMetadata.safeParse(row.metadata);
+  const metadata = parsed.success ? parsed.data : storedMetadata.parse({});
   return Object.freeze({
     clientId: row.id,
     name: metadata.client_name ?? row.id,
@@ -211,7 +225,8 @@ export async function updateClient(
     }
     const type: ClientType = current.confidential ? 'confidential' : 'public';
     // Keys this API does not manage (none in Phase 1, maybe set by the seed) are kept.
-    const metadata = { ...storedMetadata.parse(current.metadata), ...metadataOf(spec, type) };
+    const kept = z.looseObject({}).safeParse(current.metadata);
+    const metadata = { ...(kept.success ? kept.data : {}), ...metadataOf(spec, type) };
     const [row] = await tx
       .update(oidcClients)
       .set({ metadata, updatedAt: sql`now()` })

@@ -26,6 +26,7 @@
     "@nestjs/common": "^12.6.3",
     "@nestjs/core": "^12.6.3",
     "@nestjs/platform-fastify": "^12.6.3",
+    "@vrata/crypto": "workspace:*",
     "@vrata/extensions": "workspace:*",
     "@vrata/logger": "workspace:*",
     "fastify": "^5.12.8",

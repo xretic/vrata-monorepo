@@ -134,6 +134,52 @@ describe('relayOnce', () => {
     expect(await relay([])).toEqual({ dispatched: 1, failed: 0 });
   });
 
+  it('on shutdown stops after the current event and keeps what it delivered', async () => {
+    await register('stop-1@example.test');
+    await register('stop-2@example.test');
+    await register('stop-3@example.test');
+    const controller = new AbortController();
+    const seen = recorder();
+    const stopping: EventSubscriber = {
+      ...seen.subscriber,
+      handle: async (event) => {
+        await seen.subscriber.handle(event);
+        if (seen.seen.length === 2) controller.abort();
+      },
+    };
+    expect(await relay([stopping], { signal: controller.signal })).toEqual({
+      dispatched: 2,
+      failed: 0,
+    });
+    expect(await count('vrata.domain_events', 'dispatched_at is null')).toBe(1);
+    expect(await relay([recorder().subscriber])).toEqual({ dispatched: 1, failed: 0 });
+  });
+
+  it('backs off after a failure, twice as long each time, instead of retrying at once', async () => {
+    await register('backoff@example.test');
+    const failing: EventSubscriber = {
+      name: 'failing',
+      handles: ['user.created'],
+      handle: () => Promise.reject(new Error('smtp down')),
+    };
+    const waitSeconds = () =>
+      t.scalar<number>(
+        `select round(extract(epoch from next_attempt_at - clock_timestamp()))::int as value
+           from vrata.domain_events`,
+      );
+    expect(await relay([failing])).toEqual({ dispatched: 0, failed: 1 });
+    expect(await relay([failing])).toEqual({ dispatched: 0, failed: 0 });
+    expect(await count('vrata.domain_events', 'attempts = 1')).toBe(1);
+    expect(Math.abs((await waitSeconds()) - 30)).toBeLessThanOrEqual(2);
+
+    const due = () => t.pg.exec('update vrata.domain_events set next_attempt_at = now()');
+    await due();
+    expect(await relay([failing])).toEqual({ dispatched: 0, failed: 1 });
+    expect(Math.abs((await waitSeconds()) - 60)).toBeLessThanOrEqual(2);
+    await due();
+    expect(await relay([recorder().subscriber])).toEqual({ dispatched: 1, failed: 0 });
+  });
+
   it('counts a failed attempt, retries later, and leaves a dead event alone', async () => {
     await register('flaky@example.test');
     const failing: EventSubscriber = {
@@ -141,9 +187,10 @@ describe('relayOnce', () => {
       handles: ['user.created'],
       handle: () => Promise.reject(new Error('smtp down')),
     };
-    expect(await relay([failing], { maxAttempts: 2 })).toEqual({ dispatched: 0, failed: 1 });
-    expect(await relay([failing], { maxAttempts: 2 })).toEqual({ dispatched: 0, failed: 1 });
-    expect(await relay([failing], { maxAttempts: 2 })).toEqual({ dispatched: 0, failed: 0 });
+    const options = { maxAttempts: 2, retryBaseMs: 0 };
+    expect(await relay([failing], options)).toEqual({ dispatched: 0, failed: 1 });
+    expect(await relay([failing], options)).toEqual({ dispatched: 0, failed: 1 });
+    expect(await relay([failing], options)).toEqual({ dispatched: 0, failed: 0 });
     expect(await count('vrata.domain_events', 'attempts = 2 and dispatched_at is null')).toBe(1);
     const healthy = recorder();
     expect(await relay([healthy.subscriber], { maxAttempts: 3 })).toEqual({
@@ -156,18 +203,16 @@ describe('relayOnce', () => {
     await register('crash-1@example.test');
     await register('crash-2@example.test');
     await register('crash-3@example.test');
-    const controller = new AbortController();
     const first = recorder();
-    const crashing: EventSubscriber = {
-      ...first.subscriber,
-      handle: async (event) => {
-        await first.subscriber.handle(event);
-        if (first.seen.length === 2) controller.abort(new Error('process killed'));
-      },
-    };
-    await expect(relay([crashing], { signal: controller.signal })).rejects.toThrow(
-      'process killed',
-    );
+    // A dead process never commits: the relay's transaction is rolled back from outside.
+    await expect(
+      t.as('vrata_worker', () =>
+        t.db.transaction(async (tx) => {
+          await relayOnce(tx, [first.subscriber], { batchSize: 2 });
+          throw new Error('process killed');
+        }),
+      ),
+    ).rejects.toThrow('process killed');
     expect(first.seen).toHaveLength(2);
     expect(await count('vrata.domain_events', 'dispatched_at is null')).toBe(3);
 
@@ -178,7 +223,7 @@ describe('relayOnce', () => {
     );
   });
 
-  it('the worker may change only dispatched_at and attempts', async () => {
+  it('the worker may change only the delivery columns', async () => {
     await register('columns@example.test');
     const denied = await t.as('vrata_worker', async () => {
       try {

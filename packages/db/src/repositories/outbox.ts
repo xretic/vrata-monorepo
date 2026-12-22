@@ -5,7 +5,7 @@
 
 import { parseDomainEvent, type DomainEventInput } from '@vrata/contracts/events';
 import type { DispatchedEvent, EventSubscriber } from '@vrata/extensions';
-import { and, asc, eq, isNull, lt, sql } from 'drizzle-orm';
+import { and, asc, eq, isNull, lt, or, sql } from 'drizzle-orm';
 import { domainEvents } from '../schema/index.js';
 import { appendAuditEvent, type AuditEventInput, type Database } from './audit.js';
 
@@ -60,7 +60,9 @@ export interface RelayOptions {
   readonly batchSize?: number;
   /** After this many failed attempts an event is left alone (dead) for an operator to inspect. */
   readonly maxAttempts?: number;
-  /** Aborting (shutdown) rolls the batch back: its events are delivered again later. */
+  /** Wait after the first failure; doubles with every further one. */
+  readonly retryBaseMs?: number;
+  /** Aborting (shutdown) ends the batch after the current event and commits what was delivered. */
   readonly signal?: AbortSignal;
 }
 
@@ -69,14 +71,19 @@ export interface RelayResult {
   readonly failed: number;
 }
 
-export const RELAY_DEFAULTS = Object.freeze({ batchSize: 100, maxAttempts: 10 });
+/** Ten attempts spread over about four hours, so a mail server outage does not lose events. */
+export const RELAY_DEFAULTS = Object.freeze({
+  batchSize: 100,
+  maxAttempts: 10,
+  retryBaseMs: 30_000,
+});
 
 /**
  * One relay pass: locks a batch of undispatched events (`FOR UPDATE SKIP LOCKED`, so several
  * workers never take the same rows), delivers each to the subscribers that handle its type and
- * marks it dispatched, or counts a failed attempt. Everything happens in one transaction: if the
- * process dies mid-batch, nothing is marked and the whole batch is delivered again, so delivery
- * is at least once and subscribers must be idempotent by `event.id`.
+ * marks it dispatched, or counts a failed attempt and postpones the next one. Everything happens
+ * in one transaction: if the process dies mid-batch, nothing is marked and the whole batch is
+ * delivered again, so delivery is at least once and subscribers must be idempotent by `event.id`.
  */
 export async function relayOnce(
   db: Database,
@@ -85,18 +92,25 @@ export async function relayOnce(
 ): Promise<RelayResult> {
   const batchSize = options.batchSize ?? RELAY_DEFAULTS.batchSize;
   const maxAttempts = options.maxAttempts ?? RELAY_DEFAULTS.maxAttempts;
+  const retryBaseSeconds = (options.retryBaseMs ?? RELAY_DEFAULTS.retryBaseMs) / 1000;
   return db.transaction(async (tx) => {
     const batch = await tx
       .select()
       .from(domainEvents)
-      .where(and(isNull(domainEvents.dispatchedAt), lt(domainEvents.attempts, maxAttempts)))
+      .where(
+        and(
+          isNull(domainEvents.dispatchedAt),
+          lt(domainEvents.attempts, maxAttempts),
+          or(isNull(domainEvents.nextAttemptAt), sql`${domainEvents.nextAttemptAt} <= now()`),
+        ),
+      )
       .orderBy(asc(domainEvents.occurredAt), asc(domainEvents.id))
       .limit(batchSize)
       .for('update', { skipLocked: true });
     let dispatched = 0;
     let failed = 0;
     for (const row of batch) {
-      options.signal?.throwIfAborted();
+      if (options.signal?.aborted === true) break;
       const parsed = parseDomainEvent(row.type, row.payload);
       const event: DispatchedEvent = {
         id: row.id,
@@ -106,7 +120,7 @@ export async function relayOnce(
         occurredAt: row.occurredAt,
         payload: parsed.ok ? parsed.event.payload : row.payload,
       };
-      const delivered = parsed.ok && (await deliver(event, subscribers, options.signal));
+      const delivered = parsed.ok && (await deliver(event, subscribers));
       if (delivered) {
         await tx
           .update(domainEvents)
@@ -116,7 +130,10 @@ export async function relayOnce(
       } else {
         await tx
           .update(domainEvents)
-          .set({ attempts: sql`${domainEvents.attempts} + 1` })
+          .set({
+            attempts: sql`${domainEvents.attempts} + 1`,
+            nextAttemptAt: sql`clock_timestamp() + make_interval(secs => ${retryBaseSeconds}::double precision * power(2, ${domainEvents.attempts}))`,
+          })
           .where(eq(domainEvents.id, row.id));
         failed += 1;
       }
@@ -129,15 +146,13 @@ export async function relayOnce(
 async function deliver(
   event: DispatchedEvent,
   subscribers: readonly EventSubscriber[],
-  signal: AbortSignal | undefined,
 ): Promise<boolean> {
   for (const subscriber of subscribers) {
     if (!subscriber.handles.includes(event.type)) continue;
     try {
       await subscriber.handle(event);
     } catch {
-      // The subscriber logs its own failure; an abort during delivery still stops the batch.
-      signal?.throwIfAborted();
+      // The subscriber logs its own failure.
       return false;
     }
   }
