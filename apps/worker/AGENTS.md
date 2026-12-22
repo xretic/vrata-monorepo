@@ -27,7 +27,7 @@ Read first: `docs/architecture/services.md#appsworker--background-jobs-internal`
 
 ## Maintenance queue (B1.18)
 
-- `src/maintenance/jobs.ts`: `outbox-relay` (every 5 s, up to 20 full batches per run; an
+- `src/maintenance/jobs.ts`: `outbox-relay` (every 5 s, up to 20 full batches and 60 s per run; an
   event that failed waits 30 s, then twice as long each time, dead after 10 attempts),
   `purge-expired` (every 15 min: expired `oidc_payloads` and `email_tokens`, dispatched
   `domain_events` older than 7 days, in bounded batches via `purgeExpired` in `@vrata/db`),

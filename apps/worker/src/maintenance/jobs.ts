@@ -22,7 +22,15 @@ export interface MaintenanceDeps {
   readonly hasSubscribers: boolean;
   /** Relay batch size; a full batch means there is more, up to `maxRelayPasses` per run. */
   readonly relayBatchSize: number;
+  /** A relay run ends after the event in hand once it took this long; RELAY_BUDGET_MS by default. */
+  readonly relayBudgetMs?: number;
 }
+
+/**
+ * The queue runs one job at a time. With a mail server that accepts connections and then hangs, a
+ * run would hold it for hours, and key rotation with it; the rest waits for the next tick.
+ */
+const RELAY_BUDGET_MS = 60_000;
 
 const MAX_RELAY_PASSES = 20;
 
@@ -36,7 +44,9 @@ export function maintenanceJobs(deps: MaintenanceDeps): readonly ScheduledJob[] 
   const relay: ScheduledJob = {
     name: 'outbox-relay',
     everyMs: SCHEDULE['outbox-relay'],
-    run: async (signal) => {
+    run: async (stopping) => {
+      const budget = AbortSignal.timeout(deps.relayBudgetMs ?? RELAY_BUDGET_MS);
+      const signal = AbortSignal.any([stopping, budget]);
       let dispatched = 0;
       let failed = 0;
       let dead = 0;
