@@ -24,6 +24,8 @@ export const REDACTED_KEYS = [
   'x-api-key',
   'kek',
   'privateKey',
+  /** The cancel key of a PostgreSQL connection. */
+  'secretKey',
 ] as const;
 
 const normalize = (key: string): string => key.toLowerCase().replace(/[-_]/g, '');
@@ -54,10 +56,61 @@ const JWT_INLINE = /\beyJ[\w-]*\.[\w-]+\.[\w-]*/g;
  */
 export function redactText(text: string): string {
   if (looksLikeCredential(text)) return REDACTED;
-  return text.replace(BEARER_INLINE, `Bearer ${REDACTED}`).replace(JWT_INLINE, REDACTED);
+  return cutParameters(text)
+    .replace(BEARER_INLINE, `Bearer ${REDACTED}`)
+    .replace(JWT_INLINE, REDACTED);
 }
 
 const MAX_DEPTH = 10;
+
+/**
+ * Database errors quote the data of the failed statement: Drizzle puts the bound parameters into
+ * the message, the stack and `params`; PostgreSQL puts values into `detail` and `where`. These
+ * are e-mail addresses, password hashes, session and token IDs, so none of them is logged. What
+ * remains (statement text with $1 placeholders, SQLSTATE, table and constraint names) is enough
+ * to find the bug.
+ */
+const DATABASE_VALUE_KEYS = new Set(['params', 'parameters', 'detail', 'where', 'internalQuery']);
+
+/** A Drizzle message inside a text: everything after `params:` may be data, so it all goes. */
+function cutParameters(text: string): string {
+  const query = text.indexOf('Failed query: ');
+  const params = query === -1 ? -1 : text.indexOf('\nparams: ', query);
+  return params === -1 ? text : `${text.slice(0, params)}\nparams: ${REDACTED}`;
+}
+
+/** SQLSTATE class 22 (data exception): the message quotes the value that did not fit. */
+function quotesValue(error: Error): boolean {
+  return 'code' in error && /^22[0-9A-Z]{3}$/.test(String(error.code));
+}
+
+/** The error's own message without data. The stack repeats it, so it gets the same treatment. */
+function safeMessage(error: Error): string {
+  if (isDatabaseError(error)) {
+    if ('query' in error && typeof error.query === 'string') return `Failed query: ${error.query}`;
+    if (quotesValue(error)) return error.message.replace(/"[\s\S]*"/, `"${REDACTED}"`);
+  }
+  return redactText(error.message);
+}
+
+function safeStack(error: Error, message: string): string | undefined {
+  const { stack } = error;
+  if (stack === undefined || !isDatabaseError(error)) return stack;
+  // The message can contain lines that look like frames: skip it by length, never by shape.
+  const start = error.message === '' ? -1 : stack.indexOf(error.message);
+  const frames = start === -1 ? '' : stack.slice(start + error.message.length);
+  return `${error.name}: ${message}${frames}`;
+}
+
+/** Drizzle's DrizzleQueryError, or a PostgreSQL error with a five-character SQLSTATE. */
+function isDatabaseError(error: Error): boolean {
+  if ('query' in error && 'params' in error) return true;
+  return 'severity' in error && 'code' in error && /^[0-9A-Z]{5}$/.test(String(error.code));
+}
+
+function isObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null;
+}
 
 function isPlainObject(value: object): boolean {
   const prototype: unknown = Object.getPrototypeOf(value);
@@ -80,9 +133,22 @@ function redactValue(value: unknown, depth: number, seen: WeakSet<object>): unkn
   try {
     if (Array.isArray(value)) return value.map((item) => redactValue(item, depth + 1, seen));
     if (value instanceof Error) {
-      const { name, message, stack } = value;
-      const own = Object.fromEntries(Object.entries(value));
-      return redactEntries({ ...own, type: name, message, stack }, depth, seen);
+      const message = safeMessage(value);
+      const stack = safeStack(value, message);
+      const database = isDatabaseError(value);
+      const own = Object.fromEntries(
+        Object.entries(value).filter(([key]) => !database || !DATABASE_VALUE_KEYS.has(key)),
+      );
+      // `cause` is not enumerable when passed to the Error constructor; it is often the reason.
+      const cause = value.cause === undefined ? {} : { cause: value.cause };
+      const errors = value instanceof AggregateError ? { errors: value.errors as unknown[] } : {};
+      // `code` is redacted (it may be an authorization code); a SQLSTATE is safe and useful.
+      const state = database && 'code' in value ? { sqlstate: value.code } : {};
+      return redactEntries(
+        { ...own, ...cause, ...errors, ...state, type: value.name, message, stack },
+        depth,
+        seen,
+      );
     }
     if (value instanceof Map) {
       const entries = [...(value as Map<unknown, unknown>)].map(
@@ -132,7 +198,11 @@ export function redactLogArguments(args: readonly unknown[]): unknown[] {
   const [first, ...rest] = args;
   if (first instanceof Error && typeof rest[0] !== 'string') {
     // Give pino the (redacted) message it would otherwise take from err.message.
-    return [first, redactText(first.message), ...rest.map((arg) => redactLogParameter(arg))];
+    return [first, safeMessage(first), ...rest.map((arg) => redactLogParameter(arg))];
+  }
+  // The same for `logger.error({ err })` without a message.
+  if (isObject(first) && first['err'] instanceof Error && rest.length === 0) {
+    return [first, safeMessage(first['err'])];
   }
   if (typeof first === 'object' && first !== null) {
     return [first, ...rest.map((arg) => redactLogParameter(arg))];
