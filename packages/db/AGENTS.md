@@ -10,6 +10,7 @@ src/schema/          Drizzle table definitions (one file per aggregate)
 src/repositories/    typed data access used by apps (return domain types)
 src/client.ts        pool creation per service role
 src/migrate.ts       entry of the one-off migrate job (`pnpm db:migrate`, vrata_owner)
+src/seed.ts          entry of `pnpm db:seed` (vrata_owner, development only)
 migrations/          generated + reviewed SQL (immutable once merged)
 drizzle.config.ts
 test/                repository tests with Testcontainers
@@ -66,6 +67,8 @@ cover the outcome, not the waiting.
 - `mintEmailToken` (worker) / `redeemEmailToken` (idp) (SEC-AUTH-06): hash-only storage,
   newest token wins (minting for one user is serialised), single-use redemption in one UPDATE.
   `completePasswordReset` voids the user's other reset links (`voidEmailTokens`).
+- `seedDevelopment` (B1.3, not exported: only `src/seed.ts` uses it): realms, clients of the console
+  and the demo app, two users. A second run rewrites the clients and leaves users and realms alone.
 - Signing keys (B1.8): `ensureSigningKeys` (idp: generates missing active/next keys, encrypts
   the private JWK with AAD signing_keys/private_jwk_enc/kid), `loadSigningKeys` (idp: private
   JWKs active first for `oidc-provider`, plus the public JWKS), `rotateSigningKeys` /
