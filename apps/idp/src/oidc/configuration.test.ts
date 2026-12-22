@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import type { KoaContextWithOIDC } from 'oidc-provider';
+import { errors, type KoaContextWithOIDC } from 'oidc-provider';
 import { describe, expect, it } from 'vitest';
 import {
   ADMIN_SESSION,
@@ -78,9 +78,12 @@ describe('buildProviderConfiguration', () => {
       expect(session(ctx, { loginTs: now() - 12 * HOUR + 120 })).toBeLessThanOrEqual(120);
       const refresh = ttlOf('system', 'RefreshToken') as TtlFunction;
       expect(refresh(ctx, { iiat: now() })).toBe(30 * 60);
-      expect(refresh(ctx, { iiat: now() - 13 * HOUR })).toBe(1);
-      // A token issued just now for a sign-in 12 hours ago is already at its end.
-      expect(refresh(ctx, { iiat: now(), authTime: now() - 12 * HOUR })).toBe(1);
+      // Past the limit there is no token at all: one that lives a second could be renewed forever.
+      expect(() => refresh(ctx, { iiat: now() - 13 * HOUR })).toThrow(errors.InvalidGrant);
+      // The same for a token issued just now for a sign-in 12 hours ago.
+      expect(() => refresh(ctx, { iiat: now(), authTime: now() - 12 * HOUR })).toThrow(
+        errors.InvalidGrant,
+      );
     });
 
     it('ends an end-user session 14 days after sign-in, however active', () => {

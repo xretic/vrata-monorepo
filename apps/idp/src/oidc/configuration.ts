@@ -93,7 +93,10 @@ export const ADMIN_SESSION: SessionLimits = Object.freeze({
   absoluteSeconds: 12 * HOUR,
 });
 
-/** Seconds left under both limits; at least 1, which oidc-provider requires of a TTL. */
+/**
+ * Seconds left under both limits; at least 1, which oidc-provider requires of a TTL. Whoever uses
+ * it must also refuse what is past the absolute limit, or renewing every second defeats it.
+ */
 export function remainingSeconds(limits: SessionLimits, ageSeconds: number): number {
   const age = Number.isFinite(ageSeconds) && ageSeconds > 0 ? ageSeconds : 0;
   return Math.max(1, Math.floor(Math.min(limits.idleSeconds, limits.absoluteSeconds - age)));
@@ -195,9 +198,16 @@ export function validateExtraClientMetadata(_ctx: unknown, key: string, value: u
   }
 }
 
+/** The items of `requested` that the space-separated `granted` does not contain. */
+function missingFrom(granted: string, requested: Iterable<string>): string[] {
+  const have = new Set(granted.split(' '));
+  return [...requested].filter((item) => !have.has(item));
+}
+
 /**
- * Loads the session's grant for the client. For first-party clients without one, grants
- * exactly the requested OIDC scopes and claims, so the user is not asked for consent.
+ * Loads the session's grant for the client. First-party clients never see the consent screen:
+ * whatever they request and the grant lacks (all of it when there is no grant yet, or when the
+ * old one expired or was revoked) is granted here, and nothing more.
  */
 async function loadExistingGrant(ctx: KoaContextWithOIDC): Promise<Grant | undefined> {
   const { oidc } = ctx;
@@ -205,15 +215,23 @@ async function loadExistingGrant(ctx: KoaContextWithOIDC): Promise<Grant | undef
   const session = oidc.session;
   if (client === undefined || session === undefined) return undefined;
   const grantId = oidc.result?.consent?.grantId ?? session.grantIdFor(client.clientId);
-  if (typeof grantId === 'string') return oidc.provider.Grant.find(grantId);
-  if (client.metadata()['first_party'] !== true || session.accountId === undefined)
-    return undefined;
-  const grant = new oidc.provider.Grant({
-    clientId: client.clientId,
-    accountId: session.accountId,
-  });
-  grant.addOIDCScope([...oidc.requestParamOIDCScopes]);
-  grant.addOIDCClaims([...oidc.requestParamClaims]);
+  const existing =
+    typeof grantId === 'string' ? await oidc.provider.Grant.find(grantId) : undefined;
+  if (client.metadata()['first_party'] !== true || session.accountId === undefined) return existing;
+  const grant =
+    existing ??
+    new oidc.provider.Grant({ clientId: client.clientId, accountId: session.accountId });
+  let changed = existing === undefined;
+  const scopes = missingFrom(grant.getOIDCScope(), oidc.requestParamOIDCScopes);
+  if (scopes.length > 0) {
+    grant.addOIDCScope(scopes);
+    changed = true;
+  }
+  const claims = missingFrom(grant.getOIDCClaims().join(' '), oidc.requestParamClaims);
+  if (claims.length > 0) {
+    grant.addOIDCClaims(claims);
+    changed = true;
+  }
   const resources = oidc.params?.['resource'];
   const otherScopes = [...oidc.requestParamScopes].filter(
     (scope) => !oidc.requestParamOIDCScopes.has(scope),
@@ -222,9 +240,13 @@ async function loadExistingGrant(ctx: KoaContextWithOIDC): Promise<Grant | undef
     typeof resources === 'string' ? [resources] : Array.isArray(resources) ? resources : [];
   // Each resource was already checked by getResourceServerInfo (unknown → invalid_target).
   for (const resource of requested.filter((value): value is string => typeof value === 'string')) {
-    if (otherScopes.length > 0) grant.addResourceScope(resource, otherScopes.join(' '));
+    const missing = missingFrom(grant.getResourceScope(resource), otherScopes);
+    if (missing.length > 0) {
+      grant.addResourceScope(resource, missing.join(' '));
+      changed = true;
+    }
   }
-  await grant.save();
+  if (changed) await grant.save();
   return grant;
 }
 
@@ -266,7 +288,7 @@ export interface TokenReuse {
 export interface ProviderEvents {
   /** Writes the audit event. Must not throw past this point: revocation happens regardless. */
   tokenReuse(event: TokenReuse): Promise<void>;
-  /** Reports a failure of an event handler (logging). */
+  /** Reports an internal error of the provider or of an event handler (logging). */
   failed(error: unknown): void;
 }
 
@@ -418,10 +440,10 @@ export function buildProviderConfiguration(input: RealmProviderInput): Configura
             // Counted from the sign-in (authTime), so a new code exchange restarts nothing.
             RefreshToken: (_ctx, token) => {
               const since = typeof token.authTime === 'number' ? token.authTime : token.iiat;
-              return remainingSeconds(
-                session,
-                typeof since === 'number' ? epochSeconds() - since : 0,
-              );
+              const age = typeof since === 'number' ? epochSeconds() - since : 0;
+              if (age >= session.absoluteSeconds)
+                throw new errors.InvalidGrant('the sign-in reached its absolute lifetime');
+              return remainingSeconds(session, age);
             },
           }
         : {}),
@@ -448,7 +470,7 @@ export function buildProviderConfiguration(input: RealmProviderInput): Configura
     // B1.16: `amr`/`acr` come from the interaction result and reach the ID token unchanged.
     acrValues: [ACR.singleFactor, ACR.mfa],
     interactions: {
-      policy: interactionPolicyWith(input.mfa),
+      policy: interactionPolicyWith(input.mfa, session.absoluteSeconds),
       url: (_ctx, interaction) => `/realms/${input.realm}/interaction/${interaction.uid}`,
     },
     features: {

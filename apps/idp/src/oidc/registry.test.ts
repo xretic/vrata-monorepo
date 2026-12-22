@@ -45,6 +45,27 @@ describe('createProviderRegistry', () => {
     expect(load).toHaveBeenCalledTimes(3);
   });
 
+  it('serves the old provider to every request that waits for a rebuild that fails', async () => {
+    let clock = 0;
+    let fail: (error: Error) => void = () => undefined;
+    const load = vi
+      .fn<(realm: string) => Promise<RealmProvider | undefined>>()
+      .mockResolvedValueOnce(fake('acme'))
+      .mockImplementationOnce(
+        () =>
+          new Promise((_resolve, reject) => {
+            fail = reject;
+          }),
+      );
+    const registry = createProviderRegistry({ load, maxAgeMs: 60_000, now: () => clock });
+    const first = await registry.get('acme');
+    clock = 60_000;
+    const waiting = [registry.get('acme'), registry.get('acme'), registry.get('acme')];
+    fail(new Error('database down'));
+    expect(await Promise.all(waiting)).toEqual([first, first, first]);
+    expect(load).toHaveBeenCalledTimes(2);
+  });
+
   it('never loads a malformed slug', async () => {
     const load = vi.fn((realm: string) => Promise.resolve(fake(realm)));
     const registry = createProviderRegistry({ load });

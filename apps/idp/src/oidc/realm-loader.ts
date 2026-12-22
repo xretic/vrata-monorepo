@@ -5,6 +5,7 @@
 
 import { realmSettings } from '@vrata/contracts/realm-settings';
 import type { AdapterFactory, AdapterPayload } from 'oidc-provider';
+import { refuseNul } from './adapter.js';
 import { accountFinder, clientAdapter, type AccountView } from './accounts.js';
 import type { TokenReuse } from './configuration.js';
 import { createRealmProvider, type RealmProvider } from './registry.js';
@@ -29,7 +30,7 @@ export interface RealmLoaderDeps {
   hasTotp(realmId: string, userId: string): Promise<boolean>;
   /** Audit of a reused refresh token or authorization code (SEC-PROT-04/05). */
   auditTokenReuse(realmId: string, event: TokenReuse): Promise<void>;
-  /** Logs a failed event handler; never throws. */
+  /** Logs an internal error of the provider or an event handler; never throws. */
   reportError(error: unknown): void;
 }
 
@@ -51,7 +52,7 @@ export function createRealmLoader(
         publicAuthUrl: deps.publicAuthUrl,
         cookieKeys: deps.cookieKeys,
         jwks: privateJwks,
-        adapter: (model) => (model === 'Client' ? clients : storage(model)),
+        adapter: (model) => refuseNul(model === 'Client' ? clients : storage(model)),
         events: {
           tokenReuse: (event) => deps.auditTokenReuse(realm.id, event),
           failed: (error) => {

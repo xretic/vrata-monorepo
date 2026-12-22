@@ -2,7 +2,7 @@
 import { AlreadyConsumedError, type OidcAdapter } from '@vrata/db';
 import { errors } from 'oidc-provider';
 import { describe, expect, it, vi } from 'vitest';
-import { refuseLostConsumeRace } from './adapter.js';
+import { refuseLostConsumeRace, refuseNul } from './adapter.js';
 
 function adapter(consume: OidcAdapter['consume']): OidcAdapter {
   const none = () => Promise.resolve(undefined);
@@ -52,5 +52,31 @@ describe('SEC-PROT-04/05: parallel redemption of one code or refresh token', () 
       ).consume('c-1'),
     ).rejects.toBe(down);
     expect(onRace).not.toHaveBeenCalled();
+  });
+});
+
+describe('NUL characters, which PostgreSQL cannot store', () => {
+  const nul = String.fromCharCode(0);
+
+  it('are found nowhere and stored nowhere, however deep', async () => {
+    const find = vi.fn<OidcAdapter['find']>(() => Promise.resolve({ accountId: 'a' }));
+    const upsert = vi.fn<OidcAdapter['upsert']>(() => Promise.resolve());
+    const wrapped = refuseNul({ ...adapter(() => Promise.resolve()), find, upsert });
+    expect(await wrapped.find(`code${nul}`)).toBeUndefined();
+    await expect(wrapped.upsert('id', { params: { state: `x${nul}` } }, 60)).rejects.toBeInstanceOf(
+      errors.InvalidRequest,
+    );
+    await expect(wrapped.upsert('id', { params: { list: [nul] } }, 60)).rejects.toThrow();
+    expect(find).not.toHaveBeenCalled();
+    expect(upsert).not.toHaveBeenCalled();
+  });
+
+  it('leaves everything else alone', async () => {
+    const find = vi.fn<OidcAdapter['find']>(() => Promise.resolve({ accountId: 'a' }));
+    const upsert = vi.fn<OidcAdapter['upsert']>(() => Promise.resolve());
+    const wrapped = refuseNul({ ...adapter(() => Promise.resolve()), find, upsert });
+    expect(await wrapped.find('code')).toEqual({ accountId: 'a' });
+    await wrapped.upsert('id', { params: { state: 'x' } }, 60);
+    expect(upsert).toHaveBeenCalledWith('id', { params: { state: 'x' } }, 60);
   });
 });

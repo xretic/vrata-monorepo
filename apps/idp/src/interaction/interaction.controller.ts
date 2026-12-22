@@ -204,7 +204,23 @@ export class InteractionController {
       return fail(reply, { status: 401, error: 'invalid_credentials' });
     }
     const amr = [...new Set([...stringList(loaded.details.session?.amr ?? ['pwd']), 'otp'])];
-    return finish(loaded, request, reply, { login: { accountId, amr, acr: ACR.mfa } }, false);
+    // SEC-SESS-05: the second factor adds to the sign-in, it does not start a new one. Without
+    // `ts` oidc-provider would count the absolute session limit and `auth_time` from now.
+    const uidOfSession = loaded.details.session?.uid;
+    const session =
+      uidOfSession === undefined
+        ? undefined
+        : await loaded.realm.provider.Session.findByUid(uidOfSession);
+    // Revoked while the user was typing the code.
+    if (session?.accountId !== accountId || session.loginTs === undefined)
+      return fail(reply, { status: 400, error: 'interaction_expired' });
+    return finish(
+      loaded,
+      request,
+      reply,
+      { login: { accountId, amr, acr: ACR.mfa, ts: session.loginTs } },
+      false,
+    );
   }
 
   /** B1.16: starts setting up an authenticator app when the realm requires one and none exists. */

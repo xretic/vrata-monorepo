@@ -69,14 +69,12 @@ describe('mfa prompt', () => {
   });
 
   it('adds the prompt between login and consent only with a policy', () => {
-    expect(interactionPolicyWith(undefined).map((prompt) => prompt.name)).toEqual([
+    expect(interactionPolicyWith(undefined, 3_600).map((prompt) => prompt.name)).toEqual([
       'login',
       'consent',
     ]);
-    expect(interactionPolicyWith(policy(false, false)).map((prompt) => prompt.name)).toEqual([
-      'login',
-      'mfa',
-      'consent',
-    ]);
+    expect(interactionPolicyWith(policy(false, false), 3_600).map((prompt) => prompt.name)).toEqual(
+      ['login', 'mfa', 'consent'],
+    );
   });
 });
