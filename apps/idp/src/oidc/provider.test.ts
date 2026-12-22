@@ -2,13 +2,20 @@
 // B1.7 acceptance: the realm provider as mounted on the public listener.
 
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
+import { logoutRedirect, parseLogoutFragment } from '@vrata/contracts/links';
 import { createLogger } from '@vrata/logger';
 import { Writable } from 'node:stream';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createIdpApps, type IdpApps } from '../bootstrap.js';
 import { ADMIN_API_RESOURCE, SIGNING_ALG_ALLOW_LIST, type TokenReuse } from './configuration.js';
 import { createProviderRegistry } from './registry.js';
-import { ACCOUNT, PUBLIC_AUTH_URL, REDIRECT_URI, testRealmProvider } from './test-support.js';
+import {
+  ACCOUNT,
+  POST_LOGOUT_URI,
+  PUBLIC_AUTH_URL,
+  REDIRECT_URI,
+  testRealmProvider,
+} from './test-support.js';
 import type { AccountView } from './accounts.js';
 import type { RealmProvider } from './registry.js';
 
@@ -27,6 +34,8 @@ const failed = vi.fn();
 let failAudit = false;
 /** ACCOUNT as the acme realm's database has it; undefined = disabled. */
 let account: AccountView | undefined = ACCOUNT;
+/** A second user of the acme realm, while a test needs one. */
+let other: AccountView | undefined;
 /** Log lines of the public listener. */
 const logged: string[] = [];
 
@@ -42,7 +51,7 @@ beforeAll(async () => {
   };
   [realmProvider, systemProvider] = await Promise.all([
     testRealmProvider('acme', events, undefined, (sub) =>
-      sub === ACCOUNT.id ? account : undefined,
+      sub === ACCOUNT.id ? account : sub === other?.id ? other : undefined,
     ),
     testRealmProvider('system'),
   ]);
@@ -595,32 +604,152 @@ describe('code flow with clients and accounts (B1.9)', () => {
     });
   });
 
-  it('asks before signing out, on pages without external resources or scripts', async () => {
-    const cookie = cookieHeader((await signIn('web', 'openid')).headers['set-cookie']);
-    const url = '/realms/acme/protocol/openid-connect/logout';
-    const ask = await app.inject({ method: 'GET', url, headers: { cookie } });
-    expect(ask.statusCode).toBe(200);
-    expect(ask.headers['content-type']).toMatch(/^text\/html/);
-    expect(ask.body).not.toMatch(/<script|<style|@import|googleapis/);
-    expect(ask.body).toContain(`action="${ISSUER}/protocol/openid-connect/logout/confirm"`);
-    const xsrf = /name="xsrf" value="([^"]+)"/.exec(ask.body)?.[1] ?? '';
-    const jar =
-      ask.headers['set-cookie'] === undefined ? cookie : cookieHeader(ask.headers['set-cookie']);
-    const confirmed = await app.inject({
-      method: 'POST',
-      url: `${url}/confirm`,
-      headers: { cookie: jar, 'content-type': 'application/x-www-form-urlencoded' },
-      payload: new URLSearchParams({ xsrf, logout: 'yes' }).toString(),
+  describe('sign-out through the login app (fetch, no HTML form)', () => {
+    const LOGOUT = '/realms/acme/protocol/openid-connect/logout';
+    const OTHER = { ...ACCOUNT, id: '6f1c2b4e-0d6a-4f7e-9a51-3c2d1e0f4a5c' };
+
+    /** The page the browser was sent to, as the login app reads it. */
+    function page(location: string | undefined) {
+      const url = new URL(location ?? '', PUBLIC_AUTH_URL);
+      expect(`${url.origin}${url.pathname}${url.search}`).toBe(`${ISSUER}/account/logout`);
+      const parameters = parseLogoutFragment(url.hash);
+      if (parameters === undefined) throw new Error('no parameters');
+      return parameters;
+    }
+    /** What the page's fetch sends. */
+    const confirm = (
+      cookie: string,
+      form: Record<string, string>,
+      headers: Record<string, string> = { origin: PUBLIC_AUTH_URL },
+    ) =>
+      app.inject({
+        method: 'POST',
+        url: `${LOGOUT}/confirm`,
+        headers: { cookie, 'content-type': 'application/x-www-form-urlencoded', ...headers },
+        payload: new URLSearchParams(form).toString(),
+      });
+    async function signedIn() {
+      const cookie = cookieHeader((await signIn('web', 'openid')).headers['set-cookie']);
+      const id = /vrata-acme-session=([^;]+)/.exec(cookie)?.[1] ?? '';
+      return { cookie, session: () => realmProvider.provider.Session.find(id) };
+    }
+    const RP_LOGOUT = `${LOGOUT}?${new URLSearchParams({
+      client_id: 'web',
+      post_logout_redirect_uri: POST_LOGOUT_URI,
+      state: 'bye-1',
+    }).toString()}`;
+
+    it('asks the signed-in user, then answers where to go: the registered address', async () => {
+      const { cookie, session } = await signedIn();
+      const ask = await app.inject({ method: 'GET', url: RP_LOGOUT, headers: { cookie } });
+      expect(ask.statusCode).toBe(303);
+      expect(ask.body).not.toMatch(/<form|<script|googleapis/);
+      const { xsrf, confirm: question } = page(ask.headers.location);
+      expect(question).toBe(true);
+      expect(await session()).toBeDefined();
+
+      const done = await confirm(cookie, { xsrf, logout: 'yes' });
+      expect(done.statusCode).toBe(200);
+      expect(done.headers.location).toBeUndefined();
+      expect(logoutRedirect.parse(done.json())).toEqual({
+        redirectTo: `${POST_LOGOUT_URI}?state=bye-1`,
+      });
+      expect(await session()).toBeUndefined();
     });
-    expect(confirmed.statusCode).toBe(303);
-    const done = await app.inject({
-      method: 'GET',
-      url: new URL(confirmed.headers.location ?? '').pathname,
+
+    it('does not ask when nobody is signed in', async () => {
+      const ask = await app.inject({ method: 'GET', url: RP_LOGOUT });
+      const { xsrf, confirm: question } = page(ask.headers.location);
+      expect(question).toBe(false);
+      const done = await confirm(cookieHeader(ask.headers['set-cookie']), { xsrf, logout: 'yes' });
+      expect(done.json()).toEqual({ redirectTo: `${POST_LOGOUT_URI}?state=bye-1` });
     });
-    expect(done.statusCode).toBe(200);
-    // "No" leads here as well: the page must not say that the user is signed out.
-    expect(done.body).toContain('Your choice was saved');
-    expect(done.body).not.toMatch(/<script|<style|@import|https?:/);
+
+    it('ends on the idp without an address, on a page without external resources', async () => {
+      const { cookie } = await signedIn();
+      const ask = await app.inject({ method: 'GET', url: LOGOUT, headers: { cookie } });
+      const { xsrf } = page(ask.headers.location);
+      const { redirectTo } = (await confirm(cookie, { xsrf, logout: 'yes' })).json<{
+        redirectTo: string;
+      }>();
+      expect(redirectTo).toBe(`${ISSUER}/protocol/openid-connect/logout/success`);
+      const done = await app.inject({ method: 'GET', url: new URL(redirectTo).pathname });
+      expect(done.statusCode).toBe(200);
+      // "No" leads here as well: the page must not say that the user is signed out.
+      expect(done.body).toContain('Your choice was saved');
+      expect(done.body).not.toMatch(/<script|<style|@import|https?:/);
+    });
+
+    it('signing in as another user signs the first one out, then goes on', async () => {
+      other = OTHER;
+      try {
+        const first = await signedIn();
+        const query = new URLSearchParams({
+          client_id: 'web',
+          redirect_uri: REDIRECT_URI,
+          scope: 'openid',
+          response_type: 'code',
+          code_challenge: CHALLENGE,
+          code_challenge_method: 'S256',
+          prompt: 'login',
+        });
+        const start = await app.inject({
+          method: 'GET',
+          url: `${AUTH}?${query.toString()}`,
+          headers: { cookie: first.cookie },
+        });
+        const uid = /\/interaction\/([\w-]+)$/.exec(start.headers.location ?? '')?.[1] ?? '';
+        const interaction = await realmProvider.provider.Interaction.find(uid);
+        if (interaction === undefined) throw new Error('no interaction');
+        interaction.result = { login: { accountId: OTHER.id } };
+        await interaction.save(600);
+        const own = cookieHeader(start.headers['set-cookie'])
+          .split('; ')
+          .filter((cookie) => !cookie.includes('-session'));
+        const resume = (cookie: string) =>
+          app.inject({ method: 'GET', url: `${AUTH}/${uid}`, headers: { cookie } });
+
+        const session = cookieHeader(start.headers['set-cookie']).includes('-session')
+          ? cookieHeader(start.headers['set-cookie'])
+          : [first.cookie, ...own].join('; ');
+        const switched = await resume(session);
+        const { xsrf, confirm: question } = page(switched.headers.location);
+        expect(question).toBe(false);
+        const { redirectTo } = (await confirm(session, { xsrf, logout: 'yes' })).json<{
+          redirectTo: string;
+        }>();
+        expect(redirectTo).toBe(`${PUBLIC_AUTH_URL}${AUTH}/${uid}`);
+        expect((await resume(own.join('; '))).headers.location).toContain('code=');
+      } finally {
+        other = undefined;
+      }
+    });
+
+    it('SEC-SESS-03: another origin or a wrong secret signs nobody out', async () => {
+      const { cookie, session } = await signedIn();
+      const ask = await app.inject({ method: 'GET', url: RP_LOGOUT, headers: { cookie } });
+      const { xsrf } = page(ask.headers.location);
+      for (const headers of [{ origin: 'https://evil.example' }, { origin: 'null' }, {}]) {
+        const refused = await confirm(cookie, { xsrf, logout: 'yes' }, headers);
+        expect(refused.statusCode).toBe(403);
+      }
+      const wrong = await confirm(cookie, { xsrf: '0'.repeat(48), logout: 'yes' });
+      expect(wrong.statusCode).toBe(400);
+      expect(wrong.json()).toMatchObject({ error: 'invalid_request' });
+      expect(await session()).toBeDefined();
+    });
+
+    it('SEC-PROT-03: an unregistered address is refused before anything happens', async () => {
+      const { cookie, session } = await signedIn();
+      const url = `${LOGOUT}?${new URLSearchParams({
+        client_id: 'web',
+        post_logout_redirect_uri: `${POST_LOGOUT_URI}/evil`,
+      }).toString()}`;
+      const response = await app.inject({ method: 'GET', url, headers: { cookie } });
+      expect(response.statusCode).toBe(400);
+      expect(response.headers.location).toBeUndefined();
+      expect(await session()).toBeDefined();
+    });
   });
 
   it('SEC-DATA-03: logs protocol requests by route, without parameters or IDs', async () => {

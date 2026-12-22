@@ -13,6 +13,8 @@ import { createRealmProvider, type RealmProvider } from './registry.js';
 export const PUBLIC_AUTH_URL = 'https://auth.example.test';
 export const REDIRECT_URI = 'https://app.example.test/callback';
 
+export const POST_LOGOUT_URI = 'https://app.example.test/bye';
+
 export const ACCOUNT: AccountView = {
   id: '6f1c2b4e-0d6a-4f7e-9a51-3c2d1e0f4a5b',
   email: 'ada@example.test',
@@ -25,6 +27,7 @@ const publicClient = (clientId: string, firstParty: boolean): AdapterPayload => 
   client_id: clientId,
   token_endpoint_auth_method: 'none',
   redirect_uris: [REDIRECT_URI],
+  post_logout_redirect_uris: [POST_LOGOUT_URI],
   grant_types: ['authorization_code', 'refresh_token'],
   response_types: ['code'],
   first_party: firstParty,

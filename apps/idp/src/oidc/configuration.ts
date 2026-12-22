@@ -161,21 +161,17 @@ export function renderError(ctx: KoaContextWithOIDC, out: ErrorOut): void {
 }
 
 /**
- * Asks before signing out. `form` is oidc-provider's own markup (id `op.logoutForm`). Its default
- * page loads a font from Google, which no auth page may do.
+ * No page: logout.ts sends the browser to the login app's instead. Without this oidc-provider
+ * renders its own, which loads a font from Google.
  */
-function logoutSource(ctx: KoaContextWithOIDC, form: string): void {
-  ctx.type = 'html';
-  ctx.body = page(
-    'Sign out',
-    `<p>Do you want to sign out?</p>
-${form}
-<button type="submit" form="op.logoutForm" name="logout" value="yes">Yes, sign out</button>
-<button type="submit" form="op.logoutForm">No, stay signed in</button>`,
-  );
+function logoutSource(): void {
+  return undefined;
 }
 
-/** Shown after either answer to the question above, so it must not claim which one it was. */
+/**
+ * Where a sign-out without `post_logout_redirect_uri` ends, whether the user confirmed it or not,
+ * so it must not claim which one it was.
+ */
 function postLogoutSuccessSource(ctx: KoaContextWithOIDC): void {
   ctx.type = 'html';
   ctx.body = page('Done', '<p>Your choice was saved. You can close this page.</p>');
