@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { Writable } from 'node:stream';
-import { Controller, Get, Module, Req } from '@nestjs/common';
+import { Body, Controller, Get, Module, Post, Req } from '@nestjs/common';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import type { HealthContributor } from '@vrata/extensions';
 import { createLogger, type Logger } from '@vrata/logger';
@@ -229,6 +229,44 @@ describe('configure', () => {
     });
     expect(response.statusCode).toBe(200);
     expect(response.body).toBe('DENY');
+  });
+});
+
+@Controller()
+class EchoController {
+  @Post('echo')
+  echo(@Body() body: unknown): { readonly body: unknown } {
+    return { body };
+  }
+}
+
+@Module({ controllers: [EchoController] })
+class EchoModule {}
+
+describe('malformed requests', () => {
+  const JSON_TYPE = 'application/json';
+
+  it.each([
+    ['broken JSON', JSON_TYPE, '{"a":', 400, 'invalid_request'],
+    ['an empty body', JSON_TYPE, '', 400, 'invalid_request'],
+    ['a __proto__ key', JSON_TYPE, '{"__proto__":{"admin":true}}', 400, 'invalid_request'],
+    ['a body over the limit', JSON_TYPE, `"${'x'.repeat(65_536)}"`, 413, 'request_too_large'],
+    ['another media type', 'application/xml', '<a/>', 415, 'unsupported_media_type'],
+  ])('%s is a bare client error, not a 500', async (_name, type, payload, status, error) => {
+    const { logger, lines } = memoryLogger();
+    const response = await (
+      await create(EchoModule, logger)
+    ).inject({ method: 'POST', url: '/echo', headers: { 'content-type': type }, payload });
+    expect(response.statusCode).toBe(status);
+    expect(response.json()).toEqual({ error });
+    expect(lines()).not.toContain('request failed');
+  });
+
+  it('a URL that cannot be decoded is not repeated in the answer', async () => {
+    const response = await inject(await create(EchoModule), '/echo/%E0%A4%A?marker');
+    expect(response.statusCode).toBe(400);
+    expect(response.json()).toEqual({ error: 'invalid_request' });
+    expect(response.headers['cache-control']).toBe('no-store');
   });
 });
 
