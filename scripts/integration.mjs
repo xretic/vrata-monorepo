@@ -82,7 +82,9 @@ async function main() {
   if (!(await Promise.all([migrate(), migrate()])).every(Boolean)) return false;
   // The commands of a developer's first run (docs/contributing/dev-setup.md), the seed twice.
   for (const command of ['migrate', 'seed', 'seed']) {
-    if (!(await node(['scripts/dev-run.mjs', command]))) return false;
+    // Explicit settings win over a developer's .env, which may point at another database.
+    if (!(await node(['scripts/dev-run.mjs', command], { ...process.env, ...shared })))
+      return false;
   }
 
   let ok = true;
