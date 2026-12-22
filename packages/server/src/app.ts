@@ -5,10 +5,10 @@
 import { Logger as NestLogger } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyReply } from 'fastify';
 import { randomToken } from '@vrata/crypto';
 import type { Logger } from '@vrata/logger';
-import { PublicErrorFilter } from './exception.filter.js';
+import { errorBody, PublicErrorFilter } from './exception.filter.js';
 import { HEALTH_PATHS } from './health.js';
 import { NestPinoLogger } from './nest-logger.js';
 import { applyHttpSecurity } from './security.js';
@@ -53,6 +53,14 @@ export async function createServiceApp(
     // Fastify counts from `req-1` in every process: the same ID would name unrelated requests in
     // the logs and in the audit trail after a restart or on another replica.
     genReqId: () => randomToken(REQUEST_ID_BYTES),
+    // A URL the router cannot decode (`/%E0%A4%A`) never reaches the hooks or the filter, and
+    // Fastify's own answer repeats it.
+    frameworkErrors: (_error: unknown, _request: unknown, reply: FastifyReply) => {
+      void reply
+        .status(400)
+        .headers({ 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' })
+        .send(errorBody(400));
+    },
     // Answer 503 to new requests while closing (graceful shutdown).
     return503OnClosing: true,
   });
