@@ -33,10 +33,23 @@ export function actorOf(admin: AdminPrincipal, request: FastifyRequest): AdminAc
   return { adminId: admin.sub, requestId: request.id };
 }
 
-/** Next cursor: the last item's key when the page is full, otherwise null. */
-export function nextCursor<T>(items: readonly T[], limit: number, key: (item: T) => string) {
+/**
+ * One page of a list. Reads one item more than asked for: only that tells the last page from a
+ * full one, so `next` never leads to an empty page.
+ */
+export async function readPage<T, Body>(
+  limit: number,
+  fetch: (limit: number) => Promise<readonly T[]>,
+  key: (item: T) => string,
+  body: (item: T) => Body,
+): Promise<{ readonly items: Body[]; readonly next: string | null }> {
+  const found = await fetch(limit + 1);
+  const items = found.slice(0, limit);
   const last = items.at(-1);
-  return items.length === limit && last !== undefined ? key(last) : null;
+  return {
+    items: items.map(body),
+    next: found.length > limit && last !== undefined ? key(last) : null,
+  };
 }
 
 export const clientBody = (client: ClientSummary) => ({
