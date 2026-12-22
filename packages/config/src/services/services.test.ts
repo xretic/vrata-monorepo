@@ -12,6 +12,7 @@ import {
 import { publicConfig } from '../public.js';
 import { adminApiConfig } from './admin-api.js';
 import { idpConfig } from './idp.js';
+import { migrateConfig } from './migrate.js';
 import { workerConfig } from './worker.js';
 
 // Obviously fake secrets, generated at runtime (tests rules). `.corp.internal` is a private-use
@@ -74,6 +75,24 @@ function problems<F extends Fields, T>(
   const result = loadConfig(spec, { env, readFile });
   return result.ok ? [] : result.problems;
 }
+
+describe('migrateConfig', () => {
+  it('needs only the database, with its password from a file in production', () => {
+    const env = {
+      VRATA_ENV: 'production',
+      VRATA_DATABASE_HOST: 'postgres',
+      VRATA_DATABASE_NAME: 'vrata',
+      VRATA_DATABASE_USER: 'vrata_owner',
+      VRATA_DATABASE_PASSWORD_FILE: '/run/secrets/pg',
+    };
+    const config = load(migrateConfig, env);
+    expect(config.database).toMatchObject({ host: 'postgres', port: 5432, user: 'vrata_owner' });
+    expect(JSON.stringify(config)).toContain('"password":"[REDACTED]"');
+    expect(
+      problems(migrateConfig, { ...env, VRATA_DATABASE_PASSWORD_FILE: undefined }),
+    ).toHaveLength(1);
+  });
+});
 
 describe('idpConfig', () => {
   it('loads a production configuration', () => {

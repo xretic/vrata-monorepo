@@ -22,7 +22,7 @@ Typed, validated configuration for every service (task B0.2).
 - Production also refuses reserved or local names (`example.*`, `*.test`, `*.localhost`,
   `127.x`) in public-facing values (public URLs, admin issuer, mail sender). Trusted-proxy
   ranges broader than `/8` are refused in every environment (`/0`, or `/1` halves that add up
-  to trusting every client). Every problem is reported at once; a missing `VRATA_ENV` is a problem and the
+  to trusting every client; IPv4-mapped IPv6 ranges count from the IPv4 part). Every problem is reported at once; a missing `VRATA_ENV` is a problem and the
   strictest rules apply.
 - A test reads `.env.example` and fails if any example value of a secret or public setting
   would be accepted in production (it prints variable names only).
