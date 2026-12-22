@@ -14,19 +14,31 @@ import {
 } from '@vrata/domain';
 import { and, desc, eq, isNotNull, isNull, sql } from 'drizzle-orm';
 import { mfaFailures, totpCredentials, users } from '../schema/index.js';
+import { signInRevoked } from './accounts.js';
 import type { AuditEventInput, Database } from './audit.js';
 import { withEvents, type Change } from './outbox.js';
 import type { RequestContext } from './password-reset.js';
 
 const aad = (id: string) => ({ table: 'totp_credentials', column: 'secret_enc', rowId: id });
 
-async function activeUser(db: Database, realmId: string, userId: string): Promise<boolean> {
-  const [user] = await db
-    .select({ id: users.id })
+/**
+ * Locks the user's row and says whether their sign-in may still act. A second factor outlives the
+ * session, so a sign-in that was revoked must not bind one (SEC-AUTH-07): its session row can come
+ * back, and the lock makes a revocation that is just being committed count.
+ */
+async function lockSignIn(
+  tx: Database,
+  realmId: string,
+  userId: string,
+  signedInAt: number,
+): Promise<'ok' | 'unknown_user' | 'revoked'> {
+  const [user] = await tx
+    .select({ revokedAt: users.sessionsRevokedAt })
     .from(users)
     .where(and(eq(users.realmId, realmId), eq(users.id, userId), eq(users.status, 'active')))
-    .limit(1);
-  return user !== undefined;
+    .for('update');
+  if (user === undefined) return 'unknown_user';
+  return signInRevoked(user.revokedAt, signedInAt) ? 'revoked' : 'ok';
 }
 
 /** Whether the user of the realm has a confirmed TOTP factor. */
@@ -48,7 +60,7 @@ export async function hasConfirmedTotp(
 
 export type EnrollmentStart =
   | { readonly ok: true }
-  | { readonly ok: false; readonly reason: 'already_enrolled' | 'unknown_user' };
+  | { readonly ok: false; readonly reason: 'already_enrolled' | 'unknown_user' | 'revoked' };
 
 /**
  * Stores `secret` as the user's pending factor, replacing an older pending one. Phase 1 allows
@@ -60,16 +72,13 @@ export function startTotpEnrollment(
   realmId: string,
   userId: string,
   secret: Uint8Array,
+  signedInAt: number,
 ): Promise<EnrollmentStart> {
   return db.transaction(async (tx) => {
-    // The user row is the lock: two parallel enrolments must not both insert a pending factor
-    // (the user would scan one secret while the other is the one checked).
-    const [user] = await tx
-      .select({ id: users.id })
-      .from(users)
-      .where(and(eq(users.realmId, realmId), eq(users.id, userId), eq(users.status, 'active')))
-      .for('update');
-    if (user === undefined) return { ok: false, reason: 'unknown_user' };
+    // The user row is also the lock between two parallel enrolments: they must not both insert a
+    // pending factor (the user would scan one secret while the other is the one checked).
+    const signIn = await lockSignIn(tx, realmId, userId, signedInAt);
+    if (signIn !== 'ok') return { ok: false, reason: signIn };
     if (await hasConfirmedTotp(tx, realmId, userId)) {
       return { ok: false, reason: 'already_enrolled' };
     }
@@ -93,7 +102,10 @@ export function startTotpEnrollment(
 
 export type TotpAttempt =
   | { readonly ok: true; readonly enrolled: boolean }
-  | { readonly ok: false; readonly reason: 'invalid_code' | 'rate_limited' | 'not_enrolled' };
+  | {
+      readonly ok: false;
+      readonly reason: 'invalid_code' | 'rate_limited' | 'not_enrolled' | 'revoked';
+    };
 
 export interface TotpAttemptOptions {
   readonly now?: Date;
@@ -112,6 +124,8 @@ export function attemptTotp(
   realmId: string,
   userId: string,
   code: string,
+  /** The first step's `loginTs`, in seconds. */
+  signedInAt: number,
   options: TotpAttemptOptions = {},
 ): Promise<TotpAttempt> {
   const now = options.now ?? new Date();
@@ -135,7 +149,7 @@ export function attemptTotp(
     details: { method: 'totp', ...details },
   });
   const refuse = (
-    reason: 'invalid_code' | 'rate_limited' | 'not_enrolled',
+    reason: 'invalid_code' | 'rate_limited' | 'not_enrolled' | 'revoked',
   ): Change<TotpAttempt> => ({
     result: { ok: false, reason },
     audit: audit('failure', 'user.mfa_verified', { reason }),
@@ -143,7 +157,8 @@ export function attemptTotp(
   });
 
   return withEvents(db, async (tx): Promise<Change<TotpAttempt>> => {
-    if (!(await activeUser(tx, realmId, userId))) return refuse('not_enrolled');
+    const signIn = await lockSignIn(tx, realmId, userId, signedInAt);
+    if (signIn !== 'ok') return refuse(signIn === 'revoked' ? 'revoked' : 'not_enrolled');
     // The row must exist before it is locked: `FOR UPDATE` on a missing row locks nothing, and
     // parallel attempts would all read "no failures" and escape the limit together. A row with
     // zero failures means no live window.

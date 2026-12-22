@@ -2,7 +2,7 @@
 // Password sign-in data (B1.11). The idp verifies the PHC string with @vrata/crypto; this module
 // only reads and rehashes. Unknown e-mail and "no password" look the same to the caller.
 
-import { and, eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { passwordCredentials, users } from '../schema/index.js';
 import type { Database } from './audit.js';
 
@@ -10,6 +10,11 @@ export interface PasswordLogin {
   readonly userId: string;
   readonly hash: string;
   readonly active: boolean;
+  /**
+   * When the hash was read, in epoch seconds: the time of the sign-in if the password is right.
+   * The database's clock, like `sessions_revoked_at`, so the two can be compared (SEC-AUTH-07).
+   */
+  readonly readAt: number;
 }
 
 /** The user of the realm with this e-mail (case-insensitive, citext) and their password hash. */
@@ -19,13 +24,39 @@ export async function findPasswordLogin(
   email: string,
 ): Promise<PasswordLogin | undefined> {
   const [row] = await db
-    .select({ userId: users.id, hash: passwordCredentials.hash, status: users.status })
+    .select({
+      userId: users.id,
+      hash: passwordCredentials.hash,
+      status: users.status,
+      readAt: sql`floor(extract(epoch from clock_timestamp()))`.mapWith(Number),
+    })
     .from(users)
     .innerJoin(passwordCredentials, eq(passwordCredentials.userId, users.id))
     .where(and(eq(users.realmId, realmId), eq(users.email, email)))
     .limit(1);
   if (row === undefined) return undefined;
-  return { userId: row.userId, hash: row.hash, active: row.status === 'active' };
+  return {
+    userId: row.userId,
+    hash: row.hash,
+    active: row.status === 'active',
+    readAt: row.readAt,
+  };
+}
+
+/**
+ * The stored hash right now. Waits for a password change that is being committed (`FOR SHARE`
+ * conflicts with its row lock), so a login that checked the old password can tell (SEC-AUTH-07).
+ */
+export async function currentPasswordHash(
+  db: Database,
+  userId: string,
+): Promise<string | undefined> {
+  const [row] = await db
+    .select({ hash: passwordCredentials.hash })
+    .from(passwordCredentials)
+    .where(eq(passwordCredentials.userId, userId))
+    .for('share');
+  return row?.hash;
 }
 
 /**

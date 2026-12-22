@@ -120,18 +120,19 @@ describe('relayOnce', () => {
     expect(await relay([interested.subscriber, other.subscriber])).toEqual({
       dispatched: 1,
       failed: 0,
+      dead: 0,
     });
     expect(interested.seen).toMatchObject([
       { realmId, type: 'user.created', version: 1, payload: { userId } },
     ]);
     expect(other.seen).toEqual([]);
-    expect(await relay([interested.subscriber])).toEqual({ dispatched: 0, failed: 0 });
+    expect(await relay([interested.subscriber])).toEqual({ dispatched: 0, failed: 0, dead: 0 });
     expect(interested.seen).toHaveLength(1);
   });
 
   it('dispatches an event that no subscriber handles', async () => {
     await register('nobody@example.test');
-    expect(await relay([])).toEqual({ dispatched: 1, failed: 0 });
+    expect(await relay([])).toEqual({ dispatched: 1, failed: 0, dead: 0 });
   });
 
   it('on shutdown stops after the current event and keeps what it delivered', async () => {
@@ -150,9 +151,10 @@ describe('relayOnce', () => {
     expect(await relay([stopping], { signal: controller.signal })).toEqual({
       dispatched: 2,
       failed: 0,
+      dead: 0,
     });
     expect(await count('vrata.domain_events', 'dispatched_at is null')).toBe(1);
-    expect(await relay([recorder().subscriber])).toEqual({ dispatched: 1, failed: 0 });
+    expect(await relay([recorder().subscriber])).toEqual({ dispatched: 1, failed: 0, dead: 0 });
   });
 
   it('backs off after a failure, twice as long each time, instead of retrying at once', async () => {
@@ -167,17 +169,17 @@ describe('relayOnce', () => {
         `select round(extract(epoch from next_attempt_at - clock_timestamp()))::int as value
            from vrata.domain_events`,
       );
-    expect(await relay([failing])).toEqual({ dispatched: 0, failed: 1 });
-    expect(await relay([failing])).toEqual({ dispatched: 0, failed: 0 });
+    expect(await relay([failing])).toEqual({ dispatched: 0, failed: 1, dead: 0 });
+    expect(await relay([failing])).toEqual({ dispatched: 0, failed: 0, dead: 0 });
     expect(await count('vrata.domain_events', 'attempts = 1')).toBe(1);
     expect(Math.abs((await waitSeconds()) - 30)).toBeLessThanOrEqual(2);
 
     const due = () => t.pg.exec('update vrata.domain_events set next_attempt_at = now()');
     await due();
-    expect(await relay([failing])).toEqual({ dispatched: 0, failed: 1 });
+    expect(await relay([failing])).toEqual({ dispatched: 0, failed: 1, dead: 0 });
     expect(Math.abs((await waitSeconds()) - 60)).toBeLessThanOrEqual(2);
     await due();
-    expect(await relay([recorder().subscriber])).toEqual({ dispatched: 1, failed: 0 });
+    expect(await relay([recorder().subscriber])).toEqual({ dispatched: 1, failed: 0, dead: 0 });
   });
 
   it('counts a failed attempt, retries later, and leaves a dead event alone', async () => {
@@ -188,14 +190,16 @@ describe('relayOnce', () => {
       handle: () => Promise.reject(new Error('smtp down')),
     };
     const options = { maxAttempts: 2, retryBaseMs: 0 };
-    expect(await relay([failing], options)).toEqual({ dispatched: 0, failed: 1 });
-    expect(await relay([failing], options)).toEqual({ dispatched: 0, failed: 1 });
-    expect(await relay([failing], options)).toEqual({ dispatched: 0, failed: 0 });
+    expect(await relay([failing], options)).toEqual({ dispatched: 0, failed: 1, dead: 0 });
+    // The last attempt: reported, or nobody would ever look at the event.
+    expect(await relay([failing], options)).toEqual({ dispatched: 0, failed: 1, dead: 1 });
+    expect(await relay([failing], options)).toEqual({ dispatched: 0, failed: 0, dead: 0 });
     expect(await count('vrata.domain_events', 'attempts = 2 and dispatched_at is null')).toBe(1);
     const healthy = recorder();
     expect(await relay([healthy.subscriber], { maxAttempts: 3 })).toEqual({
       dispatched: 1,
       failed: 0,
+      dead: 0,
     });
   });
 
@@ -217,7 +221,7 @@ describe('relayOnce', () => {
     expect(await count('vrata.domain_events', 'dispatched_at is null')).toBe(3);
 
     const second = recorder();
-    expect(await relay([second.subscriber])).toEqual({ dispatched: 3, failed: 0 });
+    expect(await relay([second.subscriber])).toEqual({ dispatched: 3, failed: 0, dead: 0 });
     expect(second.seen.map((event) => event.id)).toEqual(
       expect.arrayContaining(first.seen.map((event) => event.id)),
     );

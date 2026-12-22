@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
+  currentPasswordHash,
   findPasswordLogin,
   recordLogin,
   updatePasswordHash,
@@ -51,7 +52,23 @@ afterAll(async () => {
   await t.close();
 });
 
+describe('currentPasswordHash', () => {
+  it('reads the stored hash as the idp role, or nothing', async () => {
+    expect(await idp(() => currentPasswordHash(t.db, ada))).toBe(HASH);
+    expect(await idp(() => currentPasswordHash(t.db, beta))).toBeUndefined();
+  });
+});
+
 describe('findPasswordLogin', () => {
+  it('SEC-AUTH-07: reports the time of the database, the clock revocations are stamped with', async () => {
+    const clock = () =>
+      t.scalar<number>(`select floor(extract(epoch from clock_timestamp()))::int as value`);
+    const before = await clock();
+    const login = await idp(() => findPasswordLogin(t.db, acme, 'ada@example.test'));
+    expect(login?.readAt).toBeGreaterThanOrEqual(before);
+    expect(login?.readAt).toBeLessThanOrEqual(await clock());
+  });
+
   it('finds the user case-insensitively within the realm', async () => {
     expect(
       await t.as('vrata_idp', () => findPasswordLogin(t.db, acme, 'ada@example.TEST')),
@@ -59,6 +76,7 @@ describe('findPasswordLogin', () => {
       userId: ada,
       hash: HASH,
       active: true,
+      readAt: expect.any(Number) as number,
     });
     expect(await idp(() => findPasswordLogin(t.db, beta, 'ada@example.test'))).toBeUndefined();
   });

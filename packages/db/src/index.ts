@@ -35,8 +35,9 @@ export {
   type OidcPayload,
   type OidcPayloadStoreOptions,
 } from './repositories/oidc-payloads.js';
-export { findAccount, type AccountClaims } from './repositories/accounts.js';
+export { findAccount, signInRevoked, type AccountClaims } from './repositories/accounts.js';
 export {
+  currentPasswordHash,
   findPasswordLogin,
   recordLogin,
   updatePasswordHash,

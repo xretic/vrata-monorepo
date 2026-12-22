@@ -526,6 +526,9 @@ importers:
       '@vrata/extensions':
         specifier: workspace:*
         version: link:../extensions
+      '@vrata/logger':
+        specifier: workspace:*
+        version: link:../logger
       drizzle-orm:
         specifier: ~0.45.4
         version: 0.45.4(@electric-sql/pglite@0.6.3)(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(pg@8.23.1)

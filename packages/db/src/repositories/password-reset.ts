@@ -84,7 +84,7 @@ class Rollback extends Error {
 /**
  * Redeems a reset token of the realm and, if `choose` accepts the new password, stores it,
  * revokes every `oidc-provider` record of the user in the realm (sessions, grants, codes, access
- * and refresh tokens), marks the address verified (the token proved the mailbox) and emits
+ * and refresh tokens) and every sign-in made so far, marks the address verified (the token proved the mailbox) and emits
  * `user.password_changed` and `session.revoked`. Any refusal rolls everything back, so the token
  * stays usable for another attempt. MFA factors are not touched.
  */
@@ -126,9 +126,14 @@ export async function completePasswordReset(
           target: passwordCredentials.userId,
           set: { hash: chosen.hash, updatedAt: now, mustChange: false },
         });
-      if (user.emailVerifiedAt === null) {
-        await tx.update(users).set({ emailVerifiedAt: now }).where(eq(users.id, user.id));
-      }
+      // After the hash: a login still checking the old password now waits for this transaction.
+      await tx
+        .update(users)
+        .set({
+          sessionsRevokedAt: sql`clock_timestamp()`,
+          ...(user.emailVerifiedAt === null ? { emailVerifiedAt: now } : {}),
+        })
+        .where(and(eq(users.realmId, realmId), eq(users.id, user.id)));
       const revoked = await tx
         .delete(oidcPayloads)
         .where(

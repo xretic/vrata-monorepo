@@ -64,6 +64,13 @@
       "when": 1797937977610,
       "tag": "0008_relay_backoff_account_index",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797958160314,
+      "tag": "0009_sessions_revoked_at",
+      "breakpoints": true
     }
   ]
 }

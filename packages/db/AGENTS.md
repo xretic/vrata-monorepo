@@ -9,6 +9,7 @@ Drizzle ORM schema, SQL migrations and repositories for PostgreSQL 18. Design:
 src/schema/          Drizzle table definitions (one file per aggregate)
 src/repositories/    typed data access used by apps (return domain types)
 src/client.ts        pool creation per service role
+src/migrate.ts       entry of the one-off migrate job (`pnpm db:migrate`, vrata_owner)
 migrations/          generated + reviewed SQL (immutable once merged)
 drizzle.config.ts
 test/                repository tests with Testcontainers
@@ -35,7 +36,9 @@ PostgreSQL 18. Any grant change must change the matrix in that test.
 
 PGlite has a single connection, so **concurrent** writers cannot be tested there: the B1.4
 criterion "concurrent inserts keep the chain valid" (advisory lock) needs the Testcontainers
-suite (B0.5) and is still open.
+suite (B0.5) and is still open. So are the row locks behind SEC-AUTH-07 (`currentPasswordHash`
+and the TOTP functions waiting for a reset or revocation that is being committed): the tests here
+cover the outcome, not the waiting.
 
 ## Repositories
 
@@ -57,7 +60,7 @@ suite (B0.5) and is still open.
   events in the same transaction. Every state-changing command uses it.
 - `relayOnce(db, subscribers, { batchSize, maxAttempts, retryBaseMs, signal })` (B1.25): one
   relay pass (`FOR UPDATE SKIP LOCKED`, at least once, exponential backoff in
-  `next_attempt_at`, dead after `maxAttempts`). The maintenance queue
+  `next_attempt_at`, dead after `maxAttempts`, counted in `dead`). The maintenance queue
   (B1.18) schedules it in the worker.
 - `mintEmailToken` (worker) / `redeemEmailToken` (idp) (SEC-AUTH-06): hash-only storage,
   newest token wins, single-use redemption in one UPDATE.
@@ -70,17 +73,19 @@ suite (B0.5) and is still open.
   AAD oidc_clients/secret_enc/client_id, metadata may not carry `client_id`, `client_secret` or
   `first_party`), `findAccount` (B1.9: active users of the realm only, non-UUID subs refused).
 - `findPasswordLogin`, `updatePasswordHash` (compare-and-swap on the checked hash, so a reset
-  that committed meanwhile wins), `recordLogin` (B1.11).
+  that committed meanwhile wins), `currentPasswordHash` (`FOR SHARE`: waits for a password change
+  being committed, SEC-AUTH-07), `recordLogin` (B1.11).
 - `registerUser`, `verifyEmail` (B1.14): both through `withEvents`; a taken e-mail commits only
   an audit event and `user.registration_attempted` (the unique index settles races with
   `ON CONFLICT DO NOTHING`); `findRealmBySlug` also returns raw `settings`.
 - `requestPasswordReset`, `completePasswordReset` (B1.15): the reset is one transaction (token,
-  hash, verified flag, deletion of the user's `oidc_payloads`, audit, `user.password_changed`,
+  hash, `users.sessions_revoked_at`, verified flag, deletion of the user's `oidc_payloads`, audit, `user.password_changed`,
   `session.revoked`); the idp's `choose(currentHash)` callback can refuse, which rolls it all
   back.
 - `startTotpEnrollment`, `attemptTotp`, `hasConfirmedTotp` (B1.16): seeds encrypted with AAD
   totp_credentials/secret_enc/id; a factor is pending until its first valid code (which emits
-  `user.mfa_enrolled`); each attempt locks the user's `mfa_failures` row and factor, applies
+  `user.mfa_enrolled`); both refuse a sign-in older than `users.sessions_revoked_at`
+  (`revoked`); each attempt locks the user's `mfa_failures` row and factor, applies
   the 5-per-15-minutes limit from @vrata/domain, stores the accepted step (no replay) and
   audits the outcome.
 - `loadPublicSigningKeys(db, realmSlug)`, `findAdminRoles(db, userId)` (B1.19, admin-api):

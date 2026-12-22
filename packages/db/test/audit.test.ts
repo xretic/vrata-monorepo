@@ -93,6 +93,26 @@ describe('SEC-DATA-05: audit hash chain', () => {
     expect(result).toEqual({ ok: true, events: 5, head: await headOf(realm) });
   });
 
+  it('stores an address inet accepts, and never fails on one it does not', async () => {
+    const realm = await newRealm();
+    const seen = ['203.0.113.7', '::ffff:203.0.113.7', 'fe80::1%eth0', 'unknown', ''];
+    await t.as('vrata_idp', async () => {
+      for (const ip of seen) await appendAuditEvent(t.db, event(realm, 'test.ip', { ip }));
+    });
+    const rows = await t.pg.query<{ ip: string | null }>(
+      'select host(ip) as ip from vrata.audit_events where realm_id = $1 order by chain_seq',
+      [realm],
+    );
+    expect(rows.rows.map((row) => row.ip)).toEqual([
+      '203.0.113.7',
+      '::ffff:203.0.113.7',
+      'fe80::1',
+      null,
+      null,
+    ]);
+    expect(await verify(realm)).toMatchObject({ ok: true, events: seen.length });
+  });
+
   it('numbers each realm from 1 and links each event to the previous one', async () => {
     const [a, b] = [await newRealm(), await newRealm()];
     await t.as('vrata_idp', async () => {

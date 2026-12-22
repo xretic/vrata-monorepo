@@ -91,6 +91,8 @@ the token). Additional rules:
 
 - The reset token is valid 30 minutes and single use; requesting a new one invalidates older
   ones.
+- A sign-in that started before the reset is void, even if it is finished after it or if a request
+  in flight writes its session back (`users.sessions_revoked_at`).
 - On successful reset: revoke **all** sessions and refresh tokens of the user, send a
   "your password was changed" e-mail, write an audit event.
 - If the user has MFA, a reset does **not** remove MFA; the next login still requires the
