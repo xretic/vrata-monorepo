@@ -10,7 +10,8 @@ pino-based structured logging plus OpenTelemetry bootstrap (task B0.3).
   `client_id`.
 - Redaction (censor `[REDACTED]`) for keys matching, at any depth: `password`, `newPassword`,
   `secret`, `clientSecret`, `token`, `accessToken`, `refreshToken`, `idToken`, `code`,
-  `codeVerifier`, `otp`, `authorization`, `cookie`, `set-cookie`, `x-api-key`, `kek`, `privateKey`.
+  `codeVerifier`, `otp`, `authorization`, `cookie`, `set-cookie`, `x-api-key`, `kek`, `privateKey`,
+  `secretKey`.
   Keys match case-insensitively and ignoring `-`/`_` (`client_secret`, `Set-Cookie`). pino's
   built-in `redact` only supports fixed paths, so `redactDeep` runs in `formatters.log` and
   `formatters.bindings`. It also redacts bearer tokens and JWT-shaped strings under any key,
@@ -18,6 +19,8 @@ pino-based structured logging plus OpenTelemetry bootstrap (task B0.3).
   and uses `toJSON` (config `Secret` prints `[REDACTED]`). The message and printf-style
   arguments (`logger.info('issued %s', token)`, `logger.error(err)`) never reach
   `formatters.log`, so a `hooks.logMethod` hook redacts them first.
+  Database errors lose the values they quote: `params`, `detail`, `where` and the `params:` part
+  of Drizzle's message and stack, and what SQLSTATE class 22 messages quote; the statement, table, constraint and `sqlstate` stay.
   Trade-off: `code` is redacted everywhere, including error codes; log them under `error_code`.
 - Request logging records method, route template (not raw URL with query), status, duration.
 - OpenTelemetry: traces and metrics via OTLP when `OTEL_EXPORTER_OTLP_ENDPOINT` is set; no-op
