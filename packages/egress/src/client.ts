@@ -47,6 +47,8 @@ export interface EgressRequest {
 export type Resolver = (hostname: string) => Promise<readonly string[]>;
 
 export interface EgressOptions {
+  /** VRATA_ENV. The two lists below open holes for local servers and are refused in production. */
+  readonly environment: 'development' | 'test' | 'production';
   /** DNS resolution; defaults to the system resolver (all addresses). Injected in tests. */
   readonly resolve?: Resolver;
   /** Hosts that may be called over plain `http:` (development only). */
@@ -92,7 +94,13 @@ class Failure extends Error {
 const systemResolver: Resolver = async (hostname) =>
   (await dnsLookup(hostname, { all: true, order: 'verbatim' })).map((entry) => entry.address);
 
-export function createEgressClient(options: EgressOptions = {}): EgressClient {
+export function createEgressClient(options: EgressOptions): EgressClient {
+  const holes = [...(options.allowHttpHosts ?? []), ...(options.allowedPrivateAddresses ?? [])];
+  if (options.environment === 'production' && holes.length > 0) {
+    throw new Error(
+      'egress: allowHttpHosts and allowedPrivateAddresses are for development and tests only',
+    );
+  }
   const resolve = options.resolve ?? systemResolver;
   const httpHosts = new Set(options.allowHttpHosts ?? []);
   const privateAllowed = new Set(options.allowedPrivateAddresses ?? []);

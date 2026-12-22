@@ -74,11 +74,12 @@ beforeAll(async () => {
     ],
   };
   client = createEgressClient({
+    environment: 'test',
     ...common,
     allowedPrivateAddresses: ['127.0.0.1'],
     timeoutMs: 500,
   });
-  strict = createEgressClient(common);
+  strict = createEgressClient({ environment: 'test', ...common });
 
   routes.set('/json', (_req, res) => {
     res.writeHead(200, { 'content-type': 'application/json; charset=utf-8' }).end('{"ok":true}');
@@ -161,6 +162,7 @@ describe('egress client', () => {
 
   it('tries the next checked address when the first one is unreachable', async () => {
     const dual = createEgressClient({
+      environment: 'test',
       resolve,
       allowHttpHosts: ['dual.test'],
       allowedPrivateAddresses: ['::1', '127.0.0.1'],
@@ -384,4 +386,15 @@ describe('limits and response checks', () => {
       error: 'network_error',
     });
   });
+});
+
+describe('SEC-NET-01: production', () => {
+  it.each([{ allowHttpHosts: ['idp.test'] }, { allowedPrivateAddresses: ['127.0.0.1'] }])(
+    'refuses holes for local servers (%j)',
+    (hole) => {
+      expect(() => createEgressClient({ environment: 'production', ...hole })).toThrow(
+        'for development and tests only',
+      );
+    },
+  );
 });

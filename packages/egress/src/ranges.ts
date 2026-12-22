@@ -16,6 +16,11 @@ export const BLOCKED_IPV4: readonly Range[] = Object.freeze([
   { network: '10.0.0.0', prefix: 8, why: 'private (RFC 1918)' },
   { network: '100.64.0.0', prefix: 10, why: 'carrier-grade NAT, incl. Alibaba metadata' },
   { network: '127.0.0.0', prefix: 8, why: 'loopback' },
+  {
+    network: '168.63.129.16',
+    prefix: 32,
+    why: 'Azure WireServer: a public address that reaches the platform agent API',
+  },
   { network: '169.254.0.0', prefix: 16, why: 'link-local, incl. AWS/GCP/Azure metadata' },
   { network: '172.16.0.0', prefix: 12, why: 'private (RFC 1918)' },
   { network: '192.0.0.0', prefix: 24, why: 'IETF protocol assignments' },
