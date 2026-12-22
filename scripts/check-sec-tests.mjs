@@ -22,6 +22,14 @@ const WITHOUT_TEST = {
   'SEC-SUP-06': 'a rule for reviewers',
 };
 
+/** Has a test for what exists, but production does not meet the whole rule yet. */
+const INCOMPLETE = {
+  'SEC-AUTH-02': 'the list of common and breached passwords is empty (source undecided)',
+  'SEC-AUTH-07': 'nothing sends the notification e-mail yet (B1.17)',
+  'SEC-SESS-04': 'the console, which keeps tokens from the browser, is frontend work (F1.9)',
+  'SEC-SESS-05': 'session limits are not configurable per realm',
+};
+
 const requirements = readFileSync('docs/security/requirements.md', 'utf8');
 const rules = new Map(
   [...requirements.matchAll(/^\| (SEC-[A-Z]+-\d{2}) \[P(\d)\] \|/gm)].map(([, id, phase]) => [
@@ -43,6 +51,9 @@ const tested = new Set();
 const problems = [];
 for (const file of files) {
   for (const line of readFileSync(file, 'utf8').split('\n')) {
+    if (/\b(it|test|describe)\.(skip|only|todo|fails)\b/.test(line)) {
+      problems.push(`${file}: a test that is skipped or excludes others proves nothing`);
+    }
     // Only names count, which are strings; a comment tests nothing.
     if (/^\s*(\/\/|\*|\/\*)/.test(line)) continue;
     // `SEC-WEB-02/03` names two rules.
@@ -73,3 +84,5 @@ if (problems.length > 0) {
 const open = Object.keys(WITHOUT_TEST).filter((id) => !tested.has(id));
 console.log(`sec:check: ${String(checked - open.length)} of ${String(checked)} rules have a test.`);
 for (const id of open) console.log(`  ${id}: ${WITHOUT_TEST[id]}`);
+console.log('Tested, but not complete:');
+for (const [id, gap] of Object.entries(INCOMPLETE)) console.log(`  ${id}: ${gap}`);
