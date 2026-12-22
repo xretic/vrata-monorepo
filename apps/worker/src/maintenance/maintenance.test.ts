@@ -76,6 +76,17 @@ describe('maintenanceJobs', () => {
     expect(draining).toHaveBeenCalledTimes(2);
   });
 
+  it('starts no further batch once the worker is stopping', async () => {
+    const stopping = new AbortController();
+    const full = vi.fn(() => {
+      stopping.abort();
+      return Promise.resolve({ dispatched: 10, failed: 0 });
+    });
+    const [relay] = maintenanceJobs(deps({ relay: full }));
+    expect(await relay?.run(stopping.signal)).toEqual({ dispatched: 10, failed: 0 });
+    expect(full).toHaveBeenCalledOnce();
+  });
+
   it('reports purge and rotation counts', async () => {
     const [, purge, rotate] = maintenanceJobs(deps());
     expect(await purge?.run(signal)).toEqual({ oidcPayloads: 3, emailTokens: 1, domainEvents: 0 });
@@ -87,7 +98,7 @@ describe('maintenanceProcessor', () => {
   it('runs the named job, records metrics and logs counts only', async () => {
     const log = logger();
     const { metrics, runs, items } = recordingMetrics();
-    const process = maintenanceProcessor(maintenanceJobs(deps()), log.logger, metrics);
+    const process = maintenanceProcessor(maintenanceJobs(deps()), log.logger, metrics, signal);
     expect(await process({ id: '1', name: 'purge-expired' })).toEqual({
       oidcPayloads: 3,
       emailTokens: 1,
@@ -107,6 +118,7 @@ describe('maintenanceProcessor', () => {
       maintenanceJobs(deps({ purge: () => Promise.reject(new Error('db down')) })),
       log.logger,
       metrics,
+      signal,
     );
     await expect(process({ id: '2', name: 'purge-expired' })).rejects.toThrow('db down');
     expect(runs).toEqual([['purge-expired', 'failure']]);
@@ -119,10 +131,16 @@ describe('startMaintenance', () => {
   it('upserts one scheduler per job with empty data and closes worker before queue', async () => {
     const order: string[] = [];
     const upserts: unknown[][] = [];
+    const removed: string[] = [];
     let processor: Processor | undefined;
     const queue: QueuePort = {
       upsertJobScheduler: (...args) => {
         upserts.push(args);
+        return Promise.resolve();
+      },
+      getJobSchedulers: () => Promise.resolve([{ key: 'purge-expired' }, { key: 'old-job' }]),
+      removeJobScheduler: (id) => {
+        removed.push(id);
         return Promise.resolve();
       },
       close: () => {
@@ -147,6 +165,8 @@ describe('startMaintenance', () => {
       logger().logger,
       recordingMetrics().metrics,
     );
+    // Only the scheduler of a job that no longer exists goes.
+    expect(removed).toEqual(['old-job']);
     expect(upserts).toEqual([
       [
         'purge-expired',
@@ -173,6 +193,49 @@ describe('startMaintenance', () => {
     });
     await running.close();
     expect(order).toEqual(['worker', 'queue']);
+  });
+});
+
+describe('stopping', () => {
+  it('tells the running job, then waits for it', async () => {
+    let processor: Processor | undefined;
+    const active: Promise<unknown>[] = [];
+    const running = await startMaintenance(
+      [
+        {
+          name: 'long',
+          everyMs: 1_000,
+          run: (stopping) =>
+            new Promise((done) => {
+              stopping.addEventListener('abort', () => {
+                done({ stopped: 1 });
+              });
+            }),
+        },
+      ],
+      {
+        queue: () => ({
+          upsertJobScheduler: () => Promise.resolve(),
+          getJobSchedulers: () => Promise.resolve([]),
+          removeJobScheduler: () => Promise.resolve(),
+          close: () => Promise.resolve(),
+        }),
+        worker: (given) => {
+          processor = given;
+          // Like BullMQ: close() resolves when the active job is done.
+          return {
+            close: async () => {
+              await Promise.all(active);
+            },
+          };
+        },
+      },
+      logger().logger,
+      recordingMetrics().metrics,
+    );
+    if (processor !== undefined) active.push(processor({ id: '1', name: 'long' }));
+    await running.close();
+    expect(await Promise.all(active)).toEqual([{ stopped: 1 }]);
   });
 });
 

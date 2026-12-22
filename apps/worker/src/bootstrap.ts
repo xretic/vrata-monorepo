@@ -35,24 +35,31 @@ export interface BootstrapOptions {
 export interface WorkerApp {
   readonly registry: ExtensionRegistry;
   readonly app: NestFastifyApplication;
+  readonly runtime: WorkerRuntime | undefined;
 }
 
 /** Builds and initialises the application without listening; fails fast on bad extensions. */
 export async function createWorkerApp(
   logger: Logger,
   options: BootstrapOptions,
+  /** Database and Valkey wiring (B1.18); without it only health is served (tests). */
+  createRuntime?: (registry: ExtensionRegistry) => WorkerRuntime,
 ): Promise<WorkerApp> {
   const registry = createRegistry({
     points: [healthContributorPoint, eventsSubscriberPoint],
     extensions: options.extensions,
   });
+  const runtime = createRuntime?.(registry);
   const app = await createServiceApp(
-    WorkerModule.forRoot(registry.resolveAll(healthContributorPoint)),
+    WorkerModule.forRoot([
+      ...(runtime?.health ?? []),
+      ...registry.resolveAll(healthContributorPoint),
+    ]),
     // Internal network only: no reverse proxy in front, so no forwarded headers are trusted.
     { trustedProxyCidrs: [] },
     logger,
   );
-  return { registry, app };
+  return { registry, app, runtime };
 }
 
 export interface RunningWorker extends Stoppable {
@@ -64,16 +71,16 @@ export async function startWorker(
   config: Pick<WorkerConfig, 'port'>,
   logger: Logger,
   options: BootstrapOptions,
-  /** Database and Valkey wiring (B1.18); without it only health is served (tests). */
-  runtime?: (registry: ExtensionRegistry) => WorkerRuntime,
+  createRuntime?: (registry: ExtensionRegistry) => WorkerRuntime,
 ): Promise<RunningWorker> {
-  const service = await createWorkerApp(logger, options);
-  const wired = runtime?.(service.registry);
+  const service = await createWorkerApp(logger, options, createRuntime);
+  const wired = service.runtime;
+  // First: scheduling waits for Valkey as long as it takes, and /readyz must say so meanwhile.
+  await service.app.listen({ port: config.port, host: '0.0.0.0' });
   const maintenance =
     wired === undefined
       ? undefined
       : await startMaintenance(wired.jobs, wired.ports, logger, otelJobMetrics());
-  await service.app.listen({ port: config.port, host: '0.0.0.0' });
   logger.info(
     {
       port: config.port,
@@ -103,7 +110,7 @@ export function bootstrapWorker(
     proc,
     start: (config, logger) =>
       startWorker(config, logger, options, (registry) =>
-        createWorkerRuntime(config, registry.resolveAll(eventsSubscriberPoint)),
+        createWorkerRuntime(config, registry.resolveAll(eventsSubscriberPoint), logger),
       ),
   });
 }

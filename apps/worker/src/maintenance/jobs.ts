@@ -10,7 +10,7 @@ export interface ScheduledJob {
   /** Stable name: also the BullMQ job scheduler id, so replicas never duplicate it. */
   readonly name: string;
   readonly everyMs: number;
-  /** Counts of what the run did, for metrics and the log line. */
+  /** Counts of what the run did, for metrics and the log line. `signal`: the worker is stopping. */
   run(signal: AbortSignal): Promise<Readonly<Record<string, number>>>;
 }
 
@@ -40,6 +40,7 @@ export function maintenanceJobs(deps: MaintenanceDeps): readonly ScheduledJob[] 
       let dispatched = 0;
       let failed = 0;
       for (let pass = 0; pass < MAX_RELAY_PASSES; pass += 1) {
+        if (signal.aborted) break;
         const result = await deps.relay(signal);
         dispatched += result.dispatched;
         failed += result.failed;
