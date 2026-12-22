@@ -35,7 +35,7 @@ only the host name.
 | `/protocol/openid-connect/token` | idp | Token endpoint |
 | `/protocol/openid-connect/userinfo` | idp | UserInfo |
 | `/protocol/openid-connect/certs` | idp | JWKS |
-| `/protocol/openid-connect/logout` | idp | RP-initiated logout |
+| `/protocol/openid-connect/logout` | idp | RP-initiated logout; continues on the login app's `/account/logout` |
 | `/protocol/openid-connect/revoke` | idp | Token revocation |
 | `/protocol/openid-connect/token/introspect` | idp | Introspection (confidential clients only) |
 | `/protocol/openid-connect/ext/par/request` | idp | Pushed Authorization Requests |
@@ -51,6 +51,13 @@ Links with a one-time token (e-mails from the worker, `vrata admin bootstrap`) p
 token in the fragment: `…#token=<43 base64url characters>` (`accountLink` in
 `@vrata/contracts/links`). Browsers never send a fragment to a server, so the token stays out of
 access logs and `Referer`; the page posts it to the idp in a request body.
+
+Sign-out works the same way (F1.8). The idp answers `/protocol/openid-connect/logout` with a
+redirect to `/realms/{realm}/account/logout#xsrf=<secret>&confirm=yes|no`
+(`parseLogoutFragment` in `@vrata/contracts/links`). The page asks the user when `confirm` is
+`yes`, then sends `xsrf` and `logout=yes` (left out for "stay signed in") as a form body with
+`fetch` to `/realms/{realm}/protocol/openid-connect/logout/confirm`, and passes the `redirectTo`
+of the JSON answer to `location.assign`. The idp accepts the call only with its own `Origin`.
 
 The routes are set through `oidc-provider`'s `routes` configuration. The `interactions.url`
 function returns `/realms/{realm}/interaction/{uid}`.

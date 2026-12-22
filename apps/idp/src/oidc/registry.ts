@@ -13,6 +13,8 @@ import {
   type RealmProviderInput,
 } from './configuration.js';
 
+import { fetchLogout } from './logout.js';
+
 type RequestHandler = (req: IncomingMessage, res: ServerResponse) => Promise<void>;
 
 export interface RealmProvider {
@@ -48,6 +50,7 @@ export function createRealmProvider(
   provider.on('server_error', (_ctx, error) => {
     input.events?.failed(error);
   });
+  provider.use(fetchLogout(input.realm, input.publicAuthUrl));
   const callback = provider.callback();
   return {
     realm: input.realm,

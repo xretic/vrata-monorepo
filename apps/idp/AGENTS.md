@@ -103,11 +103,14 @@ test/                 integration tests (Testcontainers)
   (decision pending); until then each instance picks up realm changes within the 60 s above. Provider
   pages that need scripts or cross-origin form posts (`form_post` response mode) are limited by
   the shared CSP `default-src 'none'; form-action 'self'`; relaxing it for those responses needs
-  a reviewed decision. Two places are broken in browsers until then: `/logout` without a session
-  and signing in as another user answer with oidc-provider's self-submitting form, whose script
-  the CSP blocks (an empty page); and Chrome applies `form-action` to redirects, so after the
-  sign-out form it does not follow a `post_logout_redirect_uri` on another origin.
-  routing-and-origins.md wants logout driven by `fetch`, which nothing implements yet.
+  a reviewed decision.
+- Sign-out (`src/oidc/logout.ts`, a `provider.use` middleware): oidc-provider's sign-out forms
+  never reach the browser, because the CSP runs no script and Chrome applies `form-action` to the
+  redirect after a form. Where the library would answer with one (`/logout`, or resuming a login
+  as another user) the browser goes to the login app's `/account/logout`, and
+  `POST …/logout/confirm` answers `{ redirectTo }` instead of a redirect, for the exact `Origin`
+  only (SEC-SESS-03, besides the xsrf secret). Contract: routing-and-origins.md and
+  `@vrata/contracts/links`. The page itself is F1.8 (frontend, not built yet).
 
 ## Interaction API (B1.11)
 
