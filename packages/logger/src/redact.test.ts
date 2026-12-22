@@ -1,6 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it } from 'vitest';
-import { REDACTED, REDACTED_KEYS, isSensitiveKey, redactDeep } from './redact.js';
+import {
+  REDACTED,
+  REDACTED_KEYS,
+  isSensitiveKey,
+  redactDeep,
+  redactLogArguments,
+} from './redact.js';
 
 // Obviously fake, generated at runtime (tests rules).
 const SENTINEL = `sentinel-${String(Date.now())}`;
@@ -12,6 +18,88 @@ function nest(key: string, levels: number): Record<string, unknown> {
 }
 
 const toSnake = (key: string) => key.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`);
+
+describe('SEC-DATA-03: password hashes', () => {
+  // The shape of an argon2id hash; not one of any password.
+  const phc = `$argon2id$v=19$m=65536,t=3,p=1$${'c2FsdA'.repeat(3)}$${'aGFzaA'.repeat(7)}`;
+
+  it('are replaced under any key and inside a text, as a whole', () => {
+    expect(redactDeep({ hash: phc, note: `stored ${phc}, checked` })).toEqual({
+      hash: REDACTED,
+      note: `stored ${REDACTED} checked`,
+    });
+  });
+});
+
+describe('SEC-DATA-03: database errors', () => {
+  // The shape of drizzle-orm's DrizzleQueryError with a node-postgres error as its cause.
+  function queryError() {
+    const query = 'insert into "users" ("email") values ($1)';
+    const cause = Object.assign(new Error('duplicate key value violates unique constraint "u"'), {
+      severity: 'ERROR',
+      code: '23505',
+      detail: `Key (email)=(${SENTINEL}) already exists.`,
+      where: `unnamed portal parameter $1 = '${SENTINEL}'`,
+      table: 'users',
+    });
+    const error = new Error(`Failed query: ${query}\nparams: ${SENTINEL},second\nline`);
+    return Object.assign(error, { query, params: [SENTINEL], cause });
+  }
+
+  it('drops bound parameters and quoted row values, wherever they appear', () => {
+    const output = JSON.stringify(redactDeep({ err: queryError() }));
+    expect(output).not.toContain(SENTINEL);
+    expect(output).not.toContain('second');
+    expect(JSON.stringify(redactDeep({ note: queryError().message }))).not.toContain(SENTINEL);
+  });
+
+  it('keeps what is needed to find the bug: statement, SQLSTATE, table and stack', () => {
+    const { err } = redactDeep({ err: queryError() }) as { err: Record<string, unknown> };
+    expect(err['query']).toContain('insert into "users"');
+    expect(err['cause']).toMatchObject({ sqlstate: '23505', table: 'users' });
+    expect(err['stack']).toMatch(/\n\s+at /);
+  });
+
+  it('is not fooled by parameters that look like stack frames', () => {
+    const query = 'select 1';
+    const tricky = `x\n    at y (z.js:1:1)\n${SENTINEL}`;
+    const error = Object.assign(new Error(`Failed query: ${query}\nparams: ${tricky}`), {
+      query,
+      params: [tricky],
+    });
+    expect(JSON.stringify(redactDeep({ err: error }))).not.toContain(SENTINEL);
+    expect(JSON.stringify(redactDeep({ note: error.message }))).not.toContain(SENTINEL);
+    expect(JSON.stringify(redactLogArguments([error]).slice(1))).not.toContain(SENTINEL);
+    expect(JSON.stringify(redactLogArguments([{ err: error }]).slice(1))).not.toContain(SENTINEL);
+  });
+
+  it('drops the value PostgreSQL quotes when it does not fit the type', () => {
+    const cause = Object.assign(
+      new Error(`invalid input syntax for type uuid: "${SENTINEL}"x\n${SENTINEL}"`),
+      { severity: 'ERROR', code: '22P02' },
+    );
+    const output = JSON.stringify(redactDeep({ err: new Error('failed', { cause }) }));
+    expect(output).not.toContain(SENTINEL);
+    expect(output).toContain('invalid input syntax for type uuid');
+    expect(output).toContain('22P02');
+  });
+
+  it('takes linear time on hostile text', () => {
+    const text = `Failed query: \nparams: ${'\n'.repeat(200_000)}`;
+    const started = performance.now();
+    redactDeep({ text });
+    expect(performance.now() - started).toBeLessThan(500);
+  });
+
+  it('logs the cause and the parts of an aggregate error', () => {
+    const error = new AggregateError([new Error('part one')], 'two failed', {
+      cause: new Error('the reason'),
+    });
+    const output = JSON.stringify(redactDeep({ err: error }));
+    expect(output).toContain('part one');
+    expect(output).toContain('the reason');
+  });
+});
 
 describe('redactDeep', () => {
   for (const key of REDACTED_KEYS) {

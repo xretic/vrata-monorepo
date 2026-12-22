@@ -3,21 +3,34 @@
 ```
           ▲  few      e2e (Playwright): real browser, full stack in Docker
           │           conformance (OpenID suite), DAST (ZAP)
-          │  some     integration (Vitest + Docker): real Postgres/Valkey, HTTP via app.inject
+          │  some     integration (Vitest + Testcontainers): real Postgres/Valkey, HTTP via app.inject
           │  many     unit (Vitest): pure functions, domain rules, crypto, property-based
           ▼
 ```
 
 | Level | Scope | Runs | Tools |
 |---|---|---|---|
-| Unit | functions, domain rules, crypto, Zod schemas | every push (lefthook `pre-push` runs `pnpm verify`), every PR | Vitest, fast-check |
-| Integration | a NestJS app with real DB/Valkey, HTTP through Fastify `inject` | every PR | Vitest, `@vrata/testing` containers |
+| Unit | functions, domain rules, crypto, Zod schemas | every commit (lefthook: changed packages), every PR | Vitest, fast-check |
+| Integration | a NestJS app with real DB/Valkey, HTTP through Fastify `inject` | every PR | Vitest, Testcontainers |
 | Security | `SEC-*` tests at unit/integration/e2e level | every PR | same tools, filtered with `-t SEC-` |
 | Mutation | `packages/crypto`, password policy | nightly + PRs touching them | Stryker |
 | e2e | user journeys across apps through Caddy | PRs touching apps, nightly | Playwright + axe-core |
 | Conformance | OIDC protocol behaviour | nightly from Phase 2 | OpenID Conformance Suite (Docker) |
 | DAST | headers, common web vulns | nightly from Phase 1 | OWASP ZAP baseline |
 | Load | login throughput, token endpoint latency | before releases | k6 |
+
+`pnpm test:integration` runs the tests in each package's `integration/` directory (db, idp, worker)
+on real PostgreSQL 18 and Valkey: concurrent writers, row locks, role settings, the Valkey ACL,
+BullMQ. The services come from `compose.yaml`, in a Compose project and volumes of their own that are
+removed afterwards. It needs Docker, and `docker compose down` first if the development stack runs.
+CI runs it on every PR. Everything that one connection can show stays in the faster PGlite tests.
+
+`pnpm test:system` builds the images of idp, admin-api and worker, starts them with PostgreSQL, Valkey
+and Caddy, and takes the first administrator from `vrata admin bootstrap` through password, TOTP and
+token refresh to admin-api (`apps/admin-api/integration/journey.ts`). It covers what no other test
+reaches: the Dockerfiles, the Compose files, Caddy's routes and headers, the operator CLI and a clean
+stop. CI, which runs it on every PR, adds `--production`: the same images started from
+`compose.prod.yaml` with secrets owned as the docs ask. It needs Docker and `pnpm dev:setup`.
 
 ## Coverage thresholds (CI-enforced)
 
@@ -28,14 +41,6 @@
 | `apps/idp` | 85% | 80% |
 | others | 70% | 60% |
 
-Thresholds apply to full runs (`pnpm test`, `pnpm verify`, CI). A run filtered by test name
-(`pnpm test -t SEC-`) covers only part of each suite, so it does not measure coverage
-(`scripts/test.mjs`). In a single package, run `pnpm --filter <package> exec vitest run -t SEC-`.
-
-Integration tests need Docker. Without it they are skipped on a laptop, with a warning at the end
-of `pnpm test`; in CI a missing Docker engine is an error, so a green CI run always includes
-them. If you work without Docker, wait for CI before you call a database change done.
-
 Coverage is a floor, not a goal. A test that executes code without asserting behaviour is worse
 than no test, because it gives false confidence.
 
@@ -44,7 +49,8 @@ than no test, because it gives false confidence.
 1. Tests for the success path.
 2. Tests for each failure path that matters for security (wrong input, expired, replayed,
    wrong realm, wrong client, missing permission).
-3. If it implements a `SEC-*` rule: a test named with the ID.
+3. If it implements a `SEC-*` rule: a test named with the ID. `pnpm sec:check` (part of
+   `pnpm verify`) fails when a Phase 0 or 1 rule has neither such a test nor a stated reason.
 4. If it fixes a vulnerability: a regression test that fails before the fix.
 
 ## e2e specifics

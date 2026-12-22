@@ -1,6 +1,6 @@
 # Main CI: formatting, lint, types, architecture rules, tests, build.
-# Actions are referenced by version tag here; Renovate's `helpers:pinGitHubActionDigests`
-# preset pins them to full commit SHAs in its first PR (SEC-SUP-02). Merge that PR first.
+# Actions are pinned to full commit SHAs (SEC-SUP-02; .github/zizmor.yml enforces it). Renovate's
+# `helpers:pinGitHubActionDigests` preset updates them together with the version comment.
 
 name: CI
 
@@ -30,14 +30,14 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           fetch-depth: 0 # needed to compare migrations against the PR base
           persist-credentials: false
 
-      - uses: pnpm/action-setup@v4 # reads the version from package.json "packageManager"
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4, reads the version from package.json "packageManager"
 
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
           node-version-file: .node-version
           cache: pnpm
@@ -50,6 +50,9 @@ jobs:
 
       - name: License headers (SPDX, ADR-0012)
         run: pnpm license:check
+
+      - name: Security rules have tests (B1.22)
+        run: pnpm sec:check
 
       - name: DCO sign-off on every commit (CONTRIBUTING.md)
         if: github.event_name == 'pull_request'
@@ -84,8 +87,19 @@ jobs:
       - name: Unit and integration tests (Testcontainers uses the runner's Docker)
         run: pnpm test
 
+      - name: Security tests on their own (B1.22)
+        run: pnpm test -t SEC-
+
       - name: Build
         run: pnpm build
+
+      # docs/contributing/testing.md: Stryker on packages/crypto and the password policy, break below
+      # 90 % (under a minute together, so they run on every PR, not only on PRs touching them).
+      - name: Mutation tests (packages/crypto)
+        run: pnpm --filter @vrata/crypto mutation
+
+      - name: Mutation tests (password policy, packages/domain)
+        run: pnpm --filter @vrata/domain mutation
 
       - name: Committed migrations are immutable
         if: github.event_name == 'pull_request'
@@ -112,6 +126,55 @@ jobs:
             fi
           fi
 
+  integration:
+    name: Integration (PostgreSQL, Valkey)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - name: Install (frozen lockfile, supply-chain policies enforced)
+        run: pnpm install --frozen-lockfile
+      # Random secrets for this run only (.secrets/), the services from compose.yaml.
+      - name: Integration tests
+        run: pnpm test:integration
+
+  system:
+    name: System (service images, Caddy)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false # nothing is installed here; the images do that
+      # Random secrets and certificates of a local CA, for this run only.
+      - name: Local CA, certificates and secrets
+        run: |
+          sudo apt-get update && sudo apt-get install -y mkcert
+          node scripts/dev-setup.mjs
+      # Owner and mode as compose.prod.yaml and docs/security/secrets.md ask for.
+      - name: Production secrets
+        run: |
+          sudo install -d /etc/vrata/secrets
+          sudo install -o root -g 65532 -m 0440 .secrets/* /etc/vrata/secrets/
+          sudo install -o root -g 65532 -m 0440 /dev/null /etc/vrata/secrets/smtp_password
+      - name: Build the images, run the first administrator's journey, start production
+        run: node scripts/system-test.mjs --production
+
   e2e:
     name: End-to-end (Playwright)
     needs: verify
@@ -120,7 +183,7 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
       # Skips the rest of the job until the e2e package exists (Phase 0, task F0.5).
@@ -128,9 +191,9 @@ jobs:
         run: |
           if [ -f e2e/package.json ]; then echo "enabled=true" >> "$GITHUB_OUTPUT"; else echo "enabled=false" >> "$GITHUB_OUTPUT"; fi
       - if: steps.check.outputs.enabled == 'true'
-        uses: pnpm/action-setup@v4
+        uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
       - if: steps.check.outputs.enabled == 'true'
-        uses: actions/setup-node@v5
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
           node-version-file: .node-version
           cache: pnpm
@@ -153,7 +216,7 @@ jobs:
       - name: Service logs on failure
         if: failure() && steps.check.outputs.enabled == 'true'
         run: docker compose -f compose.yaml -f compose.apps.yaml logs --no-color > compose-logs.txt
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: failure() && steps.check.outputs.enabled == 'true'
         with:
           name: e2e-report

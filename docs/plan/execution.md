@@ -80,14 +80,14 @@ flowchart TD
 | B0.3 | 🟡 | R+P | M | B0.1b | `packages/logger`: pino, redaction, request ID, OTel bootstrap. Split into B0.3a (pino, redaction, log context) and B0.3b (OTel bootstrap, trace IDs in logs). | `SEC-DATA-03` redaction test |
 | B0.9 | 🟡 | R | S | B0.1b | `packages/extensions` ([ADR-0014](../adr/0014-extension-points.md)): `defineExtensionPoint`, registry, `license.state@1` (community default), `health.contributor@1`. Contract-test helper lands in B0.5. | unit tests: unknown point, version mismatch, double single-cardinality contribution all fail bootstrap |
 | B0.5 | 🟡 | P | M | B0.2 | `packages/testing`: Testcontainers (Postgres 18, Valkey with the dev ACL), factories, `describeExtensionPointContract`. | example integration test; a key without `vrata:` prefix fails with `NOPERM` |
-| B0.4a | 🔴 | R | M | B0.2, B0.3, B0.9 | `apps/idp` skeleton: `bootstrap.ts` + `main.ts` split, Fastify, two listeners (:3000 public, :3010 internal), exception filter, helmet, graceful shutdown, `/healthz` `/readyz` `/metrics` on :3010 only. Split into B0.4a1 (bootstrap, listeners, exception filter, helmet, `/healthz` `/readyz`, graceful shutdown), B0.4a2 (request ID, request log line, health contributors in `/readyz`) and B0.4a3 (`/metrics`). | public port returns 404 for health paths; app starts via `bootstrapIdp({ extensions: [] })` |
-| B0.4b | 🟡 | R+P | M | B0.4a | `apps/admin-api` and `apps/worker` skeletons with the same bootstrap pattern; admin-api routes under `/v1`. Split into B0.4b1 (`packages/server-kit`: the idp's HTTP defaults, errors, request IDs, health, metrics and shutdown moved into one shared package, no behaviour change), B0.4b2 (admin-api: one internal listener, `/v1` global prefix with health paths excluded, deny-by-default guard until B1.19) and B0.4b3 (worker: one internal listener with health and metrics; BullMQ arrives with B1.17). | both start; health on internal port only |
+| B0.4a | 🔴 | R | M | B0.2, B0.3, B0.9 | `apps/idp` skeleton: `bootstrap.ts` + `main.ts` split, Fastify, two listeners (:3000 public, :3010 internal), exception filter, helmet, graceful shutdown, `/healthz` `/readyz` `/metrics` on :3010 only. | public port returns 404 for health paths; app starts via `bootstrapIdp({ extensions: [] })` |
+| B0.4b | 🟡 | R+P | M | B0.4a | `apps/admin-api` and `apps/worker` skeletons with the same bootstrap pattern; admin-api routes under `/v1`. | both start; health on internal port only |
 | F0.1 | 🟢 | P | M | B0.1b | `apps/login`, `apps/console`, `apps/demo-rp`: Next.js 16, strict TS, `output: 'standalone'`. | `pnpm dev` runs all three |
-| F0.3 | 🟢 | P | M | B0.1b | `packages/ui`: Tailwind 4 preset, tokens as CSS variables, base components, Storybook/Ladle with a11y. Split into F0.3a (tokens, Tailwind in the apps, Button, Input, Label, Card, Alert), F0.3b (Radix-based Dialog and Toast, a development-only gallery at `console/dev/ui`; the Form wrapper comes with the first console form, F1.11) and F0.3c (stories with the a11y addon). | stories render; a11y addon clean |
+| F0.3 | 🟢 | P | M | B0.1b | `packages/ui`: Tailwind 4 preset, tokens as CSS variables, base components, Storybook/Ladle with a11y. | stories render; a11y addon clean |
 | F0.6 | 🟡 | R | S | F0.1 | React lint rules (`dom/no-dangerously-set-innerhtml` = error, hooks, a11y via oxlint). | a test component with `dangerouslySetInnerHTML` fails CI |
 | F0.2 | 🔴 | R+P | M | F0.1 | `proxy.ts` in each app: CSP nonce + security headers (SEC-WEB-01/02). | header assertions |
-| F0.4 | 🟢 | P | S | F0.1 | use-intl (core of next-intl, see `docs/stack.md`) with `en`, `cs`, `uk`, `ru`; locale from `ui_locales` → cookie → `Accept-Language`. | switching locale works |
-| B0.6 | 🟡 | R+P | M | B0.4b, F0.2 | Full stack in Docker: Dockerfiles build every app, `pnpm docker:up` healthy, Caddy routes per [routing](../architecture/routing-and-origins.md). Adds `pnpm dev:reset` (stop the stack, delete dev volumes, start fresh) promised in [dev setup](../contributing/dev-setup.md). Caddy sets `X-Request-Id` on every proxied request (`header_up X-Request-Id {http.request.uuid}`, replacing a client's value) and the idp then trusts it from the proxy only (threat model TB2; deferred from B0.4a2). | clean clone → `pnpm dev:setup && pnpm docker:up` → all healthy on macOS/Linux/WSL2 |
+| F0.4 | 🟢 | P | S | F0.1 | next-intl with `en`, `cs`, `uk`, `ru`; locale from `ui_locales` → cookie → `Accept-Language`. | switching locale works |
+| B0.6 | 🟡 | R+P | M | B0.4b, F0.2 | Full stack in Docker: Dockerfiles build every app, `pnpm docker:up` healthy, Caddy routes per [routing](../architecture/routing-and-origins.md). | clean clone → `pnpm dev:setup && pnpm docker:up` → all healthy on macOS/Linux/WSL2 |
 | F0.5 | 🟢 | P | M | B0.6 | Playwright in `e2e/` with axe-core; smoke test against the stack; CI e2e job activates. | e2e job green in CI |
 | B0.8 | 🟢 | P | S | F0.5 | A newcomer follows `docs/contributing/*` from a clean machine and fixes every gap. | doc-fix PR merged |
 
@@ -157,7 +157,7 @@ Tick a step when its PR is merged. Keep this list in the same PR as the step.
 
 - **Step 0:** [ ] S0.1 · [ ] S0.2 · [ ] S0.3 · [x] S0.4
 - **Phase 0:** [x] B0.1a · [x] B0.1b · [ ] B0.7a · [x] B0.2 · [x] B0.3 · [x] B0.9 · [ ] B0.5 ·
-  [x] B0.4a · [x] B0.4b · [ ] F0.1 · [ ] F0.3a · [ ] F0.3b · [ ] F0.3c · [ ] F0.6 · [ ] F0.2 · [ ] F0.4 · [ ] B0.6 ·
+  [x] B0.4a · [x] B0.4b · [ ] F0.1 · [ ] F0.3 · [ ] F0.6 · [ ] F0.2 · [ ] F0.4 · [ ] B0.6 ·
   [ ] F0.5 · [ ] B0.8 · [ ] **Gate 0**
 - **Phase 1:** tracked on the GitHub Projects board (milestone "Phase 1"); this page keeps the
   order.

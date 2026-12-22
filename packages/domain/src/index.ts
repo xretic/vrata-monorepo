@@ -1,19 +1,39 @@
 // SPDX-License-Identifier: Apache-2.0
-// Public API of @vrata/domain: pure business rules, no I/O.
-
 export {
-  checkPassword,
+  blocklistKey,
   createBlocklist,
-  normalizePasswordForVerification,
-  PASSWORD_MAX_LENGTH,
-  PASSWORD_MIN_LENGTH_SINGLE_FACTOR,
-  PASSWORD_MIN_LENGTH_WITH_MFA,
-  passwordPolicy,
+  parseBlocklist,
+  type PasswordBlocklist,
+} from './password/blocklist.js';
+export {
+  MAX_PASSWORD_LENGTH,
+  MFA_MIN_LENGTH_FLOOR,
+  SINGLE_FACTOR_MIN_LENGTH,
+  checkNewPassword,
+  normalizePassword,
+  passwordLength,
+  passwordPolicyFor,
+  type PasswordCheck,
+  type PasswordPolicy,
+  type PolicyResult,
+  type RealmPasswordSettings,
 } from './password/policy.js';
-export type {
-  Blocklist,
-  PasswordCheck,
-  PasswordPolicy,
-  PasswordRejection,
-  PolicyResult,
-} from './password/policy.js';
+export {
+  DEFAULT_ROTATION_POLICY,
+  SIGNING_ALGORITHMS,
+  keysToGenerate,
+  planRotation,
+  type KeyState,
+  type KeyToGenerate,
+  type RotationAction,
+  type RotationPolicy,
+  type SigningAlgorithm,
+  type SigningKeyInfo,
+} from './keys/rotation.js';
+export {
+  DEFAULT_MFA_THROTTLE,
+  afterMfaFailure,
+  mfaAttemptAllowed,
+  type MfaFailureState,
+  type MfaThrottlePolicy,
+} from './mfa/throttle.js';

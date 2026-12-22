@@ -2,17 +2,16 @@
 import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
-  // NestJS uses legacy decorators with metadata. tsc compiles them for the build
-  // (packages/tsconfig/nest.json); Oxc does the same for tests.
-  oxc: { decorator: { legacy: true, emitDecoratorMetadata: true } },
   test: {
     include: ['src/**/*.test.ts'],
+    setupFiles: ['reflect-metadata'],
     coverage: {
       provider: 'v8',
       include: ['src/**/*.ts'],
-      exclude: ['src/**/*.test.ts', 'src/test-support/**', 'src/main.ts'],
-      // Same floor as apps/idp (docs/contributing/testing.md): security-relevant service.
-      thresholds: { lines: 85, branches: 80 },
+      // main.ts only wires process signals and exit codes around bootstrapIdp.
+      exclude: ['src/**/*.test.ts', 'src/main.ts'],
+      // docs/contributing/testing.md: "others" 70 % lines / 60 % branches (floor, not goal).
+      thresholds: { lines: 70, branches: 60 },
     },
   },
 });

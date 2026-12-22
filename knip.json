@@ -7,19 +7,18 @@
       "ignoreDependencies": ["@commitlint/types"],
       "ignoreBinaries": ["mkcert"]
     },
-    "apps/*": {},
-    "apps/idp": {
-      "entry": ["src/main.ts", "src/bootstrap.ts"]
-    },
-    "apps/admin-api": {
-      "entry": ["src/main.ts", "src/bootstrap.ts"]
-    },
-    "apps/worker": {
-      "entry": ["src/main.ts", "src/bootstrap.ts"]
+    "apps/*": {
+      "entry": ["src/main.ts", "integration/*.test.ts"]
     },
     "packages/*": {},
     "packages/config": {
       "entry": ["src/index.ts", "src/public.ts"]
+    },
+    "packages/db": {
+      "entry": ["src/index.ts", "src/migrate.ts", "src/seed.ts", "integration/*.test.ts"]
+    },
+    "apps/admin-api": {
+      "entry": ["src/main.ts", "src/cli/main.ts", "integration/*.ts"]
     }
   }
 }

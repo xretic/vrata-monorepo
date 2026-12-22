@@ -8,6 +8,12 @@
 		# Caddy is the edge: no trusted_proxies, so client-supplied X-Forwarded-* headers are
 		# replaced, not trusted (SEC-NET-04).
 		strict_sni_host on
+		# Slow clients must not hold connections open (threat model, TB2).
+		timeouts {
+			read_header 10s
+			read_body 30s
+			idle 2m
+		}
 	}
 }
 

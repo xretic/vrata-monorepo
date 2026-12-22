@@ -31,13 +31,13 @@ module.exports = {
     {
       name: 'frontend-no-server-internals',
       comment:
-        'login, console, demo-rp and ui must not import db, crypto, domain, egress or server-kit (ADR-0013: zero-secret presentation layer).',
+        'login, console, demo-rp and ui must not import db, crypto, domain, egress or server (ADR-0013: zero-secret presentation layer).',
       severity: 'error',
       from: { path: '^(apps/(login|console|demo-rp)|packages/ui)/' },
       to: {
         path: [
-          '^packages/(db|crypto|domain|egress|server-kit)/',
-          'node_modules/@vrata/(db|crypto|domain|egress|server-kit)/',
+          '^packages/(db|crypto|domain|egress|server)/',
+          'node_modules/@vrata/(db|crypto|domain|egress|server)/',
         ],
       },
     },
@@ -76,7 +76,7 @@ module.exports = {
     },
     {
       name: 'crypto-minimal-deps',
-      comment: 'packages/crypto depends only on Node built-ins (ADR-0011, ADR-0019).',
+      comment: 'packages/crypto depends only on Node built-ins and argon2 (ADR-0011).',
       severity: 'error',
       from: { path: '^packages/crypto/src/' },
       to: {
@@ -88,7 +88,7 @@ module.exports = {
           'npm-no-pkg',
           'npm-unknown',
         ],
-        pathNot: ['node_modules/(vitest|fast-check|@vitest)/'],
+        pathNot: ['node_modules/argon2/', 'node_modules/(vitest|fast-check|@vitest)/'],
       },
     },
     {
@@ -102,10 +102,7 @@ module.exports = {
       name: 'testing-not-in-production',
       comment: '@vrata/testing is for tests only.',
       severity: 'error',
-      from: {
-        path: '^(apps|packages)/[^/]+/src/',
-        pathNot: ['\\.test\\.tsx?$', '^packages/testing/'],
-      },
+      from: { path: '^(apps|packages)/[^/]+/src/', pathNot: '\\.test\\.tsx?$' },
       to: { path: ['^packages/testing/', 'node_modules/@vrata/testing/'] },
     },
     {

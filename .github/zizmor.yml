@@ -1,10 +1,9 @@
 # zizmor configuration (https://docs.zizmor.sh/configuration/).
 #
-# TEMPORARY for Phase 0: actions are referenced by version tag until Renovate's first PR
-# (helpers:pinGitHubActionDigests) pins every action to a full commit SHA. After merging that
-# PR, delete the `unpinned-uses` block below so hash-pinning is enforced (SEC-SUP-02).
+# SEC-SUP-02: every action is pinned to a full commit SHA. A tag can be moved to other code, as
+# happened to trivy-action in March 2026 (GHSA-69fq-xp46-6x23).
 rules:
   unpinned-uses:
     config:
       policies:
-        '*': ref-pin
+        '*': hash-pin

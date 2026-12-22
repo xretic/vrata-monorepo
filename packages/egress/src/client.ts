@@ -1,327 +1,307 @@
 // SPDX-License-Identifier: Apache-2.0
-// The SSRF-safe HTTP client (SEC-NET-01, threat model A14). Every hop is prechecked
-// (policy.ts); every DNS answer is judged inside the `lookup` Node uses to connect, so the
-// checked addresses are the ones connected to and a name cannot rebind in between. Node calls
-// `lookup` only for names: IP literals were judged by the precheck.
+// SSRF-safe outbound HTTP (SEC-NET-01). Every connection goes through `guardedLookup`: the
+// client resolves the host itself, refuses the connection if any resolved address is not public,
+// and hands exactly the checked address to the socket, so DNS cannot change between check and
+// connect (rebinding). IP-literal hosts never reach a lookup, so they are checked up front.
+// Redirects are followed by hand, re-checking every hop.
 
-import { lookup as systemLookup } from 'node:dns/promises';
-import { request as httpRequest, type IncomingMessage } from 'node:http';
-import { request as httpsRequest } from 'node:https';
-import type { LookupFunction } from 'node:net';
-import { allPublic, precheckUrl, type DestinationOptions, type PrecheckResult } from './policy.js';
-
-export interface ResolvedAddress {
-  readonly address: string;
-  readonly family: number;
-}
-
-/** Resolves a host name to every address it has. Tests inject one; production uses the OS. */
-export type Resolver = (hostname: string) => Promise<readonly ResolvedAddress[]>;
-
-export interface EgressClientOptions extends DestinationOptions {
-  /** From @vrata/config (`VRATA_ENV`); the development host lists are refused in production. */
-  readonly environment: 'development' | 'test' | 'production';
-  readonly resolve?: Resolver;
-  /** No bytes for this long, connecting included: timeout. Default 3 s. */
-  readonly idleTimeoutMs?: number;
-  /** Whole request, every redirect included. Default 10 s. */
-  readonly totalTimeoutMs?: number;
-  /** Largest response body read. Default 1 MiB. */
-  readonly maxResponseBytes?: number;
-}
-
-interface RequestCommon {
-  readonly headers?: Readonly<Record<string, string>>;
-  /** Media types the caller can handle; any other answer is `unexpected_content_type`. */
-  readonly accept?: readonly string[];
-}
-
-/**
- * GET follows redirects and has no body. POST (webhooks) has a body and is never redirected:
- * a 3xx comes back as `bad_status`, so the body only ever reaches the URL the caller named.
- */
-export type EgressRequest = RequestCommon &
-  ({ readonly method?: 'GET' } | { readonly method: 'POST'; readonly body?: string | Uint8Array });
-
-export interface EgressResponse {
-  readonly status: number;
-  /** Lower-case names; repeated headers joined with `, `. */
-  readonly headers: Readonly<Record<string, string>>;
-  /** Exactly as received: never decompressed (responses with a content-encoding are refused). */
-  readonly body: Uint8Array;
-}
+import { lookup as dnsLookup } from 'node:dns/promises';
+import type { LookupAddress } from 'node:dns';
+import { isIP, type LookupFunction } from 'node:net';
+import { Agent, request, type Dispatcher } from 'undici';
+import { isPublicAddress } from './ranges.js';
 
 export type EgressError =
   | 'invalid_url'
   | 'blocked_destination'
+  | 'too_many_redirects'
   | 'timeout'
   | 'too_large'
-  | 'too_many_redirects'
   | 'bad_status'
-  | 'unexpected_content_type'
+  | 'bad_content_type'
   | 'network_error';
 
-/** Failures carry no URL and no upstream text: callers may log them as they are. */
+export interface EgressResponse {
+  readonly status: number;
+  /** Lower-case header names; repeated headers joined with ", ". */
+  readonly headers: Readonly<Record<string, string>>;
+  readonly body: Uint8Array;
+  /** Final URL after redirects. */
+  readonly url: string;
+}
+
 export type EgressResult =
   | { readonly ok: true; readonly response: EgressResponse }
   | { readonly ok: false; readonly error: EgressError; readonly status?: number };
 
+export interface EgressRequest {
+  readonly method?: 'GET' | 'POST';
+  readonly headers?: Readonly<Record<string, string>>;
+  readonly body?: string | Uint8Array;
+  /** Allowed response media types (`application/json`, …); any when omitted. */
+  readonly accept?: readonly string[];
+  readonly maxBytes?: number;
+  readonly timeoutMs?: number;
+}
+
+export type Resolver = (hostname: string) => Promise<readonly string[]>;
+
+export interface EgressOptions {
+  /** VRATA_ENV. The two lists below open holes for local servers and are refused in production. */
+  readonly environment: 'development' | 'test' | 'production';
+  /** DNS resolution; defaults to the system resolver (all addresses). Injected in tests. */
+  readonly resolve?: Resolver;
+  /** Hosts that may be called over plain `http:` (development only). */
+  readonly allowHttpHosts?: readonly string[];
+  /** Exact non-public addresses that may be reached (development and tests only). */
+  readonly allowedPrivateAddresses?: readonly string[];
+  readonly connectTimeoutMs?: number;
+  readonly timeoutMs?: number;
+  readonly maxBytes?: number;
+}
+
 export interface EgressClient {
-  request(url: string | URL, init?: EgressRequest): Promise<EgressResult>;
+  request(url: string, init?: EgressRequest): Promise<EgressResult>;
+  close(): Promise<void>;
 }
 
-const MAX_REDIRECTS = 3;
-const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
-/** Set by the client, never by the caller: Host follows the checked destination. */
-const RESERVED_HEADERS = [
-  'host',
-  'accept-encoding',
-  'connection',
-  'content-length',
-  'transfer-encoding',
-];
-const USER_AGENT = 'Vrata';
+export const EGRESS_DEFAULTS = Object.freeze({
+  connectTimeoutMs: 3_000,
+  timeoutMs: 10_000,
+  maxBytes: 1_048_576,
+  maxRedirects: 3,
+});
 
-interface Settings {
-  readonly options: Required<DestinationOptions>;
-  readonly resolve: Resolver;
-  readonly idleTimeoutMs: number;
-  readonly totalTimeoutMs: number;
-  readonly maxResponseBytes: number;
-}
+const REDIRECTS = new Set([301, 302, 303, 307, 308]);
+/**
+ * All that is sent to another origin after a redirect. An allow-list: credentials also travel in
+ * headers this package cannot know (`x-api-key`, `private-token`, webhook signatures).
+ */
+const CROSS_ORIGIN_HEADERS = ['accept', 'accept-language', 'user-agent'];
+/** Describe a body, so they go when it does. */
+const BODY_HEADERS = ['content-type', 'content-length', 'content-encoding'];
+const BLOCKED = 'EGRESS_BLOCKED';
 
-export function createEgressClient(options: EgressClientOptions): EgressClient {
-  // Copied and frozen: a list changed after this check could not slip hosts into production.
-  const allowHttpHosts = Object.freeze([...(options.allowHttpHosts ?? [])]);
-  const trustedPrivateHosts = Object.freeze([...(options.trustedPrivateHosts ?? [])]);
-  if (
-    options.environment === 'production' &&
-    allowHttpHosts.length + trustedPrivateHosts.length > 0
+class Failure extends Error {
+  constructor(
+    readonly error: EgressError,
+    readonly status?: number,
   ) {
+    super(error);
+  }
+}
+
+const systemResolver: Resolver = async (hostname) =>
+  (await dnsLookup(hostname, { all: true, order: 'verbatim' })).map((entry) => entry.address);
+
+export function createEgressClient(options: EgressOptions): EgressClient {
+  const holes = [...(options.allowHttpHosts ?? []), ...(options.allowedPrivateAddresses ?? [])];
+  if (options.environment === 'production' && holes.length > 0) {
     throw new Error(
-      'egress: allowHttpHosts and trustedPrivateHosts are for development and test only',
+      'egress: allowHttpHosts and allowedPrivateAddresses are for development and tests only',
     );
   }
-  const settings: Settings = {
-    options: { allowHttpHosts, trustedPrivateHosts },
-    resolve: options.resolve ?? systemResolve,
-    idleTimeoutMs: options.idleTimeoutMs ?? 3_000,
-    totalTimeoutMs: options.totalTimeoutMs ?? 10_000,
-    maxResponseBytes: options.maxResponseBytes ?? 1024 * 1024,
-  };
-  return { request: (url, init = {}) => send(url, init, settings) };
-}
+  const resolve = options.resolve ?? systemResolver;
+  const httpHosts = new Set(options.allowHttpHosts ?? []);
+  const privateAllowed = new Set(options.allowedPrivateAddresses ?? []);
+  const timeoutMs = options.timeoutMs ?? EGRESS_DEFAULTS.timeoutMs;
+  const maxBytes = options.maxBytes ?? EGRESS_DEFAULTS.maxBytes;
+  const allowed = (address: string) => isPublicAddress(address) || privateAllowed.has(address);
 
-function systemResolve(hostname: string): Promise<readonly ResolvedAddress[]> {
-  return systemLookup(hostname, { all: true, order: 'verbatim' });
-}
-
-async function send(
-  input: string | URL,
-  init: EgressRequest,
-  settings: Settings,
-): Promise<EgressResult> {
-  const deadline = Date.now() + settings.totalTimeoutMs;
-  let url: string | URL = input;
-  let headers = callerHeaders(init.headers);
-  for (let hop = 0; ; hop++) {
-    const checked: PrecheckResult = precheckUrl(url, settings.options);
-    if (!checked.ok) return checked;
-    const { destination } = checked;
-    const exchanged = await exchange(destination, init, headers, settings, deadline);
-    if (!('status' in exchanged)) return exchanged;
-    if (!REDIRECT_STATUSES.has(exchanged.status)) return accept(exchanged, init.accept);
-
-    if (init.method === 'POST') return badStatus(exchanged.status);
-    if (hop === MAX_REDIRECTS) return { ok: false, error: 'too_many_redirects' };
-    const next = redirectTarget(destination.url, exchanged.headers['location']);
-    if (!next.ok) return next.error === 'bad_status' ? badStatus(exchanged.status) : next;
-    // RFC 9110 §15.4: a new origin gets none of the caller's headers, credentials or not
-    // (Authorization, Cookie, API keys, signatures).
-    if (next.url.origin !== destination.url.origin) headers = {};
-    url = next.url;
-  }
-}
-
-/**
- * Where a redirect may go: resolved against the current URL, never from https to http. The
- * target is then prechecked like the first URL, and its DNS answer judged at connect time.
- */
-export function redirectTarget(
-  current: URL,
-  location: string | undefined,
-):
-  | { readonly ok: true; readonly url: URL }
-  | { readonly ok: false; readonly error: 'bad_status' | 'invalid_url' | 'blocked_destination' } {
-  if (location === undefined) return { ok: false, error: 'bad_status' };
-  const url = URL.parse(location, current);
-  if (url === null) return { ok: false, error: 'invalid_url' };
-  if (current.protocol === 'https:' && url.protocol !== 'https:') {
-    return { ok: false, error: 'blocked_destination' };
-  }
-  return { ok: true, url };
-}
-
-function accept(response: EgressResponse, mediaTypes: readonly string[] | undefined): EgressResult {
-  if (response.status < 200 || response.status > 299) return badStatus(response.status);
-  // identity was asked for; a compressed body would be a decompression bomb for a later caller.
-  const encoding = (response.headers['content-encoding'] ?? 'identity').trim().toLowerCase();
-  const contentType = (response.headers['content-type'] ?? '')
-    .replace(/;.*$/s, '')
-    .trim()
-    .toLowerCase();
-  const wanted = mediaTypes?.map((type) => type.toLowerCase());
-  if (encoding !== 'identity' || (wanted !== undefined && !wanted.includes(contentType))) {
-    return { ok: false, error: 'unexpected_content_type' };
-  }
-  return { ok: true, response };
-}
-
-function badStatus(status: number): EgressResult {
-  return { ok: false, error: 'bad_status', status };
-}
-
-class BlockedAddressError extends Error {
-  constructor() {
-    super('blocked destination');
-  }
-}
-
-/**
- * The `lookup` given to Node: resolves, then refuses the whole answer if any address is not
- * public (unless the host is trusted for development). Node connects only to what this returns.
- * Whatever happens, `callback` is called exactly once.
- */
-export function guardedLookup(resolve: Resolver, trusted: boolean): LookupFunction {
-  return (hostname, options, callback) => {
-    void resolve(hostname)
-      .then((addresses) => verdict(addresses, trusted))
-      .catch((error: unknown) => new Error('lookup failed', { cause: error }))
-      .then((answer) => {
-        if (answer instanceof Error) {
-          callback(answer, '', 0);
-        } else if (options.all === true) {
-          callback(null, [...answer]);
-        } else {
-          callback(null, answer[0].address, answer[0].family);
+  const guardedLookup: LookupFunction = (hostname, lookupOptions, callback) => {
+    resolve(hostname).then(
+      (addresses) => {
+        // Refuse if *any* address is not allowed: a mixed answer is a rebinding attempt.
+        const [first] = addresses;
+        if (first === undefined || !addresses.every(allowed)) {
+          callback(Object.assign(new Error('blocked destination'), { code: BLOCKED }), '');
+          return;
         }
+        // All of them were checked, so the socket may try each: a host whose first address is an
+        // unreachable IPv6 one still answers over IPv4.
+        const entries = addresses.map((address): LookupAddress => ({
+          address,
+          family: isIP(address),
+        }));
+        if (lookupOptions.all === true) callback(null, entries);
+        else callback(null, first, isIP(first));
+      },
+      (error: unknown) => {
+        callback(error instanceof Error ? error : new Error('lookup failed'), '');
+      },
+    );
+  };
+
+  const agent = new Agent({
+    connect: {
+      lookup: guardedLookup,
+      timeout: options.connectTimeoutMs ?? EGRESS_DEFAULTS.connectTimeoutMs,
+    },
+    headersTimeout: timeoutMs,
+    bodyTimeout: timeoutMs,
+  });
+
+  /** Scheme and IP-literal checks; hostnames are checked by guardedLookup on connect. */
+  function checkDestination(url: URL): void {
+    if (url.username !== '' || url.password !== '') throw new Failure('invalid_url');
+    const secure = url.protocol === 'https:';
+    if (!secure && !(url.protocol === 'http:' && httpHosts.has(url.hostname))) {
+      throw new Failure('blocked_destination');
+    }
+    // The WHATWG parser already turned decimal, octal, hex and short IPv4 forms into dotted
+    // quads, and brackets IPv6 literals.
+    const host = url.hostname.replace(/^\[(.*)\]$/, '$1');
+    if (isIP(host) !== 0 && !allowed(host)) throw new Failure('blocked_destination');
+  }
+
+  async function readBody(body: Dispatcher.ResponseData['body'], limit: number) {
+    const chunks: Buffer[] = [];
+    let size = 0;
+    for await (const chunk of body) {
+      const bytes = chunk as Buffer;
+      size += bytes.length;
+      if (size > limit) {
+        body.destroy();
+        throw new Failure('too_large');
+      }
+      chunks.push(bytes);
+    }
+    return new Uint8Array(Buffer.concat(chunks));
+  }
+
+  async function send(target: string, init: EgressRequest): Promise<EgressResponse> {
+    const limit = init.maxBytes ?? maxBytes;
+    const signal = AbortSignal.timeout(init.timeoutMs ?? timeoutMs);
+    let url: URL;
+    try {
+      url = new URL(target);
+    } catch {
+      throw new Failure('invalid_url');
+    }
+    const origin = url.origin;
+    let method = init.method ?? 'GET';
+    let body = init.body;
+    let headers: Record<string, string> = { ...init.headers };
+
+    for (let hop = 0; ; hop += 1) {
+      checkDestination(url);
+      const response = await request(url, {
+        method,
+        headers,
+        signal,
+        dispatcher: agent,
+        ...(body === undefined ? {} : { body }),
       });
+      const location = response.headers['location'];
+      if (REDIRECTS.has(response.statusCode) && typeof location === 'string') {
+        await response.body.dump();
+        if (hop >= EGRESS_DEFAULTS.maxRedirects) throw new Failure('too_many_redirects');
+        try {
+          url = new URL(location, url);
+        } catch {
+          throw new Failure('invalid_url');
+        }
+        if (response.statusCode === 303 || (method === 'POST' && response.statusCode <= 302)) {
+          method = 'GET';
+          body = undefined;
+          headers = withHeaders(headers, (name) => !BODY_HEADERS.includes(name));
+        }
+        if (url.origin !== origin) {
+          // 307 and 308 repeat the request, body included (a token request carries a secret):
+          // only the origin the caller named may see it.
+          if (method !== 'GET' || body !== undefined) throw new Failure('blocked_destination');
+          headers = withHeaders(headers, (name) => CROSS_ORIGIN_HEADERS.includes(name));
+        }
+        continue;
+      }
+
+      const declared = Number(response.headers['content-length'] ?? 0);
+      if (declared > limit) {
+        response.body.destroy();
+        throw new Failure('too_large');
+      }
+      if (response.statusCode < 200 || response.statusCode > 299) {
+        await response.body.dump();
+        throw new Failure('bad_status', response.statusCode);
+      }
+      const flat = flattenHeaders(response.headers);
+      if (init.accept !== undefined) {
+        const media = (flat['content-type'] ?? '').split(';')[0]?.trim().toLowerCase() ?? '';
+        if (!init.accept.includes(media)) {
+          await response.body.dump();
+          throw new Failure('bad_content_type', response.statusCode);
+        }
+      }
+      return {
+        status: response.statusCode,
+        headers: flat,
+        body: await readBody(response.body, limit),
+        url: url.toString(),
+      };
+    }
+  }
+
+  return {
+    async request(target, init = {}) {
+      try {
+        return { ok: true, response: await send(target, init) };
+      } catch (error: unknown) {
+        return { ok: false, ...classify(error) };
+      }
+    },
+    close: () => agent.close(),
   };
 }
 
-type Answer = readonly [ResolvedAddress, ...ResolvedAddress[]];
-
-function verdict(addresses: readonly ResolvedAddress[], trusted: boolean): Answer | Error {
-  const list = addresses.map(({ address, family }) => ({ address, family }));
-  const [first, ...rest] = list;
-  if (first === undefined) return new Error('no address for host');
-  if (!trusted && !allPublic(list.map(({ address }) => address))) return new BlockedAddressError();
-  return [first, ...rest];
-}
-
-async function exchange(
-  destination: Extract<PrecheckResult, { ok: true }>['destination'],
-  init: EgressRequest,
+function withHeaders(
   headers: Readonly<Record<string, string>>,
-  settings: Settings,
-  deadline: number,
-): Promise<EgressResponse | { readonly ok: false; readonly error: EgressError }> {
-  const deadlineSignal = AbortSignal.timeout(Math.max(deadline - Date.now(), 0));
-  const idle = { expired: false };
-  try {
-    const response = await open(destination, init, headers, settings, deadlineSignal, idle);
-    const status = Number(response.statusCode);
-    const received = flatten(response.headers);
-    if (REDIRECT_STATUSES.has(status)) {
-      // Only Location matters; the body is not read.
-      response.destroy();
-      return { status, headers: received, body: new Uint8Array() };
-    }
-    if (Number(received['content-length']) > settings.maxResponseBytes) {
-      response.destroy();
-      return { ok: false, error: 'too_large' };
-    }
-    const body = await read(response, settings.maxResponseBytes);
-    if (body === undefined) return { ok: false, error: 'too_large' };
-    return { status, headers: received, body };
-  } catch (error) {
-    if (error instanceof BlockedAddressError) return { ok: false, error: 'blocked_destination' };
-    // An idle socket is destroyed by `open`; what the body stream then throws is Node's own
-    // ECONNRESET, hence the flag rather than the error's type.
-    if (idle.expired || deadlineSignal.aborted) return { ok: false, error: 'timeout' };
-    return { ok: false, error: 'network_error' };
-  }
-}
-
-function open(
-  destination: Extract<PrecheckResult, { ok: true }>['destination'],
-  init: EgressRequest,
-  headers: Readonly<Record<string, string>>,
-  settings: Settings,
-  signal: AbortSignal,
-  idle: { expired: boolean },
-): Promise<IncomingMessage> {
-  const { url, host, trusted } = destination;
-  const send = url.protocol === 'https:' ? httpsRequest : httpRequest;
-  return new Promise((resolve, reject) => {
-    const request = send(
-      {
-        protocol: url.protocol,
-        hostname: host,
-        port: url.port,
-        path: `${url.pathname}${url.search}`,
-        method: init.method ?? 'GET',
-        headers: {
-          ...headers,
-          'accept-encoding': 'identity',
-          'user-agent': USER_AGENT,
-          ...(init.accept === undefined ? {} : { accept: init.accept.join(', ') }),
-        },
-        // A fresh agent per hop: no keep-alive socket is shared between a trusted and an
-        // untrusted hop, and no process-wide proxy (NODE_USE_ENV_PROXY) resolves names for us.
-        agent: false,
-        lookup: guardedLookup(settings.resolve, trusted),
-        timeout: settings.idleTimeoutMs,
-        signal,
-      },
-      resolve,
-    );
-    request.on('timeout', () => {
-      idle.expired = true;
-      request.destroy();
-    });
-    request.on('error', reject);
-    request.end(init.method === 'POST' ? init.body : undefined);
-  });
-}
-
-/** The body, or undefined once it grows past the limit (the stream is destroyed then). */
-async function read(response: IncomingMessage, limit: number): Promise<Uint8Array | undefined> {
-  const chunks: Buffer[] = [];
-  let size = 0;
-  for await (const chunk of response as AsyncIterable<Buffer>) {
-    size += chunk.length;
-    if (size > limit) {
-      response.destroy();
-      return undefined;
-    }
-    chunks.push(chunk);
-  }
-  return new Uint8Array(Buffer.concat(chunks));
-}
-
-function flatten(headers: IncomingMessage['headers']): Record<string, string> {
-  return Object.fromEntries(
-    Object.entries(headers).map(([name, value]) => [name, [value].flat().join(', ')]),
-  );
-}
-
-function callerHeaders(
-  headers: Readonly<Record<string, string>> | undefined,
+  keep: (lowerCaseName: string) => boolean,
 ): Record<string, string> {
-  return Object.fromEntries(
-    Object.entries(headers ?? {})
-      .map(([name, value]) => [name.toLowerCase(), value] as const)
-      .filter(([name]) => !RESERVED_HEADERS.includes(name)),
-  );
+  return Object.fromEntries(Object.entries(headers).filter(([name]) => keep(name.toLowerCase())));
+}
+
+function flattenHeaders(headers: Dispatcher.ResponseData['headers']): Record<string, string> {
+  const flat: Record<string, string> = {};
+  for (const [name, value] of Object.entries(headers)) {
+    if (value !== undefined)
+      flat[name.toLowerCase()] = Array.isArray(value) ? value.join(', ') : value;
+  }
+  return flat;
+}
+
+function classify(error: unknown): { error: EgressError; status?: number } {
+  if (error instanceof Failure) {
+    return error.status === undefined
+      ? { error: error.error }
+      : { error: error.error, status: error.status };
+  }
+  const codes = errorCodes(error);
+  if (codes.includes(BLOCKED)) return { error: 'blocked_destination' };
+  if (
+    codes.some((code) =>
+      [
+        'UND_ERR_CONNECT_TIMEOUT',
+        'UND_ERR_HEADERS_TIMEOUT',
+        'UND_ERR_BODY_TIMEOUT',
+        'TimeoutError',
+        'AbortError',
+      ].includes(code),
+    )
+  ) {
+    return { error: 'timeout' };
+  }
+  return { error: 'network_error' };
+}
+
+/** Codes and names along the `cause` chain (undici wraps socket errors). */
+function errorCodes(error: unknown): string[] {
+  const codes: string[] = [];
+  let current: unknown = error;
+  for (let depth = 0; depth < 5 && current instanceof Error; depth += 1) {
+    const code = (current as NodeJS.ErrnoException).code;
+    if (typeof code === 'string') codes.push(code);
+    codes.push(current.name);
+    current = current.cause;
+  }
+  return codes;
 }

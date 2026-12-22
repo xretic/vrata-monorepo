@@ -1,9 +1,29 @@
 // SPDX-License-Identifier: Apache-2.0
-// Public API of @vrata/crypto. Specification: docs/security/cryptography.md.
-
-export { CryptoInputError, DecryptionError } from './errors.js';
+export { decrypt, encrypt, type AadParts } from './envelope.js';
+export { DecryptionError } from './errors.js';
 export { safeEqual, sha256 } from './hash.js';
+export {
+  createKeyring,
+  kekId,
+  loadKeyringFile,
+  parseKeyring,
+  type KeyEncryptionKey,
+  type Keyring,
+} from './keyring.js';
 export { hashPassword, needsRehash, verifyPassword } from './password.js';
 export { randomToken } from './random.js';
-export { createKeyring, decrypt, encrypt, Keyring, parseKeyring } from './envelope.js';
-export type { AadParts } from './envelope.js';
+export {
+  generateSigningKey,
+  jwkThumbprint,
+  type GeneratedSigningKey,
+  type Jwk,
+  type SigningAlgorithm,
+} from './signing-keys.js';
+export {
+  base32Encode,
+  generateTotpSecret,
+  totpCode,
+  totpStep,
+  totpUri,
+  verifyTotp,
+} from './totp.js';

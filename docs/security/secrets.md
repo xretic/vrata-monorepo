@@ -34,7 +34,9 @@
 
 ## Production options (in order of effort)
 
-1. **Docker Compose secrets** (files on the host with `0400` permissions, owned by root). Fine
+1. **Docker Compose secrets**: files in `/etc/vrata/secrets/`, owner `root:65532`, mode `0440`
+   (Compose mounts them with the owner and mode they have on the host, and every container of
+   `compose.prod.yaml` that reads one runs with group 65532). Fine
    for single-host installs.
 2. **SOPS + age** to keep encrypted secrets in a private ops repository, decrypted at deploy
    time.

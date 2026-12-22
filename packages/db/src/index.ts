@@ -1,4 +1,114 @@
 // SPDX-License-Identifier: Apache-2.0
-// Public API of @vrata/db. The Drizzle schema stays inside: services use the repositories
-// (B1.2b), never drizzle-orm (AGENTS.md).
-export { migrate, readMigrations, type Migration, type MigrationResult } from './migrator.js';
+export { createDatabase, type DatabaseHandle } from './client.js';
+export {
+  appendAuditEvent,
+  verifyAllAuditChains,
+  verifyAuditChain,
+  type AuditActorType,
+  type AuditEventInput,
+  type AuditOutcome,
+  type ChainBreak,
+  type ChainResult,
+  type Database,
+  type RealmChainReport,
+} from './repositories/audit.js';
+export {
+  EMAIL_TOKEN_TTL_MS,
+  mintEmailToken,
+  redeemEmailToken,
+  type EmailTokenPurpose,
+  type RedeemResult,
+} from './repositories/email-tokens.js';
+export {
+  InvalidDomainEventError,
+  RELAY_DEFAULTS,
+  relayOnce,
+  withEvents,
+  type Change,
+  type RelayOptions,
+  type RelayResult,
+} from './repositories/outbox.js';
+export {
+  AlreadyConsumedError,
+  createOidcPayloadStore,
+  type OidcAdapter,
+  type OidcPayload,
+  type OidcPayloadStoreOptions,
+} from './repositories/oidc-payloads.js';
+export { findAccount, signInRevoked, type AccountClaims } from './repositories/accounts.js';
+export {
+  currentPasswordHash,
+  findPasswordLogin,
+  recordLogin,
+  updatePasswordHash,
+  type PasswordLogin,
+} from './repositories/credentials.js';
+export {
+  findClient,
+  insertClient,
+  type ClientMetadata,
+  type NewClient,
+} from './repositories/clients.js';
+export { findRealmBySlug, type RealmRef } from './repositories/realms.js';
+export {
+  completePasswordReset,
+  requestPasswordReset,
+  type NewPassword,
+  type ResetResult,
+} from './repositories/password-reset.js';
+export {
+  attemptTotp,
+  hasConfirmedTotp,
+  startTotpEnrollment,
+  type EnrollmentStart,
+  type TotpAttempt,
+  type TotpAttemptOptions,
+} from './repositories/totp.js';
+export {
+  registerUser,
+  verifyEmail,
+  type RegistrationInput,
+  type RegistrationResult,
+} from './repositories/registration.js';
+export {
+  ensureSigningKeys,
+  loadPublicSigningKeys,
+  loadSigningKeys,
+  rotateAllSigningKeys,
+  rotateSigningKeys,
+  type EnsureKeysOptions,
+  type RealmSigningKeys,
+} from './repositories/signing-keys.js';
+export * as schema from './schema/index.js';
+export { ADMIN_ROLES, findAdminRoles, type AdminRole } from './repositories/admins.js';
+export {
+  createClient,
+  getClient,
+  listClients,
+  rotateClientSecret,
+  updateClient,
+  type AdminActor,
+  type ClientGrantType,
+  type ClientSpec,
+  type ClientSummary,
+  type ClientType,
+  type CreateClientResult,
+  type RotateSecretResult,
+} from './repositories/client-admin.js';
+export {
+  getUser,
+  revokeUserSessions,
+  searchUsers,
+  setUserStatus,
+  type UserCommandResult,
+  type UserDetails,
+  type UserSummary,
+} from './repositories/user-admin.js';
+export { queryAuditEvents, type AuditQuery, type AuditRecord } from './repositories/audit-query.js';
+export { bootstrapOwner, type BootstrapResult } from './repositories/bootstrap.js';
+export {
+  PURGE_DEFAULTS,
+  purgeExpired,
+  type PurgeOptions,
+  type PurgeResult,
+} from './repositories/maintenance.js';

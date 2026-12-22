@@ -1,6 +1,6 @@
 # ADR-0011: argon2id and envelope encryption
 
-- **Status:** Accepted (the `argon2` package choice is superseded by [ADR-0019](0019-argon2-from-node-crypto.md))
+- **Status:** Accepted
 - **Date:** 2026-12-07
 
 ## Decision

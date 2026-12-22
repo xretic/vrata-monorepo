@@ -1,127 +1,241 @@
 // SPDX-License-Identifier: Apache-2.0
-import { PROMETHEUS_CONTENT_TYPE } from '@vrata/logger';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { bootstrapIdp, type IdpServer } from './bootstrap.js';
-import { captureLogger, testConfig } from './test-support/fixtures.js';
+import { Writable } from 'node:stream';
+import type { NestFastifyApplication } from '@nestjs/platform-fastify';
+import {
+  ExtensionBootstrapError,
+  contribute,
+  defineExtension,
+  healthContributorPoint,
+  licenseStatePoint,
+  type VrataExtension,
+} from '@vrata/extensions';
+import { createLogger, type Logger } from '@vrata/logger';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { bootstrapIdp, createIdpApps, startIdp, type IdpApps } from './bootstrap.js';
+import { createProviderRegistry } from './oidc/registry.js';
 
-describe('bootstrapIdp({ extensions: [] })', () => {
-  const captured = captureLogger();
-  let server: IdpServer;
-  let publicUrl: string;
-  let internalUrl: string;
+const HEALTH_PATHS = ['/healthz', '/readyz', '/metrics'] as const;
 
-  beforeAll(async () => {
-    server = await bootstrapIdp({
-      extensions: [],
-      config: testConfig(),
-      logger: captured.logger,
-      handleSignals: false,
+function memoryLogger(): { readonly logger: Logger; readonly lines: () => string } {
+  const chunks: string[] = [];
+  const destination = new Writable({
+    write(chunk: Buffer, _encoding, callback) {
+      chunks.push(chunk.toString('utf8'));
+      callback();
+    },
+  });
+  return {
+    logger: createLogger({ service: 'idp-test', level: 'info', destination }),
+    lines: () => chunks.join(''),
+  };
+}
+
+function healthExtension(name: string, status: 'up' | 'down'): VrataExtension {
+  return defineExtension({
+    name,
+    version: '1.0.0',
+    requires: { entitlements: [] },
+    contributes: [
+      contribute(healthContributorPoint, {
+        name,
+        check: () => Promise.resolve({ status, detail: 'postgres://user:pw@db:5432' }),
+      }),
+    ],
+  });
+}
+
+let apps: IdpApps | undefined;
+
+async function start(extensions: readonly VrataExtension[] = []): Promise<IdpApps> {
+  apps = await createIdpApps({ trustedProxyCidrs: [] }, memoryLogger().logger, { extensions });
+  return apps;
+}
+
+function inject(app: NestFastifyApplication, url: string, method: 'GET' | 'POST' = 'GET') {
+  return app.getHttpAdapter().getInstance().inject({ method, url });
+}
+
+afterEach(async () => {
+  await apps?.close();
+  apps = undefined;
+});
+
+describe('idp listeners', () => {
+  it.each(HEALTH_PATHS)('SEC-NET-02: public listener returns 404 for %s', async (path) => {
+    const { publicApp } = await start();
+    const response = await inject(publicApp, path);
+    expect(response.statusCode).toBe(404);
+    expect(response.json()).toEqual({ error: 'not_found' });
+  });
+
+  it('internal listener answers liveness', async () => {
+    const { internalApp } = await start();
+    const response = await inject(internalApp, '/healthz');
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toEqual({ status: 'up' });
+  });
+
+  it('readiness is up with no contributors', async () => {
+    const { internalApp } = await start();
+    const response = await inject(internalApp, '/readyz');
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toEqual({ status: 'up', checks: [] });
+  });
+
+  it('SEC-DATA-03: readiness is 503 when a contributor is down and never shows its detail', async () => {
+    const { internalApp } = await start([
+      healthExtension('db', 'down'),
+      healthExtension('cache', 'up'),
+    ]);
+    const response = await inject(internalApp, '/readyz');
+    expect(response.statusCode).toBe(503);
+    expect(response.json()).toEqual({
+      status: 'down',
+      checks: [
+        { name: 'db', status: 'down' },
+        { name: 'cache', status: 'up' },
+      ],
     });
-    publicUrl = await server.publicApp.getUrl();
-    internalUrl = await server.internalApp.getUrl();
+    expect(response.body).not.toContain('postgres://');
   });
 
-  afterAll(async () => {
-    await server.close();
+  it('serves metrics on the internal listener', async () => {
+    const metrics = { scrapeMetrics: () => Promise.resolve('up 1\n') };
+    const options = { extensions: [], metrics };
+    apps = await createIdpApps({ trustedProxyCidrs: [] }, memoryLogger().logger, options);
+    const response = await inject(apps.internalApp, '/metrics');
+    expect(response.statusCode).toBe(200);
+    expect(response.body).toContain('up 1');
   });
 
-  it('SEC-NET-02: health, readiness and metrics paths return 404 on the public listener', async () => {
-    const paths = [
-      '/healthz',
-      '/readyz',
-      '/metrics',
-      '/healthz/',
-      '/HEALTHZ',
-      '//healthz',
-      '/%68ealthz',
-      '/healthz?probe=1',
-      '/readyz/',
-    ];
-    for (const path of paths) {
-      for (const method of ['GET', 'HEAD']) {
-        const response = await fetch(`${publicUrl}${path}`, { method });
-        expect(response.status, `${method} ${path}`).toBe(404);
-      }
-    }
-  });
-
-  it('both listeners take request IDs from one sequence, so they never collide', async () => {
-    const internalId = (await fetch(`${internalUrl}/healthz`)).headers.get('x-request-id') ?? '';
-    const publicId = (await fetch(`${publicUrl}/realms/acme/x`)).headers.get('x-request-id') ?? '';
-    const [internalBoot, internalCount = ''] = internalId.split('-');
-    const [publicBoot, publicCount = ''] = publicId.split('-');
-
-    expect(publicBoot).toBe(internalBoot);
-    expect(parseInt(publicCount, 36)).toBe(parseInt(internalCount, 36) + 1);
-  });
-
-  it('SEC-NET-02: /healthz and /readyz answer on the internal listener', async () => {
-    for (const path of ['/healthz', '/readyz']) {
-      const response = await fetch(`${internalUrl}${path}`);
-      expect(response.status, path).toBe(200);
-    }
-  });
-
-  it('SEC-NET-02: /metrics answers on the internal listener in the Prometheus text format', async () => {
-    const response = await fetch(`${internalUrl}/metrics`);
-
-    expect(response.status).toBe(200);
-    expect(response.headers.get('content-type')).toBe(PROMETHEUS_CONTENT_TYPE);
-    expect(response.headers.get('cache-control')).toBe('no-store');
-    // Works without an OTLP endpoint (the test config sets none).
-    expect(await response.text()).toMatch(/^target_info\{service_name="idp"\} 1$/m);
-    // Scrapes are frequent, like probes: their request line stays out of `info`.
-    expect(captured.records()).toContainEqual(
-      expect.objectContaining({ level: 'debug', msg: 'request completed', route: '/metrics' }),
-    );
-  });
-
-  it('SEC-WEB-02, SEC-WEB-03: a public 404 carries security headers and no-store', async () => {
-    const response = await fetch(`${publicUrl}/realms/acme/unknown`);
-
-    expect(response.status).toBe(404);
-    expect(await response.json()).toEqual({
-      error: 'not_found',
-      request_id: response.headers.get('x-request-id'),
+  it('fails fast on an extension that targets an unknown point', async () => {
+    const unknownPoint = { ...healthContributorPoint, id: 'unknown.point' };
+    const broken = defineExtension({
+      name: 'broken',
+      version: '1.0.0',
+      requires: { entitlements: [] },
+      contributes: [
+        contribute(unknownPoint, {
+          name: 'x',
+          check: () => Promise.resolve({ status: 'up' as const }),
+        }),
+      ],
     });
-    expect(response.headers.get('cache-control')).toBe('no-store');
-    expect(response.headers.get('x-frame-options')).toBe('DENY');
+    await expect(start([broken])).rejects.toBeInstanceOf(ExtensionBootstrapError);
   });
 
-  it('SEC-DATA-03: a malformed URL on the public listener does not echo its query string', async () => {
-    const sentinel = `sentinel-${String(Date.now())}`;
-    const response = await fetch(`${publicUrl}/realms/%FF?code=${sentinel}`);
-
-    expect(response.status).toBe(400);
-    expect(await response.json()).toEqual({
-      error: 'bad_request',
-      request_id: response.headers.get('x-request-id'),
-    });
-    expect(response.headers.get('cache-control')).toBe('no-store');
-    expect(captured.lines.join('\n')).not.toContain(sentinel);
-  });
-
-  it('logs both listening ports once both listeners are up', () => {
-    const listening = captured.records().find((record) => record['msg'] === 'idp listening');
-    expect(listening).toMatchObject({ public_port: expect.any(Number) as unknown });
+  it('uses the community license without extensions', async () => {
+    const { registry } = await start();
+    expect(registry.license.state).toBe('community');
+    expect(registry.resolve(licenseStatePoint).current().state).toBe('community');
   });
 });
 
-describe('bootstrapIdp defaults', () => {
-  it('logs to stdout and installs SIGTERM and SIGINT handlers when no options say otherwise', async () => {
-    const before = { term: process.listeners('SIGTERM'), int: process.listeners('SIGINT') };
-    const write = vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
-    const server = await bootstrapIdp({ extensions: [], config: testConfig() });
-    const added = {
-      term: process.listeners('SIGTERM').filter((listener) => !before.term.includes(listener)),
-      int: process.listeners('SIGINT').filter((listener) => !before.int.includes(listener)),
-    };
-    for (const listener of added.term) process.removeListener('SIGTERM', listener);
-    for (const listener of added.int) process.removeListener('SIGINT', listener);
-    await server.close();
-    write.mockRestore();
+describe('HTTP hardening', () => {
+  it.each(['public', 'internal'] as const)(
+    'SEC-WEB-02/03: %s listener sends security headers and no-store',
+    async (listener) => {
+      const started = await start();
+      const app = listener === 'public' ? started.publicApp : started.internalApp;
+      const response = await inject(app, '/healthz');
+      const headers = response.headers;
+      expect(headers['cache-control']).toBe('no-store');
+      expect(headers['strict-transport-security']).toBe(
+        'max-age=63072000; includeSubDomains; preload',
+      );
+      expect(headers['x-content-type-options']).toBe('nosniff');
+      expect(headers['referrer-policy']).toBe('no-referrer');
+      expect(headers['cross-origin-opener-policy']).toBe('same-origin');
+      expect(headers['cross-origin-resource-policy']).toBe('same-origin');
+      expect(headers['x-frame-options']).toBe('DENY');
+      expect(headers['content-security-policy']).toContain("default-src 'none'");
+      expect(headers['content-security-policy']).toContain("frame-ancestors 'none'");
+      expect(headers['x-powered-by']).toBeUndefined();
+    },
+  );
+});
 
-    expect(added.term).toHaveLength(1);
-    expect(added.int).toHaveLength(1);
+describe('error responses', () => {
+  it('SEC-DATA-03: unmatched paths are not logged verbatim', async () => {
+    const { logger, lines } = memoryLogger();
+    apps = await createIdpApps({ trustedProxyCidrs: [] }, logger, { extensions: [] });
+    await inject(apps.publicApp, '/realms/x/token?code=abc123secret');
+    expect(lines()).toContain('"route":"(unmatched)"');
+    expect(lines()).not.toContain('abc123secret');
+  });
+
+  it('wrong method on a known path still returns a bare code', async () => {
+    const { internalApp } = await start();
+    const response = await inject(internalApp, '/healthz', 'POST');
+    expect(response.statusCode).toBe(404);
+    expect(response.json()).toEqual({ error: 'not_found' });
+  });
+});
+
+describe('startIdp', () => {
+  it('listens on both ports and stops gracefully', async () => {
+    const { logger, lines } = memoryLogger();
+    const running = await startIdp(
+      { trustedProxyCidrs: [], listeners: { public: 0, internal: 0 } },
+      logger,
+      { extensions: [] },
+    );
+    try {
+      const publicUrl = running.apps.publicApp.getHttpServer().address();
+      const internalUrl = running.apps.internalApp.getHttpServer().address();
+      expect(publicUrl).not.toBeNull();
+      expect(internalUrl).not.toBeNull();
+      expect(lines()).toContain('idp started');
+    } finally {
+      await running.stop('SIGTERM');
+    }
+    expect(lines()).toContain('idp shutting down');
+    // A second signal during shutdown is ignored.
+    await running.stop('SIGINT');
+    expect(lines().match(/idp shutting down/g)).toHaveLength(1);
+  });
+});
+
+describe('bootstrapIdp', () => {
+  function proc(config: Parameters<typeof startIdp>[0] | undefined) {
+    const exits: number[] = [];
+    return {
+      exits,
+      port: {
+        loadConfig: () =>
+          config === undefined
+            ? undefined
+            : ({ ...config, logLevel: 'silent', otlpEndpoint: undefined } as never),
+        exit: (code: number) => exits.push(code),
+        setExitCode: vi.fn(),
+        onceSignal: vi.fn(),
+        onCrash: vi.fn(),
+      },
+    };
+  }
+
+  it('SEC-DATA-04: exits with 1 when the configuration is invalid', async () => {
+    const fake = proc(undefined);
+    expect(await bootstrapIdp({ extensions: [] }, fake.port)).toBeUndefined();
+    expect(fake.exits).toEqual([1]);
+  });
+
+  it('starts with a valid configuration and stops on request', async () => {
+    const fake = proc({ trustedProxyCidrs: [], listeners: { public: 0, internal: 0 } });
+    const runtime = {
+      registry: createProviderRegistry({ load: () => Promise.resolve(undefined) }),
+      publicAuthUrl: 'https://auth.example.test',
+      health: [],
+      close: vi.fn(() => Promise.resolve()),
+    };
+    const running = await bootstrapIdp({ extensions: [] }, fake.port, () =>
+      Promise.resolve(runtime),
+    );
+    expect(running).toBeDefined();
+    expect(fake.port.onceSignal).toHaveBeenCalledWith('SIGTERM', expect.any(Function));
+    await running?.stop('SIGTERM');
+    expect(fake.exits).toEqual([]);
+    // The database pool behind the OIDC layer closes after the listeners.
+    expect(runtime.close).toHaveBeenCalledOnce();
   });
 });

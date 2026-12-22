@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
+// The one-off migrate job (@vrata/db): only the database, as the schema owner.
+import type { VrataEnv } from '../fields.js';
 import { defineConfig } from '../load.js';
 import {
   buildDatabase,
@@ -9,15 +11,16 @@ import {
   type RuntimeConfig,
 } from './shared.js';
 
-/** The one-off migration job: the only process that connects as `vrata_owner`. */
 export interface MigrateConfig extends RuntimeConfig {
+  readonly vrataEnv: VrataEnv;
   readonly database: DatabaseConfig;
 }
 
 export const migrateConfig = defineConfig({
   service: 'migrate',
   fields: { ...runtimeFields, ...databaseFields },
-  build: (values): MigrateConfig => ({
+  build: (values, { vrataEnv }): MigrateConfig => ({
+    vrataEnv,
     ...buildRuntime(values),
     database: buildDatabase(values),
   }),

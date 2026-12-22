@@ -5,8 +5,85 @@
     {
       "idx": 0,
       "version": "7",
-      "when": 1797090417214,
-      "tag": "0000_initial",
+      "when": 1797353682377,
+      "tag": "0000_init",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1797361647951,
+      "tag": "0001_audit_chain",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797362471996,
+      "tag": "0002_domain_events",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797362811102,
+      "tag": "0003_signing_key_rotation",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797367627237,
+      "tag": "0004_mfa_totp",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797458720428,
+      "tag": "0005_admin_revoke_grants",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797460279593,
+      "tag": "0006_admin_enrollment_token",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797873475830,
+      "tag": "0007_least_privilege_hardening",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797937977610,
+      "tag": "0008_relay_backoff_account_index",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797958160314,
+      "tag": "0009_sessions_revoked_at",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797981899949,
+      "tag": "0010_oidc_payloads_encrypted",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797981939041,
+      "tag": "0011_oidc_payloads_drop_clear",
       "breakpoints": true
     }
   ]
