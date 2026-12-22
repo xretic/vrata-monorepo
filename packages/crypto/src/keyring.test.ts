@@ -111,6 +111,10 @@ describe('parseKeyring / loadKeyringFile', () => {
     expect(() => parseKeyring('\n\n')).toThrow(RangeError);
   });
 
+  it('refuses a key of zeros, as an unfilled secret file leaves', () => {
+    expect(() => parseKeyring(Buffer.alloc(32).toString('base64'))).toThrow('key is all zeros');
+  });
+
   it('error messages never contain key material', () => {
     const bad = `${Buffer.from(newKey()).toString('base64')}\n${'A'.repeat(43)}#`;
     expect(() => parseKeyring(bad)).toThrow(/^parseKeyring: line 2 is not valid base64$/);
