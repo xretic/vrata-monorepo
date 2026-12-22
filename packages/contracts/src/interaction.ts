@@ -3,10 +3,11 @@
 // /realms/{realm}/interaction/{uid}/api/*. Errors are one of a fixed set of codes (SEC-AUTH-03).
 
 import { z } from 'zod';
+import { storable } from './text.js';
 
 /** POST …/api/password. The password limit stops multi-megabyte bodies; policy is 128. */
 export const passwordLoginRequest = z.strictObject({
-  email: z.string().trim().min(1).max(254),
+  email: storable(z.string().trim().min(1).max(254)),
   password: z.string().min(1).max(4_096),
 });
 export type PasswordLoginRequest = z.infer<typeof passwordLoginRequest>;
@@ -92,7 +93,9 @@ export type InteractionDetails = z.infer<typeof interactionDetails>;
  * POST /realms/{realm}/account/password-reset/request (internal listener, B1.15). Answered with
  * `registerAccepted` (`check_inbox`) whether or not the address has an account (SEC-AUTH-03).
  */
-export const passwordResetRequest = z.strictObject({ email: z.string().trim().min(1).max(254) });
+export const passwordResetRequest = z.strictObject({
+  email: storable(z.string().trim().min(1).max(254)),
+});
 
 /** POST /realms/{realm}/account/password-reset/complete (internal listener, B1.15). */
 export const passwordResetComplete = z.strictObject({
