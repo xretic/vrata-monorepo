@@ -154,6 +154,7 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version-file: .node-version
+          package-manager-cache: false # nothing is installed here; the images do that
       # Random secrets and certificates of a local CA, for this run only.
       - name: Local CA, certificates and secrets
         run: |
