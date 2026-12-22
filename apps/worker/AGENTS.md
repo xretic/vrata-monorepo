@@ -27,7 +27,8 @@ Read first: `docs/architecture/services.md#appsworker--background-jobs-internal`
 
 ## Maintenance queue (B1.18)
 
-- `src/maintenance/jobs.ts`: `outbox-relay` (every 5 s, up to 20 full batches per run),
+- `src/maintenance/jobs.ts`: `outbox-relay` (every 5 s, up to 20 full batches per run; an
+  event that failed waits 30 s, then twice as long each time, dead after 10 attempts),
   `purge-expired` (every 15 min: expired `oidc_payloads` and `email_tokens`, dispatched
   `domain_events` older than 7 days, in bounded batches via `purgeExpired` in `@vrata/db`),
   `rotate-signing-keys` (hourly, `rotateAllSigningKeys`; the domain policy decides whether a
@@ -37,12 +38,15 @@ Read first: `docs/architecture/services.md#appsworker--background-jobs-internal`
   B1.17 will be core defaults, so the relay then always runs.
 - `src/maintenance/queue.ts`: queue `maintenance`, prefix `vrata:bull`, one scheduler per job
   (`upsertJobScheduler`), concurrency 1 per replica, `attempts: 1` (the next tick retries),
-  `removeOnComplete`, last 100 failures kept. A scheduler for a job this version does not know
-  fails its jobs; removing stale schedulers is manual for now.
+  `removeOnComplete`, last 100 failures kept. On start it removes the schedulers of jobs this
+  version does not have (during a rolling update the older replica must not start last).
+  BullMQ and ioredis errors go to the logger, never to stderr.
 - Metrics (OpenTelemetry, exported over OTLP when configured): `vrata.maintenance.runs`
   (job, outcome), `vrata.maintenance.duration` (ms), `vrata.maintenance.items` (job, kind).
 - `src/runtime.ts`: the `vrata_worker` pool and one `ioredis` connection
-  (`maxRetriesPerRequest: null`, as BullMQ workers require). Stop order: worker (finishes the
-  running job), queue, HTTP, connections.
+  (`maxRetriesPerRequest: null`, as BullMQ workers require). HTTP listens before the queue is
+  scheduled, so `/readyz` can say that Valkey is down. Stop order: worker (finishes the
+  running job; the relay stops after the current event and keeps what it delivered), queue, HTTP, connections.
+- `/readyz` is down without the database or Valkey (`dependencyCheck` in `@vrata/server`).
 - Tests fake the BullMQ ports; nothing here has run against a real Valkey yet (needs the
   docker stack).

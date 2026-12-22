@@ -48,6 +48,8 @@ describe('startWorker with maintenance (B1.18)', () => {
                 scheduled.push(id);
                 return Promise.resolve();
               },
+              getJobSchedulers: () => Promise.resolve([]),
+              removeJobScheduler: () => Promise.resolve(),
               close: () => {
                 order.push('queue');
                 return Promise.resolve();
@@ -60,6 +62,7 @@ describe('startWorker with maintenance (B1.18)', () => {
               },
             }),
           },
+          health: [],
           close: () => {
             order.push('connections');
             return Promise.resolve();
