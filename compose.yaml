@@ -61,7 +61,9 @@ services:
     networks: [data]
     shm_size: 128m
     healthcheck:
-      test: ['CMD-SHELL', 'pg_isready -U vrata_superuser -d "$${POSTGRES_DB}"']
+      # Over TCP: the server that runs the init scripts on the first start listens on the socket
+      # only, and `migrate` must not start before the real one.
+      test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U vrata_superuser -d "$${POSTGRES_DB}"']
       interval: 5s
       timeout: 3s
       retries: 20
