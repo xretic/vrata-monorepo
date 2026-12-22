@@ -17,6 +17,7 @@ import {
   nodeProcess,
   onceStop,
   runService,
+  type MetricsSource,
   type ProcessPort,
   type Stoppable,
 } from '@vrata/server';
@@ -30,6 +31,8 @@ const SERVICE = 'worker';
 export interface BootstrapOptions {
   /** Fixed in source code at build time (ADR-0014 rule 1). Empty in the open-source build. */
   readonly extensions: readonly VrataExtension[];
+  /** Served at `/metrics` on the internal listener; set by the bootstrap function. */
+  readonly metrics?: MetricsSource;
 }
 
 export interface WorkerApp {
@@ -51,10 +54,10 @@ export async function createWorkerApp(
   });
   const runtime = createRuntime?.(registry);
   const app = await createServiceApp(
-    WorkerModule.forRoot([
-      ...(runtime?.health ?? []),
-      ...registry.resolveAll(healthContributorPoint),
-    ]),
+    WorkerModule.forRoot(
+      [...(runtime?.health ?? []), ...registry.resolveAll(healthContributorPoint)],
+      options.metrics,
+    ),
     // Internal network only: no reverse proxy in front, so no forwarded headers are trusted.
     { trustedProxyCidrs: [] },
     logger,
@@ -108,8 +111,8 @@ export function bootstrapWorker(
   return runService({
     service: SERVICE,
     proc,
-    start: (config, logger) =>
-      startWorker(config, logger, options, (registry) =>
+    start: (config, logger, metrics) =>
+      startWorker(config, logger, { ...options, metrics }, (registry) =>
         createWorkerRuntime(config, registry.resolveAll(eventsSubscriberPoint), logger),
       ),
   });

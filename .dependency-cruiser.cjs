@@ -106,6 +106,17 @@ module.exports = {
       to: { path: ['^packages/testing/', 'node_modules/@vrata/testing/'] },
     },
     {
+      name: 'test-code-not-in-production',
+      comment:
+        'Tests and test-support/ are exempt from the outbound HTTP ban (@vrata/eslint-config), so shipped code must not import them.',
+      severity: 'error',
+      from: {
+        path: '^(apps|packages)/[^/]+/src/',
+        pathNot: ['\\.test\\.[cm]?[jt]sx?$', '/src/test-support/'],
+      },
+      to: { path: ['\\.test\\.[cm]?[jt]sx?$', '/src/test-support/'] },
+    },
+    {
       name: 'no-circular',
       severity: 'error',
       from: {},

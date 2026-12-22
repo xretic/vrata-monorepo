@@ -19,6 +19,7 @@ import {
   nodeProcess,
   onceStop,
   runService,
+  type MetricsSource,
   type ProcessPort,
   type Stoppable,
 } from '@vrata/server';
@@ -32,6 +33,8 @@ const SERVICE = 'idp';
 export interface BootstrapOptions {
   /** Fixed in source code at build time (ADR-0014 rule 1). Empty in the open-source build. */
   readonly extensions: readonly VrataExtension[];
+  /** Served at `/metrics` on the internal listener; set by the bootstrap function. */
+  readonly metrics?: MetricsSource;
 }
 
 /** The OIDC layer of the public listener; absent in tests that only exercise the shell. */
@@ -89,6 +92,7 @@ export async function createIdpApps(
   const internalApp = await createServiceApp(
     InternalModule.forRoot(
       [...(oidc?.health ?? []), ...registry.resolveAll(healthContributorPoint)],
+      options.metrics,
       interaction,
     ),
     appOptions,
@@ -151,7 +155,7 @@ export function bootstrapIdp(
   return runService({
     service: SERVICE,
     proc,
-    start: async (config, logger) =>
-      startIdp(config, logger, options, await oidcRuntime(config, logger)),
+    start: async (config, logger, metrics) =>
+      startIdp(config, logger, { ...options, metrics }, await oidcRuntime(config, logger)),
   });
 }

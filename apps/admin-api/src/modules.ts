@@ -5,7 +5,7 @@
 import { Module, type DynamicModule } from '@nestjs/common';
 import type { CapabilitiesResponse } from '@vrata/contracts/admin';
 import type { HealthContributor } from '@vrata/extensions';
-import { HealthModule } from '@vrata/server';
+import { HealthModule, type MetricsSource } from '@vrata/server';
 import { ADMIN_AUTH, AdminGuard } from './auth/admin.guard.js';
 import { AuditController } from './manage/audit.controller.js';
 import { CAPABILITIES, CapabilitiesController } from './manage/capabilities.controller.js';
@@ -43,12 +43,13 @@ export class AdminApiModule {
   /** Without `deps` only health is served: no API route can exist without its guard. */
   static forRoot(
     contributors: readonly HealthContributor[],
+    metrics?: MetricsSource,
     v1?: { readonly deps: AdminApiDeps; readonly capabilities: CapabilitiesResponse },
   ): DynamicModule {
     return {
       module: AdminApiModule,
       imports: [
-        HealthModule.forRoot(contributors),
+        HealthModule.forRoot(contributors, metrics),
         ...(v1 === undefined ? [] : [V1Module.forRoot(v1.deps, v1.capabilities)]),
       ],
     };

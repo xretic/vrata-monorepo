@@ -99,10 +99,13 @@ describe('idp listeners', () => {
     expect(response.body).not.toContain('postgres://');
   });
 
-  it('metrics path is internal and not implemented yet', async () => {
-    const { internalApp } = await start();
-    const response = await inject(internalApp, '/metrics');
-    expect(response.statusCode).toBe(501);
+  it('serves metrics on the internal listener', async () => {
+    const metrics = { scrapeMetrics: () => Promise.resolve('up 1\n') };
+    const options = { extensions: [], metrics };
+    apps = await createIdpApps({ trustedProxyCidrs: [] }, memoryLogger().logger, options);
+    const response = await inject(apps.internalApp, '/metrics');
+    expect(response.statusCode).toBe(200);
+    expect(response.body).toContain('up 1');
   });
 
   it('fails fast on an extension that targets an unknown point', async () => {
