@@ -37,7 +37,7 @@ import { createTotpService } from '../authn/totp.js';
 import { createPasswordReset } from '../registration/password-reset.js';
 import { createRegistration } from '../registration/registration.js';
 import type { InteractionServices, LoginEvent } from '../interaction/services.js';
-import type { TokenReuse } from './configuration.js';
+import type { SignedOut, TokenReuse } from './configuration.js';
 import { createRealmLoader } from './realm-loader.js';
 import { createProviderRegistry, type ProviderRegistry } from './registry.js';
 
@@ -74,6 +74,21 @@ export function tokenReuseAudit(realmId: string, event: TokenReuse) {
     ...(event.accountId === undefined ? {} : { targetType: 'user', targetId: event.accountId }),
     outcome: 'failure' as const,
     details: { grant_type: event.grantType, grant_revoked: true },
+  };
+}
+
+export function signOutAudit(realmId: string, event: SignedOut) {
+  return {
+    realmId,
+    actorType: 'user' as const,
+    actorId: event.accountId,
+    action: 'user.logout',
+    targetType: 'user',
+    targetId: event.accountId,
+    outcome: 'success' as const,
+    ip: event.ip,
+    ...(event.userAgent === undefined ? {} : { userAgent: event.userAgent.slice(0, 512) }),
+    details: event.clientId === undefined ? {} : { client_id: event.clientId },
   };
 }
 
@@ -136,6 +151,7 @@ export async function createOidcRuntime(
       findClient: (realmId, clientId) => findClient(db, keyring, realmId, clientId),
       findAccount: (realmId, sub) => findAccount(db, realmId, sub),
       hasTotp: (realmId, userId) => hasConfirmedTotp(db, realmId, userId),
+      auditSignOut: (realmId, event) => appendAuditEvent(db, signOutAudit(realmId, event)),
       auditTokenReuse: (realmId, event) => appendAuditEvent(db, tokenReuseAudit(realmId, event)),
       reportError: (error) => {
         logger.error({ err: error }, 'oidc provider error');

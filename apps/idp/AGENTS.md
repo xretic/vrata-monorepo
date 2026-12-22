@@ -111,7 +111,7 @@ test/                 integration tests (Testcontainers)
   redirect after a form. Where the library would answer with one (`/logout`, or resuming a login
   as another user) the browser goes to the login app's `/account/logout`, and
   `POST …/logout/confirm` answers `{ redirectTo }` instead of a redirect, for the exact `Origin`
-  only (SEC-SESS-03, besides the xsrf secret). Contract: routing-and-origins.md and
+  only (SEC-SESS-03, besides the xsrf secret), and writes the audit event `user.logout`. Contract: routing-and-origins.md and
   `@vrata/contracts/links`. The page itself is F1.8 (frontend, not built yet).
 
 ## Interaction API (B1.11)

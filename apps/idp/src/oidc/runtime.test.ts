@@ -10,6 +10,7 @@ import { Writable } from 'node:stream';
 import {
   createOidcRuntime,
   loginAudit,
+  signOutAudit,
   tokenReuseAudit,
   type OidcRuntimeConfig,
 } from './runtime.js';
@@ -67,6 +68,27 @@ describe('createOidcRuntime', () => {
     await expect(
       createOidcRuntime({ ...config(), kekFile: join(dir, 'missing') }, logger),
     ).rejects.toThrow();
+  });
+});
+
+describe('signOutAudit', () => {
+  it('SEC-DATA-05: records the user, the application and a bounded user agent', () => {
+    const event = { accountId: 'user-1', clientId: 'web', ip: '203.0.113.9' };
+    expect(signOutAudit('realm-1', { ...event, userAgent: 'x'.repeat(600) })).toEqual({
+      realmId: 'realm-1',
+      actorType: 'user',
+      actorId: 'user-1',
+      action: 'user.logout',
+      targetType: 'user',
+      targetId: 'user-1',
+      outcome: 'success',
+      ip: '203.0.113.9',
+      userAgent: 'x'.repeat(512),
+      details: { client_id: 'web' },
+    });
+    const bare = signOutAudit('realm-1', { ...event, clientId: undefined, userAgent: undefined });
+    expect(bare.details).toEqual({});
+    expect(bare).not.toHaveProperty('userAgent');
   });
 });
 

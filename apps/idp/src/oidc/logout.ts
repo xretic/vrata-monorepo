@@ -8,7 +8,7 @@
 
 import { logoutPagePath } from '@vrata/contracts/links';
 import type { KoaContextWithOIDC } from 'oidc-provider';
-import { realmIssuer, ROUTES } from './configuration.js';
+import { realmIssuer, ROUTES, type ProviderEvents } from './configuration.js';
 
 type Next = () => Promise<unknown>;
 
@@ -30,8 +30,26 @@ function askedToSignOut(ctx: KoaContextWithOIDC, issuer: string): boolean {
   );
 }
 
+/** SEC-DATA-05. The session is gone from storage by now, but still in the request's context. */
+async function recordSignOut(ctx: KoaContextWithOIDC, events: ProviderEvents): Promise<void> {
+  const { session, client, params } = ctx.oidc;
+  // "Stay signed in" comes here too, without `logout`.
+  if (params?.['logout'] === undefined || session?.accountId === undefined) return;
+  const userAgent = ctx.get('user-agent');
+  try {
+    await events.signedOut({
+      accountId: session.accountId,
+      clientId: client?.clientId,
+      ip: ctx.ip,
+      userAgent: userAgent === '' ? undefined : userAgent,
+    });
+  } catch (error) {
+    events.failed(error);
+  }
+}
+
 /** Koa middleware around oidc-provider's routes (`provider.use`). */
-export function fetchLogout(realm: string, publicAuthUrl: string) {
+export function fetchLogout(realm: string, publicAuthUrl: string, events?: ProviderEvents) {
   const issuer = realmIssuer(publicAuthUrl, realm);
   return async (ctx: KoaContextWithOIDC, next: Next): Promise<void> => {
     const confirming = ctx.method === 'POST' && ctx.path === CONFIRM_PATH;
@@ -45,6 +63,7 @@ export function fetchLogout(realm: string, publicAuthUrl: string) {
     if (confirming) {
       const redirectTo = ctx.response.get('location');
       if (ctx.status !== 303 || redirectTo === '') return;
+      if (events !== undefined) await recordSignOut(ctx, events);
       ctx.remove('location');
       ctx.status = 200;
       ctx.body = { redirectTo };

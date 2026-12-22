@@ -3,7 +3,7 @@
 // clients and one account. Imported by tests only (excluded from coverage and from the build).
 
 import { realmSettings } from '@vrata/contracts/realm-settings';
-import { generateSigningKey } from '@vrata/crypto';
+import { generateSigningKey, randomToken } from '@vrata/crypto';
 import type { Adapter, AdapterPayload } from 'oidc-provider';
 import { accountFinder, clientAdapter, type AccountView } from './accounts.js';
 import type { ProviderEvents } from './configuration.js';
@@ -33,10 +33,18 @@ const publicClient = (clientId: string, firstParty: boolean): AdapterPayload => 
   first_party: firstParty,
 });
 
+export const API_SECRET = randomToken();
+
 /** `demo` is a third-party client (consent required); `web` is first-party. */
 const TEST_CLIENTS: Readonly<Record<string, AdapterPayload>> = {
   demo: publicClient('demo', false),
   web: publicClient('web', true),
+  // Confidential: an API that introspects the tokens it is given.
+  api: {
+    ...publicClient('api', false),
+    token_endpoint_auth_method: 'client_secret_basic',
+    client_secret: API_SECRET,
+  },
 };
 
 export function memoryAdapter(): Adapter {

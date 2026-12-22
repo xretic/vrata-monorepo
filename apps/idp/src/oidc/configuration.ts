@@ -310,7 +310,18 @@ export interface TokenReuse {
   readonly accountId: string | undefined;
 }
 
+/** A user signed out here, on their own or because somebody else signs in. */
+export interface SignedOut {
+  readonly accountId: string;
+  /** The application that sent the user to sign out, if it said so. */
+  readonly clientId: string | undefined;
+  readonly ip: string;
+  readonly userAgent: string | undefined;
+}
+
 export interface ProviderEvents {
+  /** Writes the audit event. The user is signed out already: a failure is only reported. */
+  signedOut(event: SignedOut): Promise<void>;
   /** Writes the audit event. Must not throw past this point: revocation happens regardless. */
   tokenReuse(event: TokenReuse): Promise<void>;
   /** Reports an internal error of the provider or of an event handler (logging). */
@@ -505,7 +516,11 @@ export function buildProviderConfiguration(input: RealmProviderInput): Configura
       registration: { enabled: false },
       registrationManagement: { enabled: false },
       // SEC-PROT-11: both require client authentication (oidc-provider's default policy).
-      introspection: { enabled: true },
+      introspection: {
+        enabled: true,
+        // A public client only names itself. By default it could introspect its own tokens.
+        allowedPolicy: (_ctx, client) => client.clientAuthMethod !== 'none',
+      },
       revocation: { enabled: true },
       rpInitiatedLogout: { enabled: true, logoutSource, postLogoutSuccessSource },
       userinfo: { enabled: true },
