@@ -45,6 +45,19 @@ Networks: `edge` (Caddy only), `app` (Caddy + apps), `data` (apps + Postgres + V
 - Secrets are read from files (`*_FILE` variables pointing to `/run/secrets/...`), never
   from plain environment variables in production. See [secrets.md](../security/secrets.md).
 
+## E-mail
+
+The worker sends through [Resend](https://resend.com) ([ADR-0020](../adr/0020-email-through-resend.md)).
+
+1. Add and verify the sender domain at Resend. Leave click and open tracking **off**: click tracking
+   would send the one-time links through another host.
+2. Create an API key with *sending access* and store it as `/etc/vrata/secrets/resend_api_key` with
+   the owner and mode of the other secrets.
+3. Set `VRATA_MAIL_FROM`, for example `Acme <no-reply@mail.acme.com>`, on that domain.
+4. Check: `docker compose -f compose.prod.yaml run --rm worker dist/send-test.js you@acme.com`.
+
+The language of the mails is the realm setting `locale` (`en`, `cs`, `uk`, `ru`; `en` by default).
+
 ## Database operations
 
 - Migrations run in a one-off `migrate` container before the new app version starts.

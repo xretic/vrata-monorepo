@@ -37,7 +37,7 @@ lockfile; Renovate keeps them current. "Why" links to the ADR where the choice w
 | WebAuthn | `@simplewebauthn/server` | passkeys |
 | TOTP | own code in `packages/crypto` (`node:crypto` HMAC) | RFC 6238; no dependency for a dozen lines pinned by the RFC test vectors (B1.16) |
 | Bot protection | ALTCHA (self-hosted proof-of-work) | no third-party tracking |
-| E-mail | Nodemailer + React Email templates | Mailpit in dev |
+| E-mail | Resend over HTTP through `@vrata/egress`, templates in plain TypeScript | no dependency; Mailpit in dev ([ADR-0020](adr/0020-email-through-resend.md)) |
 | SAML (Phase 4) | `samlify` | |
 | LDAP (Phase 4) | `ldapts` | |
 | Authorization graph (Phase 4, optional) | OpenFGA | separate container |

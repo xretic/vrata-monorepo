@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
-import { host, mailbox, optional, port, secret, secretText, text, withDefault } from '../fields.js';
+import { isIP } from 'node:net';
+import { mailbox, optional, port, secret, secretText, serviceUrl, withDefault } from '../fields.js';
 import type { VrataEnv } from '../fields.js';
 import { defineConfig } from '../load.js';
 import type { Secret } from '../secret.js';
@@ -16,12 +17,14 @@ import {
   type ValkeyConfig,
 } from './shared.js';
 
-export interface SmtpConfig {
-  readonly host: string;
-  readonly port: number;
-  /** Both set or both unset (Mailpit in development needs none). */
-  readonly auth: { readonly user: string; readonly password: Secret } | undefined;
+/** Who delivers e-mails (ADR-0020). */
+export interface MailConfig {
+  /** Sender. Its domain must be verified at Resend. */
   readonly from: string;
+  readonly provider:
+    | { readonly kind: 'resend'; readonly apiKey: Secret }
+    /** Development and tests: keeps every mail, delivers none. */
+    | { readonly kind: 'mailpit'; readonly url: string };
 }
 
 export interface WorkerConfig extends RuntimeConfig {
@@ -31,8 +34,11 @@ export interface WorkerConfig extends RuntimeConfig {
   readonly port: number;
   readonly database: DatabaseConfig;
   readonly valkey: ValkeyConfig;
-  readonly smtp: SmtpConfig;
+  readonly mail: MailConfig;
 }
+
+/** Where `docker compose up -d` publishes Mailpit. */
+const LOCAL_MAILPIT = 'http://127.0.0.1:8025';
 
 export const workerConfig = defineConfig({
   service: 'worker',
@@ -42,21 +48,38 @@ export const workerConfig = defineConfig({
     PORT: withDefault(port(), '3002'),
     ...databaseFields,
     ...valkeyFields,
-    VRATA_SMTP_HOST: host(),
-    VRATA_SMTP_PORT: port(),
-    VRATA_SMTP_USER: optional(text('an SMTP user name')),
-    VRATA_SMTP_PASSWORD: optional(secret(secretText(1))),
+    /** Required in production; elsewhere Mailpit is used without it. */
+    VRATA_RESEND_API_KEY: optional(secret(secretText(16))),
+    VRATA_MAILPIT_URL: optional(serviceUrl(['http:'])),
     VRATA_MAIL_FROM: mailbox(),
   },
-  check: (values) =>
-    (values.VRATA_SMTP_USER === undefined) === (values.VRATA_SMTP_PASSWORD === undefined)
-      ? []
-      : [
-          {
-            variable: 'VRATA_SMTP_USER',
-            message: 'set VRATA_SMTP_USER and VRATA_SMTP_PASSWORD(_FILE) together, or neither',
-          },
-        ],
+  check: (values, { vrataEnv }) => {
+    const problems = [];
+    if (vrataEnv === 'production') {
+      if (values.VRATA_RESEND_API_KEY === undefined) {
+        problems.push({
+          variable: 'VRATA_RESEND_API_KEY (or VRATA_RESEND_API_KEY_FILE)',
+          message: 'is required',
+        });
+      }
+      if (values.VRATA_MAILPIT_URL !== undefined) {
+        problems.push({
+          variable: 'VRATA_MAILPIT_URL',
+          message: 'is for development only: Mailpit delivers nothing',
+        });
+      }
+    } else if (
+      values.VRATA_MAILPIT_URL !== undefined &&
+      isIP(new URL(values.VRATA_MAILPIT_URL).hostname) !== 4
+    ) {
+      // The egress guard opens exact addresses, not names that may point anywhere.
+      problems.push({
+        variable: 'VRATA_MAILPIT_URL',
+        message: 'must contain an IPv4 address, not a name',
+      });
+    }
+    return problems;
+  },
   build: (values, { vrataEnv }): WorkerConfig => ({
     vrataEnv,
     ...buildRuntime(values),
@@ -64,14 +87,12 @@ export const workerConfig = defineConfig({
     port: values.PORT,
     database: buildDatabase(values),
     valkey: buildValkey(values),
-    smtp: {
-      host: values.VRATA_SMTP_HOST,
-      port: values.VRATA_SMTP_PORT,
-      auth:
-        values.VRATA_SMTP_USER !== undefined && values.VRATA_SMTP_PASSWORD !== undefined
-          ? { user: values.VRATA_SMTP_USER, password: values.VRATA_SMTP_PASSWORD }
-          : undefined,
+    mail: {
       from: values.VRATA_MAIL_FROM,
+      provider:
+        values.VRATA_RESEND_API_KEY === undefined
+          ? { kind: 'mailpit', url: values.VRATA_MAILPIT_URL ?? LOCAL_MAILPIT }
+          : { kind: 'resend', apiKey: values.VRATA_RESEND_API_KEY },
     },
   }),
 });

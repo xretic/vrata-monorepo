@@ -63,7 +63,7 @@ See [team-workflow.md](team-workflow.md) for zones.
 
 | ID | Task | Owner | Acceptance criteria |
 |---|---|---|---|
-| B1.17 | `email` queue (subscriber of `domain_events`, mints one-time e-mail tokens per ADR-0017): Nodemailer SMTP transport, React Email templates rendered server-side, retries with backoff, dead-letter | P | Mailpit receives all four mail types in e2e |
+| B1.17 | E-mails (subscriber of `domain_events`, mints one-time e-mail tokens per ADR-0017): Resend over HTTP ([ADR-0020](../adr/0020-email-through-resend.md)), retries, backoff and dead state from the relay | P | Mailpit receives all four mail types in e2e |
 | B1.18 | `maintenance` queue: outbox relay schedule, purge expired `oidc_payloads`, `email_tokens` and dispatched `domain_events`, schedule key rotation; nightly audit-chain verification stays the operator-scheduled `vrata audit verify` (the worker role does not read audit events) | P | Jobs idempotent; metrics exported |
 
 ### Epic 1.5 — Admin API (minimal)

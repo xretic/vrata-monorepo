@@ -195,15 +195,10 @@ services:
       PORT: '3002'
       VRATA_DATABASE_USER: vrata_worker
       VRATA_DATABASE_PASSWORD_FILE: /run/secrets/pg_worker
-      VRATA_SMTP_HOST: ${VRATA_SMTP_HOST:?set VRATA_SMTP_HOST}
-      VRATA_SMTP_PORT: ${VRATA_SMTP_PORT:-587}
-      # SMTP auth is on only when VRATA_SMTP_USER is set; the password file is passed only then,
-      # so a relay without auth works. The smtp_password secret file must exist either way
-      # (leave it empty when the relay needs no auth).
-      VRATA_SMTP_USER: ${VRATA_SMTP_USER:-}
-      VRATA_SMTP_PASSWORD_FILE: ${VRATA_SMTP_USER:+/run/secrets/smtp_password}
+      # E-mails go through Resend (ADR-0020). The domain of the sender must be verified there.
+      VRATA_RESEND_API_KEY_FILE: /run/secrets/resend_api_key
       VRATA_MAIL_FROM: ${VRATA_MAIL_FROM:?set VRATA_MAIL_FROM}
-    secrets: [pg_worker, valkey_password, smtp_password]
+    secrets: [pg_worker, valkey_password, resend_api_key]
     networks: [data, egress]
     mem_limit: 512m
     healthcheck:
@@ -288,7 +283,7 @@ secrets:
   cookie_keys: { file: /etc/vrata/secrets/cookie_keys }
   console_client_secret: { file: /etc/vrata/secrets/console_client_secret }
   console_session_key: { file: /etc/vrata/secrets/console_session_key }
-  smtp_password: { file: /etc/vrata/secrets/smtp_password }
+  resend_api_key: { file: /etc/vrata/secrets/resend_api_key }
 
 volumes:
   caddy_data:
@@ -305,6 +300,6 @@ networks:
         - subnet: 10.213.0.0/24
   data:
     internal: true
-  # Outbound internet for idp (upstream IdPs, client JWKS) and worker (SMTP, webhooks).
+  # Outbound internet for idp (upstream IdPs, client JWKS) and worker (Resend, webhooks).
   # All requests still pass the in-process egress guard (SEC-NET-01).
   egress: {}

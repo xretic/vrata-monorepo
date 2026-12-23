@@ -24,7 +24,7 @@ flowchart LR
     caddy -->|TB2| login & idp & console
     console -->|TB3| adminapi[admin-api]
     idp & adminapi & worker -->|TB4| db[(Postgres/Valkey)]
-    idp & worker -->|TB5| outbound((Upstream IdPs, SMTP, webhooks))
+    idp & worker -->|TB5| outbound((Upstream IdPs, Resend, webhooks))
     devs([Developers, CI, dependencies]) -->|TB6| repo[(Repo, images)]
 ```
 
@@ -71,5 +71,8 @@ flowchart LR
 - A compromised login server can phish passwords typed into it until detected. Passkeys
   reduce the blast radius; Subresource Integrity is not applicable to dynamically rendered
   pages.
+- The mail provider (Resend, [ADR-0020](../adr/0020-email-through-resend.md)) sees verification and
+  reset links and could use one before the user does. Links are single use and short-lived, a reset
+  does not remove MFA, and the user is told about a changed password.
 - Valkey loss resets rate limits. Acceptable; alerting covers sudden spikes.
 - Single-host deployments have no HA. Documented; cluster deployment is Phase 5.
