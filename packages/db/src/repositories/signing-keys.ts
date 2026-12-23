@@ -30,7 +30,11 @@ const jwkSchema = z.record(z.string(), z.string());
 const stateSchema = z.enum(['next', 'active', 'retired']);
 const algSchema = z.enum(['RS256', 'ES256']);
 
-const aad = (kid: string) => ({ table: 'signing_keys', column: 'private_jwk_enc', rowId: kid });
+export const signingKeyAad = (kid: string) => ({
+  table: 'signing_keys',
+  column: 'private_jwk_enc',
+  rowId: kid,
+});
 
 /** The columns the worker may read: never private_jwk_enc. */
 export async function signingKeyInfos(db: Database, realmId: string): Promise<SigningKeyInfo[]> {
@@ -89,7 +93,7 @@ export async function ensureSigningKeys(
         privateJwkEnc: encrypt(
           keyring,
           new TextEncoder().encode(JSON.stringify(key.privateJwk)),
-          aad(key.kid),
+          signingKeyAad(key.kid),
         ),
         publicJwk: key.publicJwk,
         state,
@@ -134,7 +138,9 @@ export async function loadSigningKeys(
   rows.sort((a, b) => (STATE_ORDER[a.state] ?? 3) - (STATE_ORDER[b.state] ?? 3));
   const privateJwks = rows.map((row) => {
     const jwk = jwkSchema.parse(
-      JSON.parse(new TextDecoder().decode(decrypt(keyring, row.privateJwkEnc, aad(row.kid)))),
+      JSON.parse(
+        new TextDecoder().decode(decrypt(keyring, row.privateJwkEnc, signingKeyAad(row.kid))),
+      ),
     );
     if (jwk['kid'] !== row.kid) throw new Error(`signing key ${row.kid}: kid mismatch`);
     return Object.freeze(jwk);

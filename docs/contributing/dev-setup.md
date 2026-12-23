@@ -107,6 +107,7 @@ Grafana at https://grafana.localhost with logs, traces and metrics from all serv
 | `pnpm db:migrate` | apply migrations |
 | `pnpm db:seed` | dev data: realms, clients, users; safe to run again, refuses to run in production |
 | `pnpm db:seed --new-passwords` | the same, and new passwords for the dev users |
+| `pnpm db:rewrap` | show which KEK the stored secrets use; `--apply` moves them to the newest ([runbook](../security/kek-rotation.md)) |
 | `pnpm dev:reset` | stop the stack and **delete its data** (database, Valkey, Caddy); then `docker compose up -d`, `pnpm db:migrate`, `pnpm db:seed` |
 
 ## Dev accounts (seeded, development only)
