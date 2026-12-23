@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Integration tests on real PostgreSQL 18 and Valkey (`pnpm test:integration`, and in CI).
 //
-// Starts both from compose.yaml, so the init script, the roles and the Valkey ACL are the real
-// ones, in a Compose project of its own with new volumes: the development database is not touched.
+// Starts both from compose.yaml, with Mailpit for the e-mails, so the init script, the roles and
+// the Valkey ACL are the real ones, in a Compose project of its own with new volumes: the development database is not touched.
 // Then runs the migrate job twice at once and the `integration/` tests of the packages below.
 // Needs Docker, and `docker compose down` first if the development stack is running (ports).
 
@@ -42,8 +42,7 @@ const shared = {
   VRATA_VALKEY_PASSWORD_FILE: secret('valkey_password'),
   VRATA_KEK_FILE: secret('kek'),
   VRATA_COOKIE_KEYS_FILE: secret('cookie_keys'),
-  VRATA_SMTP_HOST: '127.0.0.1',
-  VRATA_SMTP_PORT: '1025',
+  VRATA_MAILPIT_URL: 'http://127.0.0.1:8025',
   VRATA_MAIL_FROM: 'no-reply@example.test',
 };
 const as = (role) => ({
@@ -73,7 +72,7 @@ const compose = (...args) =>
 const node = (args, env) => run(process.execPath, args, env);
 
 async function main() {
-  if (!(await compose('up', '--detach', '--wait', 'postgres', 'valkey'))) return false;
+  if (!(await compose('up', '--detach', '--wait', 'postgres', 'valkey', 'mailpit'))) return false;
   const filters = PACKAGES.map((name) => `--filter=@vrata/${name}`);
   if (!(await node(['scripts/turbo.mjs', 'run', 'build', ...filters]))) return false;
 

@@ -62,7 +62,7 @@ acceptance criteria, 🔴 for security-critical work.
 | ID | Task | Owner | Acceptance criteria |
 |---|---|---|---|
 | F1.15 | demo-rp: "Sign in with Vrata" (code + PKCE via `openid-client`), shows ID token claims and userinfo, refresh button, logout | P | Used by e2e tests; README doubles as integration guide |
-| F1.16 | React Email templates: verify e-mail, reset password, password changed, someone tried to register — in 4 languages, plain-text alternative, no remote images | P | Rendered snapshots tested |
+| F1.16 | E-mail templates (done with B1.17, plain TypeScript in `apps/worker/src/email/messages.ts`): verify e-mail, reset password, password changed, someone tried to register — in 4 languages, plain-text alternative, no remote images | P | Every mail tested in every language |
 | F1.17 | e2e suite: register → verify (read mail via Mailpit API) → sign in via demo-rp → refresh → logout; admin bootstrap → TOTP → create client | P | Runs in CI on every PR touching apps |
 
 ---

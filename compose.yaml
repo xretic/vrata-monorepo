@@ -99,15 +99,17 @@ services:
     restart: unless-stopped
 
   mailpit:
-    # Development only: catches every e-mail. UI at https://mail.localhost
+    # Development only: catches every e-mail. UI at https://mail.localhost. The worker hands mails
+    # over with its HTTP API; the published port is for a worker that runs on the host.
     image: axllent/mailpit:latest
     environment:
-      MP_SMTP_AUTH_ACCEPT_ANY: '1'
-      MP_SMTP_AUTH_ALLOW_INSECURE: '1'
       MP_MAX_MESSAGES: '2000'
     ports:
-      - '127.0.0.1:1025:1025'
-    networks: [app]
+      - '127.0.0.1:8025:8025'
+    networks:
+      app:
+        # Fixed: the egress guard opens an exact address for it, not a name.
+        ipv4_address: 10.213.0.11
     read_only: true
     tmpfs: [/tmp, /data]
     cap_drop: [ALL]

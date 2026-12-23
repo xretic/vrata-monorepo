@@ -67,6 +67,20 @@ extension.
 3. Use **full-container mode** (`pnpm docker:up`). Host-mode hot reload (`pnpm dev`) is not
    reachable from Caddy when the apps run inside the dev container.
 
+## E-mails
+
+In development every mail lands in Mailpit, https://mail.localhost, and none leaves your machine.
+To see a mail arrive in a real mailbox:
+
+1. Create an API key with *sending access* at https://resend.com/api-keys and save it as
+   `.secrets/resend_api_key`. Never paste it into a chat, an issue or a commit.
+2. Set `VRATA_MAIL_FROM` in `.env`. Without a domain of your own use
+   `Vrata Dev <onboarding@resend.dev>`; Resend then delivers only to the address of your account.
+3. `pnpm mail:test you@example.com`
+
+Remove the file to go back to Mailpit. The worker in Docker always uses Mailpit: its networks have
+no way out.
+
 ## Observability (optional)
 
 ```bash
@@ -84,6 +98,7 @@ Grafana at https://grafana.localhost with logs, traces and metrics from all serv
 | `pnpm test:integration` | tests on real PostgreSQL 18 and Valkey, in containers of their own (stop the dev stack first) |
 | `pnpm test:system` | builds the service images and signs the first administrator in through Caddy (stop the dev stack first) |
 | `pnpm test -t SEC-` | only security-rule tests |
+| `pnpm mail:test <address>` | send one test e-mail (see [E-mails](#e-mails)) |
 | `pnpm e2e` | Playwright against the running stack |
 | `pnpm db:generate` | generate a migration from schema changes (red zone) |
 | `pnpm db:migrate` | apply migrations |

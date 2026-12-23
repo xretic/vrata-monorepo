@@ -90,12 +90,13 @@ secrets after creation (client secrets are shown once).
 ## `apps/worker` — background jobs (internal)
 
 **Responsibility.** The outbox relay ([ADR-0017](../adr/0017-domain-events-outbox.md)): it
-reads undispatched `domain_events` and hands them to subscribers, which run as BullMQ
-consumers:
+reads undispatched `domain_events` and hands them to subscribers. The first one sends the e-mails
+(verification and password reset, for which the worker mints the one-time token, taken address,
+password changed, MFA changed) through Resend
+([ADR-0020](../adr/0020-email-through-resend.md)); the relay repeats what failed. BullMQ queues:
 
 | Queue | Jobs | Phase |
 |---|---|---|
-| `email` | verification and password reset (the worker mints the one-time token), new-sign-in alert, MFA changed alert | 1 |
 | `maintenance` | outbox relay schedule, purge expired `oidc_payloads`, e-mail tokens and dispatched domain events, key rotation schedule | 1 |
 | `webhooks` | signed event delivery with retries and backoff | 3 |
 | `audit-export` | stream audit events to SIEM (syslog/OTLP/HTTP) | 3 |

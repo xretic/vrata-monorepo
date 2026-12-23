@@ -47,4 +47,4 @@ export {
   type RuntimeConfig,
   type ValkeyConfig,
 } from './services/shared.js';
-export { workerConfig, type SmtpConfig, type WorkerConfig } from './services/worker.js';
+export { workerConfig, type MailConfig, type WorkerConfig } from './services/worker.js';

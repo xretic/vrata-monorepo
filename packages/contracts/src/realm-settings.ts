@@ -4,7 +4,13 @@
 
 import { z } from 'zod';
 
+/** Languages of the login app and of the e-mails. May grow. */
+export const LOCALES = ['en', 'cs', 'uk', 'ru'] as const;
+export type Locale = (typeof LOCALES)[number];
+
 export const realmSettings = z.strictObject({
+  /** Language of the e-mails; users have no language of their own yet. */
+  locale: z.enum(LOCALES).default('en'),
   registration: z.strictObject({ enabled: z.boolean().default(false) }).default({ enabled: false }),
   password: z
     .strictObject({
