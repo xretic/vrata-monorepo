@@ -14,6 +14,8 @@ import path from 'node:path';
 const root = process.cwd();
 const PROJECT = 'vrata-integration';
 const PACKAGES = ['db', 'idp', 'worker'];
+/** What `pnpm dev` starts. */
+const SERVICES = ['idp', 'admin-api', 'worker'];
 const secret = (name) => path.join(root, '.secrets', name);
 
 if (!existsSync(path.join(root, 'compose.yaml'))) {
@@ -71,9 +73,33 @@ const compose = (...args) =>
   });
 const node = (args, env) => run(process.execPath, args, env);
 
+/** A service as `pnpm dev` runs it: gets its settings, starts, and stops when told to. */
+function development(name) {
+  return new Promise((resolve) => {
+    const child = spawn(process.execPath, ['scripts/dev-run.mjs', name], {
+      stdio: ['ignore', 'pipe', 'inherit'],
+      env: { ...process.env, ...shared },
+    });
+    let output = '';
+    let started = false;
+    const giveUp = setTimeout(() => child.kill('SIGTERM'), 90_000);
+    child.stdout.on('data', (chunk) => {
+      output += chunk;
+      if (started || !output.includes(`"msg":"${name} started"`)) return;
+      started = true;
+      child.kill('SIGTERM');
+    });
+    child.on('exit', () => {
+      clearTimeout(giveUp);
+      console.log(started ? `ok    pnpm dev starts ${name}` : `FAIL  pnpm dev: ${name}\n${output}`);
+      resolve(started);
+    });
+  });
+}
+
 async function main() {
   if (!(await compose('up', '--detach', '--wait', 'postgres', 'valkey', 'mailpit'))) return false;
-  const filters = PACKAGES.map((name) => `--filter=@vrata/${name}`);
+  const filters = [...PACKAGES, 'admin-api'].map((name) => `--filter=@vrata/${name}`);
   if (!(await node(['scripts/turbo.mjs', 'run', 'build', ...filters]))) return false;
 
   // Two migrate jobs at once: one waits for the other (packages/db/src/run-migrations.ts).
@@ -86,7 +112,7 @@ async function main() {
       return false;
   }
 
-  let ok = true;
+  let ok = (await Promise.all(SERVICES.map(development))).every(Boolean);
   for (const name of PACKAGES) {
     const directory = path.join(root, name === 'db' ? 'packages' : 'apps', name);
     const vitest = path.join(directory, 'node_modules', 'vitest', 'vitest.mjs');

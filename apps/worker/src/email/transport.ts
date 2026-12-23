@@ -76,7 +76,6 @@ export function resendTransport(
             'user-agent': 'vrata-worker',
           },
           body,
-          accept: ['application/json'],
         }),
       );
     },

@@ -74,7 +74,7 @@ sequenceDiagram
     I-->>B: 200 "Check your inbox" (identical response in both branches)
     W->>P: relay picks undispatched events (FOR UPDATE SKIP LOCKED)
     W->>P: one transaction: invalidate older tokens of this purpose, store new token hash
-    W->>M: send link https://auth…/realms/r/account/verify?token=… (raw token only in the mail)
+    W->>M: send link https://auth…/realms/r/account/verify-email#token=… (raw token only in the mail)
     W->>P: mark event dispatched (a failed send is retried with a fresh token)
     B->>I: open link → token hash lookup, single use, not expired
     I->>P: set email_verified_at + audit event + domain event user.email_verified

@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it } from 'vitest';
 import { sendTest, type SendTestDeps } from './send-test.js';
+import { Secret } from '@vrata/config';
 import { MailError, type OutgoingMail } from './transport.js';
 
-function run(
-  args: readonly string[],
-  error?: Error,
-  provider: SendTestDeps['provider'] = 'resend',
-) {
+const RESEND = { kind: 'resend', apiKey: new Secret('unused') } as const;
+const MAILPIT = { kind: 'mailpit', url: 'http://127.0.0.1:8025' } as const;
+
+function run(args: readonly string[], error?: Error, provider: SendTestDeps['provider'] = RESEND) {
   const mails: OutgoingMail[] = [];
   const lines: string[] = [];
   const code = sendTest(args, {
@@ -30,8 +30,8 @@ describe('sendTest', () => {
     const { exit, mails, lines } = await run(['ada@acme.com']);
     expect([exit, mails.length, mails[0]?.to]).toEqual([0, 1, 'ada@acme.com']);
     expect(lines[0]).toMatch(/^out accepted by Resend/);
-    expect((await run(['ada@acme.com'], undefined, 'mailpit')).lines[0]).toMatch(
-      /^out sent to Mailpit/,
+    expect((await run(['ada@acme.com'], undefined, MAILPIT)).lines[0]).toMatch(
+      /^out kept by Mailpit, see http:\/\/127\.0\.0\.1:8025/,
     );
   });
 
