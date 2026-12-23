@@ -2,7 +2,15 @@
 // What PGlite cannot show (one connection, no real locks): concurrent writers on PostgreSQL 18,
 // each on its own connection and with the least-privilege role of its service.
 
-import { generateTotpSecret, parseKeyring, randomToken, totpCode, totpStep } from '@vrata/crypto';
+import {
+  createKeyring,
+  generateTotpSecret,
+  kekId,
+  parseKeyring,
+  randomToken,
+  totpCode,
+  totpStep,
+} from '@vrata/crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { appendAuditEvent, verifyAuditChain } from '../src/repositories/audit.js';
 import { bootstrapOwner } from '../src/repositories/bootstrap.js';
@@ -12,6 +20,7 @@ import { AlreadyConsumedError, createOidcPayloadStore } from '../src/repositorie
 import { relayOnce } from '../src/repositories/outbox.js';
 import { completePasswordReset } from '../src/repositories/password-reset.js';
 import { registerUser } from '../src/repositories/registration.js';
+import { rewrapSecrets } from '../src/repositories/rewrap.js';
 import { ensureSigningKeys, rotateSigningKeys } from '../src/repositories/signing-keys.js';
 import { attemptTotp, startTotpEnrollment } from '../src/repositories/totp.js';
 import { connect, race, rawPool, sleep } from './stack.js';
@@ -272,6 +281,39 @@ describe('rows that must exist once', () => {
            join vrata.roles r on r.id = ur.role_id where r.name = 'owner'`,
       ),
     ).toBe(1);
+  });
+});
+
+describe('changing the KEK (docs/security/kek-rotation.md)', () => {
+  it('loses no write of a service that works at the same time', async () => {
+    const kek = () => {
+      const key = new Uint8Array(Buffer.from(randomToken(32), 'base64url'));
+      return { id: kekId(key), key };
+    };
+    const [oldKek, newKek] = [kek(), kek()];
+    const realm = await newRealm();
+    const store = (keks: Parameters<typeof createKeyring>[0]) =>
+      createOidcPayloadStore(idp.db, createKeyring(keks), realm, 'Session');
+    const ids = Array.from({ length: 200 }, (_, index) => `s-${String(index)}`);
+    await Promise.all(ids.map((id) => store([oldKek]).upsert(id, { version: 1 }, 3_600)));
+
+    // The restarted idp saves every other session again while the job walks through them.
+    const during = [newKek, oldKek];
+    const database = connect('vrata_owner', 1);
+    const [results] = await Promise.all([
+      rewrapSecrets(database.db, createKeyring(during), { batchSize: 20 }),
+      (async () => {
+        for (const [index, id] of ids.entries()) {
+          if (index % 2 === 0) await store(during).upsert(id, { version: 2 }, 3_600);
+        }
+      })(),
+    ]);
+    await database.close();
+    expect(
+      results.find((result) => result.secret === 'oidc_payloads.payload_enc')?.rewrapped,
+    ).toBeGreaterThanOrEqual(100);
+    const found = await Promise.all(ids.map((id) => store([newKek]).find(id)));
+    expect(found).toEqual(ids.map((_, index) => ({ version: index % 2 === 0 ? 2 : 1 })));
   });
 });
 

@@ -41,13 +41,14 @@ AAD        = "vrata:v1:" + table + ":" + column + ":" + row_id
 - Decryption pins the GCM tag length to 16 bytes (Node would otherwise accept truncated tags)
   and throws one generic `DecryptionError` for every failure: short input, unknown version,
   unknown KEK, wrong AAD, tampered bytes.
-- `kek_id` allows KEK rotation: new writes use the newest KEK; a background job re-wraps old
-  data keys; old KEKs stay loaded until nothing references them.
+- `kek_id` allows KEK rotation: new writes use the newest KEK; a one-off job (`rewrap`) encrypts the
+  older values again, each with a new data key; old KEKs stay in the file until nothing references
+  them ([runbook](kek-rotation.md)).
 - KEK source by deployment: file (`VRATA_KEK_FILE`) in Phase 1; external KMS (OpenBao/Vault
   transit, AWS KMS, GCP KMS) via a pluggable `KeyProvider` interface in Phase 5.
 - KEK file format: one base64 key of 32 random bytes per line, newest first, blank lines
-  ignored (the same rotation model as cookie keys). Rotation: prepend a new key, let the
-  re-wrap job finish, then remove the old line.
+  ignored (the same rotation model as cookie keys). Rotation: prepend a new key,
+  restart the services, run the job, then remove the old line.
 - `kek_id` is a fingerprint, not configuration: the first 16 bytes of
   `SHA-256("vrata:kek-id:v1" || key)`. The file needs no metadata and ids cannot drift from
   keys; a truncated SHA-256 of a 256-bit random key reveals nothing usable about it.
