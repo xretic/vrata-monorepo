@@ -69,6 +69,12 @@ dev dependency can never silently become a runtime one.
 | Container image | Trivy (vulns + secrets + misconfig) | yes (critical) |
 | Repo posture | OpenSSF Scorecard | report only |
 
+The repository is private and has no GitHub Advanced Security, so GitHub's code scanning page is not
+available. CodeQL findings are therefore shown as annotations of the check itself, and Scorecard writes
+its report to the summary of the run on `main`. Dependency review needs the same option and **cannot
+pass until the repository is public**: until then nothing checks the licenses of new dependencies
+automatically, so the reviewer does (`pnpm licenses list`).
+
 ## Releases
 
 - Images built in GitHub Actions only (never from a laptop), multi-arch, pushed to GHCR.
