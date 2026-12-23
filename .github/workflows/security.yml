@@ -40,8 +40,8 @@ jobs:
           upload: never
           upload-database: false
       # On a pull request CodeQL reports only what is in the changed lines; the run on `main` looks
-      # at everything. docs/security/supply-chain.md: high and critical findings (security-severity 7.0 and up)
-      # fail the check, the others are shown as warnings.
+      # at everything. High and critical findings (security-severity 7.0 and up) fail the check, the
+      # others are shown as warnings (docs/security/supply-chain.md).
       - name: Findings
         env:
           SARIF_DIR: ${{ steps.analyze.outputs.sarif-output }}

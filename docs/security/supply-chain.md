@@ -72,8 +72,8 @@ dev dependency can never silently become a runtime one.
 The repository is private and has no GitHub Advanced Security, so GitHub's code scanning page is not
 available. CodeQL findings are therefore shown as annotations of the check itself, and Scorecard writes
 its report to the summary of the run on `main`. Dependency review needs the same option and **cannot
-pass until the repository is public**: until then nothing checks the licenses of new dependencies
-automatically, so the reviewer does (`pnpm licenses list`).
+pass until the repository is public**. Until then `pnpm license:deps`, part of the Verify job, holds
+all installed dependencies against the same allow-list, and osv-scanner finds the vulnerable ones.
 
 ## Releases
 
