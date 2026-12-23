@@ -3,7 +3,7 @@
 // replicas, and a clean stop. Everything else in this app is tested with faked ports.
 
 import { loadConfigOrExit, workerConfig } from '@vrata/config';
-import { registerUser, schema } from '@vrata/db';
+import { registerUser, requestPasswordReset, schema, verifyEmail } from '@vrata/db';
 import {
   contribute,
   defineExtension,
@@ -26,6 +26,8 @@ const valkey = new Redis(config.valkey.url, {
   password: config.valkey.password.reveal(),
 });
 
+const PASSWORD_HASH = '$argon2id$v=19$m=65536,t=3,p=1$c2FsdHNhbHQ$b2xkb2xkb2xk';
+
 const delivered: string[] = [];
 const recorder = defineExtension({
   name: 'integration-recorder',
@@ -47,6 +49,27 @@ const start = () =>
   startWorker({ port: 0 }, logger, { extensions: [recorder] }, (registry: ExtensionRegistry) =>
     createWorkerRuntime(config, registry.resolveAll(eventsSubscriberPoint), logger),
   );
+
+/** What Mailpit holds for one address, newest first. */
+async function inbox(
+  address: string,
+): Promise<{ readonly subject: string; readonly text: string }[]> {
+  if (config.mail.provider.kind !== 'mailpit') throw new Error('expected Mailpit');
+  const api = `${config.mail.provider.url}/api/v1`;
+  const query = new URLSearchParams({ query: `to:"${address}"` });
+  const list = (await (await fetch(`${api}/search?${query.toString()}`)).json()) as {
+    messages: { ID: string }[];
+  };
+  return Promise.all(
+    list.messages.map(async ({ ID }) => {
+      const mail = (await (await fetch(`${api}/message/${ID}`)).json()) as {
+        Subject: string;
+        Text: string;
+      };
+      return { subject: mail.Subject, text: mail.Text };
+    }),
+  );
+}
 
 let replicas: RunningWorker[] = [];
 let realmId = '';
@@ -100,7 +123,7 @@ describe('the worker with two replicas', () => {
         registerUser(idp.db, {
           realmId,
           email: `u${String(index)}@example.test`,
-          passwordHash: '$argon2id$v=19$m=65536,t=3,p=1$c2FsdHNhbHQ$b2xkb2xkb2xk',
+          passwordHash: PASSWORD_HASH,
         }),
       ),
     );
@@ -111,6 +134,44 @@ describe('the worker with two replicas', () => {
       { timeout: 30_000, interval: 250 },
     );
     expect(new Set(delivered).size).toBe(delivered.length);
+  });
+
+  it('SEC-AUTH-06: mails a link that verifies the address once', async () => {
+    const email = `ada-${realmId}@example.test`;
+    await registerUser(idp.db, { realmId, email, passwordHash: PASSWORD_HASH });
+    const mails = await vi.waitFor(
+      async () => {
+        const found = await inbox(email);
+        expect(found).toHaveLength(1);
+        return found;
+      },
+      { timeout: 30_000, interval: 250 },
+    );
+    expect(mails[0]?.subject).toBe('Confirm your e-mail address for Worker');
+    const token = /\/account\/verify-email#token=([\w-]{43})/.exec(mails[0]?.text ?? '')?.[1] ?? '';
+    expect(await verifyEmail(idp.db, realmId, token)).toMatchObject({ ok: true });
+    expect(await verifyEmail(idp.db, realmId, token)).toEqual({ ok: false });
+  });
+
+  it('does not let a stranger flood a mailbox with reset mails', async () => {
+    const email = `flood-${realmId}@example.test`;
+    await registerUser(idp.db, { realmId, email, passwordHash: PASSWORD_HASH });
+    for (let request = 0; request < 8; request += 1) {
+      await requestPasswordReset(idp.db, realmId, email);
+    }
+    // Events are taken oldest first: once this one arrived, the requests above are done.
+    const after = `after-${realmId}@example.test`;
+    await registerUser(idp.db, { realmId, email: after, passwordHash: PASSWORD_HASH });
+    await vi.waitFor(
+      async () => {
+        expect(await inbox(after)).toHaveLength(1);
+      },
+      { timeout: 30_000, interval: 250 },
+    );
+    // The other replica may still hold the last of them.
+    await new Promise((done) => setTimeout(done, 1_000));
+    const resets = (await inbox(email)).filter(({ subject }) => subject.startsWith('Reset'));
+    expect(resets).toHaveLength(5);
   });
 
   it('runs the purge as its own role', async () => {

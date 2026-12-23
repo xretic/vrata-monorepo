@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
-// Two journeys through the running containers (scripts/system-test.mjs), through Caddy and TLS: the
-// first administrator from the bootstrap link to managing Vrata, the way the console does it, and a
-// seeded user signing in to the demo app.
+// Three journeys through the running containers (scripts/system-test.mjs), through Caddy and TLS: the
+// first administrator from the bootstrap link to managing Vrata, the way the console does it, a
+// seeded user signing in to the demo app, and a new user from registration to a new password, with
+// the links from the e-mails.
 //
 // Runs inside the admin-api image (`node integration/journey.ts <bootstrap link> <password>`), so it
 // has that service's configuration, networks and packages. No test runner: the image has none.
@@ -17,6 +18,7 @@ const ORIGIN = new URL(ISSUER).origin;
 const OIDC = `${ISSUER}/protocol/openid-connect`;
 const IDP_INTERNAL = 'http://idp:3010';
 const ADMIN_API = 'http://admin-api:3001';
+const MAILPIT = 'http://mailpit:8025';
 /** Caddy's fixed address (compose.yaml): the only proxy the idp trusts. */
 const CADDY = '10.213.0.10';
 const RESOURCE = 'urn:vrata:admin-api';
@@ -254,24 +256,31 @@ async function journey(link: string): Promise<void> {
   });
 }
 
+const DEFAULT_REALM = `${ORIGIN}/realms/default`;
+const DEMO_REDIRECT = 'https://demo.localhost/auth/callback';
+
+/** The demo app sends the browser to sign in. */
+const startAtDemo = () =>
+  browser(
+    `${DEFAULT_REALM}/protocol/openid-connect/auth?${new URLSearchParams({
+      client_id: 'demo-rp',
+      redirect_uri: DEMO_REDIRECT,
+      response_type: 'code',
+      scope: 'openid email',
+      code_challenge: CHALLENGE,
+      code_challenge_method: 'S256',
+    }).toString()}`,
+  );
+
 /** Alice of the `default` realm signs in to the demo app, a third-party client. */
 async function visit(password: string): Promise<void> {
-  const issuer = `${ORIGIN}/realms/default`;
-  const redirectUri = 'https://demo.localhost/auth/callback';
+  const issuer = DEFAULT_REALM;
+  const redirectUri = DEMO_REDIRECT;
 
   const callback = await step(
     'a user signs in to the demo app and is asked to consent',
     async () => {
-      const start = await browser(
-        `${issuer}/protocol/openid-connect/auth?${new URLSearchParams({
-          client_id: 'demo-rp',
-          redirect_uri: redirectUri,
-          response_type: 'code',
-          scope: 'openid email',
-          code_challenge: CHALLENGE,
-          code_challenge_method: 'S256',
-        }).toString()}`,
-      );
+      const start = await startAtDemo();
       const credentials = { email: 'Alice@example.test', password };
       const login = await interact(location(start), 'password', credentials);
       const { redirectTo } = await json<{ redirectTo: string }>(login);
@@ -305,10 +314,79 @@ async function visit(password: string): Promise<void> {
   });
 }
 
+/** Waits for a mail with this subject; the worker looks for new events every 5 seconds. */
+async function mailTo(address: string, subject: RegExp): Promise<string> {
+  const query = new URLSearchParams({ query: `to:"${address}"` }).toString();
+  for (let attempt = 0; attempt < 60; attempt += 1) {
+    const { messages } = await json<{ messages: { ID: string; Subject: string }[] }>(
+      await fetch(`${MAILPIT}/api/v1/search?${query}`),
+    );
+    const found = messages.find((message) => subject.test(message.Subject));
+    if (found !== undefined) {
+      const mail = await json<{ Text: string }>(
+        await fetch(`${MAILPIT}/api/v1/message/${found.ID}`),
+      );
+      return mail.Text;
+    }
+    await new Promise((done) => setTimeout(done, 500));
+  }
+  throw new Error(`no mail with the subject ${String(subject)}`);
+}
+
+/** What the login app does with a link of an e-mail: the token travels in the fragment. */
+async function follow(text: string, page: string, action: string, extra = {}): Promise<Response> {
+  const link = new URL(/https:\S+/.exec(text)?.[0] ?? '');
+  equal(`${link.origin}${link.pathname}`, `${DEFAULT_REALM}/account/${page}`);
+  const token = new URLSearchParams(link.hash.slice(1)).get('token');
+  return fetch(`${IDP_INTERNAL}/realms/default/account/${action}`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ token, ...extra }),
+  });
+}
+
+/** Somebody new registers, confirms the address and later forgets the password. */
+async function join(): Promise<void> {
+  const email = 'carol@example.test';
+  const credentials = { email, password: randomToken() };
+
+  await step('a new user gets a link that verifies the address, once', async () => {
+    const register = async () =>
+      json(await interact(location(await startAtDemo()), 'register', credentials));
+    deepEqual(await register(), { result: 'check_inbox' });
+    const text = await mailTo(email, /^Confirm your e-mail address/);
+    const verify = () => follow(text, 'verify-email', 'verify-email');
+    deepEqual(await json(await verify()), { result: 'email_verified' });
+    equal((await verify()).status, 400);
+    // SEC-AUTH-03: the browser learns nothing about a taken address, its owner gets a mail.
+    deepEqual(await register(), { result: 'check_inbox' });
+    await mailTo(email, /^You already have an account/);
+  });
+
+  await step(
+    'a forgotten password is replaced through the mail, and the owner is told',
+    async () => {
+      const asked = await fetch(`${IDP_INTERNAL}/realms/default/account/password-reset/request`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ email }),
+      });
+      ok(asked.ok, `reset request: ${String(asked.status)}`);
+      const password = randomToken();
+      const text = await mailTo(email, /^Reset your password/);
+      const done = await follow(text, 'reset-password', 'password-reset/complete', { password });
+      deepEqual(await json(done), { result: 'password_changed' });
+      await mailTo(email, /^Your password .* was changed$/);
+    },
+  );
+}
+
 try {
   await journey(process.argv[2] ?? '');
   jar.clear();
   await visit(process.argv[3] ?? '');
+  jar.clear();
+  await join();
 } catch (error) {
   process.stderr.write(`FAIL  ${steps.at(-1) ?? 'start'}\n`);
   throw error;

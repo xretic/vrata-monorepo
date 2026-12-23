@@ -175,7 +175,7 @@ change pass (AGENTS.md rule 10).
 |---|---|---|
 | Single host | `compose.prod.yaml`: one replica each, PostgreSQL + Valkey on the host, nightly encrypted backups | small companies, evaluation |
 | HA (reference for the targets above) | Kubernetes (Helm, B5.4): idp ×3, login ×2, admin-api ×2, console ×2, worker ×2; managed PostgreSQL with a standby and WAL archiving; Valkey with a replica and Sentinel; Caddy or the cluster ingress at the edge | enterprises |
-| Air-gapped | HA topology with images mirrored to a private registry, offline license file, no outbound egress except SMTP | regulated industries |
+| Air-gapped | HA topology with images mirrored to a private registry, offline license file, no outbound egress except SMTP (needs an SMTP transport first, [ADR-0020](../adr/0020-email-through-resend.md)) | regulated industries |
 
 ## Non-goals (until customers prove otherwise)
 

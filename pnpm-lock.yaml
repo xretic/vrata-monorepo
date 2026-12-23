@@ -381,9 +381,18 @@ importers:
       '@vrata/config':
         specifier: workspace:*
         version: link:../../packages/config
+      '@vrata/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
+      '@vrata/crypto':
+        specifier: workspace:*
+        version: link:../../packages/crypto
       '@vrata/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@vrata/egress':
+        specifier: workspace:*
+        version: link:../../packages/egress
       '@vrata/extensions':
         specifier: workspace:*
         version: link:../../packages/extensions

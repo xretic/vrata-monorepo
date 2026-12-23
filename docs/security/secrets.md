@@ -8,7 +8,7 @@
 | Cookie signing keys | idp | `.secrets/cookie-keys` | Docker secret | 90 days, overlap = max session |
 | Postgres passwords (per role) | each service | `.secrets/pg_*` | Docker secret / managed DB IAM | 90 days |
 | Valkey ACL file + password | services | `.secrets/valkey.acl`, `.secrets/valkey_password` | Docker secret (one ACL user per service in larger deployments) | 90 days |
-| SMTP credentials | worker | Mailpit needs none | Docker secret | per provider policy |
+| Resend API key (`VRATA_RESEND_API_KEY_FILE`) | worker | none: Mailpit. Optional `.secrets/resend_api_key` for `pnpm mail:test` | Docker secret `resend_api_key`; a key with *sending access* only | yearly or on suspicion |
 | Console OIDC client secret | console | `.secrets/console_client_secret` (seeded into the DB by `pnpm db:seed`) | Docker secret | 90 days |
 | BFF session encryption keys | console, login | `.secrets/console_session_key`, `.secrets/account_session_key` | Docker secret | 90 days, key list |
 | Upstream IdP client secrets | idp (via DB, `_enc`) | admin enters | admin enters | per provider |

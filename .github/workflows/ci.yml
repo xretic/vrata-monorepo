@@ -174,7 +174,9 @@ jobs:
         run: |
           sudo install -d /etc/vrata/secrets
           sudo install -o root -g 65532 -m 0440 .secrets/* /etc/vrata/secrets/
-          sudo install -o root -g 65532 -m 0440 /dev/null /etc/vrata/secrets/smtp_password
+          # Not a key of Resend: nothing is sent in this test.
+          openssl rand -hex 24 |
+            sudo install -o root -g 65532 -m 0440 /dev/stdin /etc/vrata/secrets/resend_api_key
       - name: Build the images, run the first administrator's journey, start production
         run: node scripts/system-test.mjs --production
 

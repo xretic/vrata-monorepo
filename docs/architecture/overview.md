@@ -30,7 +30,7 @@ flowchart LR
     admin([Realm administrator])
     rp[Relying parties<br/>your apps and APIs]
     upstream[Upstream IdPs<br/>Google, GitHub, Microsoft, Apple]
-    smtp[SMTP provider]
+    mail[Resend<br/>e-mail delivery]
 
     subgraph vrata[Vrata]
       core[Identity platform]
@@ -40,7 +40,7 @@ flowchart LR
     admin -- configures realms, clients, users --> core
     rp -- OIDC / OAuth 2.1 --> core
     core -- federated login --> upstream
-    core -- verification and alert e-mails --> smtp
+    core -- verification and alert e-mails --> mail
 ```
 
 ## Containers (C4 level 2)
@@ -81,7 +81,7 @@ flowchart TB
     adminapi --> vk
     worker --> pg
     worker --> vk
-    worker -- SMTP, webhooks via egress guard --> internet((internet))
+    worker -- Resend, webhooks via egress guard --> internet((internet))
     idp -- upstream IdP calls via egress guard --> internet
 ```
 
@@ -98,7 +98,7 @@ flowchart TB
   compromised, the attacker gets no keys, no password hashes and no tokens. See
   [ADR-0013](../adr/0013-nextjs-containment.md).
 - **Outbound network calls are rare and guarded.** Only `idp` (upstream IdPs, client
-  `jwks_uri`) and `worker` (SMTP, webhooks) make them, through an egress guard that blocks
+  `jwks_uri`) and `worker` (Resend, webhooks) make them, through an egress guard that blocks
   private and link-local addresses (SSRF protection).
 - **Data services have no internet route** and are not published on host ports in
   production.
@@ -112,7 +112,7 @@ flowchart TB
 | `login` | via Caddy | `idp` (internal) | none | 1 |
 | `admin-api` | **no** | Postgres, Valkey | KEK (to encrypt secrets it writes) | 1 |
 | `console` | via Caddy | `admin-api`, `idp` | its own OIDC client credential, session encryption key | 1 |
-| `worker` | **no** | Postgres, Valkey, SMTP, webhook targets | SMTP credentials, webhook signing keys | 1 |
+| `worker` | **no** | Postgres, Valkey, Resend, webhook targets | Resend API key, webhook signing keys | 1 |
 | `demo-rp` | dev only | `idp` | test client credential | 1 |
 | OpenFGA | **no** | Postgres | none | 4 (optional) |
 
