@@ -104,6 +104,20 @@ describe('createAdminTokenVerifier', () => {
     expect(loadKeys).toHaveBeenCalledTimes(4);
   });
 
+  it('A21: refuses a revoked key once the cache time is over, whoever keeps asking', async () => {
+    let now = new Date('2026-12-16T10:00:00Z');
+    const { key, loadKeys, verify } = await setup({ now: () => now });
+    const token = await key.sign({ iat: now.getTime() / 1000, exp: now.getTime() / 1000 + 3_600 });
+    expect((await verify(token)).ok).toBe(true);
+    loadKeys.mockImplementation(() => Promise.resolve([]));
+    for (let second = 10; second < 60; second += 10) {
+      now = new Date(now.getTime() + 10_000);
+      await verify(token);
+    }
+    now = new Date(now.getTime() + 10_000);
+    expect(await verify(token)).toEqual({ ok: false });
+  });
+
   it('lets infrastructure errors through instead of answering 401', async () => {
     const { key } = await setup();
     const verify = createAdminTokenVerifier({

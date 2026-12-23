@@ -63,7 +63,7 @@ flowchart LR
 | A18 | **Malicious or compromised npm dependency.** | SUP-01, SUP-06, minimal dependency set in red-zone packages, Socket/osv alerts, no install scripts by default. |
 | A19 | **Malicious or careless AI-generated change.** | Same review as human code; red-zone CODEOWNERS; security tests must stay green; Claude Code deny rules for secrets; never merge code nobody on the team understands. |
 | A20 | **Insider/admin abuse.** | MFA for admins, audit hash chain, impersonation (Phase 3) requires reason + is visible to the user. |
-| A21 | **Signing key compromise.** | Keys encrypted at rest; rotation runbook with emergency revoke (remove from JWKS immediately; all tokens signed by it become invalid). |
+| A21 | **Signing key compromise.** | Keys encrypted at rest; emergency revocation with `vrata keys revoke` (gone from the JWKS within a minute; all tokens signed by it become invalid) and a [runbook](signing-key-compromise.md). |
 | A22 | **Host header / cache poisoning** of discovery documents. | Fixed issuer (PROT-09); `no-store` on dynamic responses; Caddy rejects unknown hosts. |
 
 ## Residual risks (accepted for now)

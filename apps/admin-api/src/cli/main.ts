@@ -1,14 +1,26 @@
 // SPDX-License-Identifier: Apache-2.0
 // `vrata` maintenance CLI for operators. Connects with the admin-api configuration (role
-// vrata_admin). Commands: `audit verify`, `admin bootstrap --email <address>`.
+// vrata_admin). The commands are in USAGE.
 
 import { adminApiConfig, loadConfigOrExit } from '@vrata/config';
-import { bootstrapOwner, createDatabase, verifyAllAuditChains } from '@vrata/db';
+import {
+  bootstrapOwner,
+  createDatabase,
+  listSigningKeys,
+  revokeSigningKeys,
+  verifyAllAuditChains,
+} from '@vrata/db';
 import { createLogger } from '@vrata/logger';
 import { parseBootstrapArgs, runAdminBootstrap } from './admin-bootstrap.js';
 import { reportAuditChains } from './audit-verify.js';
+import { parseKeysArgs, runKeys } from './keys.js';
 
-const USAGE = 'usage: vrata audit verify | vrata admin bootstrap --email <address>';
+const USAGE = `usage:
+  vrata audit verify
+  vrata admin bootstrap --email <address>
+  vrata keys list --realm <realm>
+  vrata keys revoke --realm <realm> --kid <key id>
+  vrata keys revoke --realm <realm> --all`;
 
 const out = (line: string) => process.stdout.write(`${line}\n`);
 const err = (line: string) => process.stderr.write(`${line}\n`);
@@ -18,7 +30,8 @@ async function main(args: readonly string[]): Promise<number> {
   const audit = group === 'audit' && command === 'verify' && rest.length === 0;
   const address =
     group === 'admin' && command === 'bootstrap' ? parseBootstrapArgs(rest) : undefined;
-  if (!audit && address === undefined) {
+  const keys = group === 'keys' ? parseKeysArgs(args.slice(1)) : undefined;
+  if (!audit && address === undefined && keys === undefined) {
     err(USAGE);
     return 2;
   }
@@ -32,6 +45,15 @@ async function main(args: readonly string[]): Promise<number> {
       return await runAdminBootstrap(address, {
         bootstrap: (email) => bootstrapOwner(database.db, email),
         systemRealmUrl: config.adminIssuer,
+        out,
+        err,
+      });
+    }
+    if (keys !== undefined) {
+      return await runKeys(keys, {
+        list: (realm) => listSigningKeys(database.db, realm),
+        revoke: (realm, selection) => revokeSigningKeys(database.db, realm, selection),
+        publicAuthUrl: new URL(config.adminIssuer).origin,
         out,
         err,
       });
