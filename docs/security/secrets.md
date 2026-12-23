@@ -48,8 +48,8 @@
 Follow the incident runbook in [SECURITY.md](../../SECURITY.md#incident-response): rotate
 first, investigate second. Specific actions:
 
-- **Signing key**: mark `revoked` (removed from JWKS immediately), generate and activate a new
-  key, revoke all refresh tokens of the realm, notify relying parties.
+- **Signing key**: `vrata keys revoke`, then follow the
+  [runbook](signing-key-compromise.md): check the JWKS, notify relying parties, read the audit log.
 - **KEK**: generate a new KEK, re-wrap all data keys, rotate everything that was decryptable
   (TOTP seeds require users to re-enroll: plan communication).
 - **DB password**: rotate role password, restart service, review audit and DB logs.

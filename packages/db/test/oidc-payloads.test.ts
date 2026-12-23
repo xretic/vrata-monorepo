@@ -162,14 +162,16 @@ describe('oidc_payloads store', () => {
     await t.pg.exec('SET ROLE vrata_idp; SET search_path = vrata;');
     const here = (model: string) => createOidcPayloadStore(t.db, kek, realmId, model);
     const there = (model: string) => createOidcPayloadStore(t.db, kek, otherRealm, model);
-    await here('AccessToken').upsert('at-x', payload('at-x', { grantId: 'g-x' }), HOUR);
+    // Built once: it contains the current second, which may be another one at the end of the test.
+    const record = payload('at-x', { grantId: 'g-x' });
+    await here('AccessToken').upsert('at-x', record, HOUR);
     await here('Session').upsert('s-x', payload('s-x', { uid: 'uid-x' }), HOUR);
     expect(await there('AccessToken').find('at-x')).toBeUndefined();
     expect(await there('Session').findByUid('uid-x')).toBeUndefined();
     await there('AccessToken').revokeByGrantId('g-x');
     await there('AccessToken').destroy('at-x');
     await expect(there('AccessToken').consume('at-x')).rejects.toBeInstanceOf(AlreadyConsumedError);
-    expect(await here('AccessToken').find('at-x')).toEqual(payload('at-x', { grantId: 'g-x' }));
+    expect(await here('AccessToken').find('at-x')).toEqual(record);
   });
 
   it('SEC-PROT-04/05: of two redemptions of one token only one wins; the loser revokes the grant', async () => {

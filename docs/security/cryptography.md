@@ -60,13 +60,17 @@ stateDiagram-v2
     next --> active: promote (after it was published in JWKS ≥ 24 h)
     active --> retired: next key promoted
     retired --> [*]: remove from JWKS after max token TTL + 24 h
-    active --> revoked: emergency (compromise)
-    revoked --> [*]: removed from JWKS immediately
+    next --> [*]: vrata keys revoke (emergency)
+    active --> [*]: vrata keys revoke (emergency)
+    retired --> [*]: vrata keys revoke (emergency)
 ```
 
 - JWKS always publishes `next` + `active` + `retired` public keys, so clients that cache
   JWKS do not break during rotation.
 - Default rotation: every 90 days (worker job), plus on demand from the console.
+- Emergency: `vrata keys revoke` deletes keys without a grace period. A published `next` key of the
+  same algorithm signs at once; without one the idp generates new keys when it loads the realm. idp
+  and admin-api follow within a minute ([runbook](signing-key-compromise.md)).
 - Private JWKs are stored `_enc` (AAD `signing_keys` / `private_jwk_enc` / `kid`) and exist in
   clear only inside the idp process, which also generates them. The worker's rotation job
   changes states and removes retired keys without being able to read private material.
