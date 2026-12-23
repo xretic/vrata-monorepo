@@ -139,6 +139,14 @@ async function journey(compose) {
 
   const again = await vrata('admin', 'bootstrap', '--email', 'second@example.test');
   check('SEC-AUTH-11: a second bootstrap is refused', again.code === 1 && again.stdout === '');
+  const kids = ({ stdout }) => stdout.match(/^[\w-]{43}(?= )/gm) ?? [];
+  const before = kids(await vrata('keys', 'list', '--realm', 'default'));
+  const revoked = await vrata('keys', 'revoke', '--realm', 'default', '--all');
+  const after = await vrata('keys', 'list', '--realm', 'default');
+  check(
+    'A21: vrata keys revoke removes every signing key of the realm',
+    before.length === 4 && revoked.code === 0 && after.code === 0 && kids(after).length === 0,
+  );
   const audit = await vrata('audit', 'verify');
   check('SEC-DATA-05: the audit chain verifies', audit.code === 0, audit.stdout);
   await checkStop(compose);

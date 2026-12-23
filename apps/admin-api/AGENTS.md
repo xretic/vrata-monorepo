@@ -14,7 +14,7 @@ src/main.ts         open-source entry: bootstrapAdminApi({ extensions: [] })
 src/bootstrap.ts    listener :3001 (internal network only), routes under /v1, health unprefixed
 src/auth/           🔴 JWT guard (system realm, aud, acr), permission guard
 src/realms/ src/clients/ src/users/ src/identity-providers/ src/keys/ src/audit/
-src/cli/            operator CLI (`vrata …`, bin of this package): `audit verify` (B1.4)
+src/cli/            operator CLI (`vrata …`, bin of this package): `audit verify`, `admin bootstrap`, `keys`
 ```
 
 ## Local rules
@@ -86,6 +86,17 @@ All under `/v1`, every one with `@AdminRoute`; bodies and queries are the Zod co
   semantics are tested against PGlite in `@vrata/db`.
 - Not yet: a CI check that compares `openapi.json` with the last release and fails on a breaking
   change (there is no release yet; the tool needs approval). Until then it is the reviewer's job. Roles, realms, identity providers and signing keys come later.
+
+## Signing keys in an emergency (B1.8)
+
+`vrata keys list --realm <realm>` and `vrata keys revoke --realm <realm> --kid <id> | --all`
+(`src/cli/keys.ts`, threat A21, `docs/security/signing-key-compromise.md`):
+
+- Revoking deletes the keys through `vrata.revoke_signing_keys`; vrata_admin has no other write access
+  to `signing_keys`. A published next key signs at once, otherwise the idp generates new ones.
+- No default selection: `--kid` or `--all` must be given. Every run is audited in the realm
+  (`signing_key.revoked`, actor `system`/`cli`), also one that finds no such key.
+- Not in the API on purpose: a stolen key of the `system` realm would be enough to call it.
 
 ## Bootstrap CLI (B1.21)
 

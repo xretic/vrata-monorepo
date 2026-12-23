@@ -33,7 +33,7 @@ const algSchema = z.enum(['RS256', 'ES256']);
 const aad = (kid: string) => ({ table: 'signing_keys', column: 'private_jwk_enc', rowId: kid });
 
 /** The columns the worker may read: never private_jwk_enc. */
-async function keyInfos(db: Database, realmId: string): Promise<SigningKeyInfo[]> {
+export async function signingKeyInfos(db: Database, realmId: string): Promise<SigningKeyInfo[]> {
   const rows = await db
     .select({
       kid: signingKeys.kid,
@@ -75,7 +75,7 @@ export async function ensureSigningKeys(
   const generate = options.generate ?? generateSigningKey;
   const stored: string[] = [];
   const plan = keysToGenerate(
-    await keyInfos(db, realmId),
+    await signingKeyInfos(db, realmId),
     options.algorithms ?? SIGNING_ALGORITHMS,
   );
   for (const { alg, state } of plan) {
@@ -154,7 +154,7 @@ export async function rotateSigningKeys(
   policy: RotationPolicy = DEFAULT_ROTATION_POLICY,
 ): Promise<RotationAction[]> {
   return db.transaction(async (tx) => {
-    const plan = planRotation(await keyInfos(tx, realmId), now, policy);
+    const plan = planRotation(await signingKeyInfos(tx, realmId), now, policy);
     for (const step of plan) {
       const where = and(eq(signingKeys.realmId, realmId), eq(signingKeys.kid, step.kid));
       if (step.action === 'retire') {
