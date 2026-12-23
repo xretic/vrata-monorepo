@@ -55,7 +55,8 @@ export const redirectUri = z
       );
     },
     { error: 'must be an absolute https URL without fragment, credentials or wildcard' },
-  );
+  )
+  .meta({ description: 'Absolute https URL without fragment, credentials or wildcard.' });
 
 const uriList = z
   .array(redirectUri)
@@ -76,7 +77,12 @@ const clientSpecFields = {
   grantTypes: z
     .array(z.enum(CLIENT_GRANT_TYPES))
     .min(1)
-    .refine((list) => new Set(list).size === list.length, { error: 'duplicate grant type' }),
+    .refine((list) => new Set(list).size === list.length, { error: 'duplicate grant type' })
+    .meta({
+      description:
+        '`authorization_code` needs a redirect URI; `refresh_token` needs `authorization_code`. ' +
+        '`client_credentials` is refused until the server offers it.',
+    }),
 };
 
 interface SpecShape {
@@ -207,6 +213,18 @@ export const auditEventResponse = z.strictObject({
 export function pageOf<T extends z.ZodType>(item: T) {
   return z.strictObject({ items: z.array(item), next: z.string().nullable() });
 }
+
+/** GET /v1/me: who the token belongs to and what they may do. */
+export const meResponse = z.strictObject({
+  sub: z.string(),
+  /** May grow. */
+  roles: z.array(z.string()),
+  /** May grow. */
+  permissions: z.array(z.string()),
+  /** Whether the token shows a second factor, which writes need. */
+  mfa: z.boolean(),
+});
+export type MeResponse = z.infer<typeof meResponse>;
 
 /** GET /v1/capabilities (ADR-0014 §5): what this server offers, for the console to adapt. */
 export const capabilitiesResponse = z.strictObject({

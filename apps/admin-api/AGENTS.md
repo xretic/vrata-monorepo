@@ -28,7 +28,9 @@ src/cli/            operator CLI (`vrata …`, bin of this package): `audit veri
 - Responses are explicit DTOs from `@vrata/contracts`; never serialise DB rows.
 - Every write produces an audit event with actor, target and outcome (no secret values).
 - Versioned routes: `/v1/...`. Breaking changes need a new version.
-- The OpenAPI document is generated from the contracts and checked into CI artifacts.
+- `openapi.json` is generated from the contracts (`src/openapi.ts`). A new or changed route needs an
+  entry there and `pnpm --filter @vrata/admin-api openapi`; `openapi.test.ts` compares both with the
+  real routes. Read the diff of the file: within v1 it may only add.
 
 ## Authentication and permissions (B1.19)
 
@@ -82,8 +84,8 @@ All under `/v1`, every one with `@AdminRoute`; bodies and queries are the Zod co
 - Storage: `src/manage/services.ts` binds the `@vrata/db` repositories to the admin pool and
   the KEK keyring (`src/runtime.ts`). HTTP tests use `src/manage/test-services.ts`; storage
   semantics are tested against PGlite in `@vrata/db`.
-- Not yet: the generated OpenAPI document and the CI check for breaking changes need a tool
-  (dependency approval pending); roles, realms, identity providers and signing keys come later.
+- Not yet: a CI check that compares `openapi.json` with the last release and fails on a breaking
+  change (there is no release yet; the tool needs approval). Until then it is the reviewer's job. Roles, realms, identity providers and signing keys come later.
 
 ## Bootstrap CLI (B1.21)
 
