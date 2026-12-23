@@ -39,6 +39,9 @@ runs. https://mail.localhost shows the e-mails.
 Caddy (in Docker) reaches apps running on your host via `host.docker.internal`; this is
 configured by the `*_UPSTREAM` variables in `.env`.
 
+`pnpm dev` compiles a service again when its code changes and restarts it. Services take their
+settings from `.env` and `.secrets/` (`scripts/dev-run.mjs`).
+
 ## Everything in containers
 
 ```bash
