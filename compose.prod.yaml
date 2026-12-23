@@ -128,6 +128,24 @@ services:
     depends_on:
       postgres: { condition: service_healthy }
 
+  # Moves stored secrets to a new KEK, on request only (docs/security/kek-rotation.md):
+  #   docker compose -f compose.prod.yaml run --rm rewrap
+  rewrap:
+    <<: *node-service
+    profiles: [rewrap]
+    image: ${VRATA_REGISTRY:-ghcr.io}/${VRATA_IMAGE_OWNER}/vrata-migrate:${VRATA_VERSION}
+    command: ['dist/rewrap.js']
+    restart: 'no'
+    environment:
+      <<: *common-env
+      VRATA_DATABASE_USER: vrata_owner
+      VRATA_DATABASE_PASSWORD_FILE: /run/secrets/pg_owner
+      VRATA_KEK_FILE: /run/secrets/kek
+    secrets: [pg_owner, kek]
+    networks: [data]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
   idp:
     <<: *node-service
     image: ${VRATA_REGISTRY:-ghcr.io}/${VRATA_IMAGE_OWNER}/vrata-idp:${VRATA_VERSION}

@@ -5,6 +5,7 @@
 //   pnpm dev                        idp, admin-api and worker, restarted when their code changes
 //   pnpm db:migrate                 apply migrations (vrata_owner)
 //   pnpm db:seed                    development data, see packages/db/src/repositories/dev-seed.ts
+//   pnpm db:rewrap [--apply]        secrets to the newest KEK (docs/security/kek-rotation.md)
 //   pnpm vrata admin bootstrap …    the operator CLI (vrata_admin)
 //   pnpm mail:test <address>        one test e-mail with the settings of the worker
 //
@@ -33,6 +34,7 @@ const COMMANDS = {
   },
   migrate: { package: '@vrata/db', file: 'packages/db/dist/migrate.js', role: 'owner' },
   seed: { package: '@vrata/db', file: 'packages/db/dist/seed.js', role: 'owner' },
+  rewrap: { package: '@vrata/db', file: 'packages/db/dist/rewrap.js', role: 'owner' },
   vrata: { package: '@vrata/admin-api', file: 'apps/admin-api/dist/cli/main.js', role: 'admin' },
   'mail-test': { package: '@vrata/worker', file: 'apps/worker/dist/send-test.js', role: 'worker' },
 };

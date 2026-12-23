@@ -65,7 +65,8 @@ The language of the mails is the realm setting `locale` (`en`, `cs`, `uk`, `ru`;
   recovery in larger deployments. **A backup that has never been restored is not a backup**:
   CI runs a monthly restore test (Phase 5).
 - The KEK is **not** in the database backup. Losing the KEK means losing every `_enc` column;
-  store it separately (see [secrets.md](../security/secrets.md)).
+  store it separately (see [secrets.md](../security/secrets.md)). Changing it:
+  [runbook](../security/kek-rotation.md).
 
 ## Scaling
 
