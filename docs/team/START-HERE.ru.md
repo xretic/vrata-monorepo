@@ -98,7 +98,6 @@ ID (`SEC-…`) и тест.
 - [ ] Заменить `@OWNER_ROMA` / `@OWNER_PLATON` в `.github/CODEOWNERS` на реальные GitHub-логины.
 - [ ] Включить в GitHub: branch protection, signed commits, secret scanning + push protection,
       private vulnerability reporting, Dependabot alerts (Renovate делает PR, алерты оставь).
-- [ ] Установить Renovate GitHub App и смержить его первый PR: он закрепит все GitHub Actions и
-      Docker-образы по SHA/digest. После этого удалить временное исключение `unpinned-uses` в
-      `.github/zizmor.yml`.
+- [ ] Установить Renovate GitHub App и смержить его первый PR: он закрепит Docker-образы по
+      digest. GitHub Actions уже закреплены по SHA.
 - [ ] Решить с названием (Vrata — рабочее): поиск `vrata` / `Vrata` по репо.

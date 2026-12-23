@@ -1,7 +1,8 @@
 # Local development setup
 
-> Phase 0 builds the scripts referenced here (task B0.6). Until then, this is the target
-> behaviour; keep this page in sync with reality.
+> The apps `login`, `console` and `demo-rp` are being rebuilt and are not in `apps/` yet. Until
+> they are, `pnpm dev` runs `idp`, `admin-api` and `worker`, Caddy answers 502 for the pages, and
+> `pnpm docker:up` cannot build; use the command under "Everything in containers".
 
 ## Option A — Native (recommended for daily work: hot reload)
 
@@ -31,8 +32,9 @@ pnpm db:migrate && pnpm db:seed
 pnpm dev                     # turbo runs all apps with hot reload on the host
 ```
 
-Open https://auth.localhost to see the login app (real pages arrive in Phase 1), and
-https://mail.localhost for e-mails.
+https://auth.localhost is the login app and the OIDC endpoints; for example
+https://auth.localhost/realms/default/.well-known/openid-configuration answers as soon as `pnpm dev`
+runs. https://mail.localhost shows the e-mails.
 
 Caddy (in Docker) reaches apps running on your host via `host.docker.internal`; this is
 configured by the `*_UPSTREAM` variables in `.env`.
@@ -43,6 +45,9 @@ configured by the `*_UPSTREAM` variables in `.env`.
 pnpm docker:up     # = docker compose -f compose.yaml -f compose.apps.yaml up --build
 pnpm docker:down
 ```
+
+While the frontend apps are missing, name the services that exist:
+`docker compose -f compose.yaml -f compose.apps.yaml up --build caddy idp admin-api worker`.
 
 Uses production-like images (distroless, read-only, non-root) with development configuration.
 Slower to iterate, but needs no Node.js on the host. Run it before opening a PR that touches
@@ -75,14 +80,16 @@ Grafana at https://grafana.localhost with logs, traces and metrics from all serv
 | Command | What it does |
 |---|---|
 | `pnpm verify` | lint + typecheck + unit tests + dependency rules (run before every PR) |
-| `pnpm test` | unit + integration tests (Testcontainers starts its own Postgres/Valkey) |
+| `pnpm test` | unit tests, and repository tests on an in-process PostgreSQL (PGlite); no Docker |
+| `pnpm test:integration` | tests on real PostgreSQL 18 and Valkey, in containers of their own (stop the dev stack first) |
+| `pnpm test:system` | builds the service images and signs the first administrator in through Caddy (stop the dev stack first) |
 | `pnpm test -t SEC-` | only security-rule tests |
 | `pnpm e2e` | Playwright against the running stack |
 | `pnpm db:generate` | generate a migration from schema changes (red zone) |
 | `pnpm db:migrate` | apply migrations |
 | `pnpm db:seed` | dev data: realms, clients, users; safe to run again, refuses to run in production |
 | `pnpm db:seed --new-passwords` | the same, and new passwords for the dev users |
-| `pnpm dev:reset` | stop stack, delete dev volumes, start fresh |
+| `pnpm dev:reset` | stop the stack and **delete its data** (database, Valkey, Caddy); then `docker compose up -d`, `pnpm db:migrate`, `pnpm db:seed` |
 
 ## Dev accounts (seeded, development only)
 
@@ -104,6 +111,7 @@ Registration is open in `default`. If the secrets, `VRATA_PUBLIC_CONSOLE_URL` or
 
 | Symptom | Fix |
 |---|---|
+| `pnpm db:migrate` fails on a database from before 2026-12-23 | The first migration was replaced when the backend was merged. The development data has to go: `pnpm dev:reset`. |
 | Browser says certificate is not trusted | Run `mkcert -install` again and restart the browser. |
 | Windows PowerShell: `npm`/`pnpm` fails with "running scripts is disabled on this system" | The default execution policy blocks the `npm.ps1`/`pnpm.ps1` shims. Call `npm.cmd`/`pnpm.cmd` instead, or allow local scripts for your user once: `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`. Git Bash and WSL2 are not affected. |
 | `pnpm` not found right after `npm install -g pnpm@12` | Open a new terminal: terminals that were already open keep the old `PATH`. |
