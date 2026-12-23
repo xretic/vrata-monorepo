@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Applies the real init script and the real migrations to PGlite (PostgreSQL compiled to WASM,
 // in-process, no Docker) and checks the schema and every grant. PGlite runs a newer PostgreSQL
-// major than production (18); the Testcontainers suite (B0.5) repeats this on PostgreSQL 18.
+// major than production (18); `pnpm test:system` runs the same files on PostgreSQL 18.
 
 import { eq } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/pglite';

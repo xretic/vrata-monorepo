@@ -2,7 +2,7 @@
 // A fresh database for one test file: PGlite (PostgreSQL compiled to WASM, in-process, no Docker)
 // with the SQL block of infra/postgres/init/10-roles.sh (roles made NOLOGIN) and every migration
 // applied as vrata_owner, exactly like the migrate job. PGlite runs a newer PostgreSQL major than
-// production (18); the Testcontainers suite (B0.5) repeats these tests on PostgreSQL 18.
+// production (18); `pnpm test:integration` uses PostgreSQL 18.
 
 import { readFileSync } from 'node:fs';
 import { PGlite } from '@electric-sql/pglite';

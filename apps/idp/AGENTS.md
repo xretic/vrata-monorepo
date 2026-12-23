@@ -24,7 +24,7 @@ src/account/          account API (internal listener only)
 src/security/         origin guard, rate limits, ALTCHA, egress client
 src/audit/            audit writer usage
 src/health/           health, readiness, metrics (internal listener only)
-test/                 integration tests (Testcontainers)
+integration/          sign-in on real PostgreSQL (`pnpm test:integration`)
 ```
 
 ## Local rules

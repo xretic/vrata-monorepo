@@ -48,7 +48,9 @@ Zones (🟢 green, 🟡 yellow, 🔴 red) are defined in `docs/plan/team-workflo
 ```bash
 pnpm install                  # never use npm or yarn; never pass --no-frozen-lockfile in CI
 pnpm verify                   # lint + typecheck + unit tests + dependency rules — run before saying "done"
-pnpm test                     # all tests (Testcontainers needs Docker)
+pnpm test                     # unit tests and in-process PostgreSQL (PGlite), no Docker
+pnpm test:integration         # real PostgreSQL 18 and Valkey, needs Docker
+pnpm test:system              # service images behind Caddy, needs Docker
 pnpm test -t SEC-             # security-rule tests only
 pnpm --filter @vrata/idp test # one package
 pnpm e2e                      # Playwright; needs the full stack: `pnpm docker:up`

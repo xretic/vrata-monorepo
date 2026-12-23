@@ -13,7 +13,8 @@ src/migrate.ts       entry of the one-off migrate job (`pnpm db:migrate`, vrata_
 src/seed.ts          entry of `pnpm db:seed` (vrata_owner, development only)
 migrations/          generated + reviewed SQL (immutable once merged)
 drizzle.config.ts
-test/                repository tests with Testcontainers
+test/                repository tests on PGlite
+integration/         concurrent writers on PostgreSQL 18 (`pnpm test:integration`)
 ```
 
 ## Rules
@@ -32,14 +33,13 @@ test/                repository tests with Testcontainers
 `test/pglite.ts` builds a fresh database per test file: it runs the SQL block of `infra/postgres/init/10-roles.sh` (roles made
 `NOLOGIN`) and the real migrations in **PGlite** (PostgreSQL compiled to WASM, in-process).
 `test/migration.test.ts` pins the complete grant matrix (SEC-DATA-02), column-level grants and constraints. PGlite is a
-newer major than production; the Testcontainers suite (B0.5) repeats the checks on
-PostgreSQL 18. Any grant change must change the matrix in that test.
+newer major than production; `pnpm test:integration` and `pnpm test:system` run the same init script
+and migrations on PostgreSQL 18. Any grant change must change the matrix in that test.
 
-PGlite has a single connection, so **concurrent** writers cannot be tested there: the B1.4
-criterion "concurrent inserts keep the chain valid" (advisory lock) needs the Testcontainers
-suite (B0.5) and is still open. So are the row locks behind SEC-AUTH-07 (`currentPasswordHash`
-and the TOTP functions waiting for a reset or revocation that is being committed): the tests here
-cover the outcome, not the waiting.
+PGlite has a single connection, so **concurrent** writers cannot be tested there: the tests
+here cover the outcome, not the waiting. `integration/concurrency.test.ts` covers the rest on
+PostgreSQL 18: the audit chain with many writers (B1.4), the row locks behind SEC-AUTH-07, tokens and
+codes used in parallel, two relays. A new lock or "exactly once" rule needs a test there.
 
 ## Repositories
 
