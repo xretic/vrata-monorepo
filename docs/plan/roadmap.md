@@ -36,7 +36,7 @@ Docker, and CI enforces the rules from day one.
 - [ ] `pnpm install && pnpm build && pnpm test && pnpm lint` green locally and in CI.
 - [ ] `pnpm docker:up` starts every service healthy; `https://auth.localhost` shows the login app placeholder over valid local TLS.
 - [ ] CodeQL, gitleaks, osv-scanner, zizmor, dependency-cruiser run on every PR.
-- [ ] Renovate's onboarding PR merged: every GitHub Action and base image pinned by digest; the temporary `unpinned-uses` exception in `.github/zizmor.yml` deleted.
+- [ ] Renovate's onboarding PR merged: every base image pinned by digest (GitHub Actions are pinned by SHA already, and zizmor enforces it).
 - [ ] Branch protection on `main`: PR required, CI required, CODEOWNERS required, signed commits.
 - [ ] A newcomer has run the whole stack from the documentation alone and merged one PR.
 
