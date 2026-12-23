@@ -3,15 +3,9 @@
 // `mfa` to ask for a step-up before offering writes.
 
 import { Controller, Get } from '@nestjs/common';
+import type { MeResponse } from '@vrata/contracts/admin';
 import { Admin, AdminRoute, type AdminPrincipal } from '../auth/admin.guard.js';
 import { permissionsOf } from '../auth/permissions.js';
-
-interface MeResponse {
-  readonly sub: string;
-  readonly roles: readonly string[];
-  readonly permissions: readonly string[];
-  readonly mfa: boolean;
-}
 
 @Controller('me')
 export class MeController {

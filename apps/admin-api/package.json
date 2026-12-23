@@ -21,6 +21,7 @@
     "lint": "eslint --max-warnings=0 .",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run --coverage",
+    "openapi": "vitest run src/openapi.test.ts --update",
     "cli": "node --enable-source-maps dist/cli/main.js"
   },
   "dependencies": {
