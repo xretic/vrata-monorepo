@@ -84,7 +84,10 @@ jobs:
       - name: Architecture rules (dependency-cruiser)
         run: pnpm depcruise
 
-      - name: Unit and integration tests (Testcontainers uses the runner's Docker)
+      - name: Unused code and dependencies (knip)
+        run: pnpm knip
+
+      - name: Unit tests
         run: pnpm test
 
       - name: Security tests on their own (B1.22)
