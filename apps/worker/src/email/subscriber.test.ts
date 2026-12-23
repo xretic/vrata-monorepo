@@ -27,6 +27,7 @@ interface Overrides {
   readonly settings?: unknown;
   readonly realmName?: string;
   readonly allow?: boolean;
+  readonly whileLimiting?: () => void;
   readonly error?: Error;
 }
 
@@ -48,6 +49,7 @@ function setup(overrides: Overrides = {}) {
     limiter: {
       allow: (kind) => {
         asked.push(kind);
+        overrides.whileLimiting?.();
         return Promise.resolve(overrides.allow ?? true);
       },
     },
@@ -132,6 +134,20 @@ describe('mails with a one-time link', () => {
     expect(log()).toContain('refuses the API key or the sender address');
   });
 
+  it('SEC-AUTH-06: an attempt that comes back too late does not void the link of the next one', async () => {
+    const attempt = new AbortController();
+    // Valkey hangs until the relay has given up; the retry has sent its own link by then.
+    const { subscriber, minted } = setup({
+      whileLimiting: () => {
+        attempt.abort();
+      },
+    });
+    await expect(
+      subscriber.handle(event('user.password_reset_requested'), attempt.signal),
+    ).rejects.toThrow();
+    expect(minted).toEqual([]);
+  });
+
   it('does not send after the relay gave up waiting', async () => {
     const { subscriber, mails } = setup();
     const late = AbortSignal.abort();
@@ -154,6 +170,13 @@ describe('notices', () => {
     await subscriber.handle(event('user.registration_attempted'), never);
     expect(mails[0]?.subject).toBe('You already have an account at Acme');
     expect(minted).toEqual([]);
+  });
+
+  it('does not cut a character of a long realm name in half', async () => {
+    const { subscriber, mails } = setup({ realmName: `${'x'.repeat(99)}\u{1f511}\u{1f511}` });
+    await subscriber.handle(event('user.password_changed'), never);
+    expect(mails[0]?.subject).toContain('x\u{1f511} was');
+    expect(mails[0]?.text.isWellFormed()).toBe(true);
   });
 
   it('writes in the language of the realm', async () => {

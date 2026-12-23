@@ -16,7 +16,7 @@
   ],
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
-    "dev": "node --watch --enable-source-maps dist/main.js",
+    "dev": "node ../../scripts/dev-run.mjs idp",
     "start": "node --enable-source-maps dist/main.js",
     "lint": "eslint --max-warnings=0 .",
     "typecheck": "tsc -p tsconfig.json --noEmit",
