@@ -260,8 +260,8 @@ describe('attemptTotp', () => {
   it('SEC-AUTH-08: overlapping attempts each count (the failure row exists before it is locked)', async () => {
     const id = await user('burst@example.test');
     await enrolled(id);
-    // PGlite has one connection, so this cannot show real parallelism (that needs the
-    // Testcontainers suite); it pins that a burst after a success is still counted in full.
+    // PGlite has one connection, so this cannot show real parallelism (that is in
+    // integration/concurrency.test.ts); it pins that a burst after a success is still counted in full.
     const burst = await Promise.all(
       Array.from({ length: 5 }, (_, i) =>
         idp(() => attemptTotp(t.db, keyring, acme, id, '000000', SIGNED_IN, { now: later(i) })),

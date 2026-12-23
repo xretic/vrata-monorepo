@@ -36,8 +36,8 @@ config import/export. Vrata aims for the same protocol depth with a modern devel
 
 | Phase | Goal | State |
 |---|---|---|
-| 0 | Foundation: monorepo, CI, Docker, tooling | planned |
-| 1 | MVP: working OIDC provider, password login, hosted login UI, minimal console | planned |
+| 0 | Foundation: monorepo, CI, Docker, tooling | in progress |
+| 1 | MVP: working OIDC provider, password login, hosted login UI, minimal console | in progress |
 | 2 | Social login (Google, GitHub, Microsoft, Apple, generic OIDC) and MFA (passkeys, TOTP) | planned |
 | 3 | Multi-realm admin console, RBAC, webhooks, config-as-code | planned |
 | 4 | Enterprise: SAML, SCIM, organizations, actions, Keycloak import, token exchange | planned |
@@ -45,13 +45,15 @@ config import/export. Vrata aims for the same protocol depth with a modern devel
 
 Details: [docs/plan/roadmap.md](docs/plan/roadmap.md).
 
-## Quick start (after Phase 0)
+## Quick start
 
 ```bash
 # prerequisites: Docker 27+, Node.js 26 LTS, pnpm 12, mkcert
 pnpm install
 pnpm dev:setup          # generates local TLS certs and .env from .env.example
 docker compose up -d    # Postgres, Valkey, Mailpit, Caddy
+pnpm db:migrate         # database schema
+pnpm db:seed            # development realms, clients and users
 pnpm dev                # runs all apps with hot reload
 ```
 
@@ -89,7 +91,7 @@ packages/
   config/       Typed, validated environment configuration
   logger/       pino + OpenTelemetry, with secret redaction
   ui/           Shared React components (shadcn/ui based)
-  testing/      Test helpers, fixtures, Testcontainers setup
+  testing/      Shared test helpers (planned)
   eslint-config/, tsconfig/
 ee/             Enterprise features, Vrata Enterprise License    (Phase 4, empty for now)
 e2e/            Playwright end-to-end tests (created in Phase 0)

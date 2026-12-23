@@ -3,7 +3,7 @@
 ```
           ▲  few      e2e (Playwright): real browser, full stack in Docker
           │           conformance (OpenID suite), DAST (ZAP)
-          │  some     integration (Vitest + Testcontainers): real Postgres/Valkey, HTTP via app.inject
+          │  some     integration (Vitest + Docker Compose): real Postgres/Valkey, HTTP via app.inject
           │  many     unit (Vitest): pure functions, domain rules, crypto, property-based
           ▼
 ```
@@ -11,7 +11,7 @@
 | Level | Scope | Runs | Tools |
 |---|---|---|---|
 | Unit | functions, domain rules, crypto, Zod schemas | every commit (lefthook: changed packages), every PR | Vitest, fast-check |
-| Integration | a NestJS app with real DB/Valkey, HTTP through Fastify `inject` | every PR | Vitest, Testcontainers |
+| Integration | a NestJS app with real DB/Valkey, HTTP through Fastify `inject` | every PR | Vitest, Docker Compose |
 | Security | `SEC-*` tests at unit/integration/e2e level | every PR | same tools, filtered with `-t SEC-` |
 | Mutation | `packages/crypto`, password policy | nightly + PRs touching them | Stryker |
 | e2e | user journeys across apps through Caddy | PRs touching apps, nightly | Playwright + axe-core |
