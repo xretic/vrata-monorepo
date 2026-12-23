@@ -172,8 +172,7 @@ services:
       PORT: '3002'
       VRATA_DATABASE_USER: vrata_worker
       VRATA_DATABASE_PASSWORD_FILE: /run/secrets/pg_worker
-      VRATA_SMTP_HOST: mailpit
-      VRATA_SMTP_PORT: '1025'
+      VRATA_MAILPIT_URL: http://10.213.0.11:8025
       VRATA_MAIL_FROM: ${VRATA_MAIL_FROM:-Vrata Dev <no-reply@example.test>}
     secrets: [pg_worker, valkey_password]
     networks: [app, data]
@@ -192,6 +191,8 @@ services:
         condition: service_completed_successfully
       valkey:
         condition: service_healthy
+      mailpit:
+        condition: service_started
 
   login:
     <<: *node-service

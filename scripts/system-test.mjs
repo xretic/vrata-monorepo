@@ -166,7 +166,6 @@ if (production && failures === 0) {
     VRATA_AUTH_HOST: 'auth.vrata.internal',
     VRATA_CONSOLE_HOST: 'console.vrata.internal',
     VRATA_ACME_EMAIL: 'ops@vrata.internal',
-    VRATA_SMTP_HOST: 'smtp.vrata.internal',
     VRATA_MAIL_FROM: 'no-reply@mail.vrata.dev',
   };
   for (const service of ['migrate', ...SERVICES]) {

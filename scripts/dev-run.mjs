@@ -5,6 +5,7 @@
 //   pnpm db:migrate                 apply migrations (vrata_owner)
 //   pnpm db:seed                    development data, see packages/db/src/repositories/dev-seed.ts
 //   pnpm vrata admin bootstrap …    the operator CLI (vrata_admin)
+//   pnpm mail:test <address>        one test e-mail with the settings of the worker
 //
 // Builds the package first and gives it the environment that compose.apps.yaml gives its containers.
 // Variables of the shell win over .env, .env wins over the defaults here; the database role and its
@@ -18,13 +19,16 @@ const COMMANDS = {
   migrate: { package: '@vrata/db', file: 'packages/db/dist/migrate.js', role: 'owner' },
   seed: { package: '@vrata/db', file: 'packages/db/dist/seed.js', role: 'owner' },
   vrata: { package: '@vrata/admin-api', file: 'apps/admin-api/dist/cli/main.js', role: 'admin' },
+  'mail-test': { package: '@vrata/worker', file: 'apps/worker/dist/send-test.js', role: 'worker' },
 };
 
 const root = process.cwd();
 const [commandName = '', ...args] = process.argv.slice(2);
 const command = Object.hasOwn(COMMANDS, commandName) ? COMMANDS[commandName] : undefined;
 if (command === undefined || !existsSync(path.join(root, 'compose.yaml'))) {
-  console.error('usage, from the repository root: node scripts/dev-run.mjs migrate|seed|vrata …');
+  console.error(
+    'usage, from the repository root: node scripts/dev-run.mjs migrate|seed|vrata|mail-test …',
+  );
   process.exit(2);
 }
 
@@ -46,9 +50,18 @@ const env = {
   VRATA_KEK_FILE: secret('kek'),
   VRATA_CONSOLE_CLIENT_SECRET_FILE: secret('console_client_secret'),
   VRATA_DEMO_CLIENT_SECRET_FILE: secret('demo_client_secret'),
+  VRATA_MAIL_FROM: 'Vrata Dev <no-reply@example.test>',
+  // Optional: without this file e-mails go to Mailpit (docs/contributing/dev-setup.md).
+  ...(existsSync(secret('resend_api_key'))
+    ? { VRATA_RESEND_API_KEY_FILE: secret('resend_api_key') }
+    : {}),
   ...process.env,
 };
-for (const name of ['VRATA_CONSOLE_CLIENT_SECRET', 'VRATA_DEMO_CLIENT_SECRET']) {
+for (const name of [
+  'VRATA_CONSOLE_CLIENT_SECRET',
+  'VRATA_DEMO_CLIENT_SECRET',
+  'VRATA_RESEND_API_KEY',
+]) {
   if (process.env[name] && !process.env[`${name}_FILE`]) delete env[`${name}_FILE`];
 }
 if (env.VRATA_ENV === 'production') {

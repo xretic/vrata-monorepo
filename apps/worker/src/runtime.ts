@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
-// Production wiring of the worker (B1.18): the vrata_worker database pool, the Valkey connection
-// for BullMQ, and the maintenance jobs over @vrata/db.
+// Production wiring of the worker: the vrata_worker database pool, the Valkey connection for
+// BullMQ, the maintenance jobs over @vrata/db (B1.18) and the e-mails (B1.17).
 
 import type { WorkerConfig } from '@vrata/config';
 import {
   createDatabase,
+  findMailRecipient,
+  mintEmailToken,
   purgeExpired,
   relayOnce,
   RELAY_DEFAULTS,
@@ -14,6 +16,10 @@ import type { EventSubscriber, HealthContributor } from '@vrata/extensions';
 import type { Logger } from '@vrata/logger';
 import { dependencyCheck } from '@vrata/server';
 import { Redis } from 'ioredis';
+import { valkeyMailLimiter } from './email/limit.js';
+import { otelMailMetrics } from './email/metrics.js';
+import { emailSubscriber } from './email/subscriber.js';
+import { createMailTransport } from './email/transport.js';
 import { maintenanceJobs, type ScheduledJob } from './maintenance/jobs.js';
 import { bullmqPorts, type MaintenancePorts } from './maintenance/queue.js';
 
@@ -26,8 +32,9 @@ export interface WorkerRuntime {
 }
 
 export function createWorkerRuntime(
-  config: Pick<WorkerConfig, 'database' | 'valkey'>,
-  subscribers: readonly EventSubscriber[],
+  config: Pick<WorkerConfig, 'database' | 'mail' | 'publicAuthUrl' | 'valkey' | 'vrataEnv'>,
+  /** From extensions; the e-mails are always there. */
+  extensions: readonly EventSubscriber[],
   logger: Logger,
 ): WorkerRuntime {
   const database = createDatabase(config.database, {
@@ -47,6 +54,17 @@ export function createWorkerRuntime(
   connection.on('error', (error: Error) => {
     logger.warn({ err: error }, 'valkey connection error');
   });
+  const transport = createMailTransport(config.mail, config.vrataEnv);
+  const emails = emailSubscriber({
+    transport,
+    limiter: valkeyMailLimiter(connection),
+    metrics: otelMailMetrics(),
+    logger,
+    publicAuthUrl: config.publicAuthUrl,
+    findRecipient: (realmId, userId) => findMailRecipient(db, realmId, userId),
+    mintToken: (userId, purpose) => mintEmailToken(db, userId, purpose),
+  });
+  const subscribers = [emails, ...extensions];
   return {
     jobs: maintenanceJobs({
       relay: (signal) => relayOnce(db, subscribers, { signal }),
@@ -67,7 +85,7 @@ export function createWorkerRuntime(
     ],
     close: async () => {
       connection.disconnect();
-      await database.close();
+      await Promise.all([transport.close(), database.close()]);
     },
   };
 }

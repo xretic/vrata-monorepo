@@ -1,0 +1,227 @@
+// SPDX-License-Identifier: Apache-2.0
+import { Writable } from 'node:stream';
+import { randomToken } from '@vrata/crypto';
+import type { MailRecipient } from '@vrata/db';
+import type { DispatchedEvent } from '@vrata/extensions';
+import { createLogger } from '@vrata/logger';
+import { describe, expect, it } from 'vitest';
+import { emailSubscriber } from './subscriber.js';
+import { MailError, type OutgoingMail } from './transport.js';
+
+const USER = '0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b';
+const REALM = '0190a1b2-0000-7000-8000-000000000001';
+const NOW = new Date('2026-12-23T18:54:00Z');
+const never = new AbortController().signal;
+
+const event = (type: string, occurredAt = NOW): DispatchedEvent => ({
+  id: '0190a1b2-c3d4-7e5f-8a9b-00000000000e',
+  realmId: REALM,
+  type,
+  version: 1,
+  occurredAt,
+  payload: { userId: USER },
+});
+
+interface Overrides {
+  readonly recipient?: Partial<MailRecipient> | null;
+  readonly settings?: unknown;
+  readonly realmName?: string;
+  readonly allow?: boolean;
+  readonly error?: Error;
+}
+
+function setup(overrides: Overrides = {}) {
+  const mails: OutgoingMail[] = [];
+  const minted: string[] = [];
+  const asked: string[] = [];
+  const counts: string[] = [];
+  const log: string[] = [];
+  const subscriber = emailSubscriber({
+    transport: {
+      send: (mail) => {
+        if (overrides.error !== undefined) return Promise.reject(overrides.error);
+        mails.push(mail);
+        return Promise.resolve();
+      },
+      close: () => Promise.resolve(),
+    },
+    limiter: {
+      allow: (kind) => {
+        asked.push(kind);
+        return Promise.resolve(overrides.allow ?? true);
+      },
+    },
+    metrics: {
+      count: (kind, outcome) => counts.push(`${kind}:${outcome}`),
+    },
+    logger: createLogger({
+      service: 'worker-test',
+      level: 'info',
+      destination: new Writable({
+        write: (chunk: Buffer, _encoding, done) => {
+          log.push(chunk.toString('utf8'));
+          done();
+        },
+      }),
+    }),
+    publicAuthUrl: 'https://auth.example.test',
+    findRecipient: () =>
+      Promise.resolve(
+        overrides.recipient === null
+          ? undefined
+          : {
+              email: 'ada@example.test',
+              emailVerified: false,
+              active: true,
+              realm: {
+                id: REALM,
+                slug: 'acme',
+                displayName: overrides.realmName ?? 'Acme',
+                settings: overrides.settings ?? {},
+              },
+              ...overrides.recipient,
+            },
+      ),
+    mintToken: (_user, purpose) => {
+      const token = randomToken();
+      minted.push(`${purpose}:${token}`);
+      return Promise.resolve(token);
+    },
+    now: () => NOW,
+  });
+  return { subscriber, mails, minted, asked, counts, log: () => log.join('') };
+}
+
+describe('mails with a one-time link', () => {
+  it.each([
+    ['user.verification_requested', 'verify_email', 'verify-email'],
+    ['user.password_reset_requested', 'reset_password', 'reset-password'],
+  ])(
+    'SEC-AUTH-06: %s mints a token and puts it only into the mail',
+    async (type, purpose, page) => {
+      const { subscriber, mails, minted, log, counts } = setup();
+      await subscriber.handle(event(type), never);
+      expect(minted).toHaveLength(1);
+      const token = minted[0]?.replace(`${purpose}:`, '') ?? '';
+      const link = `https://auth.example.test/realms/acme/account/${page}#token=${token}`;
+      expect(mails).toHaveLength(1);
+      expect(mails[0]?.to).toBe('ada@example.test');
+      expect(mails[0]?.html).toContain(`href="${link}"`);
+      expect(mails[0]?.text).toContain(link);
+      expect(mails[0]?.subject).not.toContain(token);
+      expect(log()).not.toContain(token);
+      expect(counts).toEqual([`${purpose}:sent`]);
+    },
+  );
+
+  it('SEC-DATA-03: a failure is logged without address or token, and thrown for the retry', async () => {
+    const error = new MailError('resend', 'bad_status', 500);
+    const { subscriber, minted, log, counts } = setup({ error });
+    await expect(subscriber.handle(event('user.password_reset_requested'), never)).rejects.toBe(
+      error,
+    );
+    expect(log()).toContain('bad_status 500');
+    expect(log()).not.toContain('ada@example.test');
+    expect(log()).not.toContain(minted[0]?.split(':')[1]);
+    expect(counts).toEqual(['reset_password:failed']);
+  });
+
+  it('says clearly when the provider refuses the settings', async () => {
+    const { subscriber, log } = setup({ error: new MailError('resend', 'bad_status', 403) });
+    await expect(subscriber.handle(event('user.mfa_enrolled'), never)).rejects.toThrow();
+    expect(log()).toContain('refuses the API key or the sender address');
+  });
+
+  it('does not send after the relay gave up waiting', async () => {
+    const { subscriber, mails } = setup();
+    const late = AbortSignal.abort();
+    await expect(subscriber.handle(event('user.verification_requested'), late)).rejects.toThrow();
+    expect(mails).toEqual([]);
+  });
+});
+
+describe('notices', () => {
+  it('SEC-AUTH-07: tells the user that the password was changed, and when', async () => {
+    const { subscriber, mails, minted, asked } = setup();
+    await subscriber.handle(event('user.password_changed'), never);
+    expect(mails[0]?.text).toContain('23 December 2026 at 18:54 UTC');
+    expect(mails[0]?.text).not.toContain('http');
+    expect([minted, asked]).toEqual([[], []]);
+  });
+
+  it('SEC-AUTH-03: the owner of a taken address learns it by mail, without a link', async () => {
+    const { subscriber, mails, minted } = setup({ recipient: { emailVerified: true } });
+    await subscriber.handle(event('user.registration_attempted'), never);
+    expect(mails[0]?.subject).toBe('You already have an account at Acme');
+    expect(minted).toEqual([]);
+  });
+
+  it('writes in the language of the realm', async () => {
+    const { subscriber, mails } = setup({ settings: { locale: 'ru' } });
+    await subscriber.handle(event('user.mfa_enrolled'), never);
+    expect(mails[0]?.html).toContain('<html lang="ru">');
+    expect(mails[0]?.text).toContain('23 декабря 2026');
+  });
+
+  it('keeps a realm name on one line of the subject', async () => {
+    const { subscriber, mails } = setup({
+      realmName: ` Acme\r\nBcc: x@evil.test\u202e ${'x'.repeat(300)}`,
+    });
+    await subscriber.handle(event('user.password_changed'), never);
+    expect(mails[0]?.subject).toMatch(/^Your password for Acme Bcc: x@evil\.test x+ was changed$/);
+    expect(mails[0]?.subject.length).toBeLessThan(150);
+  });
+});
+
+describe('no mail', () => {
+  const day = 24 * 60 * 60 * 1000;
+  it.each([
+    ['the user is gone', 'user.password_changed', { recipient: null }, NOW, 'no_user'],
+    [
+      'the user is disabled',
+      'user.password_reset_requested',
+      { recipient: { active: false } },
+      NOW,
+      'user_disabled',
+    ],
+    [
+      'the address is verified already',
+      'user.verification_requested',
+      { recipient: { emailVerified: true } },
+      NOW,
+      'already_verified',
+    ],
+    [
+      'the request is from the day before',
+      'user.password_reset_requested',
+      {},
+      new Date(NOW.getTime() - day - 1),
+      'too_old',
+    ],
+    ['the user got enough of them', 'user.registration_attempted', { allow: false }, NOW, 'limit'],
+  ] as const)('when %s', async (_name, type, overrides, at, reason) => {
+    const { subscriber, mails, minted, counts, log } = setup(overrides);
+    await subscriber.handle(event(type, at), never);
+    expect([mails, minted]).toEqual([[], []]);
+    expect(counts[0]).toMatch(/:skipped$/);
+    expect(log()).toContain(`"reason":"${reason}"`);
+  });
+
+  it('but a late notice about a changed password is still sent', async () => {
+    const { subscriber, mails } = setup();
+    await subscriber.handle(
+      event('user.password_changed', new Date(NOW.getTime() - 3 * day)),
+      never,
+    );
+    expect(mails[0]?.text).toContain('20 December 2026');
+  });
+
+  it('for events it does not know, or with a payload that is not valid', async () => {
+    const { subscriber, mails } = setup();
+    await subscriber.handle(event('user.created'), never);
+    await expect(
+      subscriber.handle({ ...event('user.password_changed'), payload: {} }, never),
+    ).rejects.toThrow('invalid_payload');
+    expect(mails).toEqual([]);
+  });
+});
