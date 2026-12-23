@@ -50,7 +50,8 @@ export interface Telemetry {
 
 /** OTLP/HTTP signal URLs for a collector base URL (trailing slashes ignored). */
 export function otlpUrls(endpoint: string): { readonly traces: string; readonly metrics: string } {
-  const base = endpoint.replace(/\/+$/, '');
+  let base = endpoint;
+  while (base.endsWith('/')) base = base.slice(0, -1);
   return { traces: `${base}/v1/traces`, metrics: `${base}/v1/metrics` };
 }
 
