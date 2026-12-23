@@ -58,10 +58,10 @@ export interface EmailDeps {
 
 /** One line of ordinary text: a name with line breaks could pretend to be more than a name. */
 const plainName = (name: string): string =>
-  name
-    .replace(/[\p{C}\p{Z}]+/gu, ' ')
-    .trim()
-    .slice(0, 100);
+  // By character: half of an emoji is not valid text, and the provider would refuse the mail.
+  Array.from(name.replace(/[\p{C}\p{Z}]+/gu, ' ').trim())
+    .slice(0, 100)
+    .join('');
 
 function writtenTime(at: Date, locale: Locale): string {
   const format = new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : locale, {
@@ -120,8 +120,10 @@ export function emailSubscriber(deps: EmailDeps): EventSubscriber {
       deps.metrics.count(rule.kind, 'skipped');
       return;
     }
+    // Out of time: the relay counted this attempt as failed and repeats it. Checked before a token is
+    // minted too, because that would void the link the repeated attempt has already sent.
+    signal.throwIfAborted();
     const content = await compose(event, rule, userId, recipient);
-    // Out of time: the relay counted this attempt as failed and will repeat it.
     signal.throwIfAborted();
     await deps.transport.send({
       eventId: event.id,
