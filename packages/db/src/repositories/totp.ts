@@ -19,7 +19,11 @@ import type { AuditEventInput, Database } from './audit.js';
 import { withEvents, type Change } from './outbox.js';
 import type { RequestContext } from './password-reset.js';
 
-const aad = (id: string) => ({ table: 'totp_credentials', column: 'secret_enc', rowId: id });
+export const totpSecretAad = (id: string) => ({
+  table: 'totp_credentials',
+  column: 'secret_enc',
+  rowId: id,
+});
 
 /**
  * Locks the user's row and says whether their sign-in may still act. A second factor outlives the
@@ -94,7 +98,7 @@ export function startTotpEnrollment(
     if (row === undefined) throw new Error('totp: insert returned no row');
     await tx
       .update(totpCredentials)
-      .set({ secretEnc: encrypt(keyring, secret, aad(row.id)) })
+      .set({ secretEnc: encrypt(keyring, secret, totpSecretAad(row.id)) })
       .where(eq(totpCredentials.id, row.id));
     return { ok: true };
   });
@@ -194,7 +198,7 @@ export function attemptTotp(
       .for('update');
     if (factor === undefined) return refuse('not_enrolled');
 
-    const step = verifyTotp(decrypt(keyring, factor.secretEnc, aad(factor.id)), code, {
+    const step = verifyTotp(decrypt(keyring, factor.secretEnc, totpSecretAad(factor.id)), code, {
       now,
       lastUsedStep: factor.lastUsedStep === null ? undefined : Number(factor.lastUsedStep),
     });

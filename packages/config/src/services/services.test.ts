@@ -13,6 +13,7 @@ import { publicConfig } from '../public.js';
 import { adminApiConfig } from './admin-api.js';
 import { idpConfig } from './idp.js';
 import { migrateConfig } from './migrate.js';
+import { rewrapConfig } from './rewrap.js';
 import { seedConfig } from './seed.js';
 import { workerConfig } from './worker.js';
 
@@ -332,6 +333,16 @@ describe('.env.example stays refused in production', () => {
     }
     // Names only, never values (SEC-DATA-03).
     expect([...accepted].sort()).toEqual([]);
+  });
+});
+
+describe('rewrapConfig', () => {
+  it('needs the database and the KEK file, also in production', () => {
+    const { kekFile } = load(rewrapConfig, { ...common, VRATA_KEK_FILE: '/run/secrets/kek' });
+    expect(kekFile).toBe('/run/secrets/kek');
+    expect(problems(rewrapConfig, common).map((problem) => problem.variable)).toEqual([
+      'VRATA_KEK_FILE',
+    ]);
   });
 });
 

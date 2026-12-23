@@ -11,6 +11,7 @@ src/repositories/    typed data access used by apps (return domain types)
 src/client.ts        pool creation per service role
 src/migrate.ts       entry of the one-off migrate job (`pnpm db:migrate`, vrata_owner)
 src/seed.ts          entry of `pnpm db:seed` (vrata_owner, development only)
+src/rewrap.ts        entry of the `rewrap` job (vrata_owner + KEK, docs/security/kek-rotation.md)
 migrations/          generated + reviewed SQL (immutable once merged)
 drizzle.config.ts
 test/                repository tests on PGlite
@@ -23,7 +24,8 @@ integration/         concurrent writers on PostgreSQL 18 (`pnpm test:integration
 - Every query on tenant-owned tables filters by `realm_id`.
 - No string-built SQL. `sql` template tag only with bound parameters.
 - Encryption/decryption of `_enc` columns happens in repositories via `@vrata/crypto`, with
-  AAD = table, column, row ID.
+  AAD = table, column, row ID. A new `_enc` column also goes into `STORED_SECRETS` (`rewrap.ts`), or
+  its values would be lost when the KEK changes; a test compares the list with the schema.
 - Migrations: forward-only, expand/contract, grants included, `CONCURRENTLY` for big indexes,
   never edited after merge (a Claude Code hook blocks it).
 - Drizzle is pinned to the 0.45 line until 1.0 is GA (ADR-0007).

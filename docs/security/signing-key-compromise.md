@@ -14,8 +14,7 @@ also reads the keys created after the revocation. If that is possible, first put
 add a line to the file `kek` (newest first, see [cryptography.md](cryptography.md)), keep the old line,
 and restart `idp` and `admin-api`. New signing keys are then encrypted with the new KEK.
 
-There is no job yet that encrypts the other secrets again. TOTP seeds and client secrets stay readable
-with the old KEK: rotate the client secrets, and plan a new enrolment of the second factors.
+The other secrets follow afterwards: [change the KEK](kek-rotation.md), from step 3 on.
 
 ## 2. Revoke
 

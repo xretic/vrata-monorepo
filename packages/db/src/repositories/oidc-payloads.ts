@@ -61,6 +61,12 @@ function optionalString(payload: OidcPayload, key: string): string | null {
 /** What the table has instead of an identifier of oidc-provider. */
 export const oidcIdHash = (id: string): string => Buffer.from(sha256(id)).toString('base64url');
 
+export const oidcPayloadAad = (realmId: string, model: string, idHash: string) => ({
+  table: 'oidc_payloads',
+  column: 'payload_enc',
+  rowId: `${realmId}:${model}:${idHash}`,
+});
+
 function optionalHash(payload: OidcPayload, key: string): string | null {
   const value = optionalString(payload, key);
   return value === null ? null : oidcIdHash(value);
@@ -85,11 +91,7 @@ export function createOidcPayloadStore(
       eq(oidcPayloads.type, model),
       eq(oidcPayloads.id, oidcIdHash(id)),
     );
-  const aad = (idHash: string) => ({
-    table: 'oidc_payloads',
-    column: 'payload_enc',
-    rowId: `${realmId}:${model}:${idHash}`,
-  });
+  const aad = (idHash: string) => oidcPayloadAad(realmId, model, idHash);
 
   /** Undefined when the KEK of the record is gone: its session or token has ended. */
   function open(idHash: string, payloadEnc: Uint8Array): OidcPayload | undefined {

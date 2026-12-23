@@ -159,6 +159,8 @@ async function productionStart(compose) {
   const up = await compose(['up', '--detach', '--wait', ...SERVICES]);
   if (!check('production: services become ready', up.code === 0)) return;
   await checkHardening(compose, 'production containers too');
+  const rewrap = await compose(['run', '--rm', '--no-TTY', 'rewrap'], true);
+  check('production: the rewrap job reads the KEK and the database', rewrap.code === 0);
   await checkStop(compose);
 }
 
