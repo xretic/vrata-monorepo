@@ -51,6 +51,9 @@ jobs:
       - name: License headers (SPDX, ADR-0012)
         run: pnpm license:check
 
+      - name: Licenses of the dependencies (docs/security/supply-chain.md)
+        run: pnpm license:deps
+
       - name: Security rules have tests (B1.22)
         run: pnpm sec:check
 

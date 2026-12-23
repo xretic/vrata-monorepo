@@ -22,6 +22,7 @@
     "format:check": "prettier --check .",
     "depcruise": "node scripts/depcruise.mjs",
     "license:check": "node scripts/check-license-headers.mjs",
+    "license:deps": "pnpm --recursive licenses list --json | node scripts/check-licenses.mjs",
     "sec:check": "node scripts/check-sec-tests.mjs",
     "knip": "knip",
     "verify": "pnpm format:check && pnpm license:check && pnpm sec:check && pnpm lint && pnpm typecheck && pnpm depcruise && pnpm test",
