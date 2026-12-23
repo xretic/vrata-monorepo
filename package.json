@@ -29,6 +29,7 @@
     "db:migrate": "node scripts/dev-run.mjs migrate",
     "db:seed": "node scripts/dev-run.mjs seed",
     "dev:setup": "node scripts/dev-setup.mjs",
+    "dev:reset": "docker compose -f compose.yaml -f compose.apps.yaml --profile seed --profile observability down --volumes --remove-orphans",
     "docker:up": "docker compose -f compose.yaml -f compose.apps.yaml up --build",
     "docker:down": "docker compose -f compose.yaml -f compose.apps.yaml down",
     "vrata": "node scripts/dev-run.mjs vrata",
