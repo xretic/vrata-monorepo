@@ -101,6 +101,7 @@ Grafana at https://grafana.localhost with logs, traces and metrics from all serv
 | `pnpm test:integration` | tests on real PostgreSQL 18 and Valkey, in containers of their own (stop the dev stack first) |
 | `pnpm test:system` | builds the service images and signs the first administrator in through Caddy (stop the dev stack first) |
 | `pnpm test -t SEC-` | only security-rule tests |
+| `pnpm outbox` | events (e-mails) that wait or were given up; `--retry` starts those again |
 | `pnpm mail:test <address>` | send one test e-mail (see [E-mails](#e-mails)) |
 | `pnpm e2e` | Playwright against the running stack |
 | `pnpm db:generate` | generate a migration from schema changes (red zone) |

@@ -8,6 +8,7 @@
 //   pnpm admin:recover --email …    new start for an administrator who cannot sign in
 //   pnpm db:rewrap [--apply]        secrets to the newest KEK (docs/security/kek-rotation.md)
 //   pnpm vrata admin bootstrap …    the operator CLI (vrata_admin)
+//   pnpm outbox [--retry]           undelivered events; start dead ones again
 //   pnpm mail:test <address>        one test e-mail with the settings of the worker
 //
 // Builds the package first and gives the command the environment that compose.apps.yaml gives its containers.
@@ -42,6 +43,7 @@ const COMMANDS = {
   },
   rewrap: { package: '@vrata/db', file: 'packages/db/dist/rewrap.js', role: 'owner' },
   vrata: { package: '@vrata/admin-api', file: 'apps/admin-api/dist/cli/main.js', role: 'admin' },
+  outbox: { package: '@vrata/worker', file: 'apps/worker/dist/outbox.js', role: 'worker' },
   'mail-test': { package: '@vrata/worker', file: 'apps/worker/dist/send-test.js', role: 'worker' },
 };
 

@@ -56,6 +56,19 @@ The worker sends through [Resend](https://resend.com) ([ADR-0020](../adr/0020-em
 3. Set `VRATA_MAIL_FROM`, for example `Acme <no-reply@mail.acme.com>`, on that domain.
 4. Check: `docker compose -f compose.prod.yaml run --rm worker dist/send-test.js you@acme.com`.
 
+A mail that fails is tried ten times within about four hours. After that its event is **dead**: the
+worker logs an error ("gave up on items") and leaves it alone. When Resend was down for longer, or the
+key was wrong, fix the cause and start them again:
+
+```bash
+docker compose -f compose.prod.yaml run --rm worker dist/outbox.js            # what waits, what is dead
+docker compose -f compose.prod.yaml run --rm worker dist/outbox.js --retry
+```
+
+Links that people asked for more than 24 hours ago are not sent any more; notices such as "your password
+was changed" are. Metrics to alert on: `vrata_outbox_events{state="dead"}` above 0, and
+`vrata_outbox_oldest_waiting` above a minute.
+
 The language of the mails is the realm setting `locale` (`en`, `cs`, `uk`, `ru`; `en` by default).
 
 ## Locked-out administrator
