@@ -14,6 +14,7 @@ src/main.ts         open-source entry: bootstrapAdminApi({ extensions: [] })
 src/bootstrap.ts    listener :3001 (internal network only), routes under /v1, health unprefixed
 src/auth/           🔴 JWT guard (system realm, aud, acr), permission guard
 src/realms/ src/clients/ src/users/ src/identity-providers/ src/keys/ src/audit/
+src/audit/          anchors of the audit log: logged at start and hourly, read by `audit verify --anchors`
 src/cli/            operator CLI (`vrata …`, bin of this package): `audit verify`, `admin bootstrap`, `keys`
 ```
 

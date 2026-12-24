@@ -6,8 +6,10 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   appendAuditEvent,
+  auditHeads,
   verifyAllAuditChains,
   verifyAuditChain,
+  type AuditAnchor,
   type AuditEventInput,
 } from '../src/repositories/audit.js';
 import { createTestDatabase, type TestDatabase } from './pglite.js';
@@ -219,6 +221,79 @@ describe('SEC-DATA-05: audit hash chain', () => {
     const result = await verify(realm);
     expect(result.ok).toBe(true);
     expect(result.ok && result.head).not.toEqual(anchor);
+  });
+
+  describe('with anchors taken before', () => {
+    const slugOf = (realm: string) =>
+      t.scalar<string>('select slug as value from vrata.realms where id = $1', [realm]);
+    /** What admin-api logs about this realm right now. */
+    async function anchorsOf(realm: string): Promise<readonly AuditAnchor[]> {
+      const slug = await slugOf(realm);
+      const heads = await t.as('vrata_admin', () => auditHeads(t.db));
+      return heads.filter((head) => head.realm === slug);
+    }
+    const check = (realm: string, anchors: readonly AuditAnchor[], batchSize = 2) =>
+      t.as('vrata_admin', () => verifyAuditChain(t.db, realm, { anchors, batchSize }));
+
+    it('takes the end of every chain that has events', async () => {
+      const [realm, empty] = [await newRealm(), await newRealm()];
+      await appendMany(realm, 3);
+      expect(await anchorsOf(realm)).toEqual([
+        { realm: await slugOf(realm), events: 3, head: await headOf(realm) },
+      ]);
+      expect(await anchorsOf(empty)).toEqual([]);
+    });
+
+    it('accepts a log that only grew', async () => {
+      const realm = await newRealm();
+      await appendMany(realm, 2);
+      const first = await anchorsOf(realm);
+      await appendMany(realm, 3);
+      const anchors = [...first, ...(await anchorsOf(realm)), ...first];
+      expect(await check(realm, anchors)).toMatchObject({ ok: true, events: 5 });
+    });
+
+    it('detects that the newest events were cut off', async () => {
+      const realm = await newRealm();
+      await appendMany(realm, 5);
+      const anchors = await anchorsOf(realm);
+      await tamper('delete from vrata.audit_events where realm_id = $1 and chain_seq > 3', [realm]);
+      expect(await verify(realm)).toMatchObject({ ok: true, events: 3 });
+      expect(await check(realm, anchors)).toEqual({
+        ok: false,
+        chainSeq: 4n,
+        reason: 'anchor_missing',
+      });
+    });
+
+    it('detects a tail that was cut off and written anew to the same length', async () => {
+      const realm = await newRealm();
+      await appendMany(realm, 4);
+      const anchors = await anchorsOf(realm);
+      await tamper('delete from vrata.audit_events where realm_id = $1 and chain_seq > 2', [realm]);
+      await appendMany(realm, 6);
+      expect(await verify(realm)).toMatchObject({ ok: true, events: 8 });
+      expect(await check(realm, anchors)).toEqual({
+        ok: false,
+        chainSeq: 4n,
+        reason: 'anchor_mismatch',
+      });
+    });
+
+    it('detects one wrong anchor among right ones, and a realm that is gone', async () => {
+      const realm = await newRealm();
+      await appendMany(realm, 2);
+      const [right] = await anchorsOf(realm);
+      if (right === undefined) throw new Error('no anchor');
+      const wrong = { ...right, head: new Uint8Array(32) };
+      expect(await check(realm, [right, wrong])).toMatchObject({ reason: 'anchor_mismatch' });
+      const reports = await t.as('vrata_admin', () =>
+        verifyAllAuditChains(t.db, [right, { ...right, realm: 'vanished' }]),
+      );
+      const failed = reports.filter((report) => !report.result.ok).map((report) => report.realm);
+      expect(failed).toContain('vanished');
+      expect(failed).not.toContain(right.realm);
+    });
   });
 
   it('verifies every realm, ordered by slug', async () => {
