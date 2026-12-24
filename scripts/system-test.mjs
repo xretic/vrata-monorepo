@@ -25,11 +25,11 @@ for (const file of production ? [...needed, '/etc/vrata/secrets/kek'] : needed) 
   process.exit(1);
 }
 
-/** Runs `docker …`; stdout is shown, or returned when `capture` is set. */
-function docker(args, { capture = false, env = {} } = {}) {
+/** Runs `docker …`; stdout is shown, or returned when `capture` is set. `input` goes to stdin. */
+function docker(args, { capture = false, env = {}, input } = {}) {
   return new Promise((resolve) => {
     const child = spawn('docker', args, {
-      stdio: ['ignore', capture ? 'pipe' : 'inherit', 'inherit'],
+      stdio: [input === undefined ? 'ignore' : 'pipe', capture ? 'pipe' : 'inherit', 'inherit'],
       env: { ...process.env, ...env },
     });
     let stdout = '';
@@ -39,6 +39,9 @@ function docker(args, { capture = false, env = {} } = {}) {
       resolve({ code: 1, stdout });
     });
     child.on('close', (code) => resolve({ code: code ?? 1, stdout }));
+    // A command that ends without reading its input is judged by its exit code.
+    child.stdin?.on('error', () => undefined);
+    child.stdin?.end(input);
   });
 }
 
@@ -51,10 +54,11 @@ function check(name, ok, detail = '') {
 
 /** One Compose project: starts clean, runs `work`, shows the logs of a failure, and is removed. */
 async function withProject(name, files, env, work) {
-  const compose = (args, capture = false) =>
+  const compose = (args, capture = false, input = undefined) =>
     docker(['compose', '-p', name, ...files.flatMap((file) => ['-f', file]), ...args], {
       capture,
       env,
+      input,
     });
   // Only this project's own containers and volumes.
   const clean = () => compose(['down', '--volumes', '--remove-orphans']);
@@ -163,6 +167,17 @@ async function journey(compose) {
   );
   const audit = await vrata('audit', 'verify');
   check('SEC-DATA-05: the audit chain verifies', audit.code === 0, audit.stdout);
+  // At the first start the log was empty; the anchors are written at start and then every hour.
+  await compose(['restart', 'admin-api']);
+  await compose(['up', '--detach', '--wait', '--no-deps', 'admin-api']);
+  const log = await compose(['logs', '--no-color', 'admin-api'], true);
+  const verify = ['admin-api', 'dist/cli/main.js', 'audit', 'verify', '--anchors'];
+  const anchored = await compose([...run, ...verify], true, log.stdout);
+  check(
+    'SEC-DATA-05: the audit log matches the anchors in the log of admin-api',
+    /"msg":"audit anchor"/.test(log.stdout) && anchored.code === 0,
+    anchored.stdout,
+  );
   await checkStop(compose);
 }
 

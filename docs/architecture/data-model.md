@@ -131,9 +131,13 @@ The chain is computed **by the database**, so a service cannot forge it and the 
 - `vrata audit verify` (admin-api CLI, as `vrata_admin`) and the periodic job walk each
   realm's chain, recompute every hash with `@vrata/crypto` and report `hash_mismatch` (edited
   row), `broken_link` (edited row whose hash was recomputed) or `sequence_gap` (deleted row).
-  Deleting or rewriting the newest events is detected only against an exported anchor: the
-  verifier prints each realm's `head` hash. Exporting daily anchors to the log pipeline is
-  not built yet (tracked for B1.22); until then a rewritten tail is not detected.
+  Deleting or rewriting the newest events leaves a valid, shorter chain. Therefore admin-api logs an
+  **anchor** per realm at start and every hour (`"msg":"audit anchor"`: realm, number of events, `head`
+  hash), and `vrata audit verify --anchors` compares the database with old log lines:
+  `anchor_missing` (events were cut off) or `anchor_mismatch` (they were written anew). What happened
+  after the last anchor stays unproven (a new installation logs its first one an hour after the start,
+  or at the next restart), and anchors prove nothing if the attacker can edit the log too:
+  send the logs to another system ([deployment](deployment.md#audit-log)).
 
 ## Migrations policy
 
