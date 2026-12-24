@@ -2,7 +2,7 @@
 // `vrata` maintenance CLI for operators. Connects with the admin-api configuration (role
 // vrata_admin). The commands are in USAGE.
 
-import { readFileSync } from 'node:fs';
+import { text } from 'node:stream/consumers';
 import { adminApiConfig, loadConfigOrExit } from '@vrata/config';
 import {
   bootstrapOwner,
@@ -39,7 +39,7 @@ async function main(args: readonly string[]): Promise<number> {
     err(USAGE);
     return 2;
   }
-  const anchors = audit && withAnchors ? parseAnchors(readFileSync(0, 'utf8')) : [];
+  const anchors = audit && withAnchors ? parseAnchors(await text(process.stdin)) : [];
   // An empty file must not look like a comparison that went well.
   if (withAnchors && audit && anchors.length === 0) {
     err('no anchors in the input: expected lines with "audit anchor" of the admin-api log');

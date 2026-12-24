@@ -135,7 +135,8 @@ The chain is computed **by the database**, so a service cannot forge it and the 
   **anchor** per realm at start and every hour (`"msg":"audit anchor"`: realm, number of events, `head`
   hash), and `vrata audit verify --anchors` compares the database with old log lines:
   `anchor_missing` (events were cut off) or `anchor_mismatch` (they were written anew). What happened
-  after the last anchor stays unproven, and anchors prove nothing if the attacker can edit the log too:
+  after the last anchor stays unproven (a new installation logs its first one an hour after the start,
+  or at the next restart), and anchors prove nothing if the attacker can edit the log too:
   send the logs to another system ([deployment](deployment.md#audit-log)).
 
 ## Migrations policy
