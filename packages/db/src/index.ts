@@ -28,6 +28,7 @@ export {
   type RelayOptions,
   type RelayResult,
 } from './repositories/outbox.js';
+export { outboxBacklog, retryDeadEvents, type OutboxBacklog } from './repositories/outbox-state.js';
 export {
   AlreadyConsumedError,
   createOidcPayloadStore,

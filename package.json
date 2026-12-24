@@ -36,6 +36,7 @@
     "docker:up": "docker compose -f compose.yaml -f compose.apps.yaml up --build",
     "docker:down": "docker compose -f compose.yaml -f compose.apps.yaml down",
     "vrata": "node scripts/dev-run.mjs vrata",
+    "outbox": "node scripts/dev-run.mjs outbox",
     "mail:test": "node scripts/dev-run.mjs mail-test",
     "changeset": "changeset"
   },
