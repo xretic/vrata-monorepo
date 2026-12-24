@@ -62,7 +62,7 @@ export function createWorkerRuntime(
     logger,
     publicAuthUrl: config.publicAuthUrl,
     findRecipient: (realmId, userId) => findMailRecipient(db, realmId, userId),
-    mintToken: (userId, purpose) => mintEmailToken(db, userId, purpose),
+    mintToken: (realmId, userId, purpose) => mintEmailToken(db, realmId, userId, purpose),
   });
   const subscribers = [emails, ...extensions];
   return {

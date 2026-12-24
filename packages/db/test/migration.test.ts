@@ -140,6 +140,39 @@ describe('migration', () => {
   });
 });
 
+describe('0013_realm_on_credentials', () => {
+  it('gives existing rows the realm of their user', async () => {
+    const old = await createTestDatabase({ before: '0013_realm_on_credentials' });
+    try {
+      await old.pg.exec(`
+        SET search_path = vrata;
+        INSERT INTO realms (slug, display_name) VALUES ('one', 'One'), ('two', 'Two');
+        INSERT INTO users (realm_id, email) SELECT id, 'ada@example.test' FROM realms;
+        INSERT INTO password_credentials (user_id, hash) SELECT id, '$argon2id$x' FROM users;
+        INSERT INTO totp_credentials (user_id, secret_enc) SELECT id, '\\x00' FROM users;
+        INSERT INTO mfa_failures (user_id, window_started_at) SELECT id, now() FROM users;
+        INSERT INTO email_tokens (user_id, purpose, token_hash, expires_at)
+          SELECT id, 'verify_email', sha256(id::text::bytea), now() FROM users;
+        RESET search_path;`);
+      await old.migrateRest();
+      for (const table of [
+        'password_credentials',
+        'totp_credentials',
+        'mfa_failures',
+        'email_tokens',
+      ]) {
+        const right = await old.scalar<number>(
+          `select count(*)::int as value from vrata.${table} c
+             join vrata.users u on u.id = c.user_id and u.realm_id = c.realm_id`,
+        );
+        expect([table, right]).toEqual([table, 2]);
+      }
+    } finally {
+      await old.close();
+    }
+  }, 60_000);
+});
+
 describe('SEC-DATA-02: least-privilege grants', () => {
   // The complete table-level matrix: any change to a grant must change this test.
   const expected: Record<string, Record<Role, string>> = {
@@ -234,6 +267,12 @@ describe('SEC-DATA-02: least-privilege grants', () => {
       false,
     );
     expect(await columnPrivilege('vrata_admin', 'totp_credentials', 'label', 'SELECT')).toBe(true);
+    expect(await columnPrivilege('vrata_admin', 'totp_credentials', 'realm_id', 'SELECT')).toBe(
+      true,
+    );
+    expect(await columnPrivilege('vrata_admin', 'totp_credentials', 'realm_id', 'UPDATE')).toBe(
+      false,
+    );
     expect(await columnPrivilege('vrata_admin', 'totp_credentials', 'confirmed_at', 'SELECT')).toBe(
       true,
     );
@@ -379,6 +418,43 @@ describe('constraints', () => {
     ).toBe('accepted');
   });
 
+  it('ADR-0010: whatever belongs to a user is bound to the realm of that user', async () => {
+    // Every table that names a user, except the append-only log, whose rows outlive the user.
+    const tables = await db.query<{ name: string; bound: boolean }>(
+      `select c.table_name as name, exists (
+         select 1 from pg_constraint k
+          where k.contype = 'f'
+            and k.conrelid = format('vrata.%I', c.table_name)::regclass
+            and pg_get_constraintdef(k.oid) like
+              'FOREIGN KEY (realm_id, user_id) REFERENCES vrata.users(realm_id, id) ON DELETE CASCADE%'
+       ) as bound
+       from information_schema.columns c
+      where c.table_schema = 'vrata' and c.column_name = 'user_id' order by 1`,
+    );
+    expect(tables.rows).toEqual(
+      [
+        'email_tokens',
+        'mfa_failures',
+        'password_credentials',
+        'totp_credentials',
+        'user_roles',
+      ].map((name) => ({ name, bound: true })),
+    );
+  });
+
+  it.each([
+    ['password_credentials', 'hash', `'$argon2id$x'`],
+    ['totp_credentials', 'secret_enc', `'\\x00'`],
+    ['mfa_failures', 'window_started_at', 'now()'],
+    ['email_tokens', 'purpose, token_hash, expires_at', `'verify_email', sha256('x'), now()`],
+  ])('ADR-0010: %s refuses a user of another realm', async (table, columns, values) => {
+    const insert = (realm: string) =>
+      fails(`INSERT INTO ${table} (realm_id, user_id, ${columns}) VALUES
+        ('00000000-0000-7000-8000-00000000000${realm}', '00000000-0000-7000-8000-0000000000a1', ${values})`);
+    expect(await insert('2')).toMatch(new RegExp(`${table}_user_fk`));
+    expect(await insert('1')).toBe('accepted');
+  });
+
   it('allows one active signing key per realm and algorithm', async () => {
     const key = (kid: string, state: string) =>
       `INSERT INTO signing_keys (kid, realm_id, alg, private_jwk_enc, public_jwk, state)
@@ -396,12 +472,12 @@ describe('constraints', () => {
     [`INSERT INTO realms (slug, display_name) VALUES ('Bad_Slug', 'x')`, /realms_slug_format/],
     [`INSERT INTO realms (slug, display_name) VALUES ('a', 'x')`, /realms_slug_format/],
     [
-      `INSERT INTO password_credentials (user_id, hash) VALUES ('00000000-0000-7000-8000-0000000000a1', 'plaintext')`,
+      `INSERT INTO password_credentials (realm_id, user_id, hash) VALUES ('00000000-0000-7000-8000-000000000001', '00000000-0000-7000-8000-0000000000a1', 'plaintext')`,
       /password_credentials_hash_phc/,
     ],
     [
-      `INSERT INTO email_tokens (user_id, purpose, token_hash, expires_at)
-       VALUES ('00000000-0000-7000-8000-0000000000a1', 'verify_email', '\\x00', now())`,
+      `INSERT INTO email_tokens (realm_id, user_id, purpose, token_hash, expires_at)
+       VALUES ('00000000-0000-7000-8000-000000000001', '00000000-0000-7000-8000-0000000000a1', 'verify_email', '\\x00', now())`,
       /email_tokens_hash_length/,
     ],
     [

@@ -17,9 +17,9 @@ export interface StoredLogin {
 export interface PasswordAuthDeps {
   findLogin(realmId: string, email: string): Promise<StoredLogin | undefined>;
   /** The stored hash now, after any password change that is just being committed. */
-  currentHash(userId: string): Promise<string | undefined>;
+  currentHash(realmId: string, userId: string): Promise<string | undefined>;
   /** Replaces `checkedHash` only if it is still stored (a reset may have won meanwhile). */
-  rehash(userId: string, checkedHash: string, hash: string): Promise<void>;
+  rehash(realmId: string, userId: string, checkedHash: string, hash: string): Promise<void>;
 }
 
 type PasswordAuthResult =
@@ -60,7 +60,7 @@ export async function createPasswordAuthenticator(
       if (!login.active) return { ok: false, reason: 'disabled', userId: login.userId };
       // SEC-AUTH-07: argon2 takes a while. If the password was reset meanwhile, the old one must
       // not sign in after "everything was revoked". (Another login may have rehashed it, too.)
-      const current = await deps.currentHash(login.userId);
+      const current = await deps.currentHash(realmId, login.userId);
       if (
         current === undefined ||
         (!safeEqual(current, login.hash) && !(await verifyPassword(current, normalized)))
@@ -68,7 +68,7 @@ export async function createPasswordAuthenticator(
         return { ok: false, reason: 'wrong_password', userId: login.userId };
       }
       if (needsRehash(current)) {
-        await deps.rehash(login.userId, current, await hashPassword(normalized));
+        await deps.rehash(realmId, login.userId, current, await hashPassword(normalized));
       }
       return { ok: true, userId: login.userId, signedInAt: login.readAt };
     },

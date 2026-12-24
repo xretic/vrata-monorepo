@@ -31,7 +31,10 @@ export async function findPasswordLogin(
       readAt: sql`floor(extract(epoch from clock_timestamp()))`.mapWith(Number),
     })
     .from(users)
-    .innerJoin(passwordCredentials, eq(passwordCredentials.userId, users.id))
+    .innerJoin(
+      passwordCredentials,
+      and(eq(passwordCredentials.realmId, users.realmId), eq(passwordCredentials.userId, users.id)),
+    )
     .where(and(eq(users.realmId, realmId), eq(users.email, email)))
     .limit(1);
   if (row === undefined) return undefined;
@@ -49,12 +52,13 @@ export async function findPasswordLogin(
  */
 export async function currentPasswordHash(
   db: Database,
+  realmId: string,
   userId: string,
 ): Promise<string | undefined> {
   const [row] = await db
     .select({ hash: passwordCredentials.hash })
     .from(passwordCredentials)
-    .where(eq(passwordCredentials.userId, userId))
+    .where(and(eq(passwordCredentials.realmId, realmId), eq(passwordCredentials.userId, userId)))
     .for('share');
   return row?.hash;
 }
@@ -66,6 +70,7 @@ export async function currentPasswordHash(
  */
 export async function updatePasswordHash(
   db: Database,
+  realmId: string,
   userId: string,
   checkedHash: string,
   hash: string,
@@ -73,7 +78,13 @@ export async function updatePasswordHash(
   await db
     .update(passwordCredentials)
     .set({ hash, updatedAt: new Date() })
-    .where(and(eq(passwordCredentials.userId, userId), eq(passwordCredentials.hash, checkedHash)));
+    .where(
+      and(
+        eq(passwordCredentials.realmId, realmId),
+        eq(passwordCredentials.userId, userId),
+        eq(passwordCredentials.hash, checkedHash),
+      ),
+    );
 }
 
 /** Records a successful sign-in. */

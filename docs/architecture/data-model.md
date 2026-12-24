@@ -45,20 +45,24 @@ erDiagram
 |---|---|---|
 | `realms` | `id`, `slug` (unique, `[a-z0-9-]{2,32}`), `display_name`, `settings jsonb`, `branding jsonb` | `settings` validated by a Zod schema in `contracts` (language of e-mails, password policy, MFA policy, registration enabled). |
 | `users` | `id`, `realm_id`, `email`, `email_verified_at`, `display_name`, `status` (`active`/`disabled`), `created_at`, `last_login_at`, `sessions_revoked_at` | No password here. Sign-ins up to `sessions_revoked_at` no longer count (SEC-AUTH-07): set by a password reset, "sign out everywhere" and disabling a user. |
-| `password_credentials` | `user_id` (PK), `hash` (PHC string), `updated_at`, `must_change` | PHC string records algorithm and parameters, enabling rehash on login. |
-| `totp_credentials` | `id`, `user_id`, `secret_enc`, `last_used_step bigint`, `label`, `created_at`, `last_used_at`, `confirmed_at` | `last_used_step` prevents code replay. `confirmed_at` is null while enrollment waits for the first valid code (B1.16). |
-| `mfa_failures` | `user_id` (PK), `window_started_at`, `failures` | Second-factor attempt limit per user: 5 failures per 15 minutes (B1.16). idp only. |
-| `webauthn_credentials` | `id`, `user_id`, `credential_id bytea unique`, `public_key bytea`, `sign_count bigint`, `transports text[]`, `aaguid uuid`, `backup_eligible`, `backed_up`, `name`, `created_at`, `last_used_at` | Passkeys and security keys. |
-| `recovery_codes` | `id`, `user_id`, `code_hash`, `used_at` | 10 codes, 80-bit each, SHA-256 hash. |
+| `password_credentials` | `user_id` (PK), `realm_id`, `hash` (PHC string), `updated_at`, `must_change` | PHC string records algorithm and parameters, enabling rehash on login. |
+| `totp_credentials` | `id`, `realm_id`, `user_id`, `secret_enc`, `last_used_step bigint`, `label`, `created_at`, `last_used_at`, `confirmed_at` | `last_used_step` prevents code replay. `confirmed_at` is null while enrollment waits for the first valid code (B1.16). |
+| `mfa_failures` | `user_id` (PK), `realm_id`, `window_started_at`, `failures` | Second-factor attempt limit per user: 5 failures per 15 minutes (B1.16). idp only. |
+| `webauthn_credentials` | `id`, `realm_id`, `user_id`, `credential_id bytea unique`, `public_key bytea`, `sign_count bigint`, `transports text[]`, `aaguid uuid`, `backup_eligible`, `backed_up`, `name`, `created_at`, `last_used_at` | Passkeys and security keys. |
+| `recovery_codes` | `id`, `realm_id`, `user_id`, `code_hash`, `used_at` | 10 codes, 80-bit each, SHA-256 hash. |
 | `identity_providers` | `id`, `realm_id`, `alias`, `kind` (`google`/`github`/`microsoft`/`apple`/`oidc`), `client_id`, `client_secret_enc`, `config jsonb`, `enabled`, `link_policy` | Alias appears in the callback URL. |
-| `federated_identities` | `id`, `user_id`, `identity_provider_id`, `subject`, `linked_at`, `last_login_at` | Unique `(identity_provider_id, subject)`. **Never keyed by e-mail.** |
+| `federated_identities` | `id`, `realm_id`, `user_id`, `identity_provider_id`, `subject`, `linked_at`, `last_login_at` | Unique `(identity_provider_id, subject)`. **Never keyed by e-mail.** |
 | `oidc_clients` | `id` (= `client_id`), `realm_id`, `metadata jsonb`, `secret_enc`, `first_party bool`, `created_at` | Metadata validated by `oidc-provider` on load. |
 | `signing_keys` | `kid`, `realm_id`, `alg`, `private_jwk_enc`, `public_jwk jsonb`, `state` (`next`/`active`/`retired`), timestamps | See rotation in [cryptography.md](../security/cryptography.md). |
 | `oidc_payloads` | `realm_id`, `type`, `id` (primary key together), `payload_enc`, `account_id`, `grant_id`, `uid`, `user_code`, `expires_at`, `consumed_at` | Generic `oidc-provider` adapter storage. Every lookup is scoped by `realm_id`, so an opaque token of one realm is never found by another realm's provider. Indexes on `(realm_id, type, grant_id)`, `(realm_id, type, uid)`, `(realm_id, type, user_code)`, `(realm_id, payload->>'accountId')`, `expires_at`. Purged by the worker. `id`, `grant_id`, `uid` and `user_code` are the SHA-256 of what `oidc-provider` chose, because that is the token itself; the payload is envelope-encrypted (threat A17). |
-| `email_tokens` | `id`, `user_id`, `purpose`, `token_hash`, `expires_at`, `used_at` | Single use. Created by the **worker** when it sends the mail ([ADR-0017](../adr/0017-domain-events-outbox.md)); a new token invalidates older ones of the same purpose. |
+| `email_tokens` | `id`, `realm_id`, `user_id`, `purpose`, `token_hash`, `expires_at`, `used_at` | Single use. Created by the **worker** when it sends the mail ([ADR-0017](../adr/0017-domain-events-outbox.md)); a new token invalidates older ones of the same purpose. |
 | `roles`, `user_roles` | `roles(id, realm_id, name)`, `user_roles(realm_id, user_id, role_id)` | Composite foreign keys `(realm_id, user_id)` and `(realm_id, role_id)` make a cross-realm role assignment impossible. Phase 1 has fixed admin roles in the `system` realm; full RBAC in Phase 3. |
 | `audit_events` | `id bigint`, `realm_id`, `chain_seq`, `occurred_at`, `actor_type`, `actor_id`, `action`, `target_type`, `target_id`, `ip inet`, `user_agent`, `request_id`, `outcome`, `details jsonb`, `prev_hash bytea`, `hash bytea` | Append-only, hash-chained per realm. |
 | `domain_events` | `id` (UUIDv7, idempotency key), `realm_id`, `type`, `version`, `occurred_at`, `payload jsonb`, `trace_context`, `dispatched_at`, `attempts`, `next_attempt_at` | Transactional outbox ([ADR-0017](../adr/0017-domain-events-outbox.md)): written in the same transaction as the change and its audit event; payload holds IDs and non-sensitive attributes only. Index on undispatched rows. Dispatched rows are purged after 7 days by the `maintenance` queue (B1.18); configurable retention is B3.12. |
+
+Whatever belongs to a user has `realm_id` and the composite foreign key `(realm_id, user_id)` →
+`users(realm_id, id)`, so the database itself refuses a password, a factor or a one-time link under
+another realm (migration 0013; `migration.test.ts` checks every table with a `user_id`).
 
 Later phases add: `webhooks`, `webhook_deliveries` (Phase 3), `organizations`, `actions`,
 `scim_*`, `saml_*` (Phase 4).

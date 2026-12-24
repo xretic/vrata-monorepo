@@ -303,9 +303,9 @@ describe('SEC-AUTH-06: e-mail tokens', () => {
   });
 
   const mint = (purpose: 'verify_email' | 'reset_password', now?: Date) =>
-    t.as('vrata_worker', () => mintEmailToken(t.db, userId, purpose, now));
+    t.as('vrata_worker', () => mintEmailToken(t.db, realmId, userId, purpose, now));
   const redeem = (token: string, purpose: 'verify_email' | 'reset_password', now?: Date) =>
-    t.as('vrata_idp', () => redeemEmailToken(t.db, token, purpose, now));
+    t.as('vrata_idp', () => redeemEmailToken(t.db, realmId, token, purpose, now));
 
   it('mints a 256-bit token and stores only its SHA-256', async () => {
     const token = await mint('verify_email');
@@ -358,7 +358,7 @@ describe('SEC-AUTH-06: e-mail tokens', () => {
 
   it('the idp cannot mint tokens', async () => {
     await expect(
-      t.as('vrata_idp', () => mintEmailToken(t.db, userId, 'verify_email')),
+      t.as('vrata_idp', () => mintEmailToken(t.db, realmId, userId, 'verify_email')),
     ).rejects.toMatchObject({
       cause: { message: expect.stringMatching(/^permission denied/) as unknown },
     });
