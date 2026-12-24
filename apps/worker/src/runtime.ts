@@ -7,6 +7,7 @@ import {
   createDatabase,
   findMailRecipient,
   mintEmailToken,
+  outboxBacklog,
   purgeExpired,
   relayOnce,
   RELAY_DEFAULTS,
@@ -21,6 +22,7 @@ import { otelMailMetrics } from './email/metrics.js';
 import { emailSubscriber } from './email/subscriber.js';
 import { createMailTransport } from './email/transport.js';
 import { maintenanceJobs, type ScheduledJob } from './maintenance/jobs.js';
+import { observeOutbox } from './maintenance/outbox-metrics.js';
 import { bullmqPorts, type MaintenancePorts } from './maintenance/queue.js';
 
 export interface WorkerRuntime {
@@ -65,6 +67,7 @@ export function createWorkerRuntime(
     mintToken: (realmId, userId, purpose) => mintEmailToken(db, realmId, userId, purpose),
   });
   const subscribers = [emails, ...extensions];
+  const stopObserving = observeOutbox(() => outboxBacklog(db), logger);
   return {
     jobs: maintenanceJobs({
       relay: (signal) => relayOnce(db, subscribers, { signal }),
@@ -84,6 +87,7 @@ export function createWorkerRuntime(
       ),
     ],
     close: async () => {
+      stopObserving();
       connection.disconnect();
       await Promise.all([transport.close(), database.close()]);
     },
