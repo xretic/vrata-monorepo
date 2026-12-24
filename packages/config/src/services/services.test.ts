@@ -13,6 +13,7 @@ import { publicConfig } from '../public.js';
 import { adminApiConfig } from './admin-api.js';
 import { idpConfig } from './idp.js';
 import { migrateConfig } from './migrate.js';
+import { recoverAdminConfig } from './recover-admin.js';
 import { rewrapConfig } from './rewrap.js';
 import { seedConfig } from './seed.js';
 import { workerConfig } from './worker.js';
@@ -333,6 +334,16 @@ describe('.env.example stays refused in production', () => {
     }
     // Names only, never values (SEC-DATA-03).
     expect([...accepted].sort()).toEqual([]);
+  });
+});
+
+describe('recoverAdminConfig', () => {
+  it('builds the link only from VRATA_PUBLIC_AUTH_URL', () => {
+    expect(load(recoverAdminConfig, common).publicAuthUrl).toBe('https://auth.corp.internal');
+    const without = { ...common, VRATA_PUBLIC_AUTH_URL: undefined };
+    expect(problems(recoverAdminConfig, without).map((problem) => problem.variable)).toEqual([
+      'VRATA_PUBLIC_AUTH_URL',
+    ]);
   });
 });
 
