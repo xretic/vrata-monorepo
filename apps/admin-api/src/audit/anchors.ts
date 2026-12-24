@@ -54,12 +54,15 @@ const line = z.object({
 });
 
 /**
- * The anchors in a text of JSON lines. Everything else in it is skipped: a log has many lines, and
- * `docker compose logs` writes the name of the container in front of each.
+ * The anchors among JSON lines. Everything else is skipped: a log has many lines, and
+ * `docker compose logs` writes the name of the container in front of each. Takes them one by one,
+ * because the log of a year does not fit into memory.
  */
-export function parseAnchors(text: string): AuditAnchor[] {
+export async function parseAnchors(
+  lines: Iterable<string> | AsyncIterable<string>,
+): Promise<AuditAnchor[]> {
   const found: AuditAnchor[] = [];
-  for (const raw of text.split('\n')) {
+  for await (const raw of lines) {
     const start = raw.indexOf('{');
     if (start < 0) continue;
     let value: unknown;

@@ -3,6 +3,7 @@
 // developer's machine, both over HTTP through the egress guard (SEC-NET-01). Errors say what went
 // wrong and never contain the address, the text or the API key (SEC-DATA-03).
 
+import { setTimeout as sleep } from 'node:timers/promises';
 import type { MailConfig } from '@vrata/config';
 import { sha256 } from '@vrata/crypto';
 import { createEgressClient, type EgressClient, type EgressResult } from '@vrata/egress';
@@ -42,6 +43,14 @@ const RESEND_URL = 'https://api.resend.com/emails';
 /** Tells other mail systems not to answer with an out-of-office note (RFC 3834). */
 const HEADERS = { 'Auto-Submitted': 'auto-generated' };
 
+/**
+ * Resend takes 10 requests a second from a team and answers 429 to the rest. A full second later
+ * there is room again; without the wait a burst of mails would use up its attempts on 429s. A used
+ * up daily or monthly quota is a 429 too: then this gives up and the relay tries again later.
+ */
+const BUSY = 429;
+const BUSY_WAITS_MS: readonly number[] = [1_000, 2_000];
+
 function taken(provider: MailConfig['provider']['kind'], result: EgressResult): void {
   if (!result.ok) throw new MailError(provider, result.error, result.status);
 }
@@ -49,6 +58,8 @@ function taken(provider: MailConfig['provider']['kind'], result: EgressResult): 
 export function resendTransport(
   client: EgressClient,
   settings: { readonly from: string; readonly apiKey: { reveal(): string } },
+  /** Replaced in tests. */
+  pause: (ms: number) => Promise<unknown> = sleep,
 ): MailTransport {
   return {
     async send(mail) {
@@ -64,9 +75,8 @@ export function resendTransport(
       // another content. A retry of a notice has the same content, so it arrives once; a retry
       // with a new one-time link is another mail, because only the new link works.
       const digest = Buffer.from(sha256(body)).toString('hex');
-      taken(
-        'resend',
-        await client.request(RESEND_URL, {
+      const post = () =>
+        client.request(RESEND_URL, {
           method: 'POST',
           headers: {
             authorization: `Bearer ${settings.apiKey.reveal()}`,
@@ -76,8 +86,14 @@ export function resendTransport(
             'user-agent': 'vrata-worker',
           },
           body,
-        }),
-      );
+        });
+      let result = await post();
+      for (const wait of BUSY_WAITS_MS) {
+        if (result.ok || result.status !== BUSY) break;
+        await pause(wait);
+        result = await post();
+      }
+      taken('resend', result);
     },
     close: () => client.close(),
   };
