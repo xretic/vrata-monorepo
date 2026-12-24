@@ -5,10 +5,11 @@
 
 import type { AdminApiConfig } from '@vrata/config';
 import { loadKeyringFile } from '@vrata/crypto';
-import { createDatabase, findAdminRoles, loadPublicSigningKeys } from '@vrata/db';
+import { auditHeads, createDatabase, findAdminRoles, loadPublicSigningKeys } from '@vrata/db';
 import type { HealthContributor } from '@vrata/extensions';
 import type { Logger } from '@vrata/logger';
 import { dependencyCheck } from '@vrata/server';
+import { startAuditAnchors } from './audit/anchors.js';
 import type { AdminAuthDeps } from './auth/admin.guard.js';
 import { createAdminTokenVerifier } from './auth/token.js';
 import { createAdminServices, type AdminServices } from './manage/services.js';
@@ -37,6 +38,7 @@ export function createAdminRuntime(
     },
   });
   const { db } = database;
+  const stopAnchors = startAuditAnchors({ heads: () => auditHeads(db), logger });
   return {
     auth: {
       verify: createAdminTokenVerifier({
@@ -47,6 +49,9 @@ export function createAdminRuntime(
     },
     services: createAdminServices(db, keyring),
     health: [dependencyCheck('database', () => database.ping())],
-    close: () => database.close(),
+    close: async () => {
+      await stopAnchors();
+      await database.close();
+    },
   };
 }

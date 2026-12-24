@@ -2,6 +2,7 @@
 // `vrata` maintenance CLI for operators. Connects with the admin-api configuration (role
 // vrata_admin). The commands are in USAGE.
 
+import { readFileSync } from 'node:fs';
 import { adminApiConfig, loadConfigOrExit } from '@vrata/config';
 import {
   bootstrapOwner,
@@ -11,12 +12,14 @@ import {
   verifyAllAuditChains,
 } from '@vrata/db';
 import { createLogger } from '@vrata/logger';
+import { parseAnchors } from '../audit/anchors.js';
 import { parseBootstrapArgs, runAdminBootstrap } from './admin-bootstrap.js';
 import { reportAuditChains } from './audit-verify.js';
 import { parseKeysArgs, runKeys } from './keys.js';
 
 const USAGE = `usage:
   vrata audit verify
+  vrata audit verify --anchors < <file with lines of the admin-api log>
   vrata admin bootstrap --email <address>
   vrata keys list --realm <realm>
   vrata keys revoke --realm <realm> --kid <key id>
@@ -27,12 +30,19 @@ const err = (line: string) => process.stderr.write(`${line}\n`);
 
 async function main(args: readonly string[]): Promise<number> {
   const [group, command, ...rest] = args;
-  const audit = group === 'audit' && command === 'verify' && rest.length === 0;
+  const withAnchors = rest.length === 1 && rest[0] === '--anchors';
+  const audit = group === 'audit' && command === 'verify' && (rest.length === 0 || withAnchors);
   const address =
     group === 'admin' && command === 'bootstrap' ? parseBootstrapArgs(rest) : undefined;
   const keys = group === 'keys' ? parseKeysArgs(args.slice(1)) : undefined;
   if (!audit && address === undefined && keys === undefined) {
     err(USAGE);
+    return 2;
+  }
+  const anchors = audit && withAnchors ? parseAnchors(readFileSync(0, 'utf8')) : [];
+  // An empty file must not look like a comparison that went well.
+  if (withAnchors && audit && anchors.length === 0) {
+    err('no anchors in the input: expected lines with "audit anchor" of the admin-api log');
     return 2;
   }
   const config = loadConfigOrExit(adminApiConfig);
@@ -58,7 +68,8 @@ async function main(args: readonly string[]): Promise<number> {
         err,
       });
     }
-    const reports = await verifyAllAuditChains(database.db);
+    const reports = await verifyAllAuditChains(database.db, anchors);
+    if (withAnchors) err(`compared with ${String(anchors.length)} anchor(s)`);
     return reportAuditChains(reports, out);
   } finally {
     await database.close();

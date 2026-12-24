@@ -163,6 +163,11 @@ async function journey(compose) {
   );
   const audit = await vrata('audit', 'verify');
   check('SEC-DATA-05: the audit chain verifies', audit.code === 0, audit.stdout);
+  const log = await compose(['logs', '--no-color', 'admin-api'], true);
+  check(
+    'SEC-DATA-05: admin-api logs anchors of the audit log',
+    /"msg":"audit anchor"/.test(log.stdout),
+  );
   await checkStop(compose);
 }
 
