@@ -4,7 +4,8 @@
 // them with PostgreSQL, Valkey and Caddy from compose.yaml + compose.apps.yaml, and lets the first
 // administrator go from `vrata admin bootstrap` to admin-api (apps/admin-api/integration/journey.ts).
 // With `--production` it then starts the same images from compose.prod.yaml, whose secrets are files
-// in /etc/vrata/secrets (docs/security/secrets.md); CI does, on a machine of its own.
+// in /etc/vrata/secrets (docs/security/secrets.md); CI does, on a machine of its own. With `--scan`
+// OWASP ZAP looks at the running idp too (infra/zap/baseline.yaml); CI does that as well.
 //
 // Compose projects of its own with new volumes: the development database is not touched. Needs
 // Docker and `pnpm dev:setup` (TLS certificates), and `docker compose down` first if the
@@ -16,6 +17,7 @@ import path from 'node:path';
 
 const root = process.cwd();
 const production = process.argv.includes('--production');
+const scan = process.argv.includes('--scan');
 const SERVICES = ['idp', 'admin-api', 'worker'];
 
 const needed = ['compose.apps.yaml', 'infra/certs/rootCA.pem', '.secrets/valkey.acl'];
@@ -105,6 +107,8 @@ async function checkStop(compose) {
 }
 
 async function journey(compose) {
+  // A big image: fetched while the others build.
+  const zapImage = scan ? compose(['pull', '--quiet', 'zap']) : undefined;
   const up = await compose(['up', '--build', '--detach', '--wait', 'caddy', ...SERVICES]);
   if (!check('images build, services become ready', up.code === 0)) return;
   await checkHardening(compose, 'containers are read-only, unprivileged and not root');
@@ -145,6 +149,12 @@ async function journey(compose) {
   check('SEC-AUTH-11: a second bootstrap is refused', again.code === 1 && again.stdout === '');
   const outbox = await compose([...run, 'worker', 'dist/outbox.js'], true);
   check('the outbox has no dead events', outbox.code === 0, outbox.stdout);
+
+  if (scan) {
+    await zapImage;
+    const zap = await compose(['run', '--rm', '--no-deps', '--no-TTY', 'zap']);
+    check('ZAP finds nothing of medium or high risk (B1.23)', zap.code === 0);
+  }
 
   const recover = (email) =>
     compose([...run, 'migrate', 'dist/recover-admin.js', '--email', email], true);
