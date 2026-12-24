@@ -163,8 +163,9 @@ export async function createOidcRuntime(
   const blocklist = createBlocklist([]);
   const passwords = await createPasswordAuthenticator({
     findLogin: (realmId, email) => findPasswordLogin(db, realmId, email),
-    currentHash: (userId) => currentPasswordHash(db, userId),
-    rehash: (userId, checkedHash, hash) => updatePasswordHash(db, userId, checkedHash, hash),
+    currentHash: (realmId, userId) => currentPasswordHash(db, realmId, userId),
+    rehash: (realmId, userId, checkedHash, hash) =>
+      updatePasswordHash(db, realmId, userId, checkedHash, hash),
   });
   return {
     registry,
