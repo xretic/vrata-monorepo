@@ -45,6 +45,11 @@ async function lockSignIn(
   return signInRevoked(user.revokedAt, signedInAt) ? 'revoked' : 'ok';
 }
 
+const ownTotp = (realmId: string, userId: string) =>
+  and(eq(totpCredentials.realmId, realmId), eq(totpCredentials.userId, userId));
+const ownFailures = (realmId: string, userId: string) =>
+  and(eq(mfaFailures.realmId, realmId), eq(mfaFailures.userId, userId));
+
 /** Whether the user of the realm has a confirmed TOTP factor. */
 export async function hasConfirmedTotp(
   db: Database,
@@ -54,10 +59,7 @@ export async function hasConfirmedTotp(
   const [row] = await db
     .select({ id: totpCredentials.id })
     .from(totpCredentials)
-    .innerJoin(users, eq(users.id, totpCredentials.userId))
-    .where(
-      and(eq(users.realmId, realmId), eq(users.id, userId), isNotNull(totpCredentials.confirmedAt)),
-    )
+    .where(and(ownTotp(realmId, userId), isNotNull(totpCredentials.confirmedAt)))
     .limit(1);
   return row !== undefined;
 }
@@ -88,12 +90,12 @@ export function startTotpEnrollment(
     }
     await tx
       .delete(totpCredentials)
-      .where(and(eq(totpCredentials.userId, userId), isNull(totpCredentials.confirmedAt)));
+      .where(and(ownTotp(realmId, userId), isNull(totpCredentials.confirmedAt)));
     // The AAD binds the ciphertext to the row ID, which the database assigns: insert, then fill
     // in the seed. Both happen in this transaction, so the empty value is never visible.
     const [row] = await tx
       .insert(totpCredentials)
-      .values({ userId, secretEnc: new Uint8Array(0) })
+      .values({ realmId, userId, secretEnc: new Uint8Array(0) })
       .returning({ id: totpCredentials.id });
     if (row === undefined) throw new Error('totp: insert returned no row');
     await tx
@@ -171,12 +173,12 @@ export function attemptTotp(
     for (let tries = 0; locked === undefined && tries < 3; tries += 1) {
       await tx
         .insert(mfaFailures)
-        .values({ userId, windowStartedAt: now, failures: 0 })
+        .values({ realmId, userId, windowStartedAt: now, failures: 0 })
         .onConflictDoNothing({ target: mfaFailures.userId });
       [locked] = await tx
         .select({ windowStartedAt: mfaFailures.windowStartedAt, failures: mfaFailures.failures })
         .from(mfaFailures)
-        .where(eq(mfaFailures.userId, userId))
+        .where(ownFailures(realmId, userId))
         .for('update');
     }
     if (locked === undefined) throw new Error('mfa_failures: could not lock the failure row');
@@ -192,7 +194,7 @@ export function attemptTotp(
         confirmedAt: totpCredentials.confirmedAt,
       })
       .from(totpCredentials)
-      .where(eq(totpCredentials.userId, userId))
+      .where(ownTotp(realmId, userId))
       .orderBy(sql`${totpCredentials.confirmedAt} is null`, desc(totpCredentials.createdAt))
       .limit(1)
       .for('update');
@@ -206,7 +208,7 @@ export function attemptTotp(
       const next = afterMfaFailure(failures, now, policy);
       await tx
         .insert(mfaFailures)
-        .values({ userId, ...next })
+        .values({ realmId, userId, ...next })
         .onConflictDoUpdate({ target: mfaFailures.userId, set: next });
       return refuse('invalid_code');
     }
@@ -220,7 +222,7 @@ export function attemptTotp(
         ...(enrolled ? { confirmedAt: now } : {}),
       })
       .where(eq(totpCredentials.id, factor.id));
-    await tx.delete(mfaFailures).where(eq(mfaFailures.userId, userId));
+    await tx.delete(mfaFailures).where(ownFailures(realmId, userId));
     return {
       result: { ok: true, enrolled },
       audit: audit('success', enrolled ? 'user.mfa_enrolled' : 'user.mfa_verified', {}),

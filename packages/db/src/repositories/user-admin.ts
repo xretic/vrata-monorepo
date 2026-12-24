@@ -101,7 +101,7 @@ export async function getUser(
   const [row] = await db
     .select({
       ...columns,
-      hasPassword: sql<boolean>`exists (select 1 from ${passwordCredentials} where ${passwordCredentials.userId} = ${users.id})`,
+      hasPassword: sql<boolean>`exists (select 1 from ${passwordCredentials} where ${passwordCredentials.realmId} = ${users.realmId} and ${passwordCredentials.userId} = ${users.id})`,
     })
     .from(users)
     .where(and(eq(users.realmId, realmId), eq(users.id, userId)))
@@ -110,7 +110,13 @@ export async function getUser(
   const [factor] = await db
     .select({ id: totpCredentials.id })
     .from(totpCredentials)
-    .where(and(eq(totpCredentials.userId, row.id), isNotNull(totpCredentials.confirmedAt)))
+    .where(
+      and(
+        eq(totpCredentials.realmId, realmId),
+        eq(totpCredentials.userId, row.id),
+        isNotNull(totpCredentials.confirmedAt),
+      ),
+    )
     .limit(1);
   return Object.freeze({
     ...summaryOf(row),

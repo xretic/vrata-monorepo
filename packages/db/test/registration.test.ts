@@ -98,7 +98,9 @@ describe('verifyEmail', () => {
     const { userId } = await idp(() =>
       registerUser(t.db, { realmId: acme, email: 'v@example.test', passwordHash: HASH }),
     );
-    const token = await t.as('vrata_worker', () => mintEmailToken(t.db, userId, 'verify_email'));
+    const token = await t.as('vrata_worker', () =>
+      mintEmailToken(t.db, acme, userId, 'verify_email'),
+    );
     expect(await idp(() => verifyEmail(t.db, acme, token))).toEqual({ ok: true, userId });
     expect(await idp(() => verifyEmail(t.db, acme, token))).toEqual({ ok: false });
     expect(await events(userId)).toContain('user.email_verified');
@@ -114,7 +116,9 @@ describe('verifyEmail', () => {
     const { userId } = await idp(() =>
       registerUser(t.db, { realmId: acme, email: 'w@example.test', passwordHash: HASH }),
     );
-    const token = await t.as('vrata_worker', () => mintEmailToken(t.db, userId, 'verify_email'));
+    const token = await t.as('vrata_worker', () =>
+      mintEmailToken(t.db, acme, userId, 'verify_email'),
+    );
     expect(
       await idp(() => verifyEmail(t.db, acme, token, new Date(Date.now() + 25 * 3_600_000))),
     ).toEqual({ ok: false });
@@ -133,7 +137,9 @@ describe('verifyEmail', () => {
     const { userId } = await idp(() =>
       registerUser(t.db, { realmId: acme, email: 'r@example.test', passwordHash: HASH }),
     );
-    const token = await t.as('vrata_worker', () => mintEmailToken(t.db, userId, 'reset_password'));
+    const token = await t.as('vrata_worker', () =>
+      mintEmailToken(t.db, acme, userId, 'reset_password'),
+    );
     expect(await idp(() => verifyEmail(t.db, acme, token))).toEqual({ ok: false });
   });
 });

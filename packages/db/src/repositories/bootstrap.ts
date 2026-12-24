@@ -65,7 +65,7 @@ export async function bootstrapOwner(db: Database, email: string): Promise<Boots
       .values(ADMIN_ROLES.map((name) => ({ realmId: realm.id, name })))
       .onConflictDoNothing({ target: [roles.realmId, roles.name] });
 
-    const hasPassword = sql<boolean>`exists (select 1 from ${passwordCredentials} where ${passwordCredentials.userId} = ${users.id})`;
+    const hasPassword = sql<boolean>`exists (select 1 from ${passwordCredentials} where ${passwordCredentials.realmId} = ${users.realmId} and ${passwordCredentials.userId} = ${users.id})`;
     const owners = await tx
       .select({ id: users.id, email: users.email, hasPassword })
       .from(userRoles)

@@ -74,8 +74,9 @@ describe('SEC-AUTH-11: bootstrapOwner', () => {
     if (!first.ok || !second.ok) throw new Error('refused');
     expect(second).toMatchObject({ reissued: true, userId: first.userId });
     expect(await tokens(first.userId)).toHaveLength(1);
+    const realm = await systemId();
     expect(
-      await t.as('vrata_idp', () => redeemEmailToken(t.db, first.token, 'reset_password')),
+      await t.as('vrata_idp', () => redeemEmailToken(t.db, realm, first.token, 'reset_password')),
     ).toEqual({
       ok: false,
     });
@@ -125,7 +126,7 @@ describe('SEC-AUTH-11: bootstrapOwner', () => {
         [realm],
       );
       await fresh.pg.query(
-        `insert into vrata.password_credentials (user_id, hash) values ($1, $2)`,
+        `insert into vrata.password_credentials (realm_id, user_id, hash) values ((select realm_id from vrata.users where id = $1), $1, $2)`,
         [user, HASH],
       );
       expect(
@@ -168,7 +169,7 @@ describe('SEC-AUTH-11: bootstrapOwner', () => {
       const lost = await bootstrap('lost@example.test');
       if (!lost.ok) throw new Error('refused');
       await fresh.pg.query(
-        `insert into vrata.password_credentials (user_id, hash) values ($1, $2)`,
+        `insert into vrata.password_credentials (realm_id, user_id, hash) values ((select realm_id from vrata.users where id = $1), $1, $2)`,
         [lost.userId, HASH],
       );
       expect(await bootstrap('rescue@example.test')).toEqual({ ok: false, reason: 'owner_exists' });

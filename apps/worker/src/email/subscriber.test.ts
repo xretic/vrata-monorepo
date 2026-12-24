@@ -84,7 +84,7 @@ function setup(overrides: Overrides = {}) {
               ...overrides.recipient,
             },
       ),
-    mintToken: (_user, purpose) => {
+    mintToken: (_realm, _user, purpose) => {
       const token = randomToken();
       minted.push(`${purpose}:${token}`);
       return Promise.resolve(token);

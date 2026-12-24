@@ -52,7 +52,7 @@ export interface EmailDeps {
   /** VRATA_PUBLIC_AUTH_URL: the base of every link, never taken from an event. */
   readonly publicAuthUrl: string;
   findRecipient(realmId: string, userId: string): Promise<MailRecipient | undefined>;
-  mintToken(userId: string, purpose: EmailTokenPurpose): Promise<string>;
+  mintToken(realmId: string, userId: string, purpose: EmailTokenPurpose): Promise<string>;
   readonly now?: () => Date;
 }
 
@@ -104,7 +104,7 @@ export function emailSubscriber(deps: EmailDeps): EventSubscriber {
     });
     const content = { ...message, language: locale };
     if (rule.link === undefined || action === undefined) return content;
-    const token = await deps.mintToken(userId, rule.link.purpose);
+    const token = await deps.mintToken(realm.id, userId, rule.link.purpose);
     const url = accountLink(`${deps.publicAuthUrl}/realms/${realm.slug}`, rule.link.page, token);
     return { ...content, action: { label: action, url, fallback: language.fallback } };
   }

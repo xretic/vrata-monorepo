@@ -156,7 +156,7 @@ async function newUser() {
 }
 
 async function reset(userId: string, value: string) {
-  const token = await mintEmailToken(worker.db, userId, 'reset_password');
+  const token = await mintEmailToken(worker.db, realmId, userId, 'reset_password');
   const response = await apps.internalApp.inject({
     method: 'POST',
     url: `/realms/${slug}/account/password-reset/complete`,

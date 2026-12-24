@@ -45,7 +45,7 @@ export function registerUser(db: Database, input: RegistrationInput): Promise<Re
     if (inserted !== undefined) {
       await tx
         .insert(passwordCredentials)
-        .values({ userId: inserted.id, hash: input.passwordHash });
+        .values({ realmId: input.realmId, userId: inserted.id, hash: input.passwordHash });
       return {
         result: { created: true, userId: inserted.id },
         audit: {
@@ -92,8 +92,8 @@ class NotVerified extends Error {}
 
 /**
  * Redeems a verification token and marks the address verified, with audit and domain event, in
- * one transaction. A token of another realm rolls back and stays usable where it belongs; so
- * does the token of a disabled user, until the account is enabled again.
+ * one transaction. A token of another realm is not found here. The token of a disabled user rolls
+ * back and stays usable, until the account is enabled again.
  */
 export async function verifyEmail(
   db: Database,
@@ -103,7 +103,7 @@ export async function verifyEmail(
 ): Promise<{ readonly ok: true; readonly userId: string } | { readonly ok: false }> {
   try {
     const userId = await withEvents(db, async (tx) => {
-      const redeemed = await redeemEmailToken(tx, token, 'verify_email', now);
+      const redeemed = await redeemEmailToken(tx, realmId, token, 'verify_email', now);
       if (!redeemed.ok) throw new NotVerified();
       const [user] = await tx
         .update(users)
