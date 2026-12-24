@@ -1,15 +1,21 @@
 {
-  "$schema": "https://json.schemastore.org/prettierrc",
-  "printWidth": 100,
-  "singleQuote": true,
-  "trailingComma": "all",
-  "semi": true,
-  "arrowParens": "always",
-  "endOfLine": "lf",
-  "overrides": [
-    {
-      "files": "*.md",
-      "options": { "proseWrap": "preserve" }
-    }
-  ]
+	"$schema": "https://json.schemastore.org/prettierrc",
+	"printWidth": 100,
+	"useTabs": true,
+	"tabWidth": 4,
+	"singleQuote": true,
+	"trailingComma": "all",
+	"semi": true,
+	"arrowParens": "always",
+	"endOfLine": "lf",
+	"overrides": [
+		{
+			"files": "*.md",
+			"options": { "proseWrap": "preserve", "useTabs": false, "tabWidth": 2 }
+		},
+		{
+			"files": ["*.yml", "*.yaml", ".claude/settings.json"],
+			"options": { "useTabs": false, "tabWidth": 2 }
+		}
+	]
 }

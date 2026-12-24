@@ -4,7 +4,7 @@ import { startSession } from '../../../server/session';
 import { startSignIn } from '../../../server/vrata';
 
 export async function GET() {
-  const { url, pending } = await startSignIn();
-  await startSession({ pending });
-  redirect(url.href);
+	const { url, pending } = await startSignIn();
+	await startSession({ pending });
+	redirect(url.href);
 }

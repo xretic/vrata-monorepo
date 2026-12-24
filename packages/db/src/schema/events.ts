@@ -10,32 +10,32 @@ import { realms } from './realms.js';
  * validated against the catalog in `@vrata/contracts/events` (SEC-DATA-03).
  */
 export const domainEvents = vrata.table(
-  'domain_events',
-  {
-    /** UUIDv7: ordering, and the idempotency key for subscribers. */
-    id: id(),
-    realmId: uuid('realm_id')
-      .notNull()
-      .references(() => realms.id, { onDelete: 'restrict' }),
-    type: text('type').notNull(),
-    version: integer('version').notNull(),
-    occurredAt: timestamptz('occurred_at').notNull().defaultNow(),
-    payload: jsonb('payload').notNull(),
-    /** W3C `traceparent` of the request that caused the event. */
-    traceContext: text('trace_context'),
-    dispatchedAt: timestamptz('dispatched_at'),
-    attempts: integer('attempts').notNull().default(0),
-    /** After a failed attempt: not delivered again before this time (backoff). */
-    nextAttemptAt: timestamptz('next_attempt_at'),
-  },
-  (table) => [
-    // The relay reads only undispatched rows, oldest first.
-    index('domain_events_undispatched_idx')
-      .on(table.occurredAt, table.id)
-      .where(sql`dispatched_at is null`),
-    index('domain_events_realm_idx').on(table.realmId, table.occurredAt),
-    check('domain_events_type_format', sql`type ~ '^[a-z]+\\.[a-z_]+$'`),
-    check('domain_events_version_positive', sql`version > 0`),
-    check('domain_events_attempts_non_negative', sql`attempts >= 0`),
-  ],
+	'domain_events',
+	{
+		/** UUIDv7: ordering, and the idempotency key for subscribers. */
+		id: id(),
+		realmId: uuid('realm_id')
+			.notNull()
+			.references(() => realms.id, { onDelete: 'restrict' }),
+		type: text('type').notNull(),
+		version: integer('version').notNull(),
+		occurredAt: timestamptz('occurred_at').notNull().defaultNow(),
+		payload: jsonb('payload').notNull(),
+		/** W3C `traceparent` of the request that caused the event. */
+		traceContext: text('trace_context'),
+		dispatchedAt: timestamptz('dispatched_at'),
+		attempts: integer('attempts').notNull().default(0),
+		/** After a failed attempt: not delivered again before this time (backoff). */
+		nextAttemptAt: timestamptz('next_attempt_at'),
+	},
+	(table) => [
+		// The relay reads only undispatched rows, oldest first.
+		index('domain_events_undispatched_idx')
+			.on(table.occurredAt, table.id)
+			.where(sql`dispatched_at is null`),
+		index('domain_events_realm_idx').on(table.realmId, table.occurredAt),
+		check('domain_events_type_format', sql`type ~ '^[a-z]+\\.[a-z_]+$'`),
+		check('domain_events_version_positive', sql`version > 0`),
+		check('domain_events_attempts_non_negative', sql`attempts >= 0`),
+	],
 );

@@ -12,15 +12,15 @@ export const CORE_FEATURES = ['clients', 'users', 'audit'] as const;
 
 @Controller('capabilities')
 export class CapabilitiesController {
-  readonly #capabilities: CapabilitiesResponse;
+	readonly #capabilities: CapabilitiesResponse;
 
-  constructor(@Inject(CAPABILITIES) capabilities: CapabilitiesResponse) {
-    this.#capabilities = capabilities;
-  }
+	constructor(@Inject(CAPABILITIES) capabilities: CapabilitiesResponse) {
+		this.#capabilities = capabilities;
+	}
 
-  @Get()
-  @AdminRoute('read')
-  get(): CapabilitiesResponse {
-    return this.#capabilities;
-  }
+	@Get()
+	@AdminRoute('read')
+	get(): CapabilitiesResponse {
+		return this.#capabilities;
+	}
 }

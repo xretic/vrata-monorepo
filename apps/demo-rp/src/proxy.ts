@@ -4,13 +4,14 @@ import { pageSecurity } from '@vrata/next-kit';
 import { NextResponse, type NextRequest } from 'next/server';
 
 export function proxy(request: NextRequest) {
-  const security = pageSecurity(request, {
-    nonce: btoa(crypto.randomUUID()),
-    development: process.env.NODE_ENV === 'development',
-  });
-  const response = NextResponse.next({ request: { headers: security.request } });
-  for (const [name, value] of Object.entries(security.response)) response.headers.set(name, value);
-  return response;
+	const security = pageSecurity(request, {
+		nonce: btoa(crypto.randomUUID()),
+		development: process.env.NODE_ENV === 'development',
+	});
+	const response = NextResponse.next({ request: { headers: security.request } });
+	for (const [name, value] of Object.entries(security.response))
+		response.headers.set(name, value);
+	return response;
 }
 
 // Everything but the immutable build output, which has no use for a nonce.

@@ -14,21 +14,21 @@ export const LOCALE_COOKIE = '__Host-vrata-locale';
 
 /** Each language named in itself, as language menus do. */
 export const LOCALE_NAMES: Readonly<Record<Locale, string>> = {
-  en: 'English',
-  de: 'Deutsch',
-  fr: 'Français',
-  cs: 'Čeština',
-  uk: 'Українська',
+	en: 'English',
+	de: 'Deutsch',
+	fr: 'Français',
+	cs: 'Čeština',
+	uk: 'Українська',
 };
 
 export function isLocale(value: unknown): value is Locale {
-  return typeof value === 'string' && (LOCALES as readonly string[]).includes(value);
+	return typeof value === 'string' && (LOCALES as readonly string[]).includes(value);
 }
 
 /** "uk-UA" → "uk"; anything we do not support → undefined. */
 function matchTag(tag: string): Locale | undefined {
-  const primary = tag.trim().toLowerCase().split('-')[0];
-  return isLocale(primary) ? primary : undefined;
+	const primary = tag.trim().toLowerCase().split('-')[0];
+	return isLocale(primary) ? primary : undefined;
 }
 
 // Headers come from the network: bound the work done on them.
@@ -40,28 +40,28 @@ const MAX_ENTRIES = 32;
  * 12.5.4). Entries with q=0 or a malformed q are dropped; equal q keeps the header order.
  */
 export function parseAcceptLanguage(header: string): string[] {
-  return header
-    .slice(0, MAX_HEADER_LENGTH)
-    .split(',')
-    .slice(0, MAX_ENTRIES)
-    .map((entry, index) => {
-      const [tag = '', ...params] = entry.split(';').map((part) => part.trim());
-      const qParam = params.find((param) => param.toLowerCase().startsWith('q='));
-      const q = qParam === undefined ? 1 : Number(qParam.slice(2));
-      return { tag, q, index };
-    })
-    .filter(({ tag, q }) => tag !== '' && tag !== '*' && Number.isFinite(q) && q > 0 && q <= 1)
-    .sort((a, b) => b.q - a.q || a.index - b.index)
-    .map(({ tag }) => tag);
+	return header
+		.slice(0, MAX_HEADER_LENGTH)
+		.split(',')
+		.slice(0, MAX_ENTRIES)
+		.map((entry, index) => {
+			const [tag = '', ...params] = entry.split(';').map((part) => part.trim());
+			const qParam = params.find((param) => param.toLowerCase().startsWith('q='));
+			const q = qParam === undefined ? 1 : Number(qParam.slice(2));
+			return { tag, q, index };
+		})
+		.filter(({ tag, q }) => tag !== '' && tag !== '*' && Number.isFinite(q) && q > 0 && q <= 1)
+		.sort((a, b) => b.q - a.q || a.index - b.index)
+		.map(({ tag }) => tag);
 }
 
 export interface LocaleSources {
-  /** OIDC `ui_locales`: space-separated tags in order of preference, sent by the application. */
-  readonly uiLocales?: string | null | undefined;
-  /** Value of LOCALE_COOKIE. */
-  readonly cookie?: string | null | undefined;
-  /** The Accept-Language request header. */
-  readonly acceptLanguage?: string | null | undefined;
+	/** OIDC `ui_locales`: space-separated tags in order of preference, sent by the application. */
+	readonly uiLocales?: string | null | undefined;
+	/** Value of LOCALE_COOKIE. */
+	readonly cookie?: string | null | undefined;
+	/** The Accept-Language request header. */
+	readonly acceptLanguage?: string | null | undefined;
 }
 
 /**
@@ -69,18 +69,18 @@ export interface LocaleSources {
  * choice, then the browser's languages, then English.
  */
 export function negotiateLocale({ uiLocales, cookie, acceptLanguage }: LocaleSources): Locale {
-  if (uiLocales) {
-    for (const tag of uiLocales.slice(0, MAX_HEADER_LENGTH).split(' ').slice(0, MAX_ENTRIES)) {
-      const locale = matchTag(tag);
-      if (locale) return locale;
-    }
-  }
-  if (isLocale(cookie)) return cookie;
-  if (acceptLanguage) {
-    for (const tag of parseAcceptLanguage(acceptLanguage)) {
-      const locale = matchTag(tag);
-      if (locale) return locale;
-    }
-  }
-  return DEFAULT_LOCALE;
+	if (uiLocales) {
+		for (const tag of uiLocales.slice(0, MAX_HEADER_LENGTH).split(' ').slice(0, MAX_ENTRIES)) {
+			const locale = matchTag(tag);
+			if (locale) return locale;
+		}
+	}
+	if (isLocale(cookie)) return cookie;
+	if (acceptLanguage) {
+		for (const tag of parseAcceptLanguage(acceptLanguage)) {
+			const locale = matchTag(tag);
+			if (locale) return locale;
+		}
+	}
+	return DEFAULT_LOCALE;
 }

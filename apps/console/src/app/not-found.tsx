@@ -2,5 +2,5 @@
 import { NotFoundPage } from '../_pages/message';
 
 export default function NotFound() {
-  return <NotFoundPage />;
+	return <NotFoundPage />;
 }

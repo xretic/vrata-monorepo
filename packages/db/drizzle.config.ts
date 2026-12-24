@@ -4,11 +4,11 @@
 import { defineConfig } from 'drizzle-kit';
 
 export default defineConfig({
-  dialect: 'postgresql',
-  schema: './src/schema/index.ts',
-  out: './migrations',
-  schemaFilter: ['vrata'],
-  // The migrate job runs as vrata_owner, which may create objects only in `vrata`.
-  migrations: { schema: 'vrata', table: '__drizzle_migrations' },
-  strict: true,
+	dialect: 'postgresql',
+	schema: './src/schema/index.ts',
+	out: './migrations',
+	schemaFilter: ['vrata'],
+	// The migrate job runs as vrata_owner, which may create objects only in `vrata`.
+	migrations: { schema: 'vrata', table: '__drizzle_migrations' },
+	strict: true,
 });

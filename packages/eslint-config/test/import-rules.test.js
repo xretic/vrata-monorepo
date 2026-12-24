@@ -10,47 +10,55 @@ import config from '../../../.dependency-cruiser.cjs';
 
 /** [file, what it imports, the rule that must stop it; none for an import that is fine] */
 const IMPORTS = [
-  [
-    'apps/login/src/shared/up.ts',
-    'apps/login/src/entities/user/index.ts',
-    'fsd-shared-imports-down',
-  ],
-  [
-    'apps/login/src/entities/user/up.ts',
-    'apps/login/src/features/save/index.ts',
-    'fsd-entities-imports-down',
-  ],
-  [
-    'apps/console/src/features/save/up.ts',
-    'apps/console/src/widgets/menu/index.ts',
-    'fsd-features-imports-down',
-  ],
-  [
-    'apps/console/src/widgets/menu/up.ts',
-    'apps/console/src/_pages/home/index.ts',
-    'fsd-widgets-imports-down',
-  ],
-  [
-    'apps/console/src/_pages/home/up.ts',
-    'apps/console/src/_app/providers.ts',
-    'fsd-_pages-imports-down',
-  ],
-  ['apps/console/src/_app/up.ts', 'apps/console/src/app/page.ts', 'fsd-_app-imports-down'],
-  [
-    'apps/login/src/features/save/across.ts',
-    'apps/login/src/features/load/index.ts',
-    'fsd-no-cross-slice',
-  ],
-  ['apps/login/src/_pages/home/deep.ts', 'apps/login/src/features/save/model.ts', 'fsd-public-api'],
-  [
-    'apps/login/src/features/save/server.ts',
-    'apps/login/src/server/idp.ts',
-    'server-code-from-routes-only',
-  ],
-  ['apps/login/src/_pages/home/db.ts', 'packages/db/src/index.ts', 'frontend-no-server-internals'],
-  ['apps/login/src/_pages/home/fine.ts', 'apps/login/src/features/save/index.ts', undefined],
-  ['apps/login/src/features/save/index.ts', 'apps/login/src/features/save/model.ts', undefined],
-  ['apps/login/src/app/page.ts', 'apps/login/src/server/idp.ts', undefined],
+	[
+		'apps/login/src/shared/up.ts',
+		'apps/login/src/entities/user/index.ts',
+		'fsd-shared-imports-down',
+	],
+	[
+		'apps/login/src/entities/user/up.ts',
+		'apps/login/src/features/save/index.ts',
+		'fsd-entities-imports-down',
+	],
+	[
+		'apps/console/src/features/save/up.ts',
+		'apps/console/src/widgets/menu/index.ts',
+		'fsd-features-imports-down',
+	],
+	[
+		'apps/console/src/widgets/menu/up.ts',
+		'apps/console/src/_pages/home/index.ts',
+		'fsd-widgets-imports-down',
+	],
+	[
+		'apps/console/src/_pages/home/up.ts',
+		'apps/console/src/_app/providers.ts',
+		'fsd-_pages-imports-down',
+	],
+	['apps/console/src/_app/up.ts', 'apps/console/src/app/page.ts', 'fsd-_app-imports-down'],
+	[
+		'apps/login/src/features/save/across.ts',
+		'apps/login/src/features/load/index.ts',
+		'fsd-no-cross-slice',
+	],
+	[
+		'apps/login/src/_pages/home/deep.ts',
+		'apps/login/src/features/save/model.ts',
+		'fsd-public-api',
+	],
+	[
+		'apps/login/src/features/save/server.ts',
+		'apps/login/src/server/idp.ts',
+		'server-code-from-routes-only',
+	],
+	[
+		'apps/login/src/_pages/home/db.ts',
+		'packages/db/src/index.ts',
+		'frontend-no-server-internals',
+	],
+	['apps/login/src/_pages/home/fine.ts', 'apps/login/src/features/save/index.ts', undefined],
+	['apps/login/src/features/save/index.ts', 'apps/login/src/features/save/model.ts', undefined],
+	['apps/login/src/app/page.ts', 'apps/login/src/server/idp.ts', undefined],
 ];
 
 const home = process.cwd();
@@ -58,36 +66,36 @@ let folder;
 let violations;
 
 before(async () => {
-  folder = mkdtempSync(path.join(tmpdir(), 'vrata-import-rules-'));
-  const write = (file, text) => {
-    mkdirSync(path.dirname(path.join(folder, file)), { recursive: true });
-    writeFileSync(path.join(folder, file), text);
-  };
-  for (const [, to] of IMPORTS) write(to, 'export const value = 1;\n');
-  for (const [from, to] of IMPORTS) {
-    const target = path.posix.relative(path.posix.dirname(from), to);
-    write(from, `export { value } from './${target}';\n`);
-  }
-  process.chdir(folder);
-  const { options, forbidden } = config;
-  const { output } = await cruise(['apps', 'packages'], {
-    ...options,
-    ruleSet: { forbidden },
-    validate: true,
-  });
-  violations = output.summary.violations;
+	folder = mkdtempSync(path.join(tmpdir(), 'vrata-import-rules-'));
+	const write = (file, text) => {
+		mkdirSync(path.dirname(path.join(folder, file)), { recursive: true });
+		writeFileSync(path.join(folder, file), text);
+	};
+	for (const [, to] of IMPORTS) write(to, 'export const value = 1;\n');
+	for (const [from, to] of IMPORTS) {
+		const target = path.posix.relative(path.posix.dirname(from), to);
+		write(from, `export { value } from './${target}';\n`);
+	}
+	process.chdir(folder);
+	const { options, forbidden } = config;
+	const { output } = await cruise(['apps', 'packages'], {
+		...options,
+		ruleSet: { forbidden },
+		validate: true,
+	});
+	violations = output.summary.violations;
 });
 after(() => {
-  process.chdir(home);
-  rmSync(folder, { recursive: true, force: true });
+	process.chdir(home);
+	rmSync(folder, { recursive: true, force: true });
 });
 
 for (const [from, to, rule] of IMPORTS) {
-  test(`${rule ?? 'no rule'}: ${from}`, () => {
-    const names = violations
-      .filter((found) => found.from === from && found.to === to)
-      .map((found) => found.rule.name);
-    if (rule === undefined) assert.deepEqual(names, []);
-    else assert.ok(names.includes(rule), `got ${JSON.stringify(names)}`);
-  });
+	test(`${rule ?? 'no rule'}: ${from}`, () => {
+		const names = violations
+			.filter((found) => found.from === from && found.to === to)
+			.map((found) => found.rule.name);
+		if (rule === undefined) assert.deepEqual(names, []);
+		else assert.ok(names.includes(rule), `got ${JSON.stringify(names)}`);
+	});
 }

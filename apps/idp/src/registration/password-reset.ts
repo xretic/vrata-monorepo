@@ -12,32 +12,32 @@ import { checkNewPassword, type PasswordBlocklist } from '@vrata/domain';
 import { realmPasswordPolicy } from './policy.js';
 
 export interface PasswordResetDeps {
-  readonly blocklist: PasswordBlocklist;
-  /** Waits; replaced in tests. */
-  readonly pause?: (ms: number) => Promise<unknown>;
-  request(realmId: string, email: string): Promise<void>;
-  complete(
-    realmId: string,
-    token: string,
-    choose: (currentHash: string | undefined) => Promise<NewPassword>,
-  ): Promise<ResetResult>;
+	readonly blocklist: PasswordBlocklist;
+	/** Waits; replaced in tests. */
+	readonly pause?: (ms: number) => Promise<unknown>;
+	request(realmId: string, email: string): Promise<void>;
+	complete(
+		realmId: string,
+		token: string,
+		choose: (currentHash: string | undefined) => Promise<NewPassword>,
+	): Promise<ResetResult>;
 }
 
 type WeakReason = 'too_short' | 'too_long' | 'blocklisted' | 'same_as_previous';
 
 type CompleteOutcome =
-  | { readonly ok: true }
-  | { readonly ok: false; readonly reason: 'invalid_token' | 'misconfigured' }
-  | { readonly ok: false; readonly reason: 'weak_password'; readonly detail: WeakReason };
+	| { readonly ok: true }
+	| { readonly ok: false; readonly reason: 'invalid_token' | 'misconfigured' }
+	| { readonly ok: false; readonly reason: 'weak_password'; readonly detail: WeakReason };
 
 export interface PasswordReset {
-  request(realmId: string, email: string): Promise<void>;
-  complete(input: {
-    readonly realmId: string;
-    readonly settings: RealmSettings;
-    readonly token: string;
-    readonly password: string;
-  }): Promise<CompleteOutcome>;
+	request(realmId: string, email: string): Promise<void>;
+	complete(input: {
+		readonly realmId: string;
+		readonly settings: RealmSettings;
+		readonly token: string;
+		readonly password: string;
+	}): Promise<CompleteOutcome>;
 }
 
 /**
@@ -47,25 +47,28 @@ export interface PasswordReset {
 const REQUEST_MS = 300;
 
 export function createPasswordReset(deps: PasswordResetDeps): PasswordReset {
-  return {
-    async request(realmId, email) {
-      await Promise.all([deps.request(realmId, email), (deps.pause ?? sleep)(REQUEST_MS)]);
-    },
-    async complete({ realmId, settings, token, password }) {
-      const policy = realmPasswordPolicy(settings);
-      if (!policy.ok) return { ok: false, reason: 'misconfigured' };
-      const check = checkNewPassword(password, policy.policy, deps.blocklist);
-      if (!check.ok) return { ok: false, reason: 'weak_password', detail: check.reason };
-      const result = await deps.complete(realmId, token, async (currentHash) => {
-        if (currentHash !== undefined && (await verifyPassword(currentHash, check.normalized))) {
-          return { ok: false, reason: 'same_as_previous' };
-        }
-        return { ok: true, hash: await hashPassword(check.normalized) };
-      });
-      if (result.ok) return { ok: true };
-      return result.reason === 'same_as_previous'
-        ? { ok: false, reason: 'weak_password', detail: 'same_as_previous' }
-        : { ok: false, reason: 'invalid_token' };
-    },
-  };
+	return {
+		async request(realmId, email) {
+			await Promise.all([deps.request(realmId, email), (deps.pause ?? sleep)(REQUEST_MS)]);
+		},
+		async complete({ realmId, settings, token, password }) {
+			const policy = realmPasswordPolicy(settings);
+			if (!policy.ok) return { ok: false, reason: 'misconfigured' };
+			const check = checkNewPassword(password, policy.policy, deps.blocklist);
+			if (!check.ok) return { ok: false, reason: 'weak_password', detail: check.reason };
+			const result = await deps.complete(realmId, token, async (currentHash) => {
+				if (
+					currentHash !== undefined &&
+					(await verifyPassword(currentHash, check.normalized))
+				) {
+					return { ok: false, reason: 'same_as_previous' };
+				}
+				return { ok: true, hash: await hashPassword(check.normalized) };
+			});
+			if (result.ok) return { ok: true };
+			return result.reason === 'same_as_previous'
+				? { ok: false, reason: 'weak_password', detail: 'same_as_previous' }
+				: { ok: false, reason: 'invalid_token' };
+		},
+	};
 }

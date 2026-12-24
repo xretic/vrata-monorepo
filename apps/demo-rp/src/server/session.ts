@@ -7,18 +7,18 @@ import { cookies } from 'next/headers';
 import { randomState } from 'openid-client';
 
 export interface PendingSignIn {
-  readonly state: string;
-  readonly nonce: string;
-  readonly codeVerifier: string;
+	readonly state: string;
+	readonly nonce: string;
+	readonly codeVerifier: string;
 }
 
 export interface SignedIn {
-  readonly accessToken: string;
-  readonly refreshToken: string | undefined;
-  readonly claims: Readonly<Record<string, unknown>>;
-  readonly subject: string;
-  /** How often the tokens were refreshed. */
-  readonly refreshes: number;
+	readonly accessToken: string;
+	readonly refreshToken: string | undefined;
+	readonly claims: Readonly<Record<string, unknown>>;
+	readonly subject: string;
+	/** How often the tokens were refreshed. */
+	readonly refreshes: number;
 }
 
 export type Session = { readonly pending: PendingSignIn } | { readonly signedIn: SignedIn };
@@ -30,29 +30,29 @@ const MAX_SESSIONS = 1_000;
 
 // Next.js loads this module separately for pages and for route handlers.
 const shared = globalThis as typeof globalThis & {
-  demoSessions?: Map<string, { session: Session; expiresAt: number }>;
+	demoSessions?: Map<string, { session: Session; expiresAt: number }>;
 };
 const sessions = (shared.demoSessions ??= new Map());
 
 export async function readSession(): Promise<Session | undefined> {
-  const id = (await cookies()).get(COOKIE)?.value;
-  const entry = id === undefined ? undefined : sessions.get(id);
-  return entry !== undefined && entry.expiresAt > Date.now() ? entry.session : undefined;
+	const id = (await cookies()).get(COOKIE)?.value;
+	const entry = id === undefined ? undefined : sessions.get(id);
+	return entry !== undefined && entry.expiresAt > Date.now() ? entry.session : undefined;
 }
 
 /** Always under a new ID, so an ID from before sign-in is worth nothing after it. */
 export async function startSession(session: Session): Promise<void> {
-  const store = await cookies();
-  sessions.delete(store.get(COOKIE)?.value ?? '');
-  const oldest = sessions.keys().next().value;
-  if (sessions.size >= MAX_SESSIONS && oldest !== undefined) sessions.delete(oldest);
-  const id = randomState();
-  sessions.set(id, { session, expiresAt: Date.now() + LIFETIME_MS });
-  store.set(COOKIE, id, COOKIE_OPTIONS);
+	const store = await cookies();
+	sessions.delete(store.get(COOKIE)?.value ?? '');
+	const oldest = sessions.keys().next().value;
+	if (sessions.size >= MAX_SESSIONS && oldest !== undefined) sessions.delete(oldest);
+	const id = randomState();
+	sessions.set(id, { session, expiresAt: Date.now() + LIFETIME_MS });
+	store.set(COOKIE, id, COOKIE_OPTIONS);
 }
 
 export async function endSession(): Promise<void> {
-  const store = await cookies();
-  sessions.delete(store.get(COOKIE)?.value ?? '');
-  store.delete({ name: COOKIE, ...COOKIE_OPTIONS });
+	const store = await cookies();
+	sessions.delete(store.get(COOKIE)?.value ?? '');
+	store.delete({ name: COOKIE, ...COOKIE_OPTIONS });
 }

@@ -11,10 +11,10 @@ const path = z.object({ realm: realmSlug });
 
 /** Opens the first application, so there is always something to look at. */
 export default async function Page({ params }: PageProps<'/realms/[realm]/applications'>) {
-  const { realm } = await pathParams(path, params);
-  const { api } = await openPage();
-  const { items } = await orNotFound(api.listClients(realm));
-  const first = items[0];
-  if (first !== undefined) redirect(applicationHref(realm, first.clientId));
-  return <NoApplications />;
+	const { realm } = await pathParams(path, params);
+	const { api } = await openPage();
+	const { items } = await orNotFound(api.listClients(realm));
+	const first = items[0];
+	if (first !== undefined) redirect(applicationHref(realm, first.clientId));
+	return <NoApplications />;
 }

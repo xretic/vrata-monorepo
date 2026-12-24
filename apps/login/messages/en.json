@@ -1,124 +1,124 @@
 {
-  "meta": {
-    "title": "Sign in · Vrata"
-  },
-  "common": {
-    "language": "Language",
-    "email": "Email",
-    "password": "Password",
-    "show": "Show",
-    "hide": "Hide",
-    "emailInvalid": "Enter an email address, such as name@example.com.",
-    "passwordMissing": "Enter your password.",
-    "failed": "That didn’t work. Try again.",
-    "unavailable": "We can’t reach the server. Check your connection and try again.",
-    "tooMany": "Too many attempts. Wait a few minutes and try again.",
-    "breadcrumb": "Breadcrumb",
-    "signIn": "Sign in"
-  },
-  "home": {
-    "title": "Start from your app",
-    "text": "Open the app you want to use and choose to sign in. It will bring you to the right page."
-  },
-  "notFound": {
-    "title": "This page doesn’t exist",
-    "text": "Check the address, or go back to your app and sign in again."
-  },
-  "signIn": {
-    "title": "Sign in to {app}",
-    "submit": "Sign in",
-    "wrong": "Wrong email or password. Check your keyboard language and Caps Lock.",
-    "forgot": "Forgot password?",
-    "create": "Create an account"
-  },
-  "code": {
-    "title": "Enter the code from your app",
-    "text": "Open your authenticator app and find the code for Vrata.",
-    "label": "6-digit code",
-    "submit": "Confirm",
-    "wrong": "That code didn’t work. Wait for the next one in the app and enter it.",
-    "lockedTitle": "Too many wrong codes",
-    "lockedText": "Wait 15 minutes, then go back to your app and sign in again."
-  },
-  "authenticator": {
-    "title": "Set up your authenticator app",
-    "text": "You’ll need a code from it each time you sign in.",
-    "start": "Set up now",
-    "open": "Open authenticator app",
-    "scan": "Scan this code with the app:",
-    "qr": "QR code for the authenticator app",
-    "key": "Or add this key by hand:",
-    "copy": "Copy key",
-    "copied": "Copied",
-    "then": "Then enter the code it shows."
-  },
-  "consent": {
-    "title": "{app} wants access",
-    "text": "If you allow it, this app can:",
-    "email": "see your email address",
-    "profile": "see your name",
-    "offline": "keep access when you’re not using it",
-    "openid": "know that it’s you",
-    "other": "use “{scope}”",
-    "allow": "Allow",
-    "deny": "Deny"
-  },
-  "return": {
-    "title": "You’re signed in",
-    "text": "Taking you back to {app}."
-  },
-  "signUp": {
-    "title": "Create an account",
-    "text": "You’ll use it to sign in to {app}.",
-    "submit": "Create account",
-    "have": "I already have an account",
-    "closed": "This app isn’t accepting new accounts right now."
-  },
-  "newPassword": {
-    "label": "New password",
-    "hint": "At least {count, plural, one {# character} other {# characters}}. Several unrelated words are easy to remember.",
-    "left": "{count, plural, one {# more character} other {# more characters}} to go",
-    "enough": "Long enough",
-    "tooShort": "Use at least {count, plural, one {# character} other {# characters}}.",
-    "tooLong": "Use 128 characters or fewer.",
-    "blocklisted": "This password is on a list of common or leaked passwords. Choose another one.",
-    "sameAsPrevious": "This is your current password. Choose another one."
-  },
-  "inbox": {
-    "title": "Check your email",
-    "signUp": "We sent a message to <mail>{email}</mail>. Follow the steps in it within 24 hours.",
-    "reset": "If <mail>{email}</mail> has an account, we sent a link to it. It works once, for 30 minutes.",
-    "help": "Nothing there? Look in the spam folder, or check the address for typos.",
-    "other": "Use a different email"
-  },
-  "forgot": {
-    "title": "Reset your password",
-    "text": "Enter your email and we’ll send you a link.",
-    "submit": "Send link"
-  },
-  "reset": {
-    "title": "Choose a new password",
-    "text": "Saving it signs you out on every device.",
-    "submit": "Save password",
-    "doneTitle": "Password saved",
-    "doneText": "You’re signed out on every device. Go back to your app and sign in with the new password.",
-    "doneMfa": "If you use an authenticator app, you’ll still need its code."
-  },
-  "verify": {
-    "title": "Confirm your email",
-    "text": "This finishes creating your account.",
-    "submit": "Confirm email",
-    "doneTitle": "Email confirmed",
-    "doneText": "Go back to your app and sign in. You can close this page."
-  },
-  "deadLink": {
-    "title": "This link no longer works",
-    "text": "It may have expired or been used already.",
-    "again": "Send a new link",
-    "signIn": "Go back to your app and try to sign in."
-  },
-  "expired": {
-    "title": "This sign-in has expired",
-    "text": "Go back to your app and start again. Nothing is lost."
-  }
+	"meta": {
+		"title": "Sign in · Vrata"
+	},
+	"common": {
+		"language": "Language",
+		"email": "Email",
+		"password": "Password",
+		"show": "Show",
+		"hide": "Hide",
+		"emailInvalid": "Enter an email address, such as name@example.com.",
+		"passwordMissing": "Enter your password.",
+		"failed": "That didn’t work. Try again.",
+		"unavailable": "We can’t reach the server. Check your connection and try again.",
+		"tooMany": "Too many attempts. Wait a few minutes and try again.",
+		"breadcrumb": "Breadcrumb",
+		"signIn": "Sign in"
+	},
+	"home": {
+		"title": "Start from your app",
+		"text": "Open the app you want to use and choose to sign in. It will bring you to the right page."
+	},
+	"notFound": {
+		"title": "This page doesn’t exist",
+		"text": "Check the address, or go back to your app and sign in again."
+	},
+	"signIn": {
+		"title": "Sign in to {app}",
+		"submit": "Sign in",
+		"wrong": "Wrong email or password. Check your keyboard language and Caps Lock.",
+		"forgot": "Forgot password?",
+		"create": "Create an account"
+	},
+	"code": {
+		"title": "Enter the code from your app",
+		"text": "Open your authenticator app and find the code for Vrata.",
+		"label": "6-digit code",
+		"submit": "Confirm",
+		"wrong": "That code didn’t work. Wait for the next one in the app and enter it.",
+		"lockedTitle": "Too many wrong codes",
+		"lockedText": "Wait 15 minutes, then go back to your app and sign in again."
+	},
+	"authenticator": {
+		"title": "Set up your authenticator app",
+		"text": "You’ll need a code from it each time you sign in.",
+		"start": "Set up now",
+		"open": "Open authenticator app",
+		"scan": "Scan this code with the app:",
+		"qr": "QR code for the authenticator app",
+		"key": "Or add this key by hand:",
+		"copy": "Copy key",
+		"copied": "Copied",
+		"then": "Then enter the code it shows."
+	},
+	"consent": {
+		"title": "{app} wants access",
+		"text": "If you allow it, this app can:",
+		"email": "see your email address",
+		"profile": "see your name",
+		"offline": "keep access when you’re not using it",
+		"openid": "know that it’s you",
+		"other": "use “{scope}”",
+		"allow": "Allow",
+		"deny": "Deny"
+	},
+	"return": {
+		"title": "You’re signed in",
+		"text": "Taking you back to {app}."
+	},
+	"signUp": {
+		"title": "Create an account",
+		"text": "You’ll use it to sign in to {app}.",
+		"submit": "Create account",
+		"have": "I already have an account",
+		"closed": "This app isn’t accepting new accounts right now."
+	},
+	"newPassword": {
+		"label": "New password",
+		"hint": "At least {count, plural, one {# character} other {# characters}}. Several unrelated words are easy to remember.",
+		"left": "{count, plural, one {# more character} other {# more characters}} to go",
+		"enough": "Long enough",
+		"tooShort": "Use at least {count, plural, one {# character} other {# characters}}.",
+		"tooLong": "Use 128 characters or fewer.",
+		"blocklisted": "This password is on a list of common or leaked passwords. Choose another one.",
+		"sameAsPrevious": "This is your current password. Choose another one."
+	},
+	"inbox": {
+		"title": "Check your email",
+		"signUp": "We sent a message to <mail>{email}</mail>. Follow the steps in it within 24 hours.",
+		"reset": "If <mail>{email}</mail> has an account, we sent a link to it. It works once, for 30 minutes.",
+		"help": "Nothing there? Look in the spam folder, or check the address for typos.",
+		"other": "Use a different email"
+	},
+	"forgot": {
+		"title": "Reset your password",
+		"text": "Enter your email and we’ll send you a link.",
+		"submit": "Send link"
+	},
+	"reset": {
+		"title": "Choose a new password",
+		"text": "Saving it signs you out on every device.",
+		"submit": "Save password",
+		"doneTitle": "Password saved",
+		"doneText": "You’re signed out on every device. Go back to your app and sign in with the new password.",
+		"doneMfa": "If you use an authenticator app, you’ll still need its code."
+	},
+	"verify": {
+		"title": "Confirm your email",
+		"text": "This finishes creating your account.",
+		"submit": "Confirm email",
+		"doneTitle": "Email confirmed",
+		"doneText": "Go back to your app and sign in. You can close this page."
+	},
+	"deadLink": {
+		"title": "This link no longer works",
+		"text": "It may have expired or been used already.",
+		"again": "Send a new link",
+		"signIn": "Go back to your app and try to sign in."
+	},
+	"expired": {
+		"title": "This sign-in has expired",
+		"text": "Go back to your app and start again. Nothing is lost."
+	}
 }

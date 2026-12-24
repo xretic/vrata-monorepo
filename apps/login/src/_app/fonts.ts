@@ -4,13 +4,13 @@
 import { Golos_Text, JetBrains_Mono } from 'next/font/google';
 
 const sans = Golos_Text({
-  subsets: ['latin', 'latin-ext', 'cyrillic'],
-  variable: '--vrata-font-sans',
+	subsets: ['latin', 'latin-ext', 'cyrillic'],
+	variable: '--vrata-font-sans',
 });
 const mono = JetBrains_Mono({
-  subsets: ['latin', 'latin-ext', 'cyrillic'],
-  variable: '--vrata-font-mono',
-  preload: false,
+	subsets: ['latin', 'latin-ext', 'cyrillic'],
+	variable: '--vrata-font-mono',
+	preload: false,
 });
 
 export const fontVariables = `${sans.variable} ${mono.variable}`;

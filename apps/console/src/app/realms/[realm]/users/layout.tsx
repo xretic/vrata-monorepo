@@ -8,12 +8,12 @@ import { pathParams } from '../../../../server/params';
 const path = z.object({ realm: realmSlug });
 
 export default async function Layout({ params, children }: LayoutProps<'/realms/[realm]/users'>) {
-  const { realm } = await pathParams(path, params);
-  const { api } = await openPage();
-  const initial = await orNotFound(api.searchUsers(realm, userSearchQuery.parse({})));
-  return (
-    <UsersLayout realm={realm} initial={initial}>
-      {children}
-    </UsersLayout>
-  );
+	const { realm } = await pathParams(path, params);
+	const { api } = await openPage();
+	const initial = await orNotFound(api.searchUsers(realm, userSearchQuery.parse({})));
+	return (
+		<UsersLayout realm={realm} initial={initial}>
+			{children}
+		</UsersLayout>
+	);
 }

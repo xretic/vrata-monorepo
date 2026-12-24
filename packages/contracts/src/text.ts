@@ -9,7 +9,7 @@ const NUL = String.fromCharCode(0);
  * a 400.
  */
 export function storable(schema: z.ZodString): z.ZodString {
-  return schema.refine((value) => !value.includes(NUL) && value.isWellFormed(), {
-    error: 'must be valid text without NUL',
-  });
+	return schema.refine((value) => !value.includes(NUL) && value.isWellFormed(), {
+		error: 'must be valid text without NUL',
+	});
 }

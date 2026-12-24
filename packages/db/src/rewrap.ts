@@ -11,25 +11,25 @@ import { runRewrap } from './rewrap-report.js';
 
 const config = loadConfigOrExit(rewrapConfig);
 const database = createDatabase(config.database, {
-  maxConnections: 1,
-  applicationName: 'vrata-rewrap',
+	maxConnections: 1,
+	applicationName: 'vrata-rewrap',
 });
 try {
-  const keyring = loadKeyringFile(config.kekFile);
-  process.exitCode = await runRewrap(process.argv.slice(2), {
-    keyring,
-    use: () => kekUse(database.db),
-    rewrap: () => rewrapSecrets(database.db, keyring),
-    out: (line) => process.stdout.write(`${line}\n`),
-    err: (line) => process.stderr.write(`${line}\n`),
-  });
+	const keyring = loadKeyringFile(config.kekFile);
+	process.exitCode = await runRewrap(process.argv.slice(2), {
+		keyring,
+		use: () => kekUse(database.db),
+		rewrap: () => rewrapSecrets(database.db, keyring),
+		out: (line) => process.stdout.write(`${line}\n`),
+		err: (line) => process.stderr.write(`${line}\n`),
+	});
 } catch (error) {
-  // Through the redacting logger: a raw database error prints the bound parameters.
-  createLogger({ service: 'rewrap', level: config.logLevel }).fatal(
-    { err: error },
-    'rewrap failed',
-  );
-  process.exitCode = 1;
+	// Through the redacting logger: a raw database error prints the bound parameters.
+	createLogger({ service: 'rewrap', level: config.logLevel }).fatal(
+		{ err: error },
+		'rewrap failed',
+	);
+	process.exitCode = 1;
 } finally {
-  await database.close();
+	await database.close();
 }

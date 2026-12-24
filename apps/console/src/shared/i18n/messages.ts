@@ -12,8 +12,8 @@ export type Messages = typeof en;
 export const MESSAGES: Readonly<Record<Locale, Messages>> = { en, de, fr, cs, uk };
 
 declare module 'use-intl' {
-  interface AppConfig {
-    Locale: Locale;
-    Messages: Messages;
-  }
+	interface AppConfig {
+		Locale: Locale;
+		Messages: Messages;
+	}
 }

@@ -7,11 +7,11 @@
  * would be read as another host.
  */
 export function sameOriginUrl(target: string, origin: string): string | undefined {
-  let url: URL;
-  try {
-    url = new URL(target, origin);
-  } catch {
-    return undefined;
-  }
-  return url.origin === origin ? url.href : undefined;
+	let url: URL;
+	try {
+		url = new URL(target, origin);
+	} catch {
+		return undefined;
+	}
+	return url.origin === origin ? url.href : undefined;
 }

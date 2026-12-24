@@ -8,12 +8,12 @@ const path = z.object({ realm: realmSlug, clientId: clientIdParam });
 
 /** The answer holds the new secret, once. It is never cached or logged. */
 export function POST(
-  request: Request,
-  { params }: RouteContext<'/api/realms/[realm]/clients/[clientId]/secret'>,
+	request: Request,
+	{ params }: RouteContext<'/api/realms/[realm]/clients/[clientId]/secret'>,
 ) {
-  return respond(async () => {
-    const { realm, clientId } = parse(path, await params);
-    await readWrite(z.strictObject({}), request);
-    return (await getAdminApi()).rotateSecret(realm, clientId);
-  });
+	return respond(async () => {
+		const { realm, clientId } = parse(path, await params);
+		await readWrite(z.strictObject({}), request);
+		return (await getAdminApi()).rotateSecret(realm, clientId);
+	});
 }

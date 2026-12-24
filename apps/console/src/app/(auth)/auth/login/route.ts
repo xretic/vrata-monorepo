@@ -4,6 +4,6 @@ import { startSignIn } from '../../../../server/auth';
 import { isDemo } from '../../../../server/config';
 
 export function GET(request: Request) {
-  if (isDemo()) redirect('/');
-  return startSignIn(request);
+	if (isDemo()) redirect('/');
+	return startSignIn(request);
 }

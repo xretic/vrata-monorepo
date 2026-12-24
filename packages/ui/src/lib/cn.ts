@@ -6,5 +6,5 @@
  * classes over overriding the component's own (one dependency fewer in the login page).
  */
 export function cn(...classes: readonly (string | false | null | undefined)[]): string {
-  return classes.filter(Boolean).join(' ');
+	return classes.filter(Boolean).join(' ');
 }

@@ -8,24 +8,24 @@ import { getLocale, getTranslator } from '../shared/i18n/server';
 import '../_app/globals.css';
 
 export async function generateMetadata(): Promise<Metadata> {
-  const t = getTranslator(await getLocale());
-  return {
-    title: t('meta.title'),
-    // Auth pages are never indexed.
-    robots: { index: false, follow: false },
-    referrer: 'no-referrer',
-  };
+	const t = getTranslator(await getLocale());
+	return {
+		title: t('meta.title'),
+		// Auth pages are never indexed.
+		robots: { index: false, follow: false },
+		referrer: 'no-referrer',
+	};
 }
 
 export default async function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
-  const locale = await getLocale();
-  return (
-    <html lang={locale} className={fontVariables}>
-      <body>
-        <AppIntlProvider locale={locale} messages={MESSAGES[locale]}>
-          {children}
-        </AppIntlProvider>
-      </body>
-    </html>
-  );
+	const locale = await getLocale();
+	return (
+		<html lang={locale} className={fontVariables}>
+			<body>
+				<AppIntlProvider locale={locale} messages={MESSAGES[locale]}>
+					{children}
+				</AppIntlProvider>
+			</body>
+		</html>
+	);
 }

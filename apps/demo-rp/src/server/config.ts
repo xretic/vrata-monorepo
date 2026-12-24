@@ -7,5 +7,5 @@ let config: DemoRpConfig | undefined;
 
 /** Loaded on first use: `next build` has no configuration. */
 export function getConfig(): DemoRpConfig {
-  return (config ??= loadConfigOrThrow(demoRpConfig));
+	return (config ??= loadConfigOrThrow(demoRpConfig));
 }

@@ -1,12 +1,12 @@
 {
-  "$schema": "https://json.schemastore.org/tsconfig",
-  "extends": "../tsconfig/library.json",
-  "compilerOptions": {
-    "composite": false,
-    "rootDir": "${configDir}",
-    "lib": ["ES2024", "DOM", "DOM.Iterable"],
-    "jsx": "react-jsx",
-    "types": []
-  },
-  "include": ["src", "vitest.config.ts"]
+	"$schema": "https://json.schemastore.org/tsconfig",
+	"extends": "../tsconfig/library.json",
+	"compilerOptions": {
+		"composite": false,
+		"rootDir": "${configDir}",
+		"lib": ["ES2024", "DOM", "DOM.Iterable"],
+		"jsx": "react-jsx",
+		"types": []
+	},
+	"include": ["src", "vitest.config.ts"]
 }

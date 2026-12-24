@@ -4,10 +4,10 @@
 export type Tone = 'neutral' | 'green' | 'blue' | 'amber' | 'violet' | 'rose';
 
 export const TONES: Readonly<Record<Tone, string>> = {
-  neutral: 'bg-muted text-muted-foreground',
-  green: 'bg-green-soft text-green-strong',
-  blue: 'bg-blue-soft text-blue-strong',
-  amber: 'bg-amber-soft text-amber-strong',
-  violet: 'bg-violet-soft text-violet-strong',
-  rose: 'bg-rose-soft text-rose-strong',
+	neutral: 'bg-muted text-muted-foreground',
+	green: 'bg-green-soft text-green-strong',
+	blue: 'bg-blue-soft text-blue-strong',
+	amber: 'bg-amber-soft text-amber-strong',
+	violet: 'bg-violet-soft text-violet-strong',
+	rose: 'bg-rose-soft text-rose-strong',
 };

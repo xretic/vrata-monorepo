@@ -8,10 +8,10 @@ import { pathParams } from '../../../../../server/params';
 const path = z.object({ realm: realmSlug, clientId: clientIdParam });
 
 export default async function Page({
-  params,
+	params,
 }: PageProps<'/realms/[realm]/applications/[clientId]'>) {
-  const { realm, clientId } = await pathParams(path, params);
-  const { api, me } = await openPage();
-  const client = await orNotFound(api.getClient(realm, clientId));
-  return <ApplicationPage realm={realm} client={client} canWrite={me.canWrite} />;
+	const { realm, clientId } = await pathParams(path, params);
+	const { api, me } = await openPage();
+	const client = await orNotFound(api.getClient(realm, clientId));
+	return <ApplicationPage realm={realm} client={client} canWrite={me.canWrite} />;
 }

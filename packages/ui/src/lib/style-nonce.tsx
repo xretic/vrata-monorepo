@@ -11,8 +11,8 @@ import { getNonce, setNonce } from 'get-nonce';
  * every later navigation inside the app renders this with the nonce of a newer response.
  */
 export function StyleNonce({ nonce }: { readonly nonce: string | undefined }) {
-  if (nonce !== undefined && typeof window !== 'undefined' && getNonce() === undefined) {
-    setNonce(nonce);
-  }
-  return null;
+	if (nonce !== undefined && typeof window !== 'undefined' && getNonce() === undefined) {
+		setNonce(nonce);
+	}
+	return null;
 }

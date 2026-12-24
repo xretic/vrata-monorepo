@@ -15,44 +15,44 @@ import { FormError } from '../../shared/ui/form-error';
 import { NewPasswordField } from '../../shared/ui/new-password-field';
 
 export interface NewPasswordFormProps {
-  readonly save: (password: string) => Promise<ApiResult<PasswordChanged>>;
-  readonly minPasswordLength: number;
-  readonly onDone: () => void;
-  readonly onFailure: (failure: ApiFailure) => void;
+	readonly save: (password: string) => Promise<ApiResult<PasswordChanged>>;
+	readonly minPasswordLength: number;
+	readonly onDone: () => void;
+	readonly onFailure: (failure: ApiFailure) => void;
 }
 
 export function NewPasswordForm({
-  save,
-  minPasswordLength,
-  onDone,
-  onFailure,
+	save,
+	minPasswordLength,
+	onDone,
+	onFailure,
 }: NewPasswordFormProps) {
-  const t = useTranslations('reset');
-  const label = useTranslations('newPassword')('label');
-  const { busy, failure, run } = useAction(onFailure);
-  const [schema] = useState(() => z.object({ password: newPasswordSchema(minPasswordLength) }));
-  const form = useForm({ resolver: zodResolver(schema), defaultValues: { password: '' } });
-  const password = useWatch({ control: form.control, name: 'password' });
-  return (
-    <form
-      noValidate
-      method="post"
-      className="flex flex-col gap-5"
-      onSubmit={(event) => {
-        void form.handleSubmit((input) => run(() => save(input.password), onDone))(event);
-      }}
-    >
-      {failure?.error !== 'weak_password' && <FormError error={failure?.error} />}
-      <NewPasswordField
-        {...form.register('password')}
-        label={label}
-        current={password}
-        minLength={minPasswordLength}
-        problem={weakReason(form.formState.errors.password?.message) ?? failure?.reason}
-      />
-      <Button type="submit" size="lg" disabled={busy}>
-        {t('submit')}
-      </Button>
-    </form>
-  );
+	const t = useTranslations('reset');
+	const label = useTranslations('newPassword')('label');
+	const { busy, failure, run } = useAction(onFailure);
+	const [schema] = useState(() => z.object({ password: newPasswordSchema(minPasswordLength) }));
+	const form = useForm({ resolver: zodResolver(schema), defaultValues: { password: '' } });
+	const password = useWatch({ control: form.control, name: 'password' });
+	return (
+		<form
+			noValidate
+			method="post"
+			className="flex flex-col gap-5"
+			onSubmit={(event) => {
+				void form.handleSubmit((input) => run(() => save(input.password), onDone))(event);
+			}}
+		>
+			{failure?.error !== 'weak_password' && <FormError error={failure?.error} />}
+			<NewPasswordField
+				{...form.register('password')}
+				label={label}
+				current={password}
+				minLength={minPasswordLength}
+				problem={weakReason(form.formState.errors.password?.message) ?? failure?.reason}
+			/>
+			<Button type="submit" size="lg" disabled={busy}>
+				{t('submit')}
+			</Button>
+		</form>
+	);
 }

@@ -8,15 +8,15 @@ import { pathParams } from '../../../../server/params';
 const path = z.object({ realm: realmSlug });
 
 export default async function Layout({
-  params,
-  children,
+	params,
+	children,
 }: LayoutProps<'/realms/[realm]/applications'>) {
-  const { realm } = await pathParams(path, params);
-  const { api, me } = await openPage();
-  const { items } = await orNotFound(api.listClients(realm));
-  return (
-    <ApplicationsLayout realm={realm} clients={items} canWrite={me.canWrite}>
-      {children}
-    </ApplicationsLayout>
-  );
+	const { realm } = await pathParams(path, params);
+	const { api, me } = await openPage();
+	const { items } = await orNotFound(api.listClients(realm));
+	return (
+		<ApplicationsLayout realm={realm} clients={items} canWrite={me.canWrite}>
+			{children}
+		</ApplicationsLayout>
+	);
 }

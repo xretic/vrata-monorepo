@@ -6,51 +6,51 @@ import { realms } from './realms.js';
 
 /** OIDC clients. `metadata` is validated by `oidc-provider` when loaded. */
 export const oidcClients = vrata.table(
-  'oidc_clients',
-  {
-    /** The `client_id`. */
-    id: text('id').primaryKey(),
-    realmId: uuid('realm_id')
-      .notNull()
-      .references(() => realms.id, { onDelete: 'restrict' }),
-    metadata: jsonb('metadata').notNull(),
-    /** Envelope-encrypted client secret; null for public clients. */
-    secretEnc: bytea('secret_enc'),
-    /** First-party clients skip the consent screen. */
-    firstParty: boolean('first_party').notNull().default(false),
-    createdAt: createdAt(),
-    updatedAt: timestamptz('updated_at').notNull().defaultNow(),
-  },
-  (table) => [index('oidc_clients_realm_idx').on(table.realmId)],
+	'oidc_clients',
+	{
+		/** The `client_id`. */
+		id: text('id').primaryKey(),
+		realmId: uuid('realm_id')
+			.notNull()
+			.references(() => realms.id, { onDelete: 'restrict' }),
+		metadata: jsonb('metadata').notNull(),
+		/** Envelope-encrypted client secret; null for public clients. */
+		secretEnc: bytea('secret_enc'),
+		/** First-party clients skip the consent screen. */
+		firstParty: boolean('first_party').notNull().default(false),
+		createdAt: createdAt(),
+		updatedAt: timestamptz('updated_at').notNull().defaultNow(),
+	},
+	(table) => [index('oidc_clients_realm_idx').on(table.realmId)],
 );
 
 /** Per-realm signing keys; rotation in docs/security/cryptography.md. */
 export const signingKeys = vrata.table(
-  'signing_keys',
-  {
-    kid: text('kid').primaryKey(),
-    realmId: uuid('realm_id')
-      .notNull()
-      .references(() => realms.id, { onDelete: 'restrict' }),
-    alg: text('alg').notNull(),
-    /** Envelope-encrypted private JWK (SEC-DATA-01). */
-    privateJwkEnc: bytea('private_jwk_enc').notNull(),
-    publicJwk: jsonb('public_jwk').notNull(),
-    state: text('state').notNull().default('next'),
-    createdAt: createdAt(),
-    activatedAt: timestamptz('activated_at'),
-    retiredAt: timestamptz('retired_at'),
-  },
-  (table) => [
-    check('signing_keys_alg_valid', sql`alg in ('RS256', 'ES256')`),
-    check('signing_keys_state_valid', sql`state in ('next', 'active', 'retired')`),
-    // At most one active key per realm and algorithm.
-    uniqueIndex('signing_keys_one_active')
-      .on(table.realmId, table.alg)
-      .where(sql`state = 'active'`),
-    // At most one next key per realm and algorithm: concurrent idp instances cannot both add one.
-    uniqueIndex('signing_keys_one_next')
-      .on(table.realmId, table.alg)
-      .where(sql`state = 'next'`),
-  ],
+	'signing_keys',
+	{
+		kid: text('kid').primaryKey(),
+		realmId: uuid('realm_id')
+			.notNull()
+			.references(() => realms.id, { onDelete: 'restrict' }),
+		alg: text('alg').notNull(),
+		/** Envelope-encrypted private JWK (SEC-DATA-01). */
+		privateJwkEnc: bytea('private_jwk_enc').notNull(),
+		publicJwk: jsonb('public_jwk').notNull(),
+		state: text('state').notNull().default('next'),
+		createdAt: createdAt(),
+		activatedAt: timestamptz('activated_at'),
+		retiredAt: timestamptz('retired_at'),
+	},
+	(table) => [
+		check('signing_keys_alg_valid', sql`alg in ('RS256', 'ES256')`),
+		check('signing_keys_state_valid', sql`state in ('next', 'active', 'retired')`),
+		// At most one active key per realm and algorithm.
+		uniqueIndex('signing_keys_one_active')
+			.on(table.realmId, table.alg)
+			.where(sql`state = 'active'`),
+		// At most one next key per realm and algorithm: concurrent idp instances cannot both add one.
+		uniqueIndex('signing_keys_one_next')
+			.on(table.realmId, table.alg)
+			.where(sql`state = 'next'`),
+	],
 );

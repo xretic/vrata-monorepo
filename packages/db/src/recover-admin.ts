@@ -10,23 +10,23 @@ import { recoverAdmin } from './repositories/admin-recovery.js';
 
 const config = loadConfigOrExit(recoverAdminConfig);
 const database = createDatabase(config.database, {
-  maxConnections: 1,
-  applicationName: 'vrata-recover-admin',
+	maxConnections: 1,
+	applicationName: 'vrata-recover-admin',
 });
 try {
-  process.exitCode = await runRecovery(process.argv.slice(2), {
-    recover: (email) => recoverAdmin(database.db, email),
-    systemRealmUrl: `${config.publicAuthUrl}/realms/system`,
-    out: (line) => process.stdout.write(`${line}\n`),
-    err: (line) => process.stderr.write(`${line}\n`),
-  });
+	process.exitCode = await runRecovery(process.argv.slice(2), {
+		recover: (email) => recoverAdmin(database.db, email),
+		systemRealmUrl: `${config.publicAuthUrl}/realms/system`,
+		out: (line) => process.stdout.write(`${line}\n`),
+		err: (line) => process.stderr.write(`${line}\n`),
+	});
 } catch (error) {
-  // Through the redacting logger: a raw database error prints the bound parameters.
-  createLogger({ service: 'recover-admin', level: config.logLevel }).fatal(
-    { err: error },
-    'recovery failed',
-  );
-  process.exitCode = 1;
+	// Through the redacting logger: a raw database error prints the bound parameters.
+	createLogger({ service: 'recover-admin', level: config.logLevel }).fatal(
+		{ err: error },
+		'recovery failed',
+	);
+	process.exitCode = 1;
 } finally {
-  await database.close();
+	await database.close();
 }

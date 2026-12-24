@@ -2,5 +2,5 @@
 import { finishSignIn } from '../../../../server/auth';
 
 export function GET(request: Request) {
-  return finishSignIn(request);
+	return finishSignIn(request);
 }

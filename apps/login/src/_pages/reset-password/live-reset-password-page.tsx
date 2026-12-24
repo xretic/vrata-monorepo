@@ -8,12 +8,12 @@ import { useLinkToken } from '../../shared/lib/use-link-token';
 import { ResetPasswordPage } from './reset-password-page';
 
 export function LiveResetPasswordPage({ realm }: { readonly realm: string }) {
-  const [account] = useState(() => httpAccountApi(realm));
-  return (
-    <ResetPasswordPage
-      token={useLinkToken()}
-      account={account}
-      minPasswordLength={MIN_PASSWORD_LENGTH}
-    />
-  );
+	const [account] = useState(() => httpAccountApi(realm));
+	return (
+		<ResetPasswordPage
+			token={useLinkToken()}
+			account={account}
+			minPasswordLength={MIN_PASSWORD_LENGTH}
+		/>
+	);
 }

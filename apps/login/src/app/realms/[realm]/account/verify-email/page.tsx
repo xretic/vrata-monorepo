@@ -4,7 +4,7 @@ import { notFound } from 'next/navigation';
 import { LiveVerifyEmailPage } from '../../../../../_pages/verify-email';
 
 export default async function Page({ params }: PageProps<'/realms/[realm]/account/verify-email'>) {
-  const realm = realmSlug.safeParse((await params).realm);
-  if (!realm.success) notFound();
-  return <LiveVerifyEmailPage realm={realm.data} />;
+	const realm = realmSlug.safeParse((await params).realm);
+	if (!realm.success) notFound();
+	return <LiveVerifyEmailPage realm={realm.data} />;
 }

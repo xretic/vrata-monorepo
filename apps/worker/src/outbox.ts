@@ -11,22 +11,22 @@ import { runOutbox } from './maintenance/outbox-report.js';
 
 const config = loadConfigOrExit(workerConfig);
 const database = createDatabase(config.database, {
-  maxConnections: 1,
-  applicationName: 'vrata-outbox',
+	maxConnections: 1,
+	applicationName: 'vrata-outbox',
 });
 try {
-  process.exitCode = await runOutbox(process.argv.slice(2), {
-    backlog: () => outboxBacklog(database.db),
-    retry: () => retryDeadEvents(database.db),
-    out: (line) => process.stdout.write(`${line}\n`),
-    err: (line) => process.stderr.write(`${line}\n`),
-  });
+	process.exitCode = await runOutbox(process.argv.slice(2), {
+		backlog: () => outboxBacklog(database.db),
+		retry: () => retryDeadEvents(database.db),
+		out: (line) => process.stdout.write(`${line}\n`),
+		err: (line) => process.stderr.write(`${line}\n`),
+	});
 } catch (error) {
-  createLogger({ service: 'outbox', level: config.logLevel }).fatal(
-    { err: error },
-    'outbox failed',
-  );
-  process.exitCode = 1;
+	createLogger({ service: 'outbox', level: config.logLevel }).fatal(
+		{ err: error },
+		'outbox failed',
+	);
+	process.exitCode = 1;
 } finally {
-  await database.close();
+	await database.close();
 }

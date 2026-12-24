@@ -9,13 +9,14 @@ const BASE = 'https://return-path.invalid';
  * cannot slip through, and the normalised form is returned.
  */
 export function safeReturnPath(
-  value: unknown,
-  prefixes: readonly `/${string}/`[],
+	value: unknown,
+	prefixes: readonly `/${string}/`[],
 ): string | undefined {
-  if (typeof value !== 'string' || !value.startsWith('/') || value.length > 2_048) return undefined;
-  if (!URL.canParse(value, BASE)) return undefined;
-  const url = new URL(value, BASE);
-  if (url.origin !== BASE || url.pathname.includes('//')) return undefined;
-  if (!prefixes.some((prefix) => url.pathname.startsWith(prefix))) return undefined;
-  return `${url.pathname}${url.search}`;
+	if (typeof value !== 'string' || !value.startsWith('/') || value.length > 2_048)
+		return undefined;
+	if (!URL.canParse(value, BASE)) return undefined;
+	const url = new URL(value, BASE);
+	if (url.origin !== BASE || url.pathname.includes('//')) return undefined;
+	if (!prefixes.some((prefix) => url.pathname.startsWith(prefix))) return undefined;
+	return `${url.pathname}${url.search}`;
 }

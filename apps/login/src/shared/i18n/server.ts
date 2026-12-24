@@ -7,13 +7,13 @@ import { createTranslator } from 'use-intl/core';
 import { MESSAGES } from './messages';
 
 export async function getLocale(): Promise<Locale> {
-  const [cookieStore, headerList] = await Promise.all([cookies(), headers()]);
-  return negotiateLocale({
-    cookie: cookieStore.get(LOCALE_COOKIE)?.value,
-    acceptLanguage: headerList.get('accept-language'),
-  });
+	const [cookieStore, headerList] = await Promise.all([cookies(), headers()]);
+	return negotiateLocale({
+		cookie: cookieStore.get(LOCALE_COOKIE)?.value,
+		acceptLanguage: headerList.get('accept-language'),
+	});
 }
 
 export function getTranslator(locale: Locale) {
-  return createTranslator({ locale, messages: MESSAGES[locale] });
+	return createTranslator({ locale, messages: MESSAGES[locale] });
 }

@@ -9,9 +9,9 @@ import { errors, type Adapter } from 'oidc-provider';
 const NUL = String.fromCharCode(0);
 
 function hasNul(value: unknown): boolean {
-  if (typeof value === 'string') return value.includes(NUL);
-  if (Array.isArray(value)) return value.some(hasNul);
-  return typeof value === 'object' && value !== null && Object.values(value).some(hasNul);
+	if (typeof value === 'string') return value.includes(NUL);
+	if (Array.isArray(value)) return value.some(hasNul);
+	return typeof value === 'object' && value !== null && Object.values(value).some(hasNul);
 }
 
 /**
@@ -20,34 +20,34 @@ function hasNul(value: unknown): boolean {
  * can be found under such an ID, and nothing that contains one is accepted.
  */
 export function refuseNul<A extends Pick<Adapter, 'find' | 'upsert'>>(adapter: A): A {
-  return {
-    ...adapter,
-    find: (id: string) => (hasNul(id) ? Promise.resolve(undefined) : adapter.find(id)),
-    upsert: (id: string, payload: Parameters<A['upsert']>[1], expiresIn: number) =>
-      hasNul(payload)
-        ? Promise.reject(new errors.InvalidRequest('NUL characters are not allowed'))
-        : adapter.upsert(id, payload, expiresIn),
-  };
+	return {
+		...adapter,
+		find: (id: string) => (hasNul(id) ? Promise.resolve(undefined) : adapter.find(id)),
+		upsert: (id: string, payload: Parameters<A['upsert']>[1], expiresIn: number) =>
+			hasNul(payload)
+				? Promise.reject(new errors.InvalidRequest('NUL characters are not allowed'))
+				: adapter.upsert(id, payload, expiresIn),
+	};
 }
 
 export function refuseLostConsumeRace(
-  adapter: OidcAdapter,
-  onRace: (model: string) => void,
+	adapter: OidcAdapter,
+	onRace: (model: string) => void,
 ): OidcAdapter {
-  return {
-    ...adapter,
-    async consume(id) {
-      try {
-        await adapter.consume(id);
-      } catch (error) {
-        if (!(error instanceof AlreadyConsumedError)) throw error;
-        onRace(error.model);
-        // A pushed authorization request is not a grant: upstream answers its reuse this way.
-        if (error.model === 'PushedAuthorizationRequest') {
-          throw new errors.InvalidRequestUri('request_uri already used');
-        }
-        throw new errors.InvalidGrant('grant already used');
-      }
-    },
-  };
+	return {
+		...adapter,
+		async consume(id) {
+			try {
+				await adapter.consume(id);
+			} catch (error) {
+				if (!(error instanceof AlreadyConsumedError)) throw error;
+				onRace(error.model);
+				// A pushed authorization request is not a grant: upstream answers its reuse this way.
+				if (error.model === 'PushedAuthorizationRequest') {
+					throw new errors.InvalidRequestUri('request_uri already used');
+				}
+				throw new errors.InvalidGrant('grant already used');
+			}
+		},
+	};
 }

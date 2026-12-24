@@ -4,22 +4,22 @@ import { publicOrigin, serviceUrl } from '../fields.js';
 import { defineConfig } from '../load.js';
 
 export interface LoginConfig {
-  /** Our own origin, shared with the idp (ADR-0008); writes must come from it. */
-  readonly publicAuthUrl: string;
-  /** The idp's internal listener (SEC-NET-02). */
-  readonly idpInternalUrl: string;
+	/** Our own origin, shared with the idp (ADR-0008); writes must come from it. */
+	readonly publicAuthUrl: string;
+	/** The idp's internal listener (SEC-NET-02). */
+	readonly idpInternalUrl: string;
 }
 
 export const loginConfig = defineConfig({
-  service: 'login',
-  fields: {
-    VRATA_PUBLIC_AUTH_URL: publicOrigin(),
-    VRATA_IDP_INTERNAL_URL: serviceUrl(['http:', 'https:']),
-  },
-  build: (values): LoginConfig => ({
-    publicAuthUrl: values.VRATA_PUBLIC_AUTH_URL,
-    idpInternalUrl: values.VRATA_IDP_INTERNAL_URL,
-  }),
+	service: 'login',
+	fields: {
+		VRATA_PUBLIC_AUTH_URL: publicOrigin(),
+		VRATA_IDP_INTERNAL_URL: serviceUrl(['http:', 'https:']),
+	},
+	build: (values): LoginConfig => ({
+		publicAuthUrl: values.VRATA_PUBLIC_AUTH_URL,
+		idpInternalUrl: values.VRATA_IDP_INTERNAL_URL,
+	}),
 });
 
 export { loadConfigOrExit, loadConfigOrThrow } from '../load.js';

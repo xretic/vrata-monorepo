@@ -7,5 +7,5 @@ let config: LoginConfig | undefined;
 
 /** Loaded on first use: `next build` renders nothing and has no configuration. */
 export function getConfig(): LoginConfig {
-  return (config ??= loadConfigOrThrow(loginConfig));
+	return (config ??= loadConfigOrThrow(loginConfig));
 }

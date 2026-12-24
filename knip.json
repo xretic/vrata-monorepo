@@ -1,39 +1,39 @@
 {
-  "$schema": "https://unpkg.com/knip@6/schema.json",
-  "ignore": ["packages/eslint-config/test/fixtures/**"],
-  "workspaces": {
-    ".": {
-      "entry": ["scripts/*.mjs", ".claude/hooks/*.mjs"],
-      "ignoreDependencies": ["@commitlint/types"],
-      "ignoreBinaries": ["mkcert"]
-    },
-    "apps/*": {
-      "entry": ["src/main.ts", "integration/*.test.ts"]
-    },
-    "packages/*": {},
-    "packages/config": {
-      "entry": ["src/index.ts", "src/public.ts", "src/services/{login,console,demo-rp}.ts"]
-    },
-    "packages/db": {
-      "entry": [
-        "src/index.ts",
-        "src/migrate.ts",
-        "src/seed.ts",
-        "src/rewrap.ts",
-        "src/recover-admin.ts",
-        "integration/*.test.ts"
-      ]
-    },
-    "apps/worker": {
-      "entry": ["src/main.ts", "src/send-test.ts", "src/outbox.ts", "integration/*.test.ts"]
-    },
-    "apps/admin-api": {
-      "entry": ["src/main.ts", "src/cli/main.ts", "integration/*.ts"]
-    },
-    "e2e": {
-      "entry": ["backend/{stack,prepare}.ts", "tests/*.ts"],
-      "ignoreDependencies": ["next"],
-      "ignoreBinaries": ["openssl"]
-    }
-  }
+	"$schema": "https://unpkg.com/knip@6/schema.json",
+	"ignore": ["packages/eslint-config/test/fixtures/**"],
+	"workspaces": {
+		".": {
+			"entry": ["scripts/*.mjs", ".claude/hooks/*.mjs"],
+			"ignoreDependencies": ["@commitlint/types"],
+			"ignoreBinaries": ["mkcert"]
+		},
+		"apps/*": {
+			"entry": ["src/main.ts", "integration/*.test.ts"]
+		},
+		"packages/*": {},
+		"packages/config": {
+			"entry": ["src/index.ts", "src/public.ts", "src/services/{login,console,demo-rp}.ts"]
+		},
+		"packages/db": {
+			"entry": [
+				"src/index.ts",
+				"src/migrate.ts",
+				"src/seed.ts",
+				"src/rewrap.ts",
+				"src/recover-admin.ts",
+				"integration/*.test.ts"
+			]
+		},
+		"apps/worker": {
+			"entry": ["src/main.ts", "src/send-test.ts", "src/outbox.ts", "integration/*.test.ts"]
+		},
+		"apps/admin-api": {
+			"entry": ["src/main.ts", "src/cli/main.ts", "integration/*.ts"]
+		},
+		"e2e": {
+			"entry": ["backend/{stack,prepare}.ts", "tests/*.ts"],
+			"ignoreDependencies": ["next"],
+			"ignoreBinaries": ["openssl"]
+		}
+	}
 }

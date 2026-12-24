@@ -2,5 +2,5 @@
 import { SignInFailedPage } from '../../../../_pages/message';
 
 export default function Page() {
-  return <SignInFailedPage />;
+	return <SignInFailedPage />;
 }

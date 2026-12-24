@@ -8,12 +8,12 @@ import { pathParams } from '../../../../../server/params';
 const path = z.object({ realm: realmSlug, userId: userIdParam });
 
 export default async function Page({ params }: PageProps<'/realms/[realm]/users/[userId]'>) {
-  const { realm, userId } = await pathParams(path, params);
-  const { api, me } = await openPage();
-  const recent = auditQuery.parse({ limit: 10, targetType: 'user', targetId: userId });
-  const [user, events] = await Promise.all([
-    orNotFound(api.getUser(realm, userId)),
-    orNotFound(api.queryAudit(realm, recent)),
-  ]);
-  return <UserPage realm={realm} user={user} events={events.items} canWrite={me.canWrite} />;
+	const { realm, userId } = await pathParams(path, params);
+	const { api, me } = await openPage();
+	const recent = auditQuery.parse({ limit: 10, targetType: 'user', targetId: userId });
+	const [user, events] = await Promise.all([
+		orNotFound(api.getUser(realm, userId)),
+		orNotFound(api.queryAudit(realm, recent)),
+	]);
+	return <UserPage realm={realm} user={user} events={events.items} canWrite={me.canWrite} />;
 }

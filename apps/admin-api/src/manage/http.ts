@@ -14,23 +14,23 @@ export const InjectServices = () => Inject(ADMIN_SERVICES);
 
 /** Zod at the boundary; the body says only `invalid_request` (the global filter). */
 export function parse<T extends z.ZodType>(schema: T, value: unknown): z.infer<T> {
-  const result = schema.safeParse(value);
-  if (!result.success) throw new BadRequestException();
-  return result.data;
+	const result = schema.safeParse(value);
+	if (!result.success) throw new BadRequestException();
+	return result.data;
 }
 
 export async function realmId(
-  services: AdminServices,
-  slug: unknown,
-  realmSlug: z.ZodType<string>,
+	services: AdminServices,
+	slug: unknown,
+	realmSlug: z.ZodType<string>,
 ) {
-  const realm = await services.findRealm(parse(realmSlug, slug));
-  if (realm === undefined) throw new NotFoundException();
-  return realm.id;
+	const realm = await services.findRealm(parse(realmSlug, slug));
+	if (realm === undefined) throw new NotFoundException();
+	return realm.id;
 }
 
 export function actorOf(admin: AdminPrincipal, request: FastifyRequest): AdminActor {
-  return { adminId: admin.sub, requestId: request.id };
+	return { adminId: admin.sub, requestId: request.id };
 }
 
 /**
@@ -38,59 +38,59 @@ export function actorOf(admin: AdminPrincipal, request: FastifyRequest): AdminAc
  * full one, so `next` never leads to an empty page.
  */
 export async function readPage<T, Body>(
-  limit: number,
-  fetch: (limit: number) => Promise<readonly T[]>,
-  key: (item: T) => string,
-  body: (item: T) => Body,
+	limit: number,
+	fetch: (limit: number) => Promise<readonly T[]>,
+	key: (item: T) => string,
+	body: (item: T) => Body,
 ): Promise<{ readonly items: Body[]; readonly next: string | null }> {
-  const found = await fetch(limit + 1);
-  const items = found.slice(0, limit);
-  const last = items.at(-1);
-  return {
-    items: items.map(body),
-    next: found.length > limit && last !== undefined ? key(last) : null,
-  };
+	const found = await fetch(limit + 1);
+	const items = found.slice(0, limit);
+	const last = items.at(-1);
+	return {
+		items: items.map(body),
+		next: found.length > limit && last !== undefined ? key(last) : null,
+	};
 }
 
 export const clientBody = (client: ClientSummary) => ({
-  clientId: client.clientId,
-  name: client.name,
-  type: client.type,
-  firstParty: client.firstParty,
-  redirectUris: [...client.redirectUris],
-  postLogoutRedirectUris: [...client.postLogoutRedirectUris],
-  grantTypes: [...client.grantTypes],
-  createdAt: client.createdAt.toISOString(),
-  updatedAt: client.updatedAt.toISOString(),
+	clientId: client.clientId,
+	name: client.name,
+	type: client.type,
+	firstParty: client.firstParty,
+	redirectUris: [...client.redirectUris],
+	postLogoutRedirectUris: [...client.postLogoutRedirectUris],
+	grantTypes: [...client.grantTypes],
+	createdAt: client.createdAt.toISOString(),
+	updatedAt: client.updatedAt.toISOString(),
 });
 
 export const userBody = (user: UserSummary) => ({
-  id: user.id,
-  email: user.email,
-  emailVerified: user.emailVerified,
-  displayName: user.displayName,
-  status: user.status,
-  createdAt: user.createdAt.toISOString(),
-  lastLoginAt: user.lastLoginAt?.toISOString() ?? null,
+	id: user.id,
+	email: user.email,
+	emailVerified: user.emailVerified,
+	displayName: user.displayName,
+	status: user.status,
+	createdAt: user.createdAt.toISOString(),
+	lastLoginAt: user.lastLoginAt?.toISOString() ?? null,
 });
 
 export const userDetailsBody = (user: UserDetails) => ({
-  ...userBody(user),
-  hasPassword: user.hasPassword,
-  mfa: user.mfa,
+	...userBody(user),
+	hasPassword: user.hasPassword,
+	mfa: user.mfa,
 });
 
 export const auditBody = (event: AuditRecord) => ({
-  id: event.id,
-  occurredAt: event.occurredAt.toISOString(),
-  actorType: event.actorType,
-  actorId: event.actorId,
-  action: event.action,
-  targetType: event.targetType,
-  targetId: event.targetId,
-  ip: event.ip,
-  userAgent: event.userAgent,
-  requestId: event.requestId,
-  outcome: event.outcome,
-  details: event.details,
+	id: event.id,
+	occurredAt: event.occurredAt.toISOString(),
+	actorType: event.actorType,
+	actorId: event.actorId,
+	action: event.action,
+	targetType: event.targetType,
+	targetId: event.targetId,
+	ip: event.ip,
+	userAgent: event.userAgent,
+	requestId: event.requestId,
+	outcome: event.outcome,
+	details: event.details,
 });

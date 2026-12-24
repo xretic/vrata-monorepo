@@ -7,7 +7,7 @@ let config: ConsoleConfig | undefined;
 
 /** Loaded on first use: `next build` renders nothing and has no configuration. */
 export function getConfig(): ConsoleConfig {
-  return (config ??= loadConfigOrThrow(consoleConfig));
+	return (config ??= loadConfigOrThrow(consoleConfig));
 }
 
 /**
@@ -15,10 +15,10 @@ export function getConfig(): ConsoleConfig {
  * must hold: a production build never has sample data, whatever its environment says.
  */
 export function isDemo(): boolean {
-  return process.env.NODE_ENV === 'development' && process.env['VRATA_ENV'] === undefined;
+	return process.env.NODE_ENV === 'development' && process.env['VRATA_ENV'] === undefined;
 }
 
 /** Where writes must come from (SEC-SESS-03). */
 export function consoleOrigin(): string {
-  return isDemo() ? 'http://localhost:3200' : getConfig().publicConsoleUrl;
+	return isDemo() ? 'http://localhost:3200' : getConfig().publicConsoleUrl;
 }

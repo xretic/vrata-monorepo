@@ -2,24 +2,24 @@
 export { Avatar, type AvatarProps } from './components/avatar.js';
 export { Badge, type BadgeProps } from './components/badge.js';
 export {
-  Breadcrumb,
-  BreadcrumbItem,
-  breadcrumbLinkClasses,
-  BreadcrumbPage,
-  BreadcrumbSeparator,
-  type BreadcrumbPartProps,
-  type BreadcrumbProps,
+	Breadcrumb,
+	BreadcrumbItem,
+	breadcrumbLinkClasses,
+	BreadcrumbPage,
+	BreadcrumbSeparator,
+	type BreadcrumbPartProps,
+	type BreadcrumbProps,
 } from './components/breadcrumb.js';
 export { Button, buttonClasses, type ButtonProps } from './components/button.js';
 export { Choice, type ChoiceProps } from './components/choice.js';
 export { ConfirmDialog, type ConfirmDialogProps } from './components/confirm-dialog.js';
 export { StyleNonce } from './lib/style-nonce.js';
 export {
-  Field,
-  FieldError,
-  type FieldControl,
-  type FieldErrorProps,
-  type FieldProps,
+	Field,
+	FieldError,
+	type FieldControl,
+	type FieldErrorProps,
+	type FieldProps,
 } from './components/field.js';
 export { GateLeaf, type GateLeafProps, type GateOpening } from './components/gate-leaf.js';
 export { IconTile, type IconTileProps } from './components/icon-tile.js';
@@ -32,15 +32,15 @@ export { OTP_LENGTH, OtpInput, type OtpInputProps } from './components/otp-input
 export { PasswordInput, type PasswordInputProps } from './components/password-input.js';
 export { LocaleSwitcher, type LocaleSwitcherProps } from './i18n/locale-switcher.js';
 export {
-  DEFAULT_LOCALE,
-  isLocale,
-  LOCALE_COOKIE,
-  LOCALE_NAMES,
-  LOCALES,
-  negotiateLocale,
-  parseAcceptLanguage,
-  type Locale,
-  type LocaleSources,
+	DEFAULT_LOCALE,
+	isLocale,
+	LOCALE_COOKIE,
+	LOCALE_NAMES,
+	LOCALES,
+	negotiateLocale,
+	parseAcceptLanguage,
+	type Locale,
+	type LocaleSources,
 } from './i18n/locales.js';
 export { cn } from './lib/cn.js';
 export { savePreference } from './lib/preference.js';

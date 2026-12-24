@@ -6,9 +6,9 @@ import { Module, type DynamicModule } from '@nestjs/common';
 import type { HealthContributor } from '@vrata/extensions';
 import { HealthModule, type MetricsSource } from '@vrata/server';
 import {
-  AccountController,
-  InteractionController,
-  InteractionDetailsController,
+	AccountController,
+	InteractionController,
+	InteractionDetailsController,
 } from './interaction/interaction.controller.js';
 import { JsonOriginGuard } from './interaction/json-origin.guard.js';
 import { INTERACTION_DEPS, type InteractionDeps } from './interaction/services.js';
@@ -16,14 +16,14 @@ import { INTERACTION_DEPS, type InteractionDeps } from './interaction/services.j
 /** Public listener (:3000): OIDC endpoints (mounted by bootstrap) and the interaction API. */
 @Module({})
 export class PublicModule {
-  static forRoot(interaction?: InteractionDeps): DynamicModule {
-    if (interaction === undefined) return { module: PublicModule };
-    return {
-      module: PublicModule,
-      controllers: [InteractionController],
-      providers: [{ provide: INTERACTION_DEPS, useValue: interaction }, JsonOriginGuard],
-    };
-  }
+	static forRoot(interaction?: InteractionDeps): DynamicModule {
+		if (interaction === undefined) return { module: PublicModule };
+		return {
+			module: PublicModule,
+			controllers: [InteractionController],
+			providers: [{ provide: INTERACTION_DEPS, useValue: interaction }, JsonOriginGuard],
+		};
+	}
 }
 
 /**
@@ -32,20 +32,20 @@ export class PublicModule {
  */
 @Module({})
 export class InternalModule {
-  static forRoot(
-    contributors: readonly HealthContributor[],
-    metrics?: MetricsSource,
-    interaction?: InteractionDeps,
-  ): DynamicModule {
-    return {
-      module: InternalModule,
-      imports: [HealthModule.forRoot(contributors, metrics)],
-      ...(interaction === undefined
-        ? {}
-        : {
-            controllers: [InteractionDetailsController, AccountController],
-            providers: [{ provide: INTERACTION_DEPS, useValue: interaction }],
-          }),
-    };
-  }
+	static forRoot(
+		contributors: readonly HealthContributor[],
+		metrics?: MetricsSource,
+		interaction?: InteractionDeps,
+	): DynamicModule {
+		return {
+			module: InternalModule,
+			imports: [HealthModule.forRoot(contributors, metrics)],
+			...(interaction === undefined
+				? {}
+				: {
+						controllers: [InteractionDetailsController, AccountController],
+						providers: [{ provide: INTERACTION_DEPS, useValue: interaction }],
+					}),
+		};
+	}
 }

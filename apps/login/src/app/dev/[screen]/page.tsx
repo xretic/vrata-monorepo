@@ -4,10 +4,10 @@
 import { notFound } from 'next/navigation';
 
 export default async function Page({ params }: { readonly params: Promise<{ screen: string }> }) {
-  if (process.env.NODE_ENV === 'development') {
-    const { parsePreviewScreen, PreviewPage } = await import('../../../_app/preview');
-    const screen = parsePreviewScreen((await params).screen);
-    if (screen !== undefined) return <PreviewPage key={screen} screen={screen} />;
-  }
-  notFound();
+	if (process.env.NODE_ENV === 'development') {
+		const { parsePreviewScreen, PreviewPage } = await import('../../../_app/preview');
+		const screen = parsePreviewScreen((await params).screen);
+		if (screen !== undefined) return <PreviewPage key={screen} screen={screen} />;
+	}
+	notFound();
 }

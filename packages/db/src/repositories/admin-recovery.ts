@@ -9,14 +9,14 @@
 import { randomToken, sha256 } from '@vrata/crypto';
 import { and, eq, exists, inArray, sql } from 'drizzle-orm';
 import {
-  emailTokens,
-  mfaFailures,
-  oidcPayloads,
-  passwordCredentials,
-  roles,
-  totpCredentials,
-  userRoles,
-  users,
+	emailTokens,
+	mfaFailures,
+	oidcPayloads,
+	passwordCredentials,
+	roles,
+	totpCredentials,
+	userRoles,
+	users,
 } from '../schema/index.js';
 import { ADMIN_ROLES } from './admins.js';
 import type { AuditEventInput, Database } from './audit.js';
@@ -25,110 +25,118 @@ import { withEvents } from './outbox.js';
 import { findRealmBySlug } from './realms.js';
 
 export type AdminRecovery =
-  | {
-      readonly ok: true;
-      /** Raw token for the link; only its hash is stored. Print it, never log it. */
-      readonly token: string;
-    }
-  /** No active user of the `system` realm with this address has an administrator role. */
-  | { readonly ok: false };
+	| {
+			readonly ok: true;
+			/** Raw token for the link; only its hash is stored. Print it, never log it. */
+			readonly token: string;
+	  }
+	/** No active user of the `system` realm with this address has an administrator role. */
+	| { readonly ok: false };
 
 /** Like the first owner's link (SEC-AUTH-11). */
 const LINK_TTL = sql`now() + interval '24 hours'`;
 
 export async function recoverAdmin(db: Database, email: string): Promise<AdminRecovery> {
-  const realm = await findRealmBySlug(db, SYSTEM_REALM.slug);
-  if (realm === undefined) return { ok: false };
-  const realmId = realm.id;
-  const audit = (
-    outcome: 'success' | 'failure',
-    details: Record<string, unknown>,
-    userId?: string,
-  ): AuditEventInput => ({
-    realmId,
-    actorType: 'system',
-    actorId: 'cli',
-    action: 'admin.recovered',
-    ...(userId === undefined ? {} : { targetType: 'user', targetId: userId }),
-    outcome,
-    details,
-  });
-  return withEvents<AdminRecovery>(db, async (tx) => {
-    const assigned = tx
-      .select({ id: roles.id })
-      .from(userRoles)
-      .innerJoin(roles, and(eq(roles.realmId, userRoles.realmId), eq(roles.id, userRoles.roleId)))
-      .where(
-        and(
-          eq(userRoles.realmId, users.realmId),
-          eq(userRoles.userId, users.id),
-          inArray(roles.name, [...ADMIN_ROLES]),
-        ),
-      );
-    // The lock makes a second factor that is being confirmed right now wait, and then fail.
-    const [user] = await tx
-      .select({ id: users.id })
-      .from(users)
-      .where(
-        and(
-          eq(users.realmId, realmId),
-          eq(users.email, email),
-          eq(users.status, 'active'),
-          exists(assigned),
-        ),
-      )
-      .for('update');
-    if (user === undefined) {
-      // The address typed is not recorded: it may belong to somebody else.
-      return {
-        result: { ok: false },
-        audit: audit('failure', { reason: 'unknown_admin' }),
-        events: [],
-      };
-    }
-    const userId = user.id;
-    const passwords = await tx
-      .delete(passwordCredentials)
-      .where(and(eq(passwordCredentials.realmId, realmId), eq(passwordCredentials.userId, userId)))
-      .returning({ id: passwordCredentials.userId });
-    const factors = await tx
-      .delete(totpCredentials)
-      .where(and(eq(totpCredentials.realmId, realmId), eq(totpCredentials.userId, userId)))
-      .returning({ id: totpCredentials.id });
-    await tx
-      .delete(mfaFailures)
-      .where(and(eq(mfaFailures.realmId, realmId), eq(mfaFailures.userId, userId)));
-    await tx
-      .delete(emailTokens)
-      .where(and(eq(emailTokens.realmId, realmId), eq(emailTokens.userId, userId)));
-    await tx
-      .update(users)
-      .set({ sessionsRevokedAt: sql`clock_timestamp()` })
-      .where(and(eq(users.realmId, realmId), eq(users.id, userId)));
-    const sessions = await tx
-      .delete(oidcPayloads)
-      .where(and(eq(oidcPayloads.realmId, realmId), eq(oidcPayloads.accountId, userId)))
-      .returning({ type: oidcPayloads.type });
-    const token = randomToken();
-    await tx.insert(emailTokens).values({
-      realmId,
-      userId,
-      purpose: 'reset_password',
-      tokenHash: sha256(token),
-      expiresAt: LINK_TTL,
-    });
-    return {
-      result: { ok: true, token },
-      audit: audit(
-        'success',
-        {
-          password_removed: passwords.length > 0,
-          factors_removed: factors.length,
-          revoked: sessions.length,
-        },
-        userId,
-      ),
-      events: [{ type: 'session.revoked', payload: { userId, reason: 'admin' } }],
-    };
-  });
+	const realm = await findRealmBySlug(db, SYSTEM_REALM.slug);
+	if (realm === undefined) return { ok: false };
+	const realmId = realm.id;
+	const audit = (
+		outcome: 'success' | 'failure',
+		details: Record<string, unknown>,
+		userId?: string,
+	): AuditEventInput => ({
+		realmId,
+		actorType: 'system',
+		actorId: 'cli',
+		action: 'admin.recovered',
+		...(userId === undefined ? {} : { targetType: 'user', targetId: userId }),
+		outcome,
+		details,
+	});
+	return withEvents<AdminRecovery>(db, async (tx) => {
+		const assigned = tx
+			.select({ id: roles.id })
+			.from(userRoles)
+			.innerJoin(
+				roles,
+				and(eq(roles.realmId, userRoles.realmId), eq(roles.id, userRoles.roleId)),
+			)
+			.where(
+				and(
+					eq(userRoles.realmId, users.realmId),
+					eq(userRoles.userId, users.id),
+					inArray(roles.name, [...ADMIN_ROLES]),
+				),
+			);
+		// The lock makes a second factor that is being confirmed right now wait, and then fail.
+		const [user] = await tx
+			.select({ id: users.id })
+			.from(users)
+			.where(
+				and(
+					eq(users.realmId, realmId),
+					eq(users.email, email),
+					eq(users.status, 'active'),
+					exists(assigned),
+				),
+			)
+			.for('update');
+		if (user === undefined) {
+			// The address typed is not recorded: it may belong to somebody else.
+			return {
+				result: { ok: false },
+				audit: audit('failure', { reason: 'unknown_admin' }),
+				events: [],
+			};
+		}
+		const userId = user.id;
+		const passwords = await tx
+			.delete(passwordCredentials)
+			.where(
+				and(
+					eq(passwordCredentials.realmId, realmId),
+					eq(passwordCredentials.userId, userId),
+				),
+			)
+			.returning({ id: passwordCredentials.userId });
+		const factors = await tx
+			.delete(totpCredentials)
+			.where(and(eq(totpCredentials.realmId, realmId), eq(totpCredentials.userId, userId)))
+			.returning({ id: totpCredentials.id });
+		await tx
+			.delete(mfaFailures)
+			.where(and(eq(mfaFailures.realmId, realmId), eq(mfaFailures.userId, userId)));
+		await tx
+			.delete(emailTokens)
+			.where(and(eq(emailTokens.realmId, realmId), eq(emailTokens.userId, userId)));
+		await tx
+			.update(users)
+			.set({ sessionsRevokedAt: sql`clock_timestamp()` })
+			.where(and(eq(users.realmId, realmId), eq(users.id, userId)));
+		const sessions = await tx
+			.delete(oidcPayloads)
+			.where(and(eq(oidcPayloads.realmId, realmId), eq(oidcPayloads.accountId, userId)))
+			.returning({ type: oidcPayloads.type });
+		const token = randomToken();
+		await tx.insert(emailTokens).values({
+			realmId,
+			userId,
+			purpose: 'reset_password',
+			tokenHash: sha256(token),
+			expiresAt: LINK_TTL,
+		});
+		return {
+			result: { ok: true, token },
+			audit: audit(
+				'success',
+				{
+					password_removed: passwords.length > 0,
+					factors_removed: factors.length,
+					revoked: sessions.length,
+				},
+				userId,
+			),
+			events: [{ type: 'session.revoked', payload: { userId, reason: 'admin' } }],
+		};
+	});
 }

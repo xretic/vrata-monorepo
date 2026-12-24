@@ -7,6 +7,6 @@ import { useLinkToken } from '../../shared/lib/use-link-token';
 import { VerifyEmailPage } from './verify-email-page';
 
 export function LiveVerifyEmailPage({ realm }: { readonly realm: string }) {
-  const [account] = useState(() => httpAccountApi(realm));
-  return <VerifyEmailPage token={useLinkToken()} account={account} />;
+	const [account] = useState(() => httpAccountApi(realm));
+	return <VerifyEmailPage token={useLinkToken()} account={account} />;
 }

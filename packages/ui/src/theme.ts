@@ -7,5 +7,5 @@ export type Theme = (typeof THEMES)[number];
 export const THEME_COOKIE = '__Host-vrata-theme';
 
 export function parseTheme(value: unknown): Theme {
-  return THEMES.find((theme) => theme === value) ?? 'system';
+	return THEMES.find((theme) => theme === value) ?? 'system';
 }

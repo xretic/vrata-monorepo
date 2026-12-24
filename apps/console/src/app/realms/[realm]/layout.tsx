@@ -9,15 +9,15 @@ import { ConsoleShell } from '../../../widgets/console-shell';
 const path = z.object({ realm: realmSlug });
 
 export default async function Layout({ params, children }: LayoutProps<'/realms/[realm]'>) {
-  const [{ realm }, locale, theme] = await Promise.all([
-    pathParams(path, params),
-    getLocale(),
-    getTheme(),
-  ]);
-  const administrator = await describeAdministrator(await openPage());
-  return (
-    <ConsoleShell realm={realm} locale={locale} theme={theme} administrator={administrator}>
-      {children}
-    </ConsoleShell>
-  );
+	const [{ realm }, locale, theme] = await Promise.all([
+		pathParams(path, params),
+		getLocale(),
+		getTheme(),
+	]);
+	const administrator = await describeAdministrator(await openPage());
+	return (
+		<ConsoleShell realm={realm} locale={locale} theme={theme} administrator={administrator}>
+			{children}
+		</ConsoleShell>
+	);
 }

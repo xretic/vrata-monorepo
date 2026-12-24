@@ -9,9 +9,9 @@ import { useAction } from '../../shared/lib/use-action';
 import { FormError } from '../../shared/ui/form-error';
 
 export interface ConfirmEmailButtonProps {
-  readonly verify: () => Promise<ApiResult<EmailVerified>>;
-  readonly onDone: () => void;
-  readonly onFailure: (failure: ApiFailure) => void;
+	readonly verify: () => Promise<ApiResult<EmailVerified>>;
+	readonly onDone: () => void;
+	readonly onFailure: (failure: ApiFailure) => void;
 }
 
 /**
@@ -19,14 +19,14 @@ export interface ConfirmEmailButtonProps {
  * link works only once (SEC-AUTH-06).
  */
 export function ConfirmEmailButton({ verify, onDone, onFailure }: ConfirmEmailButtonProps) {
-  const t = useTranslations('verify');
-  const { busy, failure, run } = useAction(onFailure);
-  return (
-    <>
-      <FormError error={failure?.error} />
-      <Button size="lg" disabled={busy} onClick={() => void run(verify, onDone)}>
-        {t('submit')}
-      </Button>
-    </>
-  );
+	const t = useTranslations('verify');
+	const { busy, failure, run } = useAction(onFailure);
+	return (
+		<>
+			<FormError error={failure?.error} />
+			<Button size="lg" disabled={busy} onClick={() => void run(verify, onDone)}>
+				{t('submit')}
+			</Button>
+		</>
+	);
 }

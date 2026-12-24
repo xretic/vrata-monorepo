@@ -14,123 +14,123 @@
 @source './';
 
 :root {
-  color-scheme: light dark;
+	color-scheme: light dark;
 
-  --vrata-color-background: light-dark(#ffffff, #121715);
-  --vrata-color-foreground: light-dark(#17211d, #e9efec);
-  --vrata-color-muted: light-dark(#eff2f0, #1e2522);
-  --vrata-color-muted-foreground: light-dark(#56615c, #a0ada7);
-  --vrata-color-border: light-dark(#dce2de, #2c3531);
-  --vrata-color-input: light-dark(#84908a, #6e7c75);
-  --vrata-color-primary: light-dark(#14533f, #8fd3b6);
-  --vrata-color-primary-foreground: light-dark(#ffffff, #0b2a1f);
-  --vrata-color-destructive: light-dark(#b3261e, #ff9a8c);
-  --vrata-color-ring: light-dark(#14533f, #8fd3b6);
+	--vrata-color-background: light-dark(#ffffff, #121715);
+	--vrata-color-foreground: light-dark(#17211d, #e9efec);
+	--vrata-color-muted: light-dark(#eff2f0, #1e2522);
+	--vrata-color-muted-foreground: light-dark(#56615c, #a0ada7);
+	--vrata-color-border: light-dark(#dce2de, #2c3531);
+	--vrata-color-input: light-dark(#84908a, #6e7c75);
+	--vrata-color-primary: light-dark(#14533f, #8fd3b6);
+	--vrata-color-primary-foreground: light-dark(#ffffff, #0b2a1f);
+	--vrata-color-destructive: light-dark(#b3261e, #ff9a8c);
+	--vrata-color-ring: light-dark(#14533f, #8fd3b6);
 
-  /* Soft pairs for icons, avatars and states. Each text colour has AA contrast on its own pair. */
-  --vrata-color-green-soft: light-dark(#e1f1ea, #17382c);
-  --vrata-color-green-strong: light-dark(#14533f, #8fd3b6);
-  --vrata-color-blue-soft: light-dark(#e3ecfa, #1a2c47);
-  --vrata-color-blue-strong: light-dark(#1f4b8f, #a9c8f7);
-  --vrata-color-amber-soft: light-dark(#faecd0, #3b2c10);
-  --vrata-color-amber-strong: light-dark(#7a4a00, #f0c274);
-  --vrata-color-violet-soft: light-dark(#ece6f9, #2c2346);
-  --vrata-color-violet-strong: light-dark(#553596, #c9b6f5);
-  --vrata-color-rose-soft: light-dark(#fbe4e4, #431f22);
-  --vrata-color-rose-strong: light-dark(#96262c, #f5b1b1);
-  --vrata-color-surface: light-dark(#f7f9f8, #171d1a);
-  --vrata-color-brass: light-dark(#d9a441, #c9973a);
+	/* Soft pairs for icons, avatars and states. Each text colour has AA contrast on its own pair. */
+	--vrata-color-green-soft: light-dark(#e1f1ea, #17382c);
+	--vrata-color-green-strong: light-dark(#14533f, #8fd3b6);
+	--vrata-color-blue-soft: light-dark(#e3ecfa, #1a2c47);
+	--vrata-color-blue-strong: light-dark(#1f4b8f, #a9c8f7);
+	--vrata-color-amber-soft: light-dark(#faecd0, #3b2c10);
+	--vrata-color-amber-strong: light-dark(#7a4a00, #f0c274);
+	--vrata-color-violet-soft: light-dark(#ece6f9, #2c2346);
+	--vrata-color-violet-strong: light-dark(#553596, #c9b6f5);
+	--vrata-color-rose-soft: light-dark(#fbe4e4, #431f22);
+	--vrata-color-rose-strong: light-dark(#96262c, #f5b1b1);
+	--vrata-color-surface: light-dark(#f7f9f8, #171d1a);
+	--vrata-color-brass: light-dark(#d9a441, #c9973a);
 
-  --vrata-color-leaf: light-dark(#14533f, #0f3e30);
-  --vrata-color-leaf-seam: light-dark(#0f4232, #0a2e23);
-  --vrata-color-leaf-edge: light-dark(#2b7a60, #24664f);
+	--vrata-color-leaf: light-dark(#14533f, #0f3e30);
+	--vrata-color-leaf-seam: light-dark(#0f4232, #0a2e23);
+	--vrata-color-leaf-edge: light-dark(#2b7a60, #24664f);
 
-  --vrata-radius: 8px;
+	--vrata-radius: 8px;
 }
 
 :root[data-theme='light'] {
-  color-scheme: light;
+	color-scheme: light;
 }
 
 :root[data-theme='dark'] {
-  color-scheme: dark;
+	color-scheme: dark;
 }
 
 @theme inline {
-  /* The apps load the fonts with next/font and set these two variables. */
-  --font-sans: var(--vrata-font-sans, system-ui), system-ui, sans-serif;
-  --font-mono: var(--vrata-font-mono, ui-monospace), ui-monospace, monospace;
+	/* The apps load the fonts with next/font and set these two variables. */
+	--font-sans: var(--vrata-font-sans, system-ui), system-ui, sans-serif;
+	--font-mono: var(--vrata-font-mono, ui-monospace), ui-monospace, monospace;
 
-  --color-background: var(--vrata-color-background);
-  --color-foreground: var(--vrata-color-foreground);
-  --color-muted: var(--vrata-color-muted);
-  --color-muted-foreground: var(--vrata-color-muted-foreground);
-  --color-border: var(--vrata-color-border);
-  --color-input: var(--vrata-color-input);
-  --color-primary: var(--vrata-color-primary);
-  --color-primary-foreground: var(--vrata-color-primary-foreground);
-  --color-destructive: var(--vrata-color-destructive);
-  --color-ring: var(--vrata-color-ring);
+	--color-background: var(--vrata-color-background);
+	--color-foreground: var(--vrata-color-foreground);
+	--color-muted: var(--vrata-color-muted);
+	--color-muted-foreground: var(--vrata-color-muted-foreground);
+	--color-border: var(--vrata-color-border);
+	--color-input: var(--vrata-color-input);
+	--color-primary: var(--vrata-color-primary);
+	--color-primary-foreground: var(--vrata-color-primary-foreground);
+	--color-destructive: var(--vrata-color-destructive);
+	--color-ring: var(--vrata-color-ring);
 
-  --color-green-soft: var(--vrata-color-green-soft);
-  --color-green-strong: var(--vrata-color-green-strong);
-  --color-blue-soft: var(--vrata-color-blue-soft);
-  --color-blue-strong: var(--vrata-color-blue-strong);
-  --color-amber-soft: var(--vrata-color-amber-soft);
-  --color-amber-strong: var(--vrata-color-amber-strong);
-  --color-violet-soft: var(--vrata-color-violet-soft);
-  --color-violet-strong: var(--vrata-color-violet-strong);
-  --color-rose-soft: var(--vrata-color-rose-soft);
-  --color-rose-strong: var(--vrata-color-rose-strong);
-  --color-surface: var(--vrata-color-surface);
-  --color-brass: var(--vrata-color-brass);
-  --color-leaf: var(--vrata-color-leaf);
+	--color-green-soft: var(--vrata-color-green-soft);
+	--color-green-strong: var(--vrata-color-green-strong);
+	--color-blue-soft: var(--vrata-color-blue-soft);
+	--color-blue-strong: var(--vrata-color-blue-strong);
+	--color-amber-soft: var(--vrata-color-amber-soft);
+	--color-amber-strong: var(--vrata-color-amber-strong);
+	--color-violet-soft: var(--vrata-color-violet-soft);
+	--color-violet-strong: var(--vrata-color-violet-strong);
+	--color-rose-soft: var(--vrata-color-rose-soft);
+	--color-rose-strong: var(--vrata-color-rose-strong);
+	--color-surface: var(--vrata-color-surface);
+	--color-brass: var(--vrata-color-brass);
+	--color-leaf: var(--vrata-color-leaf);
 
-  --radius-ui: var(--vrata-radius);
+	--radius-ui: var(--vrata-radius);
 
-  /* Help text. Nothing on a page is smaller. */
-  --text-sm: 15px;
-  --text-sm--line-height: 22px;
+	/* Help text. Nothing on a page is smaller. */
+	--text-sm: 15px;
+	--text-sm--line-height: 22px;
 }
 
 @layer base {
-  body {
-    min-height: 100dvh;
-    background-color: var(--color-background);
-    color: var(--color-foreground);
-    font-family: var(--font-sans);
-    line-height: 1.5;
-  }
+	body {
+		min-height: 100dvh;
+		background-color: var(--color-background);
+		color: var(--color-foreground);
+		font-family: var(--font-sans);
+		line-height: 1.5;
+	}
 
-  h1 {
-    font-size: 30px;
-    line-height: 36px;
-    font-weight: 600;
-    text-wrap: balance;
-    overflow-wrap: anywhere;
-  }
+	h1 {
+		font-size: 30px;
+		line-height: 36px;
+		font-weight: 600;
+		text-wrap: balance;
+		overflow-wrap: anywhere;
+	}
 
-  h2 {
-    font-size: 20px;
-    line-height: 28px;
-    font-weight: 600;
-  }
+	h2 {
+		font-size: 20px;
+		line-height: 28px;
+		font-weight: 600;
+	}
 
-  ::placeholder {
-    color: var(--color-muted-foreground);
-    opacity: 1;
-  }
+	::placeholder {
+		color: var(--color-muted-foreground);
+		opacity: 1;
+	}
 
-  :focus-visible {
-    outline: 2px solid var(--color-ring);
-    outline-offset: 2px;
-  }
+	:focus-visible {
+		outline: 2px solid var(--color-ring);
+		outline-offset: 2px;
+	}
 
-  button:not(:disabled),
-  select,
-  label:has(input) {
-    cursor: pointer;
-  }
+	button:not(:disabled),
+	select,
+	label:has(input) {
+		cursor: pointer;
+	}
 }
 
 /*
@@ -140,131 +140,146 @@
  * browser animates it through a view transition.
  */
 @view-transition {
-  navigation: auto;
+	navigation: auto;
 }
 
 @layer components {
-  .vrata-leaf {
-    --leaf-height: 132px;
-    --leaf-slant: 7%;
-    --leaf-width: 50%;
-    position: relative;
-    flex: none;
-    height: var(--leaf-height);
-    background-color: var(--vrata-color-leaf);
-    clip-path: polygon(0 0, 100% 0, calc(100% - var(--leaf-slant)) 100%, var(--leaf-slant) 100%);
-    view-transition-name: vrata-leaf;
-    transition:
-      width 0.7s cubic-bezier(0.3, 0, 0.1, 1),
-      height 0.7s cubic-bezier(0.3, 0, 0.1, 1),
-      clip-path 0.7s cubic-bezier(0.3, 0, 0.1, 1);
-  }
+	.vrata-leaf {
+		--leaf-height: 132px;
+		--leaf-slant: 7%;
+		--leaf-width: 50%;
+		position: relative;
+		flex: none;
+		height: var(--leaf-height);
+		background-color: var(--vrata-color-leaf);
+		clip-path: polygon(
+			0 0,
+			100% 0,
+			calc(100% - var(--leaf-slant)) 100%,
+			var(--leaf-slant) 100%
+		);
+		view-transition-name: vrata-leaf;
+		transition:
+			width 0.7s cubic-bezier(0.3, 0, 0.1, 1),
+			height 0.7s cubic-bezier(0.3, 0, 0.1, 1),
+			clip-path 0.7s cubic-bezier(0.3, 0, 0.1, 1);
+	}
 
-  /* The brass handle: the one warm spot on the gate. */
-  .vrata-leaf::before {
-    content: '';
-    position: absolute;
-    bottom: 22px;
-    left: 50%;
-    width: 56px;
-    height: 10px;
-    translate: -50% 0;
-    border-radius: 5px;
-    background-color: var(--vrata-color-brass);
-  }
+	/* The brass handle: the one warm spot on the gate. */
+	.vrata-leaf::before {
+		content: '';
+		position: absolute;
+		bottom: 22px;
+		left: 50%;
+		width: 56px;
+		height: 10px;
+		translate: -50% 0;
+		border-radius: 5px;
+		background-color: var(--vrata-color-brass);
+	}
 
-  .vrata-leaf[data-open='return']::before {
-    display: none;
-  }
+	.vrata-leaf[data-open='return']::before {
+		display: none;
+	}
 
-  .vrata-leaf::after {
-    content: '';
-    position: absolute;
-    inset: auto 0 0;
-    height: 6px;
-    background-color: var(--vrata-color-leaf-edge);
-  }
+	.vrata-leaf::after {
+		content: '';
+		position: absolute;
+		inset: auto 0 0;
+		height: 6px;
+		background-color: var(--vrata-color-leaf-edge);
+	}
 
-  .vrata-leaf[data-open='code'] {
-    --leaf-height: 96px;
-    --leaf-slant: 11%;
-    --leaf-width: 37%;
-  }
+	.vrata-leaf[data-open='code'] {
+		--leaf-height: 96px;
+		--leaf-slant: 11%;
+		--leaf-width: 37%;
+	}
 
-  .vrata-leaf[data-open='consent'] {
-    --leaf-height: 64px;
-    --leaf-slant: 16%;
-    --leaf-width: 24%;
-  }
+	.vrata-leaf[data-open='consent'] {
+		--leaf-height: 64px;
+		--leaf-slant: 16%;
+		--leaf-width: 24%;
+	}
 
-  .vrata-leaf[data-open='return'] {
-    --leaf-height: 32px;
-    --leaf-slant: 24%;
-    --leaf-width: 9%;
-  }
+	.vrata-leaf[data-open='return'] {
+		--leaf-height: 32px;
+		--leaf-slant: 24%;
+		--leaf-width: 9%;
+	}
 
-  @media (min-width: 48rem) {
-    .vrata-leaf {
-      --seam: linear-gradient(var(--vrata-color-leaf-seam) 0 0);
-      width: var(--leaf-width);
-      height: auto;
-      clip-path: polygon(0 0, 100% var(--leaf-slant), 100% calc(100% - var(--leaf-slant)), 0 100%);
-      background-image: var(--seam), var(--seam), var(--seam), var(--seam), var(--seam);
-      background-position:
-        22% 0,
-        42% 0,
-        60% 0,
-        75% 0,
-        88% 0;
-      background-size: 2px 100%;
-      background-repeat: no-repeat;
-    }
+	@media (min-width: 48rem) {
+		.vrata-leaf {
+			--seam: linear-gradient(var(--vrata-color-leaf-seam) 0 0);
+			width: var(--leaf-width);
+			height: auto;
+			clip-path: polygon(
+				0 0,
+				100% var(--leaf-slant),
+				100% calc(100% - var(--leaf-slant)),
+				0 100%
+			);
+			background-image: var(--seam), var(--seam), var(--seam), var(--seam), var(--seam);
+			background-position:
+				22% 0,
+				42% 0,
+				60% 0,
+				75% 0,
+				88% 0;
+			background-size: 2px 100%;
+			background-repeat: no-repeat;
+		}
 
-    .vrata-leaf::before {
-      inset: 50% 34px auto auto;
-      width: 12px;
-      height: 84px;
-      translate: 0 -50%;
-      border-radius: 6px;
-    }
+		.vrata-leaf::before {
+			inset: 50% 34px auto auto;
+			width: 12px;
+			height: 84px;
+			translate: 0 -50%;
+			border-radius: 6px;
+		}
 
-    .vrata-leaf::after {
-      inset: 0 0 0 auto;
-      width: 10px;
-      height: auto;
-    }
-  }
+		.vrata-leaf::after {
+			inset: 0 0 0 auto;
+			width: 10px;
+			height: auto;
+		}
+	}
 
-  /* The small copy in the console: always a door, never moves. */
-  .vrata-leaf[data-mini] {
-    --leaf-slant: 9%;
-    width: 17%;
-    height: auto;
-    clip-path: polygon(0 0, 100% var(--leaf-slant), 100% calc(100% - var(--leaf-slant)), 0 100%);
-    view-transition-name: none;
-    transition: none;
-  }
+	/* The small copy in the console: always a door, never moves. */
+	.vrata-leaf[data-mini] {
+		--leaf-slant: 9%;
+		width: 17%;
+		height: auto;
+		clip-path: polygon(
+			0 0,
+			100% var(--leaf-slant),
+			100% calc(100% - var(--leaf-slant)),
+			0 100%
+		);
+		view-transition-name: none;
+		transition: none;
+	}
 
-  .vrata-leaf[data-mini]::before {
-    inset: 50% 10px auto auto;
-    width: 4px;
-    height: 28px;
-    translate: 0 -50%;
-  }
+	.vrata-leaf[data-mini]::before {
+		inset: 50% 10px auto auto;
+		width: 4px;
+		height: 28px;
+		translate: 0 -50%;
+	}
 
-  .vrata-leaf[data-mini]::after {
-    inset: 0 0 0 auto;
-    width: 4px;
-    height: auto;
-  }
+	.vrata-leaf[data-mini]::after {
+		inset: 0 0 0 auto;
+		width: 4px;
+		height: auto;
+	}
 }
 
 @media (prefers-reduced-motion: reduce) {
-  @view-transition {
-    navigation: none;
-  }
+	@view-transition {
+		navigation: none;
+	}
 
-  .vrata-leaf {
-    transition: none;
-  }
+	.vrata-leaf {
+		transition: none;
+	}
 }

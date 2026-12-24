@@ -1,15 +1,15 @@
 {
-  "$schema": "https://json.schemastore.org/tsconfig",
-  "extends": "../tsconfig.base.json",
-  "compilerOptions": {
-    "noEmit": true,
-    "composite": false,
-    "declaration": false,
-    "declarationMap": false,
-    "allowImportingTsExtensions": true,
-    "erasableSyntaxOnly": true,
-    "lib": ["ES2024", "DOM"],
-    "types": ["node"]
-  },
-  "include": ["backend", "tests", "playwright.config.ts"]
+	"$schema": "https://json.schemastore.org/tsconfig",
+	"extends": "../tsconfig.base.json",
+	"compilerOptions": {
+		"noEmit": true,
+		"composite": false,
+		"declaration": false,
+		"declarationMap": false,
+		"allowImportingTsExtensions": true,
+		"erasableSyntaxOnly": true,
+		"lib": ["ES2024", "DOM"],
+		"types": ["node"]
+	},
+	"include": ["backend", "tests", "playwright.config.ts"]
 }

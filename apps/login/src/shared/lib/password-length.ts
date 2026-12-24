@@ -6,5 +6,5 @@ export const MAX_PASSWORD_LENGTH = 128;
 
 /** Length as the server counts it: characters after NFKC normalisation (SEC-AUTH-02). */
 export function passwordLength(password: string): number {
-  return Array.from(password.normalize('NFKC')).length;
+	return Array.from(password.normalize('NFKC')).length;
 }

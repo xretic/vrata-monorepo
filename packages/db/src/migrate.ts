@@ -12,26 +12,26 @@ import { runMigrations } from './run-migrations.js';
 const config = loadConfigOrExit(migrateConfig);
 const logger = createLogger({ service: 'migrate', level: config.logLevel });
 const client = new pg.Client({
-  host: config.database.host,
-  port: config.database.port,
-  database: config.database.name,
-  user: config.database.user,
-  password: config.database.password.reveal(),
-  application_name: 'vrata-migrate',
-  connectionTimeoutMillis: 10_000,
+	host: config.database.host,
+	port: config.database.port,
+	database: config.database.name,
+	user: config.database.user,
+	password: config.database.password.reveal(),
+	application_name: 'vrata-migrate',
+	connectionTimeoutMillis: 10_000,
 });
 // Without a listener a lost connection ends the process with a raw stack trace.
 client.on('error', (error) => {
-  logger.error({ err: error }, 'database connection lost');
+	logger.error({ err: error }, 'database connection lost');
 });
 try {
-  await client.connect();
-  const db = drizzle({ client });
-  await runMigrations(db, (options) => migrate(db, options));
-  logger.info('migrations are up to date');
+	await client.connect();
+	const db = drizzle({ client });
+	await runMigrations(db, (options) => migrate(db, options));
+	logger.info('migrations are up to date');
 } catch (error) {
-  logger.fatal({ err: error }, 'migration failed');
-  process.exitCode = 1;
+	logger.fatal({ err: error }, 'migration failed');
+	process.exitCode = 1;
 } finally {
-  await client.end();
+	await client.end();
 }

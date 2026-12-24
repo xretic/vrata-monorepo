@@ -7,15 +7,15 @@ import type { NextConfig } from 'next';
 const repoRoot = fileURLToPath(new URL('../../', import.meta.url));
 
 const config: NextConfig = {
-  output: 'standalone',
-  outputFileTracingRoot: repoRoot,
-  turbopack: { root: repoRoot },
-  poweredByHeader: false,
-  reactStrictMode: true,
-  // Our AGENTS.md files are written by hand; next dev must not add its own blocks to them.
-  // Upgrades come through Renovate with the 48-hour patch SLA of ADR-0013.
-  agentRules: false,
-  experimental: { agentUpgrade: false },
+	output: 'standalone',
+	outputFileTracingRoot: repoRoot,
+	turbopack: { root: repoRoot },
+	poweredByHeader: false,
+	reactStrictMode: true,
+	// Our AGENTS.md files are written by hand; next dev must not add its own blocks to them.
+	// Upgrades come through Renovate with the 48-hour patch SLA of ADR-0013.
+	agentRules: false,
+	experimental: { agentUpgrade: false },
 };
 
 export default config;

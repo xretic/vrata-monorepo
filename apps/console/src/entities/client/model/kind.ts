@@ -5,9 +5,9 @@ import type { ClientResponse } from '@vrata/contracts/admin';
 export type ClientKind = 'server' | 'public' | 'service';
 
 export function clientKind({
-  type,
-  grantTypes,
+	type,
+	grantTypes,
 }: Pick<ClientResponse, 'type' | 'grantTypes'>): ClientKind {
-  if (!grantTypes.includes('authorization_code')) return 'service';
-  return type === 'public' ? 'public' : 'server';
+	if (!grantTypes.includes('authorization_code')) return 'service';
+	return type === 'public' ? 'public' : 'server';
 }

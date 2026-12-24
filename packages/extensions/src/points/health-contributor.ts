@@ -6,21 +6,21 @@
 import { defineExtensionPoint } from '../define.js';
 
 export interface HealthResult {
-  readonly status: 'up' | 'degraded' | 'down';
-  /** Short, non-sensitive detail: never connection strings, hosts or credentials. */
-  readonly detail?: string;
+	readonly status: 'up' | 'degraded' | 'down';
+	/** Short, non-sensitive detail: never connection strings, hosts or credentials. */
+	readonly detail?: string;
 }
 
 export interface HealthContributor {
-  readonly name: string;
-  check(): Promise<HealthResult>;
+	readonly name: string;
+	check(): Promise<HealthResult>;
 }
 
 export const healthContributorPoint = defineExtensionPoint<HealthContributor, 'many'>({
-  id: 'health.contributor',
-  version: 1,
-  cardinality: 'many',
-  // A throwing check is reported as `down` for that contributor; it does not crash the probe.
-  failure: 'open',
-  defaults: [],
+	id: 'health.contributor',
+	version: 1,
+	cardinality: 'many',
+	// A throwing check is reported as `down` for that contributor; it does not crash the probe.
+	failure: 'open',
+	defaults: [],
 });

@@ -2,5 +2,5 @@
 import { NoAccessPage } from '../../../../_pages/message';
 
 export default function Page() {
-  return <NoAccessPage />;
+	return <NoAccessPage />;
 }

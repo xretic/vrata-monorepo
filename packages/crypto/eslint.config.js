@@ -4,7 +4,7 @@ import { node } from '@vrata/eslint-config/node';
 
 // The one package allowed to use node:crypto (docs/security/cryptography.md).
 export default [
-  { ignores: ['dist/**', 'coverage/**', 'reports/**', '.stryker-tmp/**'] },
-  ...base,
-  ...node({ allowNodeCrypto: true }),
+	{ ignores: ['dist/**', 'coverage/**', 'reports/**', '.stryker-tmp/**'] },
+	...base,
+	...node({ allowNodeCrypto: true }),
 ];

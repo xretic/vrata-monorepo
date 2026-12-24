@@ -3,67 +3,66 @@
 // callers pass text, never markup. No images, no remote resources, nothing that tracks.
 
 export interface MailContent {
-  readonly language: string;
-  readonly subject: string;
-  readonly paragraphs: readonly string[];
-  readonly action?: {
-    readonly label: string;
-    readonly url: string;
-    /** Introduces the link itself, for programs that do not show the button. */
-    readonly fallback: string;
-  };
-  readonly closing: string;
+	readonly language: string;
+	readonly subject: string;
+	readonly paragraphs: readonly string[];
+	readonly action?: {
+		readonly label: string;
+		readonly url: string;
+		/** Introduces the link itself, for programs that do not show the button. */
+		readonly fallback: string;
+	};
+	readonly closing: string;
 }
 
 const ENTITIES: Readonly<Record<string, string>> = {
-  '&': '&amp;',
-  '<': '&lt;',
-  '>': '&gt;',
-  '"': '&quot;',
-  "'": '&#39;',
+	'&': '&amp;',
+	'<': '&lt;',
+	'>': '&gt;',
+	'"': '&quot;',
+	"'": '&#39;',
 };
 const escape = (text: string): string => text.replace(/[&<>"']/g, (char) => ENTITIES[char] ?? '');
 
 const STYLE = {
-  body: 'margin:0;padding:24px;background:#f6f8fa;color:#1f2328;font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;font-size:16px;line-height:1.5',
-  card: 'max-width:520px;margin:0 auto;padding:32px;background:#ffffff;border:1px solid #d1d9e0;border-radius:8px',
-  heading: 'margin:0 0 16px;font-size:20px;line-height:1.3',
-  paragraph: 'margin:0 0 16px',
-  button:
-    'display:inline-block;padding:10px 20px;background:#1f2328;color:#ffffff;border-radius:6px;text-decoration:none;font-weight:600',
-  small: 'margin:0 0 16px;font-size:13px;color:#59636e;word-break:break-all',
-  closing: 'margin:0;font-size:14px;color:#59636e',
+	body: 'margin:0;padding:24px;background:#f6f8fa;color:#1f2328;font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;font-size:16px;line-height:1.5',
+	card: 'max-width:520px;margin:0 auto;padding:32px;background:#ffffff;border:1px solid #d1d9e0;border-radius:8px',
+	heading: 'margin:0 0 16px;font-size:20px;line-height:1.3',
+	paragraph: 'margin:0 0 16px',
+	button: 'display:inline-block;padding:10px 20px;background:#1f2328;color:#ffffff;border-radius:6px;text-decoration:none;font-weight:600',
+	small: 'margin:0 0 16px;font-size:13px;color:#59636e;word-break:break-all',
+	closing: 'margin:0;font-size:14px;color:#59636e',
 };
 
 export function renderHtml(content: MailContent): string {
-  const { action } = content;
-  const lines = [
-    `<h1 style="${STYLE.heading}">${escape(content.subject)}</h1>`,
-    ...content.paragraphs.map((text) => `<p style="${STYLE.paragraph}">${escape(text)}</p>`),
-    ...(action === undefined
-      ? []
-      : [
-          `<p style="${STYLE.paragraph}"><a href="${escape(action.url)}" style="${STYLE.button}">${escape(action.label)}</a></p>`,
-          `<p style="${STYLE.small}">${escape(action.fallback)}<br>${escape(action.url)}</p>`,
-        ]),
-    `<p style="${STYLE.closing}">${escape(content.closing)}</p>`,
-  ];
-  return [
-    '<!doctype html>',
-    `<html lang="${escape(content.language)}">`,
-    '<head><meta charset="utf-8"><meta name="viewport" content="width=device-width">',
-    `<title>${escape(content.subject)}</title></head>`,
-    `<body style="${STYLE.body}"><div style="${STYLE.card}">`,
-    ...lines,
-    '</div></body></html>',
-  ].join('\n');
+	const { action } = content;
+	const lines = [
+		`<h1 style="${STYLE.heading}">${escape(content.subject)}</h1>`,
+		...content.paragraphs.map((text) => `<p style="${STYLE.paragraph}">${escape(text)}</p>`),
+		...(action === undefined
+			? []
+			: [
+					`<p style="${STYLE.paragraph}"><a href="${escape(action.url)}" style="${STYLE.button}">${escape(action.label)}</a></p>`,
+					`<p style="${STYLE.small}">${escape(action.fallback)}<br>${escape(action.url)}</p>`,
+				]),
+		`<p style="${STYLE.closing}">${escape(content.closing)}</p>`,
+	];
+	return [
+		'<!doctype html>',
+		`<html lang="${escape(content.language)}">`,
+		'<head><meta charset="utf-8"><meta name="viewport" content="width=device-width">',
+		`<title>${escape(content.subject)}</title></head>`,
+		`<body style="${STYLE.body}"><div style="${STYLE.card}">`,
+		...lines,
+		'</div></body></html>',
+	].join('\n');
 }
 
 export function renderText(content: MailContent): string {
-  const { action } = content;
-  return [
-    ...content.paragraphs,
-    ...(action === undefined ? [] : [`${action.label}:\n${action.url}`]),
-    content.closing,
-  ].join('\n\n');
+	const { action } = content;
+	return [
+		...content.paragraphs,
+		...(action === undefined ? [] : [`${action.label}:\n${action.url}`]),
+		content.closing,
+	].join('\n\n');
 }

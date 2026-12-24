@@ -9,18 +9,18 @@ import { createDraftStore, type DraftState, type DraftStore } from './draft-stor
 const DraftContext = createContext<DraftStore | null>(null);
 
 export interface DraftProviderProps {
-  readonly client: ClientResponse;
-  readonly children: ReactNode;
+	readonly client: ClientResponse;
+	readonly children: ReactNode;
 }
 
 /** Give it `key={clientId}`: another application starts with its own draft. */
 export function DraftProvider({ client, children }: DraftProviderProps) {
-  const [store] = useState(() => createDraftStore(client));
-  return <DraftContext value={store}>{children}</DraftContext>;
+	const [store] = useState(() => createDraftStore(client));
+	return <DraftContext value={store}>{children}</DraftContext>;
 }
 
 export function useDraft<T>(select: (state: DraftState) => T): T {
-  const store = use(DraftContext);
-  if (store === null) throw new Error('useDraft needs a DraftProvider');
-  return useStore(store, select);
+	const store = use(DraftContext);
+	if (store === null) throw new Error('useDraft needs a DraftProvider');
+	return useStore(store, select);
 }

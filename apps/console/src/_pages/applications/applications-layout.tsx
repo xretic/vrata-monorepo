@@ -12,42 +12,42 @@ import { SplitView } from '../../shared/ui/split-view';
 import { Trail } from '../../shared/ui/trail';
 
 export interface ApplicationsLayoutProps {
-  readonly realm: string;
-  readonly clients: readonly ClientResponse[];
-  readonly canWrite: boolean;
-  readonly children: ReactNode;
+	readonly realm: string;
+	readonly clients: readonly ClientResponse[];
+	readonly canWrite: boolean;
+	readonly children: ReactNode;
 }
 
 export function ApplicationsLayout({
-  realm,
-  clients,
-  canWrite,
-  children,
+	realm,
+	clients,
+	canWrite,
+	children,
 }: ApplicationsLayoutProps) {
-  const t = useTranslations();
-  return (
-    <SplitView
-      label={t('nav.applications')}
-      showLabel={t('applications.showList')}
-      hideLabel={t('applications.hideList')}
-      indexHref={sectionHref(realm, 'applications')}
-      trail={<Trail realm={realm} section="applications" />}
-      list={
-        <>
-          {canWrite && (
-            <Link
-              href={newApplicationHref(realm)}
-              className={buttonClasses({ className: 'mb-5 w-full' })}
-            >
-              <AddIcon className="size-5" />
-              {t('applications.add')}
-            </Link>
-          )}
-          <ClientList realm={realm} clients={clients} />
-        </>
-      }
-    >
-      {children}
-    </SplitView>
-  );
+	const t = useTranslations();
+	return (
+		<SplitView
+			label={t('nav.applications')}
+			showLabel={t('applications.showList')}
+			hideLabel={t('applications.hideList')}
+			indexHref={sectionHref(realm, 'applications')}
+			trail={<Trail realm={realm} section="applications" />}
+			list={
+				<>
+					{canWrite && (
+						<Link
+							href={newApplicationHref(realm)}
+							className={buttonClasses({ className: 'mb-5 w-full' })}
+						>
+							<AddIcon className="size-5" />
+							{t('applications.add')}
+						</Link>
+					)}
+					<ClientList realm={realm} clients={clients} />
+				</>
+			}
+		>
+			{children}
+		</SplitView>
+	);
 }

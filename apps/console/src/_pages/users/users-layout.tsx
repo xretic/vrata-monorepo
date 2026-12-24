@@ -10,23 +10,23 @@ import { Trail } from '../../shared/ui/trail';
 import { UserSearch } from '../../widgets/user-search';
 
 export interface UsersLayoutProps {
-  readonly realm: string;
-  readonly initial: { readonly items: readonly UserSummary[]; readonly next: string | null };
-  readonly children: ReactNode;
+	readonly realm: string;
+	readonly initial: { readonly items: readonly UserSummary[]; readonly next: string | null };
+	readonly children: ReactNode;
 }
 
 export function UsersLayout({ realm, initial, children }: UsersLayoutProps) {
-  const t = useTranslations();
-  return (
-    <SplitView
-      label={t('nav.users')}
-      showLabel={t('users.showList')}
-      hideLabel={t('users.hideList')}
-      indexHref={sectionHref(realm, 'users')}
-      trail={<Trail realm={realm} section="users" />}
-      list={<UserSearch realm={realm} initial={initial} />}
-    >
-      {children}
-    </SplitView>
-  );
+	const t = useTranslations();
+	return (
+		<SplitView
+			label={t('nav.users')}
+			showLabel={t('users.showList')}
+			hideLabel={t('users.hideList')}
+			indexHref={sectionHref(realm, 'users')}
+			trail={<Trail realm={realm} section="users" />}
+			list={<UserSearch realm={realm} initial={initial} />}
+		>
+			{children}
+		</SplitView>
+	);
 }
