@@ -2,9 +2,11 @@
 export { createDatabase, type DatabaseHandle } from './client.js';
 export {
   appendAuditEvent,
+  auditHeads,
   verifyAllAuditChains,
   verifyAuditChain,
   type AuditActorType,
+  type AuditAnchor,
   type AuditEventInput,
   type AuditOutcome,
   type ChainBreak,

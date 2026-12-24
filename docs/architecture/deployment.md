@@ -71,6 +71,20 @@ was changed" are. Metrics to alert on: `vrata_outbox_events{state="dead"}` above
 
 The language of the mails is the realm setting `locale` (`en`, `cs`, `uk`, `ru`; `en` by default).
 
+## Audit log
+
+Run the check regularly, for example every night, and alert on an exit code other than 0:
+
+```bash
+docker compose -f compose.prod.yaml run --rm --no-deps -T admin-api \
+  dist/cli/main.js audit verify --anchors < admin-api.log
+```
+
+`admin-api.log` is the log of admin-api, as old as you want to look back; lines that are not anchors are
+skipped. Take it from the system you ship your logs to, not from the same host: whoever can rewrite the
+database there can usually edit local log files as well. Without `--anchors` the command finds edited and
+missing events, but not that the newest ones were cut off.
+
 ## Locked-out administrator
 
 Somebody lost the phone with the authenticator app, or forgot the password and gets no e-mail:
