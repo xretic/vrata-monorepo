@@ -58,6 +58,28 @@ The worker sends through [Resend](https://resend.com) ([ADR-0020](../adr/0020-em
 
 The language of the mails is the realm setting `locale` (`en`, `cs`, `uk`, `ru`; `en` by default).
 
+## Locked-out administrator
+
+Somebody lost the phone with the authenticator app, or forgot the password and gets no e-mail:
+
+```bash
+docker compose -f compose.prod.yaml run --rm --no-deps migrate \
+  dist/recover-admin.js --email root@acme.com
+```
+
+It removes the password, the authenticator app and all sessions of this administrator and prints a
+link that works once within 24 hours. The link sets a new password, and the next sign-in asks to set up
+an authenticator app again. Give the link only to that person, over a channel you trust: until it is
+used, whoever has it becomes this administrator. Before you run it, make sure who is asking; "I lost my
+phone" is what a thief says too.
+
+- Works for active users of the `system` realm with an administrator role, and is written to the audit
+  log (`admin.recovered`).
+- It runs as `vrata_owner` in a one-off container on the server. No service can do this, and there is no
+  API for it.
+- If no active owner is left: `vrata admin bootstrap --email …` creates a new one.
+- In development: `pnpm admin:recover --email …`.
+
 ## Database operations
 
 - Migrations run in a one-off `migrate` container before the new app version starts.

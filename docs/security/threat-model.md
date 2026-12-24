@@ -55,7 +55,7 @@ flowchart LR
 | A10 | **JWT algorithm confusion / `kid` injection.** | Algorithm allow-list (PROT-08); `oidc-provider` and `jose` validate; `kid` looked up only in our own key set. |
 | A11 | **Pre-account takeover via social login** and **nOAuth** (mutable e-mail claim). | Identity by `(provider, sub)`; no e-mail auto-linking by default (AUTH-10). |
 | A12 | **E-mail account compromise → password reset.** | Reset does not bypass MFA; notification e-mails; reset revokes sessions (AUTH-07). |
-| A13 | **MFA bypass** through recovery or fallback flows. | Recovery codes single use with alerts; e-mail OTP optional and not phishing-resistant; step-up checks `acr`. |
+| A13 | **MFA bypass** through recovery or fallback flows. | Recovery of an administrator needs access to the server and removes password, factor and sessions together, so an old password alone gains nothing. Recovery codes single use with alerts; e-mail OTP optional and not phishing-resistant; step-up checks `acr`. |
 | A14 | **SSRF** through client `jwks_uri`, upstream discovery, webhook URLs, logo URLs. | Egress guard on every outbound call (NET-01); logos uploaded and served by us, not hot-linked. |
 | A15 | **Denial of service via argon2** (many long passwords). | Length cap and concurrency semaphore (AUTH-05), rate limits before hashing. |
 | A16 | **Compromise of the Next.js login server** (framework RCE such as CVE-2025-55182 "React2Shell", Dec 2025, CVSS 10). | Login app holds no secrets and no DB access (WEB-05); read-only container; fast patching (Renovate security PRs auto-opened, 48 h SLA); still able to inject JS into the login page while compromised, so treat as critical incident. |

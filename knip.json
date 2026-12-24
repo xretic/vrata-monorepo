@@ -20,6 +20,7 @@
         "src/migrate.ts",
         "src/seed.ts",
         "src/rewrap.ts",
+        "src/recover-admin.ts",
         "integration/*.test.ts"
       ]
     },
