@@ -16,7 +16,7 @@
 | Mutation | `packages/crypto`, password policy | nightly + PRs touching them | Stryker |
 | e2e | user journeys across apps through Caddy | PRs touching apps, nightly | Playwright + axe-core |
 | Conformance | OIDC protocol behaviour | nightly from Phase 2 | OpenID Conformance Suite (Docker) |
-| DAST | headers, common web vulns | nightly from Phase 1 | OWASP ZAP baseline |
+| DAST | headers, common web vulns | every PR | OWASP ZAP baseline (`pnpm test:system --scan`) |
 | Load | login throughput, token endpoint latency | before releases | k6 |
 
 `pnpm test:integration` runs the tests in each package's `integration/` directory (db, idp, worker)
@@ -31,6 +31,13 @@ token refresh to admin-api (`apps/admin-api/integration/journey.ts`). It covers 
 reaches: the Dockerfiles, the Compose files, Caddy's routes and headers, the operator CLI and a clean
 stop. CI, which runs it on every PR, adds `--production`: the same images started from
 `compose.prod.yaml` with secrets owned as the docs ask. It needs Docker and `pnpm dev:setup`.
+
+`--scan`, which CI adds as well, lets OWASP ZAP look at the idp behind Caddy
+([`infra/zap/baseline.yaml`](../../infra/zap/baseline.yaml)). The scan is passive: it reads answers and
+attacks nothing. It fails on a finding of medium risk or higher, and on an answer the plan does not
+expect. Fix a finding; if it is none, add an `alertFilter` for exactly those addresses with the reason.
+Afterwards CI scans the images of this run with Trivy. The pages of login and console join the plan
+when those apps are part of the system test.
 
 ## Coverage thresholds (CI-enforced)
 

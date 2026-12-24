@@ -31,8 +31,18 @@
 	}
 }
 
+# Caddy's own answers, such as 502 while a service restarts, get the headers too: without this an
+# error starts with an empty set.
+(errors) {
+	handle_errors {
+		import security_headers
+		respond "{err.status_code} {err.status_text}"
+	}
+}
+
 {$VRATA_AUTH_HOST} {
 	import security_headers
+	import errors
 	encode zstd gzip
 
 	request_body {
@@ -55,6 +65,7 @@
 
 {$VRATA_CONSOLE_HOST} {
 	import security_headers
+	import errors
 	encode zstd gzip
 
 	request_body {
