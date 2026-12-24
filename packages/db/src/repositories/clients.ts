@@ -8,6 +8,7 @@ import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { oidcClients } from '../schema/index.js';
 import type { Database } from './audit.js';
+import { clientSecretAad } from './client-admin.js';
 
 /** Identity and secret come from columns, never from the metadata document. */
 const RESERVED = ['client_id', 'client_secret', 'first_party', 'client_secret_expires_at'] as const;
@@ -24,12 +25,6 @@ export type ClientMetadata = Readonly<Record<string, unknown>> & {
   readonly client_secret?: string;
   readonly first_party: boolean;
 };
-
-const aad = (clientId: string) => ({
-  table: 'oidc_clients',
-  column: 'secret_enc',
-  rowId: clientId,
-});
 
 /** idp: one client of one realm, or undefined. A client of another realm is never returned. */
 export async function findClient(
@@ -53,7 +48,7 @@ export async function findClient(
   const secret =
     row.secretEnc === null
       ? undefined
-      : new TextDecoder().decode(decrypt(keyring, row.secretEnc, aad(row.id)));
+      : new TextDecoder().decode(decrypt(keyring, row.secretEnc, clientSecretAad(row.id)));
   return Object.freeze({
     ...metadata,
     client_id: row.id,
@@ -85,7 +80,11 @@ export async function insertClient(
     secretEnc:
       client.secret === undefined
         ? null
-        : encrypt(keyring, new TextEncoder().encode(client.secret), aad(client.clientId)),
+        : encrypt(
+            keyring,
+            new TextEncoder().encode(client.secret),
+            clientSecretAad(client.clientId),
+          ),
     firstParty: client.firstParty ?? false,
   });
 }

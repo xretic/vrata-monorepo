@@ -78,21 +78,22 @@ export interface AuditAnchor {
   readonly head: Uint8Array;
 }
 
-/** The end of every chain that has events. Cheap: it reads one row per realm. */
+/**
+ * The end of every chain that has events. One index lookup per realm, however long the log is
+ * (`distinct on` would read all of it).
+ */
 export async function auditHeads(db: Database): Promise<readonly AuditAnchor[]> {
   const last = db
-    .selectDistinctOn([auditEvents.realmId], {
-      realmId: auditEvents.realmId,
-      chainSeq: auditEvents.chainSeq,
-      hash: auditEvents.hash,
-    })
+    .select({ chainSeq: auditEvents.chainSeq, hash: auditEvents.hash })
     .from(auditEvents)
-    .orderBy(auditEvents.realmId, desc(auditEvents.chainSeq))
+    .where(eq(auditEvents.realmId, realms.id))
+    .orderBy(desc(auditEvents.chainSeq))
+    .limit(1)
     .as('last');
   const rows = await db
     .select({ realm: realms.slug, chainSeq: last.chainSeq, head: last.hash })
-    .from(last)
-    .innerJoin(realms, eq(realms.id, last.realmId))
+    .from(realms)
+    .innerJoinLateral(last, sql`true`)
     .orderBy(asc(realms.slug));
   return rows.map(({ realm, chainSeq, head }) => ({ realm, events: Number(chainSeq), head }));
 }

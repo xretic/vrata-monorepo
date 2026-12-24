@@ -18,12 +18,13 @@ const ok: EgressResult = {
   response: { status: 200, headers: {}, body: new Uint8Array(), url: '' },
 };
 
-function client(answer: EgressResult = ok) {
+/** Gives the answers one after the other, then repeats the last. */
+function client(...answers: EgressResult[]) {
   const sent: { url: string; init: EgressRequest }[] = [];
   const egress: EgressClient = {
     request: (url, init = {}) => {
       sent.push({ url, init });
-      return Promise.resolve(answer);
+      return Promise.resolve(answers[Math.min(sent.length, answers.length) - 1] ?? ok);
     },
     close: () => Promise.resolve(),
   };
@@ -63,6 +64,34 @@ describe('Resend', () => {
       text: 'Hello',
       headers: { 'Auto-Submitted': 'auto-generated' },
     });
+  });
+
+  const busy: EgressResult = { ok: false, error: 'bad_status', status: 429 };
+  const patient = (egress: EgressClient, waits: number[]) =>
+    resendTransport(egress, { from: 'no-reply@acme.com', apiKey: { reveal: () => KEY } }, (ms) => {
+      waits.push(ms);
+      return Promise.resolve();
+    });
+
+  it('waits when Resend has too many requests, and sends the same mail again', async () => {
+    const { sent, egress } = client(busy, ok);
+    const waits: number[] = [];
+    await patient(egress, waits).send(mail);
+    expect(waits).toEqual([1_000]);
+    expect(sent).toHaveLength(2);
+    expect(sent[1]).toEqual(sent[0]);
+  });
+
+  it('gives up on a used up quota, and waits for nothing else', async () => {
+    const waits: number[] = [];
+    const quota = client(busy);
+    expect((await failure(patient(quota.egress, waits).send(mail))).status).toBe(429);
+    expect(waits).toEqual([1_000, 2_000]);
+    expect(quota.sent).toHaveLength(3);
+    const refused = client({ ok: false, error: 'bad_status', status: 422 });
+    await failure(patient(refused.egress, waits).send(mail));
+    expect(refused.sent).toHaveLength(1);
+    expect(waits).toHaveLength(2);
   });
 
   it('repeats the idempotency key for the same mail only', async () => {

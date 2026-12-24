@@ -30,11 +30,35 @@ function setup(valid = true) {
     },
   );
   const request = vi.fn(() => Promise.resolve());
-  const reset = createPasswordReset({ blocklist: createBlocklist([]), request, complete });
-  return { reset, complete, request, chosen };
+  let finish: () => void = () => undefined;
+  const pause = vi.fn(() => new Promise<void>((resolve) => (finish = resolve)));
+  const reset = createPasswordReset({ blocklist: createBlocklist([]), pause, request, complete });
+  return {
+    reset,
+    complete,
+    request,
+    chosen,
+    pause,
+    finish: () => {
+      finish();
+    },
+  };
 }
 
 describe('createPasswordReset', () => {
+  it('SEC-AUTH-03: a request takes a fixed time, however fast the database was', async () => {
+    const { reset, request, pause, finish } = setup();
+    let answered = false;
+    const asked = reset.request('r1', 'ada@example.test').then(() => (answered = true));
+    expect(request).toHaveBeenCalledWith('r1', 'ada@example.test');
+    expect(pause).toHaveBeenCalledWith(300);
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(answered).toBe(false);
+    finish();
+    await asked;
+    expect(answered).toBe(true);
+  });
+
   it('stores the hash of the NFKC form of an acceptable new password', async () => {
     const { reset, chosen } = setup();
     expect(await reset.complete({ realmId: 'r1', settings, token: 't', password: NEW })).toEqual({
@@ -80,11 +104,5 @@ describe('createPasswordReset', () => {
       ok: false,
       reason: 'misconfigured',
     });
-  });
-
-  it('passes requests through', async () => {
-    const { reset, request } = setup();
-    await reset.request('r1', 'a@example.test');
-    expect(request).toHaveBeenCalledWith('r1', 'a@example.test');
   });
 });
