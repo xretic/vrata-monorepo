@@ -168,7 +168,7 @@ async function putUser(
   if (target === undefined) throw new Error('seed: user is missing after the insert');
   await tx
     .insert(passwordCredentials)
-    .values({ userId: target.id, hash })
+    .values({ realmId: realm, userId: target.id, hash })
     .onConflictDoUpdate({
       target: passwordCredentials.userId,
       set: { hash, updatedAt: sql`now()` },

@@ -128,14 +128,16 @@ describe('SEC-PROT-04/05: a code or refresh token used in parallel', () => {
 describe('SEC-AUTH-06/07: password reset', () => {
   it('redeems a token once', async () => {
     const userId = await newUser();
-    const token = await mintEmailToken(worker.db, userId, 'reset_password');
-    const results = await race(10, () => redeemEmailToken(idp.db, token, 'reset_password'));
+    const token = await mintEmailToken(worker.db, realmId, userId, 'reset_password');
+    const results = await race(10, () =>
+      redeemEmailToken(idp.db, realmId, token, 'reset_password'),
+    );
     expect(results.filter((result) => result.ok)).toHaveLength(1);
   });
 
   it('completes once when submitted several times', async () => {
     const userId = await newUser();
-    const token = await mintEmailToken(worker.db, userId, 'reset_password');
+    const token = await mintEmailToken(worker.db, realmId, userId, 'reset_password');
     const results = await race(6, () =>
       completePasswordReset(idp.db, realmId, token, () => Promise.resolve({ ok: true, hash: NEW })),
     );
@@ -149,13 +151,13 @@ describe('SEC-AUTH-06/07: password reset', () => {
     let changed = (): void => undefined;
     const isChanged = new Promise<void>((done) => (changed = done));
     const change = idp.db.transaction(async (tx) => {
-      await updatePasswordHash(tx, userId, OLD, NEW);
+      await updatePasswordHash(tx, realmId, userId, OLD, NEW);
       changed();
       await held;
     });
     await isChanged;
     let seen: string | undefined;
-    const reading = currentPasswordHash(idp.db, userId).then((hash) => (seen = hash));
+    const reading = currentPasswordHash(idp.db, realmId, userId).then((hash) => (seen = hash));
     await sleep(300);
     expect(seen).toBeUndefined();
     release();

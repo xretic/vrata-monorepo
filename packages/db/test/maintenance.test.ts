@@ -48,8 +48,8 @@ describe('purgeExpired', () => {
       ['03', hours(1), null],
     ] as const) {
       await t.pg.query(
-        `insert into vrata.email_tokens (user_id, purpose, token_hash, expires_at, used_at)
-         values ($1, 'verify_email', decode(repeat($2, 32), 'hex'), $3, $4)`,
+        `insert into vrata.email_tokens (realm_id, user_id, purpose, token_hash, expires_at, used_at)
+         values ((select realm_id from vrata.users where id = $1), $1, 'verify_email', decode(repeat($2, 32), 'hex'), $3, $4)`,
         [user, hash, expires, used],
       );
     }

@@ -26,6 +26,7 @@ const TOKEN_FORMAT = /^[A-Za-z0-9_-]{43}$/;
  */
 export async function mintEmailToken(
   db: Database,
+  realmId: string,
   userId: string,
   purpose: EmailTokenPurpose,
   now: Date = new Date(),
@@ -36,8 +37,15 @@ export async function mintEmailToken(
     await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${lock}, 0))`);
     await tx
       .delete(emailTokens)
-      .where(and(eq(emailTokens.userId, userId), eq(emailTokens.purpose, purpose)));
+      .where(
+        and(
+          eq(emailTokens.realmId, realmId),
+          eq(emailTokens.userId, userId),
+          eq(emailTokens.purpose, purpose),
+        ),
+      );
     await tx.insert(emailTokens).values({
+      realmId,
       userId,
       purpose,
       tokenHash: sha256(token),
@@ -50,6 +58,7 @@ export async function mintEmailToken(
 /** Makes every unused token of the user for this purpose worthless, once it has served. */
 export async function voidEmailTokens(
   db: Database,
+  realmId: string,
   userId: string,
   purpose: EmailTokenPurpose,
   now: Date = new Date(),
@@ -59,6 +68,7 @@ export async function voidEmailTokens(
     .set({ usedAt: now })
     .where(
       and(
+        eq(emailTokens.realmId, realmId),
         eq(emailTokens.userId, userId),
         eq(emailTokens.purpose, purpose),
         isNull(emailTokens.usedAt),
@@ -69,12 +79,13 @@ export async function voidEmailTokens(
 export type RedeemResult = { readonly ok: true; readonly userId: string } | { readonly ok: false };
 
 /**
- * Redeems a token exactly once: one UPDATE marks it used only if it exists, has this purpose, is
- * unused and unexpired, so two concurrent redemptions cannot both succeed. Every failure looks
+ * Redeems a token exactly once: one UPDATE marks it used only if it belongs to this realm, has this
+ * purpose, is unused and unexpired, so two concurrent redemptions cannot both succeed. Every failure looks
  * the same to the caller (SEC-AUTH-03).
  */
 export async function redeemEmailToken(
   db: Database,
+  realmId: string,
   token: string,
   purpose: EmailTokenPurpose,
   now: Date = new Date(),
@@ -85,6 +96,7 @@ export async function redeemEmailToken(
     .set({ usedAt: now })
     .where(
       and(
+        eq(emailTokens.realmId, realmId),
         eq(emailTokens.tokenHash, sha256(token)),
         eq(emailTokens.purpose, purpose),
         isNull(emailTokens.usedAt),

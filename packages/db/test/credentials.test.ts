@@ -31,18 +31,18 @@ beforeAll(async () => {
     `insert into vrata.users (realm_id, email) values ($1, 'Ada@Example.test') returning id as value`,
     [acme],
   );
-  await t.pg.query(`insert into vrata.password_credentials (user_id, hash) values ($1, $2)`, [
-    ada,
-    HASH,
-  ]);
+  await t.pg.query(
+    `insert into vrata.password_credentials (realm_id, user_id, hash) values ((select realm_id from vrata.users where id = $1), $1, $2)`,
+    [ada, HASH],
+  );
   const off = await t.scalar<string>(
     `insert into vrata.users (realm_id, email, status) values ($1, 'off@example.test', 'disabled') returning id as value`,
     [acme],
   );
-  await t.pg.query(`insert into vrata.password_credentials (user_id, hash) values ($1, $2)`, [
-    off,
-    HASH,
-  ]);
+  await t.pg.query(
+    `insert into vrata.password_credentials (realm_id, user_id, hash) values ((select realm_id from vrata.users where id = $1), $1, $2)`,
+    [off, HASH],
+  );
   await t.pg.query(`insert into vrata.users (realm_id, email) values ($1, 'nopass@example.test')`, [
     acme,
   ]);
@@ -54,8 +54,10 @@ afterAll(async () => {
 
 describe('currentPasswordHash', () => {
   it('reads the stored hash as the idp role, or nothing', async () => {
-    expect(await idp(() => currentPasswordHash(t.db, ada))).toBe(HASH);
-    expect(await idp(() => currentPasswordHash(t.db, beta))).toBeUndefined();
+    expect(await idp(() => currentPasswordHash(t.db, acme, ada))).toBe(HASH);
+    expect(await idp(() => currentPasswordHash(t.db, acme, beta))).toBeUndefined();
+    // Right user, wrong realm.
+    expect(await idp(() => currentPasswordHash(t.db, beta, ada))).toBeUndefined();
   });
 });
 
@@ -97,7 +99,8 @@ describe('updatePasswordHash and recordLogin', () => {
       reset,
       ada,
     ]);
-    await t.as('vrata_idp', () => updatePasswordHash(t.db, ada, HASH, `${HASH}stale`));
+    await t.as('vrata_idp', () => updatePasswordHash(t.db, acme, ada, HASH, `${HASH}stale`));
+    await t.as('vrata_idp', () => updatePasswordHash(t.db, beta, ada, reset, `${HASH}elsewhere`));
     expect((await idp(() => findPasswordLogin(t.db, acme, 'ada@example.test')))?.hash).toBe(reset);
     await t.pg.query(`update vrata.password_credentials set hash = $1 where user_id = $2`, [
       HASH,
@@ -108,7 +111,7 @@ describe('updatePasswordHash and recordLogin', () => {
   it('replace the hash and set last_login_at as the idp role', async () => {
     const newer = `${HASH}x`;
     await t.as('vrata_idp', async () => {
-      await updatePasswordHash(t.db, ada, HASH, newer);
+      await updatePasswordHash(t.db, acme, ada, HASH, newer);
       await recordLogin(t.db, acme, ada);
     });
     expect((await idp(() => findPasswordLogin(t.db, acme, 'ada@example.test')))?.hash).toBe(newer);

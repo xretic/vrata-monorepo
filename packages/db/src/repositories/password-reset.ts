@@ -99,7 +99,7 @@ export async function completePasswordReset(
 ): Promise<ResetResult> {
   try {
     const userId = await withEvents(db, async (tx) => {
-      const redeemed = await redeemEmailToken(tx, token, 'reset_password', now);
+      const redeemed = await redeemEmailToken(tx, realmId, token, 'reset_password', now);
       if (!redeemed.ok) throw new Rollback('invalid_token');
       const [user] = await tx
         .select({ id: users.id, emailVerifiedAt: users.emailVerifiedAt })
@@ -116,13 +116,15 @@ export async function completePasswordReset(
       const [current] = await tx
         .select({ hash: passwordCredentials.hash })
         .from(passwordCredentials)
-        .where(eq(passwordCredentials.userId, user.id))
+        .where(
+          and(eq(passwordCredentials.realmId, realmId), eq(passwordCredentials.userId, user.id)),
+        )
         .limit(1);
       const chosen = await choose(current?.hash);
       if (!chosen.ok) throw new Rollback(chosen.reason);
       await tx
         .insert(passwordCredentials)
-        .values({ userId: user.id, hash: chosen.hash, updatedAt: now })
+        .values({ realmId, userId: user.id, hash: chosen.hash, updatedAt: now })
         .onConflictDoUpdate({
           target: passwordCredentials.userId,
           set: { hash: chosen.hash, updatedAt: now, mustChange: false },
@@ -136,7 +138,7 @@ export async function completePasswordReset(
         })
         .where(and(eq(users.realmId, realmId), eq(users.id, user.id)));
       // Another link that is still out there must not undo the password just chosen.
-      await voidEmailTokens(tx, user.id, 'reset_password', now);
+      await voidEmailTokens(tx, realmId, user.id, 'reset_password', now);
       const revoked = await tx
         .delete(oidcPayloads)
         .where(and(eq(oidcPayloads.realmId, realmId), eq(oidcPayloads.accountId, user.id)))

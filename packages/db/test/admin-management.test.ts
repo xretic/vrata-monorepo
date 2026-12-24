@@ -226,7 +226,7 @@ describe('users', () => {
     await user('bobX1@example.test');
     await user('ann@example.test', beta);
     await t.pg.query(
-      `insert into vrata.totp_credentials (user_id, secret_enc, confirmed_at) values ($1, '\\x00', now())`,
+      `insert into vrata.totp_credentials (realm_id, user_id, secret_enc, confirmed_at) values ((select realm_id from vrata.users where id = $1), $1, '\\x00', now())`,
       [ann],
     );
   });
