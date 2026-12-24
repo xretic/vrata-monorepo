@@ -181,6 +181,104 @@ describe('sign-in on real storage', () => {
   });
 });
 
+/** What breaks parsers, queries, headers and prototypes. */
+const HOSTILE = [
+  '',
+  ' ',
+  '\u0000',
+  'a\u0000b',
+  '%00',
+  '%zz',
+  '\r\nX-Evil: 1',
+  '"\'<script>',
+  '__proto__',
+  'constructor',
+  '../../etc/passwd',
+  'x'.repeat(3_000),
+  '9'.repeat(40),
+  '-1',
+  '[]',
+  'data:text/html,<script>',
+  'https://evil.example/',
+];
+
+describe('malformed requests', () => {
+  const answers: { readonly what: string; readonly status: number; readonly location: string }[] =
+    [];
+  const send = async (what: string, request: Parameters<IdpApps['publicApp']['inject']>[0]) => {
+    const response = await apps.publicApp.inject(request);
+    expect(response.headers['x-evil'], what).toBeUndefined();
+    answers.push({
+      what,
+      status: response.statusCode,
+      location: response.headers.location ?? '',
+    });
+  };
+
+  it('are refused: never an internal error, never a redirect to a stranger', async () => {
+    const valid = {
+      client_id: CLIENT_ID,
+      redirect_uri: REDIRECT_URI,
+      scope: 'openid',
+      response_type: 'code',
+      code_challenge: CHALLENGE,
+      code_challenge_method: 'S256',
+    };
+    const more = ['state', 'nonce', 'prompt', 'max_age', 'login_hint', 'id_token_hint', 'resource'];
+    const others = ['acr_values', 'response_mode', 'request', 'request_uri', 'claims'];
+    for (const value of HOSTILE) {
+      for (const name of [...Object.keys(valid), ...more, ...others]) {
+        const query = new URLSearchParams({ ...valid, [name]: value }).toString();
+        await send(`auth ${name}`, { method: 'GET', url: `${OIDC}/auth?${query}` });
+      }
+      for (const endpoint of ['token', 'revoke', 'token/introspect', 'ext/par/request']) {
+        for (const name of ['client_id', 'grant_type', 'code', 'refresh_token', 'token', 'scope']) {
+          const form = { client_id: CLIENT_ID, grant_type: 'refresh_token', [name]: value };
+          await send(`${endpoint} ${name}`, {
+            method: 'POST',
+            url: `${OIDC}/${endpoint}`,
+            headers: { 'content-type': 'application/x-www-form-urlencoded' },
+            payload: new URLSearchParams(form).toString(),
+          });
+        }
+      }
+    }
+    const { jar, interaction } = await authorize('');
+    const bodies = [
+      null,
+      1,
+      [],
+      {},
+      ...HOSTILE.map((value) => ({ email: value, password: value })),
+    ];
+    for (const action of ['password', 'totp', 'totp/enroll', 'register', 'consent']) {
+      for (const body of [...bodies, ...HOSTILE.map((code) => ({ code }))]) {
+        await send(`interaction ${action}`, {
+          method: 'POST',
+          url: `/realms/${slug}/interaction/${interaction ?? ''}/api/${action}`,
+          headers: {
+            origin: config.publicAuthUrl,
+            'content-type': 'application/json',
+            cookie: jar,
+          },
+          payload: JSON.stringify(body),
+        });
+      }
+    }
+
+    expect(answers.length).toBeGreaterThan(800);
+    expect(answers.filter(({ status }) => status >= 500)).toEqual([]);
+    const targets = new Set(
+      answers
+        .filter(({ location }) => location !== '')
+        .map(({ location }) => new URL(location, config.publicAuthUrl).origin),
+    );
+    expect([...targets].sort()).toEqual(
+      [new URL(REDIRECT_URI).origin, config.publicAuthUrl].sort(),
+    );
+  });
+});
+
 describe('SEC-AUTH-07: a password reset while the old password is in use', () => {
   it('ends a session that keeps sending requests, and voids the codes it got', async () => {
     for (let round = 0; round < 3; round += 1) {
