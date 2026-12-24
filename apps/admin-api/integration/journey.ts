@@ -155,6 +155,9 @@ async function journey(link: string): Promise<void> {
       body: JSON.stringify({ email }),
     });
     notEqual(outside.status, 200);
+    // Nobody answers there in this test, so this is an error page of Caddy itself (SEC-WEB-02).
+    match(outside.headers.get('strict-transport-security') ?? '', /max-age=63072000/);
+    equal(outside.headers.get('x-content-type-options'), 'nosniff');
   });
 
   const next = await step('password, then the authenticator app must be set up', async () => {

@@ -180,8 +180,34 @@ jobs:
           # Not a key of Resend: nothing is sent in this test.
           openssl rand -hex 24 |
             sudo install -o root -g 65532 -m 0440 /dev/stdin /etc/vrata/secrets/resend_api_key
-      - name: Build the images, run the first administrator's journey, start production
-        run: node scripts/system-test.mjs --production
+      - id: system
+        name: Build the images, run the first administrator's journey, scan with ZAP, start production
+        run: node scripts/system-test.mjs --scan --production
+      # Trivy unpacks its database and the images; the runner has no room for that next to these two.
+      - name: Remove the build cache and the ZAP image
+        run: |
+          docker builder prune --all --force > /dev/null
+          docker images --quiet ghcr.io/zaproxy/zaproxy | xargs --no-run-if-empty docker image rm --force > /dev/null
+          df --human-readable /
+      # The images that were just tested. A release scans what it publishes once more (release.yml).
+      - name: Scan the image of the idp (Trivy)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: localhost/vrata/vrata-idp:system-test
+          severity: MEDIUM,HIGH,CRITICAL
+          exit-code: '1'
+          ignore-unfixed: true
+      - name: Scan the other images (Trivy)
+        if: ${{ !cancelled() && steps.system.outcome == 'success' }}
+        env:
+          TRIVY_CACHE_DIR: ${{ github.workspace }}/.cache/trivy # where the step above put the database
+        run: |
+          failed=0
+          for image in migrate admin-api worker; do
+            trivy image --skip-db-update --severity MEDIUM,HIGH,CRITICAL --exit-code 1 --ignore-unfixed \
+              "localhost/vrata/vrata-$image:system-test" || failed=1
+          done
+          exit "$failed"
 
   e2e:
     name: End-to-end (Playwright)

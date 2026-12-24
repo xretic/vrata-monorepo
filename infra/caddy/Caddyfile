@@ -30,9 +30,19 @@
 	}
 }
 
+# Caddy's own answers, such as 502 while a service restarts, get the headers too: without this an
+# error starts with an empty set.
+(errors) {
+	handle_errors {
+		import security_headers
+		respond "{err.status_code} {err.status_text}"
+	}
+}
+
 auth.localhost {
 	import tls_dev
 	import security_headers
+	import errors
 	encode zstd gzip
 
 	# Health and metrics are never public (SEC-NET-02).
@@ -54,6 +64,7 @@ auth.localhost {
 console.localhost {
 	import tls_dev
 	import security_headers
+	import errors
 	encode zstd gzip
 
 	@internal path /healthz /healthz/* /readyz /metrics
@@ -66,6 +77,7 @@ console.localhost {
 demo.localhost {
 	import tls_dev
 	import security_headers
+	import errors
 	encode zstd gzip
 
 	@internal path /healthz /healthz/* /readyz /metrics

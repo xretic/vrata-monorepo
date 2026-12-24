@@ -1,0 +1,93 @@
+# OWASP ZAP baseline scan (B1.23, Gate 1: no high or medium findings) of the idp behind Caddy. Passive:
+# ZAP sends the requests below, follows the links it finds and judges the answers; it attacks nothing.
+#
+# Runs in `pnpm test:system --scan` and in CI, as the service `zap` of compose.apps.yaml. The pages of
+# login and console join when those apps exist. A finding is fixed, or gets an alertFilter job here
+# with the reason; the levels at the end stay as they are.
+#
+# Format: https://www.zaproxy.org/docs/automate/automation-framework/
+
+env:
+  contexts:
+    - name: idp
+      urls: ['https://auth.localhost/realms/default/.well-known/openid-configuration']
+      includePaths: ['https://auth\.localhost.*']
+  vars:
+    oidc: https://auth.localhost/realms/default/protocol/openid-connect
+  parameters:
+    failOnError: true
+    continueOnFailure: true # show every finding, not only the first
+    progressToStdout: true
+
+jobs:
+  - type: passiveScan-config
+    parameters:
+      maxAlertsPerRule: 10
+      scanOnlyInScope: true
+
+  # "Cross-Domain Misconfiguration" (medium) means `Access-Control-Allow-Origin: *`. Every website may
+  # read the first two, they are public. userinfo says `*` only to a request without an Origin header,
+  # so not to a website, and without a token it has nothing to say. Cookies are never allowed.
+  - type: alertFilter
+    alertFilters:
+      - ruleId: 10098
+        newRisk: Info
+        context: idp
+        url: https://auth\.localhost/realms/default/(\.well-known/openid-configuration|protocol/openid-connect/(certs|userinfo))
+        urlRegex: true
+
+  # One request per kind of answer: JSON, error page, form, refusal, redirect.
+  - type: requestor
+    requests:
+      - name: discovery
+        url: https://auth.localhost/realms/default/.well-known/openid-configuration
+        responseCode: 200
+      - name: public keys
+        url: ${oidc}/certs
+        responseCode: 200
+      - name: unknown realm
+        url: https://auth.localhost/realms/nobody/.well-known/openid-configuration
+        responseCode: 404
+      - name: error page, never a redirect to an unknown client
+        url: ${oidc}/auth?client_id=nobody&response_type=code&redirect_uri=https://evil.example/
+        responseCode: 400
+      - name: start of a sign-in, with its cookies
+        url: ${oidc}/auth?client_id=demo-rp&response_type=code&scope=openid&redirect_uri=https://demo.localhost/auth/callback&code_challenge=E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM&code_challenge_method=S256
+      - name: logout page
+        url: ${oidc}/logout
+      - name: userinfo without a token
+        url: ${oidc}/userinfo
+      - name: token endpoint without a client
+        url: ${oidc}/token
+        method: POST
+        headers: ['Content-Type:application/x-www-form-urlencoded', 'Origin:https://demo.localhost']
+        data: grant_type=authorization_code&code=none
+      - name: interaction that does not exist
+        url: https://auth.localhost/realms/default/interaction/none/api/password
+        method: POST
+        headers: ['Content-Type:application/json', 'Origin:https://auth.localhost']
+        data: '{"email":"nobody@example.test","password":"none"}'
+      - name: internal path
+        url: https://auth.localhost/readyz
+        responseCode: 404
+
+  - type: spider
+    parameters:
+      context: idp
+      maxDuration: 1
+
+  - type: passiveScan-wait
+    parameters:
+      maxDuration: 3
+
+  - type: outputSummary
+    parameters:
+      format: Long
+      summaryFile: /home/zap/summary.json
+
+  - type: exitStatus
+    parameters:
+      # Low findings are printed, but do not fail the scan. An answer with another status than the
+      # one named above does: it is a warning, and ZAP then ends with 2.
+      errorLevel: Medium
+    alwaysRun: true
