@@ -13,7 +13,7 @@ identity provider is a high-value target, so the defaults here are strict.
 | `minimumReleaseAge` | `4320` (3 days) | Most malicious versions are detected and pulled within hours to days; we never install a version younger than 3 days. Security patches we urgently need can be added to `minimumReleaseAgeExclude` by exact version, with a PR comment. |
 | `trustPolicy` | `no-downgrade` | Fails if a package version has weaker provenance/trust than earlier versions (typical sign of a hijacked publish). |
 | `strictDepBuilds` | `true` | Install fails if a dependency wants to run a build script that is not explicitly allowed. |
-| `allowBuilds` | explicit map | Only packages we reviewed may run install scripts (for example `esbuild`, `sharp`). |
+| `allowBuilds` | explicit map | Only packages we reviewed may run install scripts (for example `argon2`, `esbuild`, `@swc/core`, `sharp`). |
 | `blockExoticSubdeps` | `true` | Transitive dependencies may not come from git URLs or tarballs. |
 
 Also:
@@ -66,8 +66,15 @@ dev dependency can never silently become a runtime one.
 | Known vulnerabilities in deps | osv-scanner | yes (high/critical, with reviewed ignore list) |
 | Dependency review on PRs | `actions/dependency-review-action` | yes (high/critical, license deny-list) |
 | GitHub Actions security | zizmor | yes |
-| Container image | Trivy (vulns + secrets + misconfig) | yes (critical) |
+| Container images | Trivy, on every PR | yes (medium and higher, if a fix exists) |
+| Published images | Trivy, before signing (`release.yml`) | yes (critical, if a fix exists) |
 | Repo posture | OpenSSF Scorecard | report only |
+
+The repository is private and has no GitHub Advanced Security, so GitHub's code scanning page is not
+available. CodeQL findings are therefore shown as annotations of the check itself, and Scorecard writes
+its report to the summary of the run on `main`. Dependency review needs the same option and **cannot
+pass until the repository is public**. Until then `pnpm license:deps`, part of the Verify job, holds
+all installed dependencies against the same allow-list, and osv-scanner finds the vulnerable ones.
 
 ## Releases
 

@@ -41,8 +41,8 @@ material or full personal profiles.
 
 ### 2. Relay
 
-A worker job polls undispatched rows with `SELECT … FOR UPDATE SKIP LOCKED LIMIT n`, hands each
-event to the subscribers registered on the `events.subscriber@1` extension point
+A worker job polls undispatched rows with `SELECT … FOR UPDATE SKIP LOCKED`, one row per
+transaction, so a crash repeats at most the event in hand. It hands each event to the subscribers registered on the `events.subscriber@1` extension point
 ([ADR-0014](0014-extension-points.md)) — in the core: e-mail, webhooks, audit export — and marks
 it dispatched. Delivery is **at least once**; every subscriber is idempotent by event `id`.
 Later, `LISTEN/NOTIFY` may wake the relay early; polling stays as the safety net. Dispatched

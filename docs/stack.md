@@ -32,12 +32,12 @@ lockfile; Renovate keeps them current. "Why" links to the ADR where the choice w
 | Database | PostgreSQL 18 | [ADR-0007](adr/0007-storage.md) |
 | ORM / migrations | Drizzle ORM 0.45 + drizzle-kit (→ 1.0 when GA) | SQL migrations reviewed by humans |
 | DB driver | `pg` (node-postgres) | mature, supports `SET LOCAL` for RLS |
-| Cache / queues | Valkey 8, BullMQ, `rate-limiter-flexible` | |
-| Password hashing | argon2id from `node:crypto` | [ADR-0011](adr/0011-password-and-key-crypto.md), [ADR-0019](adr/0019-argon2-from-node-crypto.md) |
+| Cache / queues | Valkey 8, BullMQ 6 with `ioredis` (worker, B1.18), `rate-limiter-flexible` | `msgpackr-extract` (optional native add-on of BullMQ) is denied its install script; the pure JS path is used |
+| Password hashing | `argon2` (argon2id) | [ADR-0011](adr/0011-password-and-key-crypto.md) |
 | WebAuthn | `@simplewebauthn/server` | passkeys |
-| TOTP | `otpauth` | RFC 6238 |
+| TOTP | own code in `packages/crypto` (`node:crypto` HMAC) | RFC 6238; no dependency for a dozen lines pinned by the RFC test vectors (B1.16) |
 | Bot protection | ALTCHA (self-hosted proof-of-work) | no third-party tracking |
-| E-mail | Nodemailer + React Email templates | Mailpit in dev |
+| E-mail | Resend over HTTP through `@vrata/egress`, templates in plain TypeScript | no dependency; Mailpit in dev ([ADR-0020](adr/0020-email-through-resend.md)) |
 | SAML (Phase 4) | `samlify` | |
 | LDAP (Phase 4) | `ldapts` | |
 | Authorization graph (Phase 4, optional) | OpenFGA | separate container |
@@ -47,12 +47,12 @@ lockfile; Renovate keeps them current. "Why" links to the ADR where the choice w
 | Area | Choice | Notes |
 |---|---|---|
 | Framework | Next.js 16 (App Router), React 19.3 | [ADR-0013](adr/0013-nextjs-containment.md) |
-| Code structure | Feature-Sliced Design in `login` and `console` | [ADR-0020](adr/0020-frontend-structure-and-state.md) (proposed) |
+| Code structure | Feature-Sliced Design in `login` and `console` | [ADR-0021](adr/0021-frontend-structure-and-state.md) (proposed) |
 | Styling | Tailwind CSS 4 | |
 | Components | shadcn/ui (Radix primitives), in `packages/ui` | accessible by default |
 | Forms | React Hook Form + Zod resolvers | same schemas as backend |
 | Data fetching (console client components) | TanStack Query | against BFF route handlers only |
-| Shared UI state (console client components) | Zustand | never tokens, secrets or server data, [ADR-0020](adr/0020-frontend-structure-and-state.md) (proposed) |
+| Shared UI state (console client components) | Zustand | never tokens, secrets or server data, [ADR-0021](adr/0021-frontend-structure-and-state.md) (proposed) |
 | i18n | use-intl (the core of next-intl, same author and API) | `en`, `de`, `fr`, `cs`, `uk` from Phase 1. next-intl 4.17 adds a native compiler and a package with an install script, which `strictDepBuilds` refuses; the login pages need only server-side translation (F0.4) |
 | WebAuthn (browser) | `@simplewebauthn/browser` | |
 | Icons | lucide-react | |
@@ -62,7 +62,7 @@ lockfile; Renovate keeps them current. "Why" links to the ADR where the choice w
 | Level | Tool |
 |---|---|
 | Unit and integration | Vitest |
-| Real Postgres/Valkey in tests | throwaway Docker containers from `@vrata/testing` (no `testcontainers` package: install scripts in its dependencies) |
+| Real Postgres/Valkey in tests | Docker Compose (`pnpm test:integration`, `pnpm test:system`); no `testcontainers` package: install scripts in its dependencies |
 | Property-based | fast-check (crypto, parsers, policy rules) |
 | Mutation testing | Stryker (`packages/crypto`, password policy) |
 | End-to-end | Playwright (incl. WebAuthn virtual authenticator) |

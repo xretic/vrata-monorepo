@@ -2,9 +2,9 @@
 import { base } from '@vrata/eslint-config/base';
 import { node } from '@vrata/eslint-config/node';
 
-// The only package allowed to use node:crypto (AGENTS.md rule 2).
+// The one package allowed to use node:crypto (docs/security/cryptography.md).
 export default [
-  { ignores: ['dist/**', 'coverage/**'] },
+  { ignores: ['dist/**', 'coverage/**', 'reports/**', '.stryker-tmp/**'] },
   ...base,
   ...node({ allowNodeCrypto: true }),
 ];

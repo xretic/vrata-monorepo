@@ -1,459 +1,400 @@
 // SPDX-License-Identifier: Apache-2.0
-import {
-  createServer,
-  setGlobalProxyFromEnv,
-  type IncomingMessage,
-  type ServerResponse,
-} from 'node:http';
+// A local HTTP server on 127.0.0.1 stands in for upstreams. Hostnames under `.test` resolve
+// through an injected resolver; the client used for "happy path" tests allows exactly
+// 127.0.0.1 and plain http for those hosts. No test touches the network.
+
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
   createEgressClient,
-  guardedLookup,
-  redirectTarget,
-  type EgressClientOptions,
-  type ResolvedAddress,
+  type EgressClient,
+  type EgressResult,
   type Resolver,
 } from './client.js';
 
-type Handler = (request: IncomingMessage, response: ServerResponse) => void;
-
-interface TestServer {
-  readonly port: number;
-  readonly requests: IncomingMessage[];
-  /** CONNECT requests: what an HTTPS proxy would receive. */
-  readonly tunnels: IncomingMessage[];
-  close(): Promise<void>;
+function parsed(result: EgressResult): unknown {
+  return result.ok
+    ? (JSON.parse(new TextDecoder().decode(result.response.body)) as unknown)
+    : undefined;
 }
 
-const servers: TestServer[] = [];
-afterEach(async () => {
-  await Promise.all(servers.splice(0).map((server) => server.close()));
+type Handler = (req: IncomingMessage, res: ServerResponse, body: string) => void;
+const routes = new Map<string, Handler>();
+let server: Server;
+let port: number;
+
+const dns: Record<string, readonly string[]> = {
+  'idp.test': ['127.0.0.1'],
+  'other.test': ['127.0.0.1'],
+  'evil.test': ['10.0.0.1'],
+  'metadata.test': ['169.254.169.254'],
+  'mixed.test': ['127.0.0.1', '10.0.0.1'],
+  'empty.test': [],
+  // Nothing listens on ::1: the first address is refused.
+  'dual.test': ['::1', '127.0.0.1'],
+};
+const resolve: Resolver = vi.fn((hostname: string) => {
+  const addresses = dns[hostname];
+  return addresses === undefined
+    ? Promise.reject(Object.assign(new Error('not found'), { code: 'ENOTFOUND' }))
+    : Promise.resolve(addresses);
 });
 
-async function serve(handler: Handler): Promise<TestServer> {
-  const requests: IncomingMessage[] = [];
-  const tunnels: IncomingMessage[] = [];
-  const server = createServer((request, response) => {
-    requests.push(request);
-    handler(request, response);
+let client: EgressClient;
+let strict: EgressClient;
+const at = (host: string, path: string) => `http://${host}:${String(port)}${path}`;
+
+beforeAll(async () => {
+  server = createServer((req, res) => {
+    let body = '';
+    req.on('data', (chunk: Buffer) => (body += chunk.toString('utf8')));
+    req.on('end', () => {
+      const handler = routes.get(new URL(req.url ?? '/', 'http://x').pathname);
+      if (handler === undefined) {
+        res.writeHead(404).end();
+        return;
+      }
+      handler(req, res, body);
+    });
   });
-  server.on('connect', (request: IncomingMessage, socket: { destroy(): void }) => {
-    tunnels.push(request);
-    socket.destroy();
-  });
-  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
-  const testServer: TestServer = {
-    port: (server.address() as AddressInfo).port,
-    requests,
-    tunnels,
-    close: () => {
-      server.closeAllConnections();
-      return new Promise((resolve) => {
-        server.close(() => {
-          resolve();
-        });
-      });
-    },
+  await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+  port = (server.address() as AddressInfo).port;
+  const common = {
+    resolve,
+    allowHttpHosts: [
+      'idp.test',
+      'other.test',
+      'evil.test',
+      'metadata.test',
+      'mixed.test',
+      'empty.test',
+      'missing.test',
+      'dual.test',
+    ],
   };
-  servers.push(testServer);
-  return testServer;
-}
+  client = createEgressClient({
+    environment: 'test',
+    ...common,
+    allowedPrivateAddresses: ['127.0.0.1'],
+    timeoutMs: 500,
+  });
+  strict = createEgressClient({ environment: 'test', ...common });
 
-const json: Handler = (request, response) => {
-  response.setHeader('content-type', 'application/json; charset=utf-8');
-  response.end(JSON.stringify({ method: request.method, headers: request.headers }));
-};
-
-// Test DNS: names map to fixed answers, so no test depends on the machine's resolver.
-const ANSWERS: Readonly<Record<string, readonly string[]>> = {
-  localhost: ['127.0.0.1'],
-  'second.localhost': ['127.0.0.1'],
-  'mixed.example': ['8.8.8.8', '10.0.0.1'],
-  'rebind.example': ['127.0.0.1'],
-};
-/** Every name asked for, in order: proves a name is resolved once per connection. */
-const lookups: string[] = [];
-const resolve: Resolver = (host) => {
-  lookups.push(host);
-  return Promise.resolve(
-    (ANSWERS[host] ?? []).map((address) => ({ address, family: address.includes(':') ? 6 : 4 })),
+  routes.set('/json', (_req, res) => {
+    res.writeHead(200, { 'content-type': 'application/json; charset=utf-8' }).end('{"ok":true}');
+  });
+  routes.set('/echo', (req, res, body) => {
+    res.writeHead(200, { 'content-type': 'application/json' }).end(
+      JSON.stringify({
+        method: req.method,
+        host: req.headers.host,
+        authorization: req.headers.authorization ?? null,
+        cookie: req.headers.cookie ?? null,
+        apiKey: req.headers['x-api-key'] ?? null,
+        accept: req.headers.accept ?? null,
+        contentType: req.headers['content-type'] ?? null,
+        body,
+      }),
+    );
+  });
+  routes.set('/to-evil', (_req, res) =>
+    res.writeHead(302, { location: at('evil.test', '/json') }).end(),
   );
-};
+  routes.set('/to-metadata-ip', (_req, res) =>
+    res.writeHead(301, { location: 'http://169.254.169.254/latest/meta-data/' }).end(),
+  );
+  routes.set('/to-other', (_req, res) =>
+    res.writeHead(307, { location: at('other.test', '/echo') }).end(),
+  );
+  routes.set('/to-same', (_req, res) => res.writeHead(307, { location: '/echo' }).end());
+  routes.set('/see-other', (_req, res) => res.writeHead(303, { location: '/echo' }).end());
+  routes.set('/found', (_req, res) => res.writeHead(302, { location: '/echo' }).end());
+  routes.set('/loop', (_req, res) => res.writeHead(302, { location: '/loop' }).end());
+  routes.set('/bad-location', (_req, res) => res.writeHead(302, { location: 'http://[::1' }).end());
+  routes.set('/big-declared', (_req, res) => {
+    res.writeHead(200, { 'content-length': String(2 * 1024 * 1024) });
+    res.end(Buffer.alloc(16));
+  });
+  routes.set('/big-streamed', (_req, res) => {
+    res.writeHead(200, { 'content-type': 'text/plain' });
+    for (let i = 0; i < 40; i += 1) res.write(Buffer.alloc(32 * 1024, 97));
+    res.end();
+  });
+  routes.set('/slow', (_req, res) => {
+    setTimeout(() => res.writeHead(200).end('late'), 2_000).unref();
+  });
+  routes.set('/error', (_req, res) => res.writeHead(500).end('boom'));
+  routes.set('/html', (_req, res) =>
+    res.writeHead(200, { 'content-type': 'text/html' }).end('<p>'),
+  );
+  routes.set('/no-type', (_req, res) => res.writeHead(200).end('x'));
+  routes.set('/multi', (_req, res) => {
+    res.setHeader('x-many', ['a', 'b']);
+    res.writeHead(200).end();
+  });
+});
 
-// localhost is trusted (it stands in for an internal test upstream); the other names are not.
-const hosts: EgressClientOptions = {
-  environment: 'test',
-  allowHttpHosts: [
-    'localhost',
-    'second.localhost',
-    'nowhere.localhost',
-    'mixed.example',
-    'rebind.example',
-    '127.0.0.1',
-  ],
-  trustedPrivateHosts: ['localhost', 'second.localhost', 'nowhere.localhost'],
-};
-const options: EgressClientOptions = { ...hosts, resolve };
-const client = createEgressClient(options);
-const text = (body: Uint8Array) => new TextDecoder().decode(body);
+afterAll(async () => {
+  await client.close();
+  await strict.close();
+  await new Promise((done) => server.close(done));
+});
 
 describe('egress client', () => {
-  it('returns status, headers and body, and sends no compression or caller Host', async () => {
-    const server = await serve(json);
-    const result = await client.request(`http://localhost:${String(server.port)}/a?b=c`, {
-      headers: { 'Accept-Encoding': 'gzip', Host: 'internal.example', 'X-Trace': '1' },
-      accept: ['Application/JSON'],
-    });
-
+  it('fetches from an allowed destination', async () => {
+    const result = await client.request(at('idp.test', '/json'), { accept: ['application/json'] });
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.response.status).toBe(200);
+    expect(new TextDecoder().decode(result.response.body)).toBe('{"ok":true}');
     expect(result.response.headers['content-type']).toBe('application/json; charset=utf-8');
-    const echoed = JSON.parse(text(result.response.body)) as { headers: Record<string, string> };
-    expect(echoed.headers).toMatchObject({
-      'accept-encoding': 'identity',
-      accept: 'Application/JSON',
-      host: `localhost:${String(server.port)}`,
-      'x-trace': '1',
-    });
-    expect(server.requests[0]?.url).toBe('/a?b=c');
+    expect(result.response.url).toBe(at('idp.test', '/json'));
   });
 
-  it('SEC-NET-01: refuses a DNS answer that contains a private address, before connecting', async () => {
-    const result = await client.request('http://mixed.example/');
-    expect(result).toEqual({ ok: false, error: 'blocked_destination' });
+  it('SEC-NET-01: connects to the address its own resolver checked (no second DNS lookup)', async () => {
+    // idp.test does not exist in real DNS: reaching the server proves the checked address was used.
+    vi.mocked(resolve).mockClear();
+    const result = await client.request(at('idp.test', '/echo'));
+    expect(result.ok).toBe(true);
+    expect(resolve).toHaveBeenCalledWith('idp.test');
   });
 
-  it('SEC-NET-01: resolves a name exactly once, at connect time, so it cannot rebind', async () => {
-    const server = await serve(json);
-    lookups.length = 0;
-    const result = await client.request(`http://rebind.example:${String(server.port)}/`);
-
-    expect(result).toEqual({ ok: false, error: 'blocked_destination' });
-    expect(server.requests).toHaveLength(0);
-    // A second resolution (a check before connecting, then Node's own) would be the
-    // time-of-check/time-of-use gap that DNS rebinding uses.
-    expect(lookups).toEqual(['rebind.example']);
+  it('tries the next checked address when the first one is unreachable', async () => {
+    const dual = createEgressClient({
+      environment: 'test',
+      resolve,
+      allowHttpHosts: ['dual.test'],
+      allowedPrivateAddresses: ['::1', '127.0.0.1'],
+    });
+    const result = await dual.request(at('dual.test', '/json'));
+    expect(result).toMatchObject({ ok: true, response: { status: 200 } });
+    await dual.close();
   });
 
-  it('SEC-NET-01: refuses a redirect to a private address or a rebinding name', async () => {
-    const internal = await serve(json);
-    for (const target of [
-      `http://127.0.0.1:${String(internal.port)}/secret`,
-      `http://rebind.example:${String(internal.port)}/secret`,
-    ]) {
-      const front = await serve((_request, response) => {
-        response.writeHead(302, { location: target }).end();
-      });
-      const result = await client.request(`http://localhost:${String(front.port)}/`);
-      expect(result, target).toEqual({ ok: false, error: 'blocked_destination' });
-    }
-    expect(internal.requests).toHaveLength(0);
-  });
-
-  it('SEC-NET-01: sends none of the caller headers once a redirect leaves the origin', async () => {
-    const other = await serve(json);
-    const front = await serve((request, response) => {
-      const location =
-        request.url === '/same' ? '/echo' : `http://second.localhost:${String(other.port)}/echo`;
-      if (request.url === '/echo') {
-        json(request, response);
-        return;
-      }
-      response.writeHead(307, { location }).end();
+  it('sends a POST body and headers', async () => {
+    const result = await client.request(at('idp.test', '/echo'), {
+      method: 'POST',
+      headers: { 'content-type': 'text/plain', authorization: 'Bearer test-only' },
+      body: 'hello',
     });
-    const credentials = {
-      Authorization: 'Bearer test-only',
-      Cookie: 'session=test-only',
-      'X-Api-Key': 'test-only',
-    };
-
-    const same = await client.request(`http://localhost:${String(front.port)}/same`, {
-      headers: credentials,
-    });
-    const cross = await client.request(`http://localhost:${String(front.port)}/cross`, {
-      headers: credentials,
-    });
-
-    const headersOf = (result: typeof same) =>
-      result.ok ? (JSON.parse(text(result.response.body)) as { headers: object }).headers : {};
-    expect(headersOf(same)).toMatchObject({
+    expect(result.ok && JSON.parse(new TextDecoder().decode(result.response.body))).toMatchObject({
+      method: 'POST',
+      body: 'hello',
       authorization: 'Bearer test-only',
-      cookie: 'session=test-only',
-      'x-api-key': 'test-only',
-    });
-    for (const name of ['authorization', 'cookie', 'x-api-key']) {
-      expect(headersOf(cross), name).not.toHaveProperty(name);
-    }
-  });
-
-  it('follows at most 3 redirects', async () => {
-    const loop = await serve((_request, response) => {
-      response.writeHead(302, { location: '/again' }).end();
-    });
-    const result = await client.request(`http://localhost:${String(loop.port)}/`);
-
-    expect(result).toEqual({ ok: false, error: 'too_many_redirects' });
-    expect(loop.requests).toHaveLength(4);
-  });
-
-  it('does not follow redirects for POST, and sends the body', async () => {
-    const server = await serve((request, response) => {
-      if (request.url === '/moved') {
-        response.writeHead(307, { location: '/hook' }).end();
-        return;
-      }
-      let size = 0;
-      request.on('data', (chunk: Buffer) => (size += chunk.length));
-      request.on('end', () => response.end(String(size)));
-    });
-    const base = `http://localhost:${String(server.port)}`;
-
-    const posted = await client.request(`${base}/hook`, { method: 'POST', body: '{"event":"x"}' });
-    expect(posted.ok && text(posted.response.body)).toBe('13');
-    expect(await client.request(`${base}/moved`, { method: 'POST', body: 'x' })).toEqual({
-      ok: false,
-      error: 'bad_status',
-      status: 307,
     });
   });
 
-  it('reports a non-2xx status and a redirect without Location as bad_status', async () => {
-    const server = await serve((request, response) => {
-      if (request.url === '/broken') {
-        response.writeHead(302, { location: 'http://[::1' }).end();
-        return;
-      }
-      response.writeHead(request.url === '/gone' ? 302 : 500).end('detail of the upstream error');
-    });
-    const base = `http://localhost:${String(server.port)}`;
+  it('joins repeated response headers', async () => {
+    const result = await client.request(at('idp.test', '/multi'));
+    expect(result.ok && result.response.headers['x-many']).toBe('a, b');
+  });
+});
 
-    expect(await client.request(`${base}/fail`)).toEqual({
-      ok: false,
-      error: 'bad_status',
-      status: 500,
-    });
-    expect(await client.request(`${base}/gone`)).toEqual({
-      ok: false,
-      error: 'bad_status',
-      status: 302,
-    });
-    expect(await client.request(`${base}/broken`)).toEqual({ ok: false, error: 'invalid_url' });
+describe('SEC-NET-01: blocked destinations', () => {
+  it.each([
+    'https://127.0.0.1/',
+    'https://127.1/',
+    'https://0x7f.0.0.1/',
+    'https://0177.0.0.1/',
+    'https://2130706433/',
+    'https://[::1]/',
+    'https://[::ffff:127.0.0.1]/',
+    'https://[::ffff:7f00:1]/',
+    'https://169.254.169.254/latest/meta-data/',
+    'https://[fd00:ec2::254]/',
+    'https://0.0.0.0/',
+    'https://10.0.0.1/',
+    'https://192.168.1.1/',
+  ])('refuses the IP literal %s without connecting', async (url) => {
+    vi.mocked(resolve).mockClear();
+    expect(await strict.request(url)).toEqual({ ok: false, error: 'blocked_destination' });
+    expect(resolve).not.toHaveBeenCalled();
   });
 
-  it('refuses a content type the caller did not ask for, and any compressed body', async () => {
-    const server = await serve((request, response) => {
-      if (request.url === '/html') response.setHeader('content-type', 'text/html');
-      if (request.url === '/gzip') {
-        // identity was asked for; a body we never decode could be a decompression bomb later.
-        response.setHeader('content-type', 'application/json');
-        response.setHeader('content-encoding', 'gzip');
-      }
-      response.end('<p>');
-    });
-    const base = `http://localhost:${String(server.port)}`;
-    for (const path of ['/html', '/none', '/gzip']) {
-      expect(
-        await client.request(`${base}${path}`, { accept: ['application/json'] }),
-        path,
-      ).toEqual({
+  it.each(['evil.test', 'metadata.test', 'mixed.test', 'empty.test'])(
+    'refuses a hostname that resolves to a non-public address (%s)',
+    async (host) => {
+      expect(await strict.request(at(host, '/json'))).toEqual({
         ok: false,
-        error: 'unexpected_content_type',
+        error: 'blocked_destination',
       });
+    },
+  );
+
+  it('refuses 127.0.0.1 through a hostname unless that exact address is allowed', async () => {
+    expect((await strict.request(at('idp.test', '/json'))).ok).toBe(false);
+    expect((await client.request(at('idp.test', '/json'))).ok).toBe(true);
+  });
+
+  it.each(['ftp://idp.test/', 'file:///etc/passwd', 'http://public.example/', 'gopher://x/'])(
+    'refuses scheme or plain http to a host not allow-listed: %s',
+    async (url) => {
+      expect(await client.request(url)).toEqual({ ok: false, error: 'blocked_destination' });
+    },
+  );
+
+  it('refuses URLs with credentials and malformed URLs', async () => {
+    expect(await client.request('https://user:pw@idp.test/')).toEqual({
+      ok: false,
+      error: 'invalid_url',
+    });
+    expect(await client.request('not a url')).toEqual({ ok: false, error: 'invalid_url' });
+  });
+
+  it('re-checks every redirect: to a private hostname', async () => {
+    expect(await client.request(at('idp.test', '/to-evil'))).toEqual({
+      ok: false,
+      error: 'blocked_destination',
+    });
+  });
+
+  it('re-checks every redirect: to the metadata IP', async () => {
+    expect(await client.request(at('idp.test', '/to-metadata-ip'))).toEqual({
+      ok: false,
+      error: 'blocked_destination',
+    });
+  });
+});
+
+describe('redirects', () => {
+  it('follows up to 3 redirects, then stops', async () => {
+    expect(await client.request(at('idp.test', '/loop'))).toEqual({
+      ok: false,
+      error: 'too_many_redirects',
+    });
+  });
+
+  it('keeps credentials on the same origin', async () => {
+    const result = await client.request(at('idp.test', '/to-same'), {
+      headers: { authorization: 'Bearer test-only', cookie: 'a=b' },
+    });
+    const echoed = parsed(result);
+    expect(echoed).toMatchObject({ authorization: 'Bearer test-only', cookie: 'a=b' });
+  });
+
+  it('SEC-NET-01: drops credentials when the origin changes', async () => {
+    const result = await client.request(at('idp.test', '/to-other'), {
+      headers: { Authorization: 'Bearer test-only', Cookie: 'a=b', 'x-keep': '1' },
+    });
+    const echoed = parsed(result);
+    expect(echoed).toMatchObject({
+      host: `other.test:${String(port)}`,
+      authorization: null,
+      cookie: null,
+    });
+    expect(result.ok && result.response.url).toBe(at('other.test', '/echo'));
+  });
+
+  it('SEC-NET-01: drops every header it does not know to be harmless when the origin changes', async () => {
+    const result = await client.request(at('idp.test', '/to-other'), {
+      headers: { 'X-Api-Key': 'test-only', Accept: 'application/json' },
+    });
+    expect(parsed(result)).toMatchObject({ apiKey: null, accept: 'application/json' });
+  });
+
+  it('SEC-NET-01: never repeats a POST body to another origin', async () => {
+    const result = await client.request(at('idp.test', '/to-other'), {
+      method: 'POST',
+      body: 'client_secret=test-only',
+    });
+    expect(result).toEqual({ ok: false, error: 'blocked_destination' });
+  });
+
+  it('turns POST into GET after 303 and after 302', async () => {
+    for (const path of ['/see-other', '/found']) {
+      const result = await client.request(at('idp.test', path), {
+        method: 'POST',
+        headers: { 'content-type': 'text/plain' },
+        body: 'x',
+      });
+      const echoed = parsed(result);
+      expect(echoed).toMatchObject({ method: 'GET', body: '', contentType: null });
     }
   });
 
-  it('stops reading at the size limit, with or without Content-Length', async () => {
-    const server = await serve((request, response) => {
-      if (request.url === '/declared') {
-        response.writeHead(200, { 'content-length': '100' }).end('x'.repeat(100));
-        return;
-      }
-      response.write('x'.repeat(8));
-      response.write('x'.repeat(8));
-      response.end();
-    });
-    const small = createEgressClient({ ...options, maxResponseBytes: 10 });
-    const base = `http://localhost:${String(server.port)}`;
-
-    expect(await small.request(`${base}/declared`)).toEqual({ ok: false, error: 'too_large' });
-    expect(await small.request(`${base}/streamed`)).toEqual({ ok: false, error: 'too_large' });
+  it('keeps POST and its body across 307', async () => {
+    const result = await client.request(at('idp.test', '/to-same'), { method: 'POST', body: 'x' });
+    const echoed = parsed(result);
+    expect(echoed).toMatchObject({ method: 'POST', body: 'x' });
   });
 
-  it('times out a silent server, one that stalls after its headers, and one that never finishes', async () => {
-    const silent = await serve(() => undefined);
-    const stalled = await serve((_request, response) => {
-      response.writeHead(200, { 'content-length': '10' });
-      response.write('x');
+  it('reports a malformed Location as invalid_url', async () => {
+    expect(await client.request(at('idp.test', '/bad-location'))).toEqual({
+      ok: false,
+      error: 'invalid_url',
     });
-    const trickle = await serve((_request, response) => {
-      response.writeHead(200);
-      const timer = setInterval(() => {
-        response.write('x');
-      }, 20);
-      response.on('close', () => {
-        clearInterval(timer);
-      });
-    });
-    const idle = createEgressClient({ ...options, idleTimeoutMs: 100 });
-    const total = createEgressClient({ ...options, idleTimeoutMs: 1_000, totalTimeoutMs: 200 });
+  });
+});
 
-    for (const server of [silent, stalled]) {
-      expect(await idle.request(`http://localhost:${String(server.port)}/`)).toEqual({
-        ok: false,
-        error: 'timeout',
-      });
-    }
-    expect(await total.request(`http://localhost:${String(trickle.port)}/`)).toEqual({
+describe('limits and response checks', () => {
+  it('refuses a response whose declared length is over the limit', async () => {
+    expect(await client.request(at('idp.test', '/big-declared'))).toEqual({
+      ok: false,
+      error: 'too_large',
+    });
+  });
+
+  it('stops reading a streamed response at the limit', async () => {
+    expect(await client.request(at('idp.test', '/big-streamed'), { maxBytes: 64 * 1024 })).toEqual({
+      ok: false,
+      error: 'too_large',
+    });
+  });
+
+  it('times out', async () => {
+    expect(await client.request(at('idp.test', '/slow'), { timeoutMs: 100 })).toEqual({
       ok: false,
       error: 'timeout',
     });
   });
 
-  it('reports connection, TLS and DNS failures as network_error', async () => {
-    const plain = await serve(json);
-    const closed = await serve(json);
-    await closed.close();
-
-    // https to a plain HTTP server: the TLS handshake fails.
-    expect(await client.request(`https://localhost:${String(plain.port)}/`)).toEqual({
+  it('reports non-2xx as bad_status with the status', async () => {
+    expect(await client.request(at('idp.test', '/error'))).toEqual({
       ok: false,
-      error: 'network_error',
+      error: 'bad_status',
+      status: 500,
     });
-    expect(await client.request(`http://localhost:${String(closed.port)}/`)).toEqual({
+    expect(await client.request(at('idp.test', '/missing'))).toEqual({
       ok: false,
-      error: 'network_error',
-    });
-    expect(await client.request('http://nowhere.localhost/')).toEqual({
-      ok: false,
-      error: 'network_error',
+      error: 'bad_status',
+      status: 404,
     });
   });
 
-  it('passes on the precheck verdict for bad URLs', async () => {
-    expect(await client.request('ftp://example.com/')).toEqual({ ok: false, error: 'invalid_url' });
-    expect(await client.request('https://169.254.169.254/')).toEqual({
-      ok: false,
-      error: 'blocked_destination',
-    });
-  });
-
-  it('SEC-NET-01: ignores a process-wide HTTP or HTTPS proxy, which would resolve names itself', async () => {
-    const server = await serve(json);
-    const proxy = await serve(json);
-    const proxyUrl = `http://127.0.0.1:${String(proxy.port)}`;
-    const restore = setGlobalProxyFromEnv({ HTTP_PROXY: proxyUrl, HTTPS_PROXY: proxyUrl });
-    try {
-      const plain = await client.request(`http://localhost:${String(server.port)}/`);
-      // https to the plain server fails its handshake; what matters is that it went direct.
-      const tls = await client.request(`https://localhost:${String(server.port)}/`);
-      expect(plain.ok).toBe(true);
-      expect(tls).toEqual({ ok: false, error: 'network_error' });
-    } finally {
-      restore();
-    }
-    expect(server.requests).toHaveLength(1);
-    expect(proxy.requests).toHaveLength(0);
-    expect(proxy.tunnels).toHaveLength(0);
-  });
-
-  it('uses the system resolver by default', async () => {
-    const server = await serve(json);
-    const result = await createEgressClient(hosts).request(
-      `http://localhost:${String(server.port)}/`,
-    );
-    expect(result.ok).toBe(true);
-  });
-
-  it('SEC-NET-01: refuses the development host lists in production', () => {
-    expect(() =>
-      createEgressClient({ environment: 'production', trustedPrivateHosts: ['auth.localhost'] }),
-    ).toThrow(/development and test only/);
-    expect(() =>
-      createEgressClient({ environment: 'production', allowHttpHosts: ['mail.localhost'] }),
-    ).toThrow(/development and test only/);
-    expect(() => createEgressClient({ environment: 'production' })).not.toThrow();
-  });
-
-  it('SEC-NET-01: keeps its own copy of the host lists, so changing them later changes nothing', async () => {
-    const server = await serve(json);
-    const allowHttpHosts: string[] = [];
-    const trustedPrivateHosts: string[] = [];
-    const production = createEgressClient({
-      environment: 'production',
-      allowHttpHosts,
-      trustedPrivateHosts,
-      resolve,
-    });
-    allowHttpHosts.push('localhost');
-    trustedPrivateHosts.push('localhost');
-
-    expect(await production.request(`http://localhost:${String(server.port)}/`)).toEqual({
-      ok: false,
-      error: 'invalid_url',
-    });
-    expect(server.requests).toHaveLength(0);
-  });
-});
-
-describe('redirectTarget', () => {
-  const from = new URL('https://idp.example/a/b');
-
-  it('resolves relative locations against the current URL', () => {
-    expect(redirectTarget(from, 'c?d=1')).toEqual({
-      ok: true,
-      url: new URL('https://idp.example/a/c?d=1'),
-    });
-  });
-
-  it('SEC-NET-01: refuses a redirect from https to http', () => {
-    expect(redirectTarget(from, 'http://idp.example/')).toEqual({
-      ok: false,
-      error: 'blocked_destination',
-    });
-  });
-
-  it('refuses a missing or unparsable Location', () => {
-    expect(redirectTarget(from, undefined)).toEqual({ ok: false, error: 'bad_status' });
-    expect(redirectTarget(from, 'https://[::1')).toEqual({ ok: false, error: 'invalid_url' });
-  });
-});
-
-describe('guardedLookup', () => {
-  const lookup = (trusted: boolean, all: boolean, host: string) =>
-    new Promise<unknown>((done) => {
-      guardedLookup(resolve, trusted)(host, { all }, (error, address, family) => {
-        done(error === null ? { address, family } : { error: error.message });
+  it('enforces the allowed content types', async () => {
+    for (const path of ['/html', '/no-type']) {
+      expect(await client.request(at('idp.test', path), { accept: ['application/json'] })).toEqual({
+        ok: false,
+        error: 'bad_content_type',
+        status: 200,
       });
-    });
-
-  it('answers in both shapes Node asks for', async () => {
-    expect(await lookup(true, true, 'localhost')).toEqual({
-      address: [{ address: '127.0.0.1', family: 4 }],
-      family: undefined,
-    });
-    expect(await lookup(true, false, 'localhost')).toEqual({ address: '127.0.0.1', family: 4 });
+    }
   });
 
-  it('SEC-NET-01: refuses a private answer unless the host is trusted, and an empty answer always', async () => {
-    expect(await lookup(false, true, 'localhost')).toEqual({ error: 'blocked destination' });
-    expect(await lookup(true, true, 'nowhere.example')).toEqual({ error: 'no address for host' });
-  });
-
-  it('turns a resolver failure into a lookup error', async () => {
-    const failure = new Error('ENOTFOUND x.example');
-    const error = await new Promise<Error | null>((done) => {
-      guardedLookup(() => Promise.reject(failure), false)('x.example', { all: true }, done);
+  it('reports DNS failures and refused connections as network_error', async () => {
+    expect(await client.request(at('missing.test', '/json'))).toEqual({
+      ok: false,
+      error: 'network_error',
     });
-    expect(error).toMatchObject({ message: 'lookup failed', cause: failure });
-  });
-
-  it('turns a malformed resolver answer into a lookup error instead of an unhandled rejection', async () => {
-    const malformed: Resolver = () => Promise.resolve(JSON.parse('null') as ResolvedAddress[]);
-    const error = await new Promise<Error | null>((done) => {
-      guardedLookup(malformed, true)('x.example', { all: true }, done);
+    const closed = createServer();
+    await new Promise<void>((done) => closed.listen(0, '127.0.0.1', done));
+    const closedPort = (closed.address() as AddressInfo).port;
+    await new Promise((done) => closed.close(done));
+    expect(await client.request(`http://idp.test:${String(closedPort)}/`)).toEqual({
+      ok: false,
+      error: 'network_error',
     });
-    expect(error?.message).toBe('lookup failed');
   });
+});
+
+describe('SEC-NET-01: production', () => {
+  it.each([{ allowHttpHosts: ['idp.test'] }, { allowedPrivateAddresses: ['127.0.0.1'] }])(
+    'refuses holes for local servers (%j)',
+    (hole) => {
+      expect(() => createEgressClient({ environment: 'production', ...hole })).toThrow(
+        'for development and tests only',
+      );
+    },
+  );
 });

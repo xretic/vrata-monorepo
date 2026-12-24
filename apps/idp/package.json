@@ -2,7 +2,7 @@
   "name": "@vrata/idp",
   "version": "0.0.0",
   "private": true,
-  "description": "Vrata identity provider: public OpenID Provider listener and internal listener.",
+  "description": "Vrata identity provider: OpenID Provider, interaction API and internal health listener.",
   "license": "Apache-2.0",
   "type": "module",
   "exports": {
@@ -16,25 +16,33 @@
   ],
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
-    "start": "node dist/main.js",
+    "dev": "node ../../scripts/dev-run.mjs idp",
+    "start": "node --enable-source-maps dist/main.js",
     "lint": "eslint --max-warnings=0 .",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "vitest run --coverage"
+    "test": "vitest run --coverage",
+    "test:integration": "vitest run --config vitest.integration.config.ts"
   },
   "dependencies": {
     "@nestjs/common": "^12.6.3",
     "@nestjs/core": "^12.6.3",
     "@nestjs/platform-fastify": "^12.6.3",
     "@vrata/config": "workspace:*",
+    "@vrata/contracts": "workspace:*",
+    "@vrata/crypto": "workspace:*",
+    "@vrata/db": "workspace:*",
+    "@vrata/domain": "workspace:*",
     "@vrata/extensions": "workspace:*",
     "@vrata/logger": "workspace:*",
-    "@vrata/server-kit": "workspace:*",
-    "fastify": "5.12.8",
+    "@vrata/server": "workspace:*",
+    "fastify": "^5.12.8",
+    "oidc-provider": "^9.16.1",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",
+    "@types/oidc-provider": "9.16.1",
     "@vitest/coverage-v8": "^5.1.2",
     "@vrata/eslint-config": "workspace:*",
     "eslint": "^10.16.0",

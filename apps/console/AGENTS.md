@@ -12,13 +12,13 @@ src/server/auth/          🔴 openid-client flow, session store, token refresh,
 src/server/admin-api/     typed client for admin-api (server-only), attaches the access token
 src/app/(auth)/auth/{login,callback,logout}/route.ts   🔴 OIDC routes; failed/ and no-access/ are pages
 src/app/(console)/...     pages: realms, clients, users, audit, settings
-src/_app/ _pages/ widgets/ features/ entities/ shared/   UI in Feature-Sliced Design layers (ADR-0020)
+src/_app/ _pages/ widgets/ features/ entities/ shared/   UI in Feature-Sliced Design layers (ADR-0021)
 ```
 
 ## Local rules
 
 - Server data: server components first, TanStack Query where a client component needs live data.
-  Zustand is for shared UI state only, one store per request, no `persist` (ADR-0020).
+  Zustand is for shared UI state only, one store per request, no `persist` (ADR-0021).
 - Every module under `src/server/` starts with `import 'server-only';`.
 - Every page and layout that reads data calls `openPage()` itself: it checks the session and the
   role. Layouts are not rendered again on navigation, so a check there alone is not enough.

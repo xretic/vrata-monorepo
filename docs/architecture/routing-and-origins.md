@@ -35,7 +35,7 @@ only the host name.
 | `/protocol/openid-connect/token` | idp | Token endpoint |
 | `/protocol/openid-connect/userinfo` | idp | UserInfo |
 | `/protocol/openid-connect/certs` | idp | JWKS |
-| `/protocol/openid-connect/logout` | idp | RP-initiated logout |
+| `/protocol/openid-connect/logout` | idp | RP-initiated logout; continues on the login app's `/account/logout` |
 | `/protocol/openid-connect/revoke` | idp | Token revocation |
 | `/protocol/openid-connect/token/introspect` | idp | Introspection (confidential clients only) |
 | `/protocol/openid-connect/ext/par/request` | idp | Pushed Authorization Requests |
@@ -45,6 +45,19 @@ only the host name.
 | `/account`, `/account/*` | **login** | Account self-service pages (BFF) |
 
 Everything else on the auth host (`/`, `/_next/*`, static assets, error pages) goes to `login`.
+
+Links with a one-time token (e-mails from the worker, `vrata admin bootstrap`) point at
+`/realms/{realm}/account/reset-password` or `/realms/{realm}/account/verify-email` and carry the
+token in the fragment: `…#token=<43 base64url characters>` (`accountLink` in
+`@vrata/contracts/links`). Browsers never send a fragment to a server, so the token stays out of
+access logs and `Referer`; the page posts it to the idp in a request body.
+
+Sign-out works the same way (F1.8). The idp answers `/protocol/openid-connect/logout` with a
+redirect to `/realms/{realm}/account/logout#xsrf=<secret>&confirm=yes|no`
+(`parseLogoutFragment` in `@vrata/contracts/links`). The page asks the user when `confirm` is
+`yes`, then sends `xsrf` and `logout=yes` (left out for "stay signed in") as a form body with
+`fetch` to `/realms/{realm}/protocol/openid-connect/logout/confirm`, and passes the `redirectTo`
+of the JSON answer to `location.assign`. The idp accepts the call only with its own `Origin`.
 
 The routes are set through `oidc-provider`'s `routes` configuration. The `interactions.url`
 function returns `/realms/{realm}/interaction/{uid}`.
@@ -95,9 +108,11 @@ to one exact host).
 Cookie names and options are set explicitly in config; **do not rely on library defaults**.
 Cookie signing keys are a rotating key list (newest first) loaded from secrets.
 
-> Verify during Phase 1: exact cookie names and paths that `oidc-provider` 9.x emits, and
-> whether per-realm session cookie names are configurable through `cookies.names`. Write a test
-> that asserts the `Set-Cookie` headers, so a library upgrade cannot silently change them.
+Verified for `oidc-provider` 9.16.1 (B1.7): `cookies.names` is per provider instance, so the
+names above are per realm; the interaction cookie path is `/realms/{realm}/interaction/{uid}` and
+the resume cookie path `/realms/{realm}/protocol/openid-connect/auth/{uid}`. Each cookie has a
+`.sig` companion (Keygrip signature with `VRATA_COOKIE_KEYS`). `apps/idp/src/oidc/provider.test.ts`
+asserts the `Set-Cookie` headers, so a library upgrade cannot silently change them.
 
 ## CSRF strategy
 

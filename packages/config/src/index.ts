@@ -40,6 +40,9 @@ export { Secret } from './secret.js';
 export { adminApiConfig, type AdminApiConfig } from './services/admin-api.js';
 export { idpConfig, type IdpConfig } from './services/idp.js';
 export { migrateConfig, type MigrateConfig } from './services/migrate.js';
+export { recoverAdminConfig, type RecoverAdminConfig } from './services/recover-admin.js';
+export { rewrapConfig, type RewrapConfig } from './services/rewrap.js';
+export { seedConfig, type SeedConfig } from './services/seed.js';
 export {
   LOG_LEVELS,
   type DatabaseConfig,
@@ -47,4 +50,4 @@ export {
   type RuntimeConfig,
   type ValkeyConfig,
 } from './services/shared.js';
-export { workerConfig, type SmtpConfig, type WorkerConfig } from './services/worker.js';
+export { workerConfig, type MailConfig, type WorkerConfig } from './services/worker.js';

@@ -32,7 +32,7 @@
         "$TURBO_ROOT$/.dependency-cruiser.cjs"
       ],
       "outputs": ["coverage/**"],
-      "env": ["DOCKER_*", "CI", "VRATA_TEST_DOCKER"]
+      "env": ["CI"]
     },
     "db:generate": {
       "cache": false

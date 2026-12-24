@@ -9,17 +9,41 @@
 //   4. Local TLS certificates with mkcert for *.localhost hosts
 //   5. Turborepo telemetry off for this machine (`turbo telemetry disable`)
 //
-// Dev secret files are written world-readable (0644) because containers run as different
+// Dev secret files and the TLS key are world-readable (0644) because containers run as different
 // non-root users and Docker Compose bind-mounts secret files with host permissions.
 // Production uses root-owned files with restricted modes (docs/security/secrets.md).
 
 import { execFileSync, spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  constants,
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  writeFileSync,
+} from 'node:fs';
 import path from 'node:path';
 
 const root = process.cwd();
 const log = (msg) => console.log(`dev:setup  ${msg}`);
+
+/**
+ * Runs `create`, which must fail if its file exists, and tells whether it made the file. Checking
+ * first and writing then would let two runs at once overwrite each other's secrets.
+ */
+function once(create) {
+  try {
+    create();
+    return true;
+  } catch (error) {
+    if (error.code === 'EEXIST') return false;
+    throw error;
+  }
+}
+const createFile = (file, content) =>
+  once(() => writeFileSync(file, content, { mode: 0o644, flag: 'wx' }));
 
 if (!existsSync(path.join(root, 'pnpm-workspace.yaml'))) {
   console.error('Run this from the repository root.');
@@ -27,8 +51,7 @@ if (!existsSync(path.join(root, 'pnpm-workspace.yaml'))) {
 }
 
 // 1. .env
-if (!existsSync('.env')) {
-  copyFileSync('.env.example', '.env');
+if (once(() => copyFileSync('.env.example', '.env', constants.COPYFILE_EXCL))) {
   log('created .env from .env.example');
 } else {
   log('.env exists, left unchanged');
@@ -57,30 +80,22 @@ const secrets = {
 };
 
 for (const [name, generate] of Object.entries(secrets)) {
-  const file = path.join(secretsDir, name);
-  if (existsSync(file)) continue;
-  writeFileSync(file, `${generate()}\n`, { mode: 0o644 });
-  log(`generated .secrets/${name}`);
+  if (createFile(path.join(secretsDir, name), `${generate()}\n`)) log(`generated .secrets/${name}`);
 }
 
 // 3. Valkey ACL: disable the default user; one application user limited to the vrata: key
 //    prefix, with destructive and administrative commands removed. Every client must
 //    therefore set a `vrata:` key prefix (docs/architecture/data-model.md#valkey-keys). The
-//    rules are in infra/valkey/users.acl.template, which the integration tests
-//    (@vrata/testing) and production use too. The template has no comments, because Valkey's
-//    ACL file format does not allow them.
-const aclFile = path.join(secretsDir, 'valkey.acl');
-if (!existsSync(aclFile)) {
-  const pw = readFileSync(path.join(secretsDir, 'valkey_password'), 'utf8').trim();
-  const template = readFileSync(path.join(root, 'infra', 'valkey', 'users.acl.template'), 'utf8');
-  // ACL rules are separated by spaces: another character set could add rules of its own.
-  if (!/^[\w-]{32,}$/.test(pw)) {
-    throw new Error('.secrets/valkey_password must be 32 or more letters, digits, _ or -');
-  }
-  const acl = template.replaceAll('{{password}}', () => pw);
-  writeFileSync(aclFile, acl, { mode: 0o644 });
-  log('generated .secrets/valkey.acl');
+//    rules are in infra/valkey/users.acl.template, for production too. The template has no
+//    comments, because Valkey's ACL file format does not allow them.
+const pw = readFileSync(path.join(secretsDir, 'valkey_password'), 'utf8').trim();
+// ACL rules are separated by spaces: another character set could add rules of its own.
+if (!/^[\w-]{32,}$/.test(pw)) {
+  throw new Error('.secrets/valkey_password must be 32 or more letters, digits, _ or -');
 }
+const template = readFileSync(path.join(root, 'infra', 'valkey', 'users.acl.template'), 'utf8');
+const acl = template.replaceAll('{{password}}', () => pw);
+if (createFile(path.join(secretsDir, 'valkey.acl'), acl)) log('generated .secrets/valkey.acl');
 
 // 4. TLS certificates for local hosts.
 const certDir = path.join(root, 'infra', 'certs');
@@ -111,6 +126,8 @@ if (!hasMkcert) {
   } else {
     log('certificates exist, left unchanged');
   }
+  // mkcert makes the key readable by its owner only; Caddy's container is somebody else on Linux.
+  chmodSync(keyFile, 0o644);
   const caRoot = execFileSync('mkcert', ['-CAROOT'], { encoding: 'utf8' }).trim();
   copyFileSync(path.join(caRoot, 'rootCA.pem'), path.join(certDir, 'rootCA.pem'));
   log(

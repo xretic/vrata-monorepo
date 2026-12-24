@@ -8,15 +8,12 @@ Drizzle schema files plus generated SQL migrations that are **reviewed as SQL**.
 
 - Primary keys: `uuid` generated as UUIDv7 (`uuidv7()` is built into PostgreSQL 18), so IDs
   sort by creation time and do not leak counts. Exceptions: `audit_events.id` (`bigint`
-  identity, for ordering) and `oidc_payloads`, which is keyed by the hash of the provider's ID.
+  identity, for ordering and hash chaining) and `oidc_payloads.id` (the hash of
+  the ID chosen by `oidc-provider`).
 - **Every tenant-owned table has `realm_id` from day one**, even while only two realms exist.
   Adding it later is a painful migration. See [ADR-0010](../adr/0010-realms-from-day-one.md).
-  Tables that belong to a user or a role repeat `realm_id` and reference `(realm_id, id)` of the
-  parent, so PostgreSQL refuses a credential, token or role grant that crosses realms, whatever
-  the query says.
 - Timestamps: `timestamptz`, UTC, named `*_at`.
-- E-mail addresses: `citext`, stored as entered; unique on `(realm_id, email)`, which `citext` makes
-  case-insensitive.
+- E-mail addresses: `citext`, stored as entered; uniqueness on `(realm_id, lower(email))`.
 - Secrets that must be recovered (TOTP seeds, upstream client secrets, private JWKs, OIDC
   client secrets): column suffix `_enc`, type `bytea`, envelope-encrypted by `packages/crypto`.
 - Secrets that must only be verified (passwords, recovery codes, e-mail tokens): column suffix
@@ -35,6 +32,7 @@ erDiagram
     users ||--o| password_credentials : has
     users ||--o{ webauthn_credentials : has
     users ||--o{ totp_credentials : has
+    users ||--o| mfa_failures : has
     users ||--o{ recovery_codes : has
     users ||--o{ federated_identities : has
     users ||--o{ email_tokens : has
@@ -45,32 +43,35 @@ erDiagram
 
 | Table | Key columns | Notes |
 |---|---|---|
-| `realms` | `id`, `slug` (unique, `[a-z0-9-]{2,32}`), `display_name`, `settings jsonb`, `branding jsonb` | `settings` validated by a Zod schema in `contracts` (password policy, MFA policy, token TTLs, registration enabled). |
-| `users` | `id`, `realm_id`, `email`, `email_verified_at`, `display_name`, `status` (`active`/`disabled`), `created_at`, `last_login_at` | No password here. |
+| `realms` | `id`, `slug` (unique, `[a-z0-9-]{2,32}`), `display_name`, `settings jsonb`, `branding jsonb` | `settings` validated by a Zod schema in `contracts` (language of e-mails, password policy, MFA policy, registration enabled). |
+| `users` | `id`, `realm_id`, `email`, `email_verified_at`, `display_name`, `status` (`active`/`disabled`), `created_at`, `last_login_at`, `sessions_revoked_at` | No password here. Sign-ins up to `sessions_revoked_at` no longer count (SEC-AUTH-07): set by a password reset, "sign out everywhere" and disabling a user. |
 | `password_credentials` | `user_id` (PK), `realm_id`, `hash` (PHC string), `updated_at`, `must_change` | PHC string records algorithm and parameters, enabling rehash on login. |
-| `totp_credentials` | `id`, `realm_id`, `user_id`, `secret_enc`, `confirmed_at`, `last_used_step bigint`, `label`, `created_at`, `last_used_at` | `last_used_step` prevents code replay. |
-| `webauthn_credentials` | `id`, `user_id`, `credential_id bytea unique`, `public_key bytea`, `sign_count bigint`, `transports text[]`, `aaguid uuid`, `backup_eligible`, `backed_up`, `name`, `created_at`, `last_used_at` | Passkeys and security keys. |
-| `recovery_codes` | `id`, `user_id`, `code_hash`, `used_at` | 10 codes, 80-bit each, SHA-256 hash. |
+| `totp_credentials` | `id`, `realm_id`, `user_id`, `secret_enc`, `last_used_step bigint`, `label`, `created_at`, `last_used_at`, `confirmed_at` | `last_used_step` prevents code replay. `confirmed_at` is null while enrollment waits for the first valid code (B1.16). |
+| `mfa_failures` | `user_id` (PK), `realm_id`, `window_started_at`, `failures` | Second-factor attempt limit per user: 5 failures per 15 minutes (B1.16). idp only. |
+| `webauthn_credentials` | `id`, `realm_id`, `user_id`, `credential_id bytea unique`, `public_key bytea`, `sign_count bigint`, `transports text[]`, `aaguid uuid`, `backup_eligible`, `backed_up`, `name`, `created_at`, `last_used_at` | Passkeys and security keys. |
+| `recovery_codes` | `id`, `realm_id`, `user_id`, `code_hash`, `used_at` | 10 codes, 80-bit each, SHA-256 hash. |
 | `identity_providers` | `id`, `realm_id`, `alias`, `kind` (`google`/`github`/`microsoft`/`apple`/`oidc`), `client_id`, `client_secret_enc`, `config jsonb`, `enabled`, `link_policy` | Alias appears in the callback URL. |
-| `federated_identities` | `id`, `user_id`, `identity_provider_id`, `subject`, `linked_at`, `last_login_at` | Unique `(identity_provider_id, subject)`. **Never keyed by e-mail.** |
-| `oidc_clients` | `id`, `realm_id`, `client_id` (unique per realm), `metadata jsonb`, `secret_enc`, `first_party bool`, `created_at` | Metadata validated by `oidc-provider` on load. `client_id` is free text, because clients migrate from Keycloak with theirs; `id` is the row ID in the AAD of `secret_enc`. |
-| `signing_keys` | `kid`, `realm_id`, `alg`, `private_jwk_enc`, `public_jwk jsonb`, `state` (`next`/`active`/`retired`/`revoked`), timestamps | At most one `next` and one `active` key per realm and algorithm. See rotation in [cryptography.md](../security/cryptography.md). |
-| `oidc_payloads` | `(realm_id, type, id_hash)` (PK), `payload_enc`, `user_id`, `grant_id_hash`, `uid_hash`, `user_code_hash`, `expires_at`, `consumed_at` | Generic `oidc-provider` adapter storage. The provider's IDs are the tokens and session IDs themselves, and its payload repeats them, so IDs are stored as SHA-256 and the payload is encrypted. Records disappear with their user. The realm is part of the key, so one realm's provider never finds another realm's code, session or grant. Purged by the worker. |
-| `email_tokens` | `id`, `realm_id`, `user_id`, `purpose`, `email`, `token_hash`, `expires_at`, `used_at` | Single use. Created by the **worker** when it sends the mail ([ADR-0017](../adr/0017-domain-events-outbox.md)); a new token invalidates older ones of the same purpose. `email` is the address it was sent to; redeeming compares it with the user's address. |
-| `roles`, `user_roles` | `roles(id, realm_id, name)`, `user_roles(realm_id, user_id, role_id)` | Phase 1 has fixed admin roles in the `system` realm; full RBAC in Phase 3. |
-| `audit_events` | `id bigint`, `realm_id`, `occurred_at`, `actor_type`, `actor_id`, `action`, `target_type`, `target_id`, `ip inet`, `user_agent`, `request_id`, `outcome`, `details jsonb`, `prev_hash bytea`, `hash bytea` | Append-only, hash-chained per realm. `UNIQUE (realm_id, prev_hash)` keeps the chain from forking. |
-| `domain_events` | `id` (UUIDv7, idempotency key), `realm_id`, `type`, `version`, `occurred_at`, `payload jsonb`, `trace_context`, `dispatched_at`, `attempts` | Transactional outbox ([ADR-0017](../adr/0017-domain-events-outbox.md)): written in the same transaction as the change and its audit event; payload holds IDs and non-sensitive attributes only. Index on undispatched rows. Dispatched rows purged after retention (B3.12). |
+| `federated_identities` | `id`, `realm_id`, `user_id`, `identity_provider_id`, `subject`, `linked_at`, `last_login_at` | Unique `(identity_provider_id, subject)`. **Never keyed by e-mail.** |
+| `oidc_clients` | `id` (= `client_id`), `realm_id`, `metadata jsonb`, `secret_enc`, `first_party bool`, `created_at` | Metadata validated by `oidc-provider` on load. |
+| `signing_keys` | `kid`, `realm_id`, `alg`, `private_jwk_enc`, `public_jwk jsonb`, `state` (`next`/`active`/`retired`), timestamps | See rotation in [cryptography.md](../security/cryptography.md). |
+| `oidc_payloads` | `realm_id`, `type`, `id` (primary key together), `payload_enc`, `account_id`, `grant_id`, `uid`, `user_code`, `expires_at`, `consumed_at` | Generic `oidc-provider` adapter storage. Every lookup is scoped by `realm_id`, so an opaque token of one realm is never found by another realm's provider. Indexes on `(realm_id, type, grant_id)`, `(realm_id, type, uid)`, `(realm_id, type, user_code)`, `(realm_id, payload->>'accountId')`, `expires_at`. Purged by the worker. `id`, `grant_id`, `uid` and `user_code` are the SHA-256 of what `oidc-provider` chose, because that is the token itself; the payload is envelope-encrypted (threat A17). |
+| `email_tokens` | `id`, `realm_id`, `user_id`, `purpose`, `token_hash`, `expires_at`, `used_at` | Single use. Created by the **worker** when it sends the mail ([ADR-0017](../adr/0017-domain-events-outbox.md)); a new token invalidates older ones of the same purpose. |
+| `roles`, `user_roles` | `roles(id, realm_id, name)`, `user_roles(realm_id, user_id, role_id)` | Composite foreign keys `(realm_id, user_id)` and `(realm_id, role_id)` make a cross-realm role assignment impossible. Phase 1 has fixed admin roles in the `system` realm; full RBAC in Phase 3. |
+| `audit_events` | `id bigint`, `realm_id`, `chain_seq`, `occurred_at`, `actor_type`, `actor_id`, `action`, `target_type`, `target_id`, `ip inet`, `user_agent`, `request_id`, `outcome`, `details jsonb`, `prev_hash bytea`, `hash bytea` | Append-only, hash-chained per realm. |
+| `domain_events` | `id` (UUIDv7, idempotency key), `realm_id`, `type`, `version`, `occurred_at`, `payload jsonb`, `trace_context`, `dispatched_at`, `attempts`, `next_attempt_at` | Transactional outbox ([ADR-0017](../adr/0017-domain-events-outbox.md)): written in the same transaction as the change and its audit event; payload holds IDs and non-sensitive attributes only. Index on undispatched rows. Dispatched rows are purged after 7 days by the `maintenance` queue (B1.18); configurable retention is B3.12. |
+
+Whatever belongs to a user has `realm_id` and the composite foreign key `(realm_id, user_id)` →
+`users(realm_id, id)`, so the database itself refuses a password, a factor or a one-time link under
+another realm (migration 0013; `migration.test.ts` checks every table with a `user_id`).
 
 Later phases add: `webhooks`, `webhook_deliveries` (Phase 3), `organizations`, `actions`,
 `scim_*`, `saml_*` (Phase 4).
 
 ## Valkey keys
 
-The Valkey ACL lets the application user touch **only keys that start with `vrata:`**
-(`~vrata:*`). The rules are in `infra/valkey/users.acl.template`: `pnpm dev:setup` writes them
-to `.secrets/valkey.acl` with a random password, and in production the operator replaces
-`{{password}}` and saves the file as `/etc/vrata/secrets/valkey.acl`. A client that uses a
-library's default prefix gets
+The Valkey ACL (`.secrets/valkey.acl`, generated by `pnpm dev:setup`; the same rule in
+production) lets the application user touch **only keys that start with `vrata:`**
+(`~vrata:*`). A client that uses a library's default prefix gets
 `NOPERM this user has no permissions to access one of the keys`. Every Valkey client must set
 its prefix explicitly:
 
@@ -82,34 +83,61 @@ its prefix explicitly:
 | Provider cache invalidation | pub/sub | channels `vrata:*` by convention (the ACL allows all channels) |
 
 Build the prefixes in one place (a constant exported next to the Valkey connection factory) and
-never hard-code them in callers. Integration tests (`@vrata/testing`) start Valkey with
+never hard-code them in callers. Integration tests (`pnpm test:integration`) start Valkey with
 the same ACL, so a missing prefix fails in tests, not in production.
 
 ## Database roles
 
-Created by `infra/postgres/init/` and enforced by migrations. Applications never connect as
+Created by `infra/postgres/init/` and enforced by migrations. The exact grants are in
+`packages/db/migrations/0000_init.sql` and pinned by `packages/db/test/migration.test.ts`, which
+applies the real init script and migrations to PGlite. Column-level grants keep secrets away from
+roles that do not need them: `vrata_admin` cannot read `password_credentials.hash`,
+`totp_credentials.secret_enc` or `signing_keys.private_jwk_enc` (it holds the KEK for client
+secrets, so reading private keys would let a compromised admin-api forge tokens), `vrata_worker`
+cannot read `oidc_payloads.payload_enc`, and `vrata_idp` may update only `email_tokens.used_at`.
+`UPDATE` on `users` and `oidc_clients` is column-level (migration 0007): no role can move a row
+to another realm or rename a realm. `vrata_owner` also has `CREATE` on the
+database, because the migrator runs `CREATE SCHEMA IF NOT EXISTS vrata` on every run. Applications never connect as
 the owner/superuser. All tables live in the `vrata` schema (owned by `vrata_owner`); the
 `public` schema is locked down, and extensions such as `citext` are installed into `vrata`.
 
 | Role | Used by | Rights |
 |---|---|---|
 | `vrata_owner` | migrations only (one-off `migrate` job) | owns the schema; its password is given to no long-running service |
-| `vrata_idp` | idp | DML on auth tables, where `UPDATE` never covers the realm, the user or the ID; on `email_tokens` only `SELECT` and `UPDATE (used_at)` (redeem), no `INSERT`; `INSERT` only on `audit_events` and `domain_events`; `SELECT` on config tables |
-| `vrata_admin` | admin-api | DML on clients, users (`UPDATE` of `status` only) and role grants; `UPDATE` of realm settings, not of the slug, which is part of the trusted issuer; `INSERT, SELECT` on `audit_events`; `INSERT` on `domain_events`; no direct access to `oidc_payloads` (uses `SECURITY DEFINER` function `revoke_grants(user_id)`) |
-| `vrata_worker` | worker | `SELECT` what jobs need; `INSERT, UPDATE` on `email_tokens` (mints tokens, [ADR-0017](../adr/0017-domain-events-outbox.md)); `SELECT, UPDATE` on `domain_events` (relay) and `DELETE` of dispatched rows; `DELETE` expired rows in `oidc_payloads` (of which it can read only `expires_at`) and `email_tokens` |
-
-The exact rights per table are in `packages/db/src/migrator.test.ts`, which compares them with a
-migrated database. `domain_events` arrives with B1.25 and `revoke_grants` with B1.20.
+| `vrata_idp` | idp | DML on auth tables; on `email_tokens` only `SELECT` and `UPDATE` (redeem), no `INSERT`; `INSERT` only on `audit_events` and `domain_events`; `SELECT` on config tables |
+| `vrata_admin` | admin-api | `SELECT, INSERT` on `realms` (no `UPDATE`); `SELECT` of the public columns of `signing_keys` only, no writes (the CLI's emergency revocation uses `revoke_signing_keys(realm_id, kids)`, migration 0012, which deletes the named keys of one realm and activates the published next key); `SELECT, INSERT, UPDATE (metadata, secret_enc, updated_at)` on `oidc_clients`; `SELECT, INSERT, UPDATE (status)` on `users`; no `DELETE` on users or credentials; DML on `roles`, `user_roles`; `INSERT, SELECT` on `audit_events`; `INSERT` on `domain_events`; no direct access to `oidc_payloads` (uses `SECURITY DEFINER` function `revoke_user_grants(realm_id, user_id)`, migrations 0005 and 0009, which sets the user's `sessions_revoked_at`, deletes the user's sessions, grants and tokens in that realm and returns the count); no direct access to `email_tokens` (the bootstrap CLI uses `issue_admin_enrollment_token(user_id, token_hash)`, migration 0006: a 24-hour `reset_password` token, only for an active `system` realm user without a password or TOTP factor) |
+| `vrata_worker` | worker | `SELECT` what jobs need; `INSERT, UPDATE` on `email_tokens` (mints tokens, [ADR-0017](../adr/0017-domain-events-outbox.md)); `SELECT`, `UPDATE (dispatched_at, attempts, next_attempt_at)` on `domain_events` (relay) and `DELETE` of dispatched rows; `DELETE` expired rows in `oidc_payloads`, `email_tokens` |
 
 Phase 3 adds **row-level security** on `realm_id` for `vrata_admin`, with the realm set per
 transaction (`SET LOCAL vrata.realm_id = …`), so a bug in a query cannot leak across realms.
 
 ## Audit hash chain
 
-Each row stores `hash = SHA-256(prev_hash || canonical_json(row_without_hashes))`. A periodic
-job and a CLI command verify the chain. This detects tampering by anyone who can write to the
-table but cannot also recompute every later hash without being noticed by an exported anchor
-(daily anchor hashes are exported to the log pipeline).
+The chain is computed **by the database**, so a service cannot forge it and the idp needs no
+`SELECT` on the table (migration `0001_audit_chain.sql`, B1.4):
+
+- A `BEFORE INSERT` trigger (`SECURITY DEFINER`, owned by `vrata_owner`) takes a per-realm
+  advisory lock, then sets `chain_seq` (1, 2, … per realm, unique with `realm_id`),
+  `prev_hash` (the realm's previous `hash`, null for the first event) and
+  `hash = SHA-256(prev_hash || vrata.audit_canonical(row))`. Values a caller supplies for these
+  columns are overwritten.
+- `vrata.audit_canonical(row)` is the canonical form: the UTF-8 text of a JSON array
+  `[1, id, realm_id, chain_seq, occurred_at (UTC, microseconds), actor_type, actor_id, action,
+  target_type, target_id, ip, user_agent, request_id, outcome, details]`. The leading `1` is
+  the format version.
+- Triggers refuse `UPDATE`, `DELETE` and `TRUNCATE` for everyone, the owner included;
+  application roles also lack the grants (SEC-DATA-02). The trigger also sets `occurred_at` to
+  the database's `clock_timestamp()`, so a caller cannot backdate an event (migration 0007).
+- `vrata audit verify` (admin-api CLI, as `vrata_admin`) and the periodic job walk each
+  realm's chain, recompute every hash with `@vrata/crypto` and report `hash_mismatch` (edited
+  row), `broken_link` (edited row whose hash was recomputed) or `sequence_gap` (deleted row).
+  Deleting or rewriting the newest events leaves a valid, shorter chain. Therefore admin-api logs an
+  **anchor** per realm at start and every hour (`"msg":"audit anchor"`: realm, number of events, `head`
+  hash), and `vrata audit verify --anchors` compares the database with old log lines:
+  `anchor_missing` (events were cut off) or `anchor_mismatch` (they were written anew). What happened
+  after the last anchor stays unproven (a new installation logs its first one an hour after the start,
+  or at the next restart), and anchors prove nothing if the attacker can edit the log too:
+  send the logs to another system ([deployment](deployment.md#audit-log)).
 
 ## Migrations policy
 
@@ -118,13 +146,9 @@ table but cannot also recompute every later hash without being noticed by an exp
 2. Every migration is forward-only and backwards-compatible with the previous app version
    (expand → migrate → contract), so rolling deploys work.
 3. Migrations never run at app start-up. A separate one-off `migrate` container runs them as
-   `vrata_owner`.
-   The migrate job runs every file in a transaction, which `CONCURRENTLY` does not allow. The
-   first migration that needs it adds a reviewed marker for files without a transaction.
-4. Applied migrations are immutable. CI fails if a committed migration file changes, and the
-   migrate job refuses a database whose applied migrations differ from its files
-   (`vrata.schema_migrations` stores their SHA-256). An older release still starts against a
-   newer database, so a rollback deploys.
+   `vrata_owner` (`packages/db/src/migrate.ts`; on the host `pnpm db:migrate`). An advisory lock
+   makes a second job wait, then find nothing to do.
+4. Applied migrations are immutable. CI fails if a committed migration file changes.
 5. A migration that cannot follow expand → migrate → contract (for example a type change on
    a large table) starts with the line `-- vrata:requires-downtime` and is listed under
    "Breaking changes" in the release notes ([ADR-0016](../adr/0016-versioning-and-support.md)).

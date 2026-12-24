@@ -2,8 +2,8 @@
 import type { ComponentProps } from 'react';
 import { cn } from '../lib/cn.js';
 
-export type ButtonVariant = 'default' | 'outline' | 'destructive' | 'link';
-export type ButtonSize = 'default' | 'lg';
+type ButtonVariant = 'default' | 'outline' | 'destructive' | 'link';
+type ButtonSize = 'default' | 'lg';
 
 const BASE =
   'inline-flex items-center justify-center gap-2 rounded-ui border text-center font-medium disabled:cursor-default disabled:opacity-45';

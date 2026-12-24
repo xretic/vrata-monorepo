@@ -23,7 +23,7 @@ export interface Page<T> {
   readonly next: string | null;
 }
 
-export type UserCommand = 'disable' | 'enable' | 'revoke-sessions';
+type UserCommand = 'disable' | 'enable' | 'revoke-sessions';
 
 export interface Administrator {
   /** Their user ID in the `system` realm. */

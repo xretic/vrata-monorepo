@@ -74,7 +74,7 @@ sequenceDiagram
     I-->>B: 200 "Check your inbox" (identical response in both branches)
     W->>P: relay picks undispatched events (FOR UPDATE SKIP LOCKED)
     W->>P: one transaction: invalidate older tokens of this purpose, store new token hash
-    W->>M: send link https://auth…/realms/r/account/verify?token=… (raw token only in the mail)
+    W->>M: send link https://auth…/realms/r/account/verify-email#token=… (raw token only in the mail)
     W->>P: mark event dispatched (a failed send is retried with a fresh token)
     B->>I: open link → token hash lookup, single use, not expired
     I->>P: set email_verified_at + audit event + domain event user.email_verified
@@ -89,8 +89,12 @@ URL.
 Same shape as registration (domain event `user.password_reset_requested`; the worker mints
 the token). Additional rules:
 
+- A request is answered after a fixed 300 ms: there is no password to hash that would hide whether
+  the address has an account.
 - The reset token is valid 30 minutes and single use; requesting a new one invalidates older
   ones.
+- A sign-in that started before the reset is void, even if it is finished after it or if a request
+  in flight writes its session back (`users.sessions_revoked_at`).
 - On successful reset: revoke **all** sessions and refresh tokens of the user, send a
   "your password was changed" e-mail, write an audit event.
 - If the user has MFA, a reset does **not** remove MFA; the next login still requires the
@@ -151,6 +155,12 @@ sequenceDiagram
     C-->>B: rendered page (no tokens)
 ```
 
+The console asks for `scope=openid offline_access admin` with `resource=urn:vrata:admin-api` and
+`prompt=consent`. oidc-provider issues a refresh token only for `offline_access`, and honours that
+only with `prompt=consent`; a first-party client is not shown the consent screen for it. The token
+request and every refresh carry the same `resource`, or the access token is opaque and admin-api
+refuses it.
+
 ## 7. Logout
 
 - RP-initiated logout at `/protocol/openid-connect/logout` with `client_id` and an exact
@@ -159,7 +169,9 @@ sequenceDiagram
 - The confirmation page is rendered by `login`; the confirm action is a `fetch` call followed
   by `location.assign` (see [routing](routing-and-origins.md#redirects)).
 - Back-channel logout to clients that registered `backchannel_logout_uri` (Phase 3).
-- Console logout: delete the server-side session, then RP-initiated logout.
+- Console logout: delete the server-side session, then RP-initiated logout. In the `system` realm
+  signing out also revokes refresh tokens; in other realms a grant with `offline_access` outlives
+  the browser session, and the app revokes it itself (`/protocol/openid-connect/revoke`).
 
 ## 8. Machine-to-machine (client credentials)
 

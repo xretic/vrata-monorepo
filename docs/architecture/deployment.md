@@ -5,7 +5,7 @@
 | Environment | How | Data |
 |---|---|---|
 | Local dev | `compose.yaml` (infra) + `pnpm dev` on the host, or `pnpm docker:up` (adds `compose.apps.yaml`) for everything in containers | throwaway volumes |
-| CI | throwaway containers (`@vrata/testing`) for integration tests; `compose.yaml` + `compose.apps.yaml` for end-to-end tests | ephemeral |
+| CI | `compose.yaml` for integration tests (`pnpm test:integration`); `compose.yaml` + `compose.apps.yaml` for end-to-end tests | ephemeral |
 | Self-hosted production (single host) | `compose.prod.yaml` + Docker secrets ([reference file](../../compose.prod.yaml)) | persistent volumes, backups |
 | Production (cluster) | Helm chart (Phase 5) | managed PostgreSQL recommended |
 
@@ -45,6 +45,68 @@ Networks: `edge` (Caddy only), `app` (Caddy + apps), `data` (apps + Postgres + V
 - Secrets are read from files (`*_FILE` variables pointing to `/run/secrets/...`), never
   from plain environment variables in production. See [secrets.md](../security/secrets.md).
 
+## E-mail
+
+The worker sends through [Resend](https://resend.com) ([ADR-0020](../adr/0020-email-through-resend.md)).
+
+1. Add and verify the sender domain at Resend. Leave click and open tracking **off**: click tracking
+   would send the one-time links through another host.
+2. Create an API key with *sending access* and store it as `/etc/vrata/secrets/resend_api_key` with
+   the owner and mode of the other secrets.
+3. Set `VRATA_MAIL_FROM`, for example `Acme <no-reply@mail.acme.com>`, on that domain.
+4. Check: `docker compose -f compose.prod.yaml run --rm worker dist/send-test.js you@acme.com`.
+
+A mail that fails is tried ten times within about four hours. After that its event is **dead**: the
+worker logs an error ("gave up on items") and leaves it alone. When Resend was down for longer, or the
+key was wrong, fix the cause and start them again:
+
+```bash
+docker compose -f compose.prod.yaml run --rm worker dist/outbox.js            # what waits, what is dead
+docker compose -f compose.prod.yaml run --rm worker dist/outbox.js --retry
+```
+
+Links that people asked for more than 24 hours ago are not sent any more; notices such as "your password
+was changed" are. Metrics to alert on: `vrata_outbox_events{state="dead"}` above 0, and
+`vrata_outbox_oldest_waiting` above a minute.
+
+The language of the mails is the realm setting `locale` (`en`, `cs`, `uk`, `ru`; `en` by default).
+
+## Audit log
+
+Run the check regularly, for example every night, and alert on an exit code other than 0:
+
+```bash
+docker compose -f compose.prod.yaml run --rm --no-deps -T admin-api \
+  dist/cli/main.js audit verify --anchors < admin-api.log
+```
+
+`admin-api.log` is the log of admin-api, as old as you want to look back; lines that are not anchors are
+skipped. Take it from the system you ship your logs to, not from the same host: whoever can rewrite the
+database there can usually edit local log files as well. Without `--anchors` the command finds edited and
+missing events, but not that the newest ones were cut off.
+
+## Locked-out administrator
+
+Somebody lost the phone with the authenticator app, or forgot the password and gets no e-mail:
+
+```bash
+docker compose -f compose.prod.yaml run --rm --no-deps migrate \
+  dist/recover-admin.js --email root@acme.com
+```
+
+It removes the password, the authenticator app and all sessions of this administrator and prints a
+link that works once within 24 hours. The link sets a new password, and the next sign-in asks to set up
+an authenticator app again. Give the link only to that person, over a channel you trust: until it is
+used, whoever has it becomes this administrator. Before you run it, make sure who is asking; "I lost my
+phone" is what a thief says too.
+
+- Works for active users of the `system` realm with an administrator role, and is written to the audit
+  log (`admin.recovered`).
+- It runs as `vrata_owner` in a one-off container on the server. No service can do this, and there is no
+  API for it.
+- If no active owner is left: `vrata admin bootstrap --email …` creates a new one.
+- In development: `pnpm admin:recover --email …`.
+
 ## Database operations
 
 - Migrations run in a one-off `migrate` container before the new app version starts.
@@ -52,7 +114,8 @@ Networks: `edge` (Caddy only), `app` (Caddy + apps), `data` (apps + Postgres + V
   recovery in larger deployments. **A backup that has never been restored is not a backup**:
   CI runs a monthly restore test (Phase 5).
 - The KEK is **not** in the database backup. Losing the KEK means losing every `_enc` column;
-  store it separately (see [secrets.md](../security/secrets.md)).
+  store it separately (see [secrets.md](../security/secrets.md)). Changing it:
+  [runbook](../security/kek-rotation.md).
 
 ## Scaling
 

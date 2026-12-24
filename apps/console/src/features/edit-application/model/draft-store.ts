@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Unsaved edits of one application. Several parts of the page share them: the form, the address
-// check, the preview and the save bar. One store per open page, never persisted (ADR-0020).
+// check, the preview and the save bar. One store per open page, never persisted (ADR-0021).
 import type { ClientResponse } from '@vrata/contracts/admin';
 import { createStore } from 'zustand/vanilla';
 
-export interface DraftUri {
+interface DraftUri {
   /** Stays the same while the address is typed; React needs it for the list. */
   readonly key: number;
   readonly value: string;

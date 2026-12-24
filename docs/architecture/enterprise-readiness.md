@@ -158,12 +158,14 @@ change pass (AGENTS.md rule 10).
 |---|---|---|---|
 | Import boundaries (apps, frontend, domain purity, crypto, core ↛ ee) | dependency-cruiser | `pnpm depcruise`, CI | configured |
 | License headers, enterprise licensor named | `pnpm license:check` | CI | configured |
-| Security rules have tests | `pnpm test -t SEC-` lists every `[P1]` ID | CI (B1.22) | planned |
+| Security rules have tests | `pnpm sec:check`: every `[P0]` and `[P1]` ID has a test or a stated reason | `pnpm verify`, CI | configured |
 | Committed migrations immutable, journal append-only | git diff + jq | CI | configured |
 | Admin API has no breaking changes | OpenAPI diff against last release | CI (B1.20) | planned |
 | Extension points honour their contract | contract test suites | `@vrata/testing` (B0.9) | planned |
 | Supply chain | CodeQL, gitleaks, osv-scanner, zizmor, dependency review, Trivy | CI | configured |
-| Coverage and mutation thresholds | Vitest coverage, Stryker on crypto | CI (B1.1, B1.22) | planned |
+| Coverage and mutation thresholds | Vitest coverage, Stryker on crypto and the password policy | CI | configured |
+| Concurrency, roles and ACL on real services | `pnpm test:integration`, `pnpm test:system` | CI | configured |
+| No unused code or dependencies | knip | `pnpm knip`, CI | configured |
 | Performance budgets | k6 thresholds | CI nightly (B5.6) | planned |
 | Upgrades work | upgrade test | CI (B5.7) | planned |
 
@@ -173,7 +175,7 @@ change pass (AGENTS.md rule 10).
 |---|---|---|
 | Single host | `compose.prod.yaml`: one replica each, PostgreSQL + Valkey on the host, nightly encrypted backups | small companies, evaluation |
 | HA (reference for the targets above) | Kubernetes (Helm, B5.4): idp ×3, login ×2, admin-api ×2, console ×2, worker ×2; managed PostgreSQL with a standby and WAL archiving; Valkey with a replica and Sentinel; Caddy or the cluster ingress at the edge | enterprises |
-| Air-gapped | HA topology with images mirrored to a private registry, offline license file, no outbound egress except SMTP | regulated industries |
+| Air-gapped | HA topology with images mirrored to a private registry, offline license file, no outbound egress except SMTP (needs an SMTP transport first, [ADR-0020](../adr/0020-email-through-resend.md)) | regulated industries |
 
 ## Non-goals (until customers prove otherwise)
 

@@ -9,9 +9,13 @@ pnpm-lock.yaml
 .secrets
 infra/certs
 CHANGELOG.md
+# Generated (pnpm --filter @vrata/admin-api openapi)
+apps/admin-api/openapi.json
 # Hand-formatted documentation (tables and diagrams are aligned by hand).
 docs/**/*.md
 *.md
 .claude/**/*.md
 apps/**/*.md
 packages/**/*.md
+**/.stryker-tmp
+**/reports

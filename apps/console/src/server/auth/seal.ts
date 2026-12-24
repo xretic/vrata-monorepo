@@ -11,7 +11,7 @@ const KEY_MANAGEMENT = 'dir';
 const ENCRYPTION = 'A256GCM';
 
 /** What a sealed value is for. A value sealed for one purpose does not open for another. */
-export type SealPurpose = 'sign-in' | `session:${string}`;
+type SealPurpose = 'sign-in' | `session:${string}`;
 
 export interface Seal {
   seal(purpose: SealPurpose, data: object, expiresAt: Date): Promise<string>;

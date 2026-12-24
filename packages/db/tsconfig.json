@@ -6,5 +6,5 @@
     "rootDir": "${configDir}",
     "types": ["node"]
   },
-  "include": ["src", "vitest.config.ts", "drizzle.config.ts"]
+  "include": ["src", "test", "integration", "vitest.*.ts", "drizzle.config.ts"]
 }

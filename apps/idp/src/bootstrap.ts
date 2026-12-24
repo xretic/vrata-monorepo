@@ -1,64 +1,161 @@
 // SPDX-License-Identifier: Apache-2.0
-// Composition root of the idp (ADR-0014). The open-source entry point (main.ts) and enterprise
-// entry points (ee/apps/idp, Phase 4) call bootstrapIdp with a fixed list of extensions; nothing
-// is ever loaded from a path, a URL or an environment variable.
+// Reusable bootstrap (ADR-0014): the open-source `main.ts` and enterprise entry points call
+// `bootstrapIdp` with their fixed extension list. Two listeners: public (:3000) and internal
+// (:3010); health, readiness and metrics exist only on the internal one (SEC-NET-02).
 
+import 'reflect-metadata';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { idpConfig, loadConfigOrExit, type IdpConfig } from '@vrata/config';
-import type { VrataExtension } from '@vrata/extensions';
-import { createLogger, type Logger } from '@vrata/logger';
-import { startService } from '@vrata/server-kit';
-import { InternalModule } from './internal/internal.module.js';
-import { PublicModule } from './public/public.module.js';
+import {
+  createRegistry,
+  healthContributorPoint,
+  type ExtensionRegistry,
+  type HealthContributor,
+  type VrataExtension,
+} from '@vrata/extensions';
+import type { Logger } from '@vrata/logger';
+import {
+  createServiceApp,
+  nodeProcess,
+  onceStop,
+  runService,
+  type MetricsSource,
+  type ProcessPort,
+  type Stoppable,
+} from '@vrata/server';
+import { InternalModule, PublicModule } from './modules.js';
+import type { InteractionServices } from './interaction/services.js';
+import { mountRealmProviders, type MountOptions } from './oidc/mount.js';
+import { createOidcRuntime, type OidcRuntime } from './oidc/runtime.js';
+
+const SERVICE = 'idp';
 
 export interface BootstrapOptions {
-  /** Fixed at build time: `[]` for the open-source build. */
+  /** Fixed in source code at build time (ADR-0014 rule 1). Empty in the open-source build. */
   readonly extensions: readonly VrataExtension[];
-  /** Defaults to the validated environment (`loadConfigOrExit(idpConfig)`). */
-  readonly config?: IdpConfig;
-  /** Defaults to a JSON logger on stdout. */
-  readonly logger?: Logger;
-  /** Install SIGTERM/SIGINT handlers that call close(). Default true; tests pass false. */
-  readonly handleSignals?: boolean;
+  /** Served at `/metrics` on the internal listener; set by the bootstrap function. */
+  readonly metrics?: MetricsSource;
 }
 
-export interface IdpServer {
+/** The OIDC layer of the public listener; absent in tests that only exercise the shell. */
+export interface OidcMount extends MountOptions {
+  /** Adds the interaction API (public) and interaction details (internal). */
+  readonly interaction?: InteractionServices;
+  /** Core readiness checks (database), reported next to those of extensions. */
+  readonly health?: readonly HealthContributor[];
+}
+
+/** What `createIdpApps` needs from the configuration; tests pass just this. */
+export type IdpAppsConfig = Pick<IdpConfig, 'trustedProxyCidrs'>;
+
+export interface IdpApps {
+  readonly registry: ExtensionRegistry;
   readonly publicApp: NestFastifyApplication;
   readonly internalApp: NestFastifyApplication;
-  /** Graceful shutdown: draining, then public listener, internal listener, telemetry. Idempotent. */
+  /** Closes the public listener first (stop taking traffic), then the internal one. */
   close(): Promise<void>;
 }
 
-export async function bootstrapIdp(options: BootstrapOptions): Promise<IdpServer> {
-  const config = options.config ?? loadConfigOrExit(idpConfig);
-  const logger = options.logger ?? createLogger({ service: 'idp', level: config.logLevel });
-
-  const running = await startService({
-    service: 'idp',
+/**
+ * Builds and initialises both applications without listening. Throws `ExtensionBootstrapError`
+ * when the extension list does not fit this build (fail fast, ADR-0014).
+ */
+export async function createIdpApps(
+  config: IdpAppsConfig,
+  logger: Logger,
+  options: BootstrapOptions,
+  oidc?: OidcMount,
+): Promise<IdpApps> {
+  const registry = createRegistry({
+    points: [healthContributorPoint],
     extensions: options.extensions,
-    logger,
-    otlpEndpoint: config.otlpEndpoint,
-    handleSignals: options.handleSignals !== false,
-    // Internal first, so the public listener only opens once health and metrics are up; the
-    // public one closes first, so user traffic stops before the internal listener.
-    listeners: (core) => [
-      {
-        name: 'internal',
-        module: InternalModule.forRoot(core),
-        port: config.listeners.internal,
-        trustedProxyCidrs: config.trustedProxyCidrs,
-      },
-      {
-        name: 'public',
-        module: PublicModule.forRoot(core),
-        port: config.listeners.public,
-        trustedProxyCidrs: config.trustedProxyCidrs,
-      },
-    ],
   });
+  const appOptions = { trustedProxyCidrs: config.trustedProxyCidrs };
+  const interaction =
+    oidc?.interaction === undefined
+      ? undefined
+      : { ...oidc.interaction, registry: oidc.registry, publicAuthUrl: oidc.publicAuthUrl };
+  const publicApp = await createServiceApp(
+    PublicModule.forRoot(interaction),
+    {
+      ...appOptions,
+      ...(oidc === undefined
+        ? {}
+        : {
+            configure: (fastify) => {
+              mountRealmProviders(fastify, oidc);
+            },
+          }),
+    },
+    logger,
+  );
+  const internalApp = await createServiceApp(
+    InternalModule.forRoot(
+      [...(oidc?.health ?? []), ...registry.resolveAll(healthContributorPoint)],
+      options.metrics,
+      interaction,
+    ),
+    appOptions,
+    logger,
+  );
   return {
-    publicApp: running.apps.public,
-    internalApp: running.apps.internal,
-    close: () => running.close(),
+    registry,
+    publicApp,
+    internalApp,
+    async close() {
+      await publicApp.close();
+      await internalApp.close();
+    },
   };
+}
+
+export type IdpStartConfig = IdpAppsConfig & Pick<IdpConfig, 'listeners'>;
+
+export interface RunningIdp extends Stoppable {
+  readonly apps: IdpApps;
+}
+
+/** Builds both applications and starts listening. Port 0 picks a free port (tests). */
+export async function startIdp(
+  config: IdpStartConfig,
+  logger: Logger,
+  options: BootstrapOptions,
+  oidc?: OidcMount & { close(): Promise<void> },
+): Promise<RunningIdp> {
+  const apps = await createIdpApps(config, logger, options, oidc);
+  await apps.internalApp.listen({ port: config.listeners.internal, host: '0.0.0.0' });
+  await apps.publicApp.listen({ port: config.listeners.public, host: '0.0.0.0' });
+  logger.info(
+    {
+      public_port: config.listeners.public,
+      internal_port: config.listeners.internal,
+      extensions: apps.registry.active,
+      license: apps.registry.license.state,
+    },
+    'idp started',
+  );
+  return {
+    apps,
+    stop: onceStop(logger, SERVICE, async () => {
+      await apps.close();
+      await oidc?.close();
+    }),
+  };
+}
+
+/**
+ * Entry point used by `main.ts`. Returns undefined when the process is exiting because the idp
+ * could not start (invalid configuration or extension list).
+ */
+export function bootstrapIdp(
+  options: BootstrapOptions,
+  proc: ProcessPort<Readonly<IdpConfig>> = nodeProcess(() => loadConfigOrExit(idpConfig)),
+  oidcRuntime: (config: IdpConfig, logger: Logger) => Promise<OidcRuntime> = createOidcRuntime,
+): Promise<RunningIdp | undefined> {
+  return runService({
+    service: SERVICE,
+    proc,
+    start: async (config, logger, metrics) =>
+      startIdp(config, logger, { ...options, metrics }, await oidcRuntime(config, logger)),
+  });
 }

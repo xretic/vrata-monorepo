@@ -1,0 +1,145 @@
+// SPDX-License-Identifier: Apache-2.0
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { mintEmailToken } from '../src/repositories/email-tokens.js';
+import { registerUser, verifyEmail } from '../src/repositories/registration.js';
+import { createTestDatabase, type TestDatabase } from './pglite.js';
+
+let t: TestDatabase;
+let acme: string;
+let beta: string;
+const HASH = '$argon2id$v=19$m=65536,t=3,p=1$c2FsdHNhbHQ$aGFzaGhhc2g';
+
+const idp = <T>(work: () => Promise<T>) => t.as('vrata_idp', work);
+const events = async (userId: string) =>
+  (
+    await t.pg.query<{ type: string }>(
+      `select type from vrata.domain_events where payload->>'userId' = $1 order by id`,
+      [userId],
+    )
+  ).rows.map((row) => row.type);
+const audit = async (userId: string) =>
+  (
+    await t.pg.query<{ action: string; outcome: string }>(
+      `select action, outcome from vrata.audit_events where target_id = $1 order by id`,
+      [userId],
+    )
+  ).rows;
+
+beforeAll(async () => {
+  t = await createTestDatabase();
+  acme = await t.scalar<string>(
+    `insert into vrata.realms (slug, display_name) values ('acme', 'A') returning id as value`,
+  );
+  beta = await t.scalar<string>(
+    `insert into vrata.realms (slug, display_name) values ('beta', 'B') returning id as value`,
+  );
+}, 60_000);
+
+afterAll(async () => {
+  await t.close();
+});
+
+describe('registerUser', () => {
+  it('creates an unverified user with a password and requests a verification mail', async () => {
+    const result = await idp(() =>
+      registerUser(t.db, {
+        realmId: acme,
+        email: 'new@example.test',
+        passwordHash: HASH,
+        ip: '203.0.113.9',
+      }),
+    );
+    expect(result.created).toBe(true);
+    expect(await events(result.userId)).toEqual(['user.created', 'user.verification_requested']);
+    expect(await audit(result.userId)).toEqual([{ action: 'user.registered', outcome: 'success' }]);
+    expect(
+      await t.scalar<boolean>(
+        `select email_verified_at is null as value from vrata.users where id = $1`,
+        [result.userId],
+      ),
+    ).toBe(true);
+  });
+
+  it('SEC-AUTH-03: a taken e-mail (any case) only notifies its owner and changes nothing', async () => {
+    const first = await idp(() =>
+      registerUser(t.db, { realmId: acme, email: 'ada@example.test', passwordHash: HASH }),
+    );
+    const again = await idp(() =>
+      registerUser(t.db, { realmId: acme, email: 'ADA@example.test', passwordHash: `${HASH}x` }),
+    );
+    expect(again).toEqual({ created: false, userId: first.userId });
+    expect(await events(first.userId)).toEqual([
+      'user.created',
+      'user.verification_requested',
+      'user.registration_attempted',
+    ]);
+    expect(await audit(first.userId)).toEqual([
+      { action: 'user.registered', outcome: 'success' },
+      { action: 'user.registration_attempted', outcome: 'failure' },
+    ]);
+    expect(
+      await t.scalar<string>(
+        `select hash as value from vrata.password_credentials where user_id = $1`,
+        [first.userId],
+      ),
+    ).toBe(HASH);
+  });
+
+  it('keeps realms apart: the same e-mail registers separately in another realm', async () => {
+    const other = await idp(() =>
+      registerUser(t.db, { realmId: beta, email: 'ada@example.test', passwordHash: HASH }),
+    );
+    expect(other.created).toBe(true);
+  });
+});
+
+describe('verifyEmail', () => {
+  it('SEC-AUTH-06: verifies once with a valid token, then the token is spent', async () => {
+    const { userId } = await idp(() =>
+      registerUser(t.db, { realmId: acme, email: 'v@example.test', passwordHash: HASH }),
+    );
+    const token = await t.as('vrata_worker', () =>
+      mintEmailToken(t.db, acme, userId, 'verify_email'),
+    );
+    expect(await idp(() => verifyEmail(t.db, acme, token))).toEqual({ ok: true, userId });
+    expect(await idp(() => verifyEmail(t.db, acme, token))).toEqual({ ok: false });
+    expect(await events(userId)).toContain('user.email_verified');
+    expect(
+      await t.scalar<boolean>(
+        `select email_verified_at is not null as value from vrata.users where id = $1`,
+        [userId],
+      ),
+    ).toBe(true);
+  });
+
+  it('refuses expired, malformed and foreign-realm tokens; a foreign-realm token stays usable', async () => {
+    const { userId } = await idp(() =>
+      registerUser(t.db, { realmId: acme, email: 'w@example.test', passwordHash: HASH }),
+    );
+    const token = await t.as('vrata_worker', () =>
+      mintEmailToken(t.db, acme, userId, 'verify_email'),
+    );
+    expect(
+      await idp(() => verifyEmail(t.db, acme, token, new Date(Date.now() + 25 * 3_600_000))),
+    ).toEqual({ ok: false });
+    expect(await idp(() => verifyEmail(t.db, acme, 'not-a-token'))).toEqual({ ok: false });
+    // Nor for a disabled account; the token survives until the account is enabled again.
+    const setStatus = (status: string) =>
+      t.pg.query('update vrata.users set status = $1 where id = $2', [status, userId]);
+    await setStatus('disabled');
+    expect(await idp(() => verifyEmail(t.db, acme, token))).toEqual({ ok: false });
+    await setStatus('active');
+    expect(await idp(() => verifyEmail(t.db, beta, token))).toEqual({ ok: false });
+    expect(await idp(() => verifyEmail(t.db, acme, token))).toEqual({ ok: true, userId });
+  });
+
+  it('a reset token cannot verify an address', async () => {
+    const { userId } = await idp(() =>
+      registerUser(t.db, { realmId: acme, email: 'r@example.test', passwordHash: HASH }),
+    );
+    const token = await t.as('vrata_worker', () =>
+      mintEmailToken(t.db, acme, userId, 'reset_password'),
+    );
+    expect(await idp(() => verifyEmail(t.db, acme, token))).toEqual({ ok: false });
+  });
+});

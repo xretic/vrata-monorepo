@@ -18,7 +18,7 @@ See [team-workflow.md](team-workflow.md) for zones.
 | B0.2 | `packages/config`: Zod env schema per service, `*_FILE` support, production guard against example values | R | Unit tests for missing var, bad URL, `*_FILE` read, example-value refusal (SEC-DATA-04) |
 | B0.3 | `packages/logger`: pino JSON logger, request ID, redaction list, OpenTelemetry bootstrap (traces + metrics) | R+P | Test proves `password`, `token`, `code`, `authorization`, `cookie` never appear in output (SEC-DATA-03) |
 | B0.4 | NestJS 12 skeletons for `idp` (two listeners :3000/:3010), `admin-api`, `worker`, each split into `bootstrap.ts` (exported) + thin `main.ts` ([ADR-0014](../adr/0014-extension-points.md)): Fastify adapter, global exception filter (no stack traces to clients), `@fastify/helmet`, request ID, graceful shutdown, `/healthz` `/readyz` `/metrics` on internal port | R | `pnpm docker:up` shows all healthy; public port returns 404 for health paths |
-| B0.5 | `packages/testing`: Testcontainers helpers (Postgres 18, Valkey started with the same ACL as `pnpm dev:setup`, so only `vrata:*` keys work), test DB per worker, factories, `describeExtensionPointContract` (ADR-0014) | P | Example integration test passes in CI; a key without the `vrata:` prefix fails with `NOPERM` |
+| B0.5 | Tests on real services: Postgres 18 and Valkey from Docker Compose, with the ACL of `pnpm dev:setup`, so only `vrata:*` keys work (`pnpm test:integration`, done). `packages/testing`: factories, `describeExtensionPointContract` (ADR-0014; open) | P | Example integration test passes in CI; a key without the `vrata:` prefix fails with `NOPERM` |
 | B0.6 | Docker: Dockerfiles (Nest + Next), `compose.yaml` profiles, Caddy routing per [routing doc](../architecture/routing-and-origins.md), `pnpm dev:setup` (mkcert certs, `.env`, `.secrets/`) | R+P | Clean clone → one command → working stack on macOS/Linux/Windows (WSL2) |
 | B0.7 | CI: `ci.yml`, `security.yml`, Renovate, dependency-cruiser rules, knip | R | All checks required on `main`; zizmor clean |
 | B0.8 | `docs/contributing/*` verified by a newcomer following them from scratch | P | Their notes merged as doc fixes |
@@ -36,7 +36,7 @@ See [team-workflow.md](team-workflow.md) for zones.
 | B1.2 🔴 | `packages/db` schema + first migration: `realms`, `users`, `password_credentials`, `totp_credentials`, `oidc_clients`, `signing_keys`, `oidc_payloads`, `email_tokens`, `roles`, `user_roles`, `audit_events` | R | Migration SQL reviewed; DB roles and grants created by init + migration; test that `vrata_idp` cannot `UPDATE audit_events` | SEC-DATA-02 |
 | B1.3 | Seed script: realms `system` + `default`, dev clients `console` and `demo-rp`, demo users (dev only, refuses to run in production) | P | `pnpm db:seed` idempotent | — |
 | B1.4 🔴 | Audit writer (hash chain) + `vrata audit verify` CLI | R+P | Tampering a row makes verify fail; concurrent inserts keep chain valid (advisory lock per realm) | SEC-DATA-05 |
-| B1.5 🔴 | `packages/egress`: HTTP client on `node:http`/`node:https` (no dependency; split into B1.5a address policy, B1.5b client, B1.5c lint rule against direct outbound HTTP) resolving DNS itself, blocking private/loopback/link-local/metadata ranges (IPv4 + IPv6), re-checking every redirect, timeouts, max body size | R | Tests for `127.0.0.1`, `169.254.169.254`, `::1`, `fd00::/8`, decimal/octal IP tricks, DNS rebinding, redirect to private IP | SEC-NET-01 |
+| B1.5 🔴 | `packages/egress`: HTTP client wrapper (undici) resolving DNS itself, blocking private/loopback/link-local/metadata ranges (IPv4 + IPv6), re-checking every redirect, timeouts, max body size | R | Tests for `127.0.0.1`, `169.254.169.254`, `::1`, `fd00::/8`, decimal/octal IP tricks, DNS rebinding, redirect to private IP | SEC-NET-01 |
 
 ### Epic 1.2 — OIDC core (`apps/idp`)
 
@@ -63,8 +63,8 @@ See [team-workflow.md](team-workflow.md) for zones.
 
 | ID | Task | Owner | Acceptance criteria |
 |---|---|---|---|
-| B1.17 | `email` queue (subscriber of `domain_events`, mints one-time e-mail tokens per ADR-0017): Nodemailer SMTP transport, React Email templates rendered server-side, retries with backoff, dead-letter | P | Mailpit receives all four mail types in e2e |
-| B1.18 | `maintenance` queue: outbox relay schedule, purge expired `oidc_payloads`, `email_tokens` and dispatched `domain_events`, schedule key rotation, verify audit chain nightly | P | Jobs idempotent; metrics exported |
+| B1.17 | E-mails (subscriber of `domain_events`, mints one-time e-mail tokens per ADR-0017): Resend over HTTP ([ADR-0020](../adr/0020-email-through-resend.md)), retries, backoff and dead state from the relay | P | Mailpit receives all four mail types in e2e |
+| B1.18 | `maintenance` queue: outbox relay schedule, purge expired `oidc_payloads`, `email_tokens` and dispatched `domain_events`, schedule key rotation; nightly audit-chain verification stays the operator-scheduled `vrata audit verify` (the worker role does not read audit events) | P | Jobs idempotent; metrics exported |
 
 ### Epic 1.5 — Admin API (minimal)
 

@@ -1,150 +1,152 @@
 // SPDX-License-Identifier: Apache-2.0
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
+import { createBlocklist, parseBlocklist } from './blocklist.js';
 import {
-  checkPassword,
-  createBlocklist,
-  normalizePasswordForVerification,
-  passwordPolicy,
+  MAX_PASSWORD_LENGTH,
+  checkNewPassword,
+  normalizePassword,
+  passwordLength,
+  passwordPolicyFor,
   type PasswordPolicy,
 } from './policy.js';
 
-const policyOf = (realm: Parameters<typeof passwordPolicy>[0]): PasswordPolicy => {
-  const result = passwordPolicy(realm);
-  if (!result.ok) throw new Error(result.reason);
-  return result.policy;
-};
-const singleFactor = policyOf({ mfaRequired: false });
-const blocklist = createBlocklist(['correcthorsebatterystaple', 'password1234567890'].sort());
-const none = createBlocklist([]);
+const singleFactor: PasswordPolicy = { minLength: 15, maxLength: 128 };
+const empty = createBlocklist([]);
+const blocklist = parseBlocklist('correcthorsebatterystaple\npassword1234567890\n');
 
-describe('passwordPolicy', () => {
-  it('SEC-AUTH-02: requires 15 characters by default and allows 128', () => {
-    expect(singleFactor).toEqual({ minLength: 15, maxLength: 128 });
-  });
-
-  it('SEC-AUTH-02: lets a realm lower the minimum to 8 only when it requires MFA', () => {
-    expect(policyOf({ mfaRequired: true, minLength: 8 }).minLength).toBe(8);
-    expect(passwordPolicy({ mfaRequired: false, minLength: 8 })).toEqual({
-      ok: false,
-      reason: 'min_length_requires_mfa',
+describe('passwordPolicyFor', () => {
+  it('SEC-AUTH-02: defaults to 15 characters minimum, 128 maximum', () => {
+    expect(passwordPolicyFor({ mfaRequired: false })).toEqual({
+      ok: true,
+      policy: { minLength: 15, maxLength: 128 },
     });
-    expect(policyOf({ mfaRequired: false, minLength: 20 }).minLength).toBe(20);
-  });
-
-  it.each([7, 129, 12.5, Number.NaN])('refuses a minimum of %s', (minLength) => {
-    expect(passwordPolicy({ mfaRequired: true, minLength })).toEqual({
-      ok: false,
-      reason: 'min_length_out_of_range',
+    expect(passwordPolicyFor({ mfaRequired: true })).toEqual({
+      ok: true,
+      policy: { minLength: 15, maxLength: 128 },
     });
   });
-});
 
-describe('checkPassword', () => {
-  it('SEC-AUTH-02: counts code points after NFKC: 14 is too short, 15 and 128 pass, 129 is too long', () => {
-    expect(checkPassword('a'.repeat(14), singleFactor, none)).toEqual({
-      ok: false,
-      reason: 'too_short',
-    });
-    expect(checkPassword('a'.repeat(15), singleFactor, none).ok).toBe(true);
-    expect(checkPassword('a'.repeat(128), singleFactor, none).ok).toBe(true);
-    expect(checkPassword('a'.repeat(129), singleFactor, none)).toEqual({
-      ok: false,
-      reason: 'too_long',
-    });
-    // 15 emoji are 30 UTF-16 units but 15 characters.
-    expect(checkPassword('🔑'.repeat(15), singleFactor, none).ok).toBe(true);
-    expect(checkPassword('🔑'.repeat(14), singleFactor, none).ok).toBe(false);
-  });
-
-  it('SEC-AUTH-02: returns the NFKC form to hash, so every spelling of a password matches', () => {
-    // Full-width letters and the "fi" ligature are compatibility forms.
-    const result = checkPassword('ＰＡＳＳ ﬁne words here', singleFactor, none);
-
-    expect(result).toEqual({ ok: true, normalized: 'PASS fine words here' });
-    expect(normalizePasswordForVerification('ＰＡＳＳ ﬁne words here')).toBe(
-      'PASS fine words here',
-    );
-  });
-
-  it('SEC-AUTH-02: accepts any well-formed Unicode without composition rules (property)', () => {
-    fc.assert(
-      fc.property(fc.string({ unit: 'grapheme', minLength: 15, maxLength: 40 }), (password) => {
-        const length = Array.from(password.normalize('NFKC')).length;
-        fc.pre(length >= 15 && length <= 128);
-        expect(checkPassword(password, singleFactor, none)).toEqual({
-          ok: true,
-          normalized: password.normalize('NFKC'),
-        });
-      }),
-    );
-  });
-
-  it('SEC-AUTH-02: refuses blocklisted passwords whatever their case or compatibility form', () => {
-    for (const password of [
-      'correcthorsebatterystaple',
-      'CorrectHorseBatteryStaple',
-      'ｃｏｒｒｅｃｔhorsebatterystaple',
-    ]) {
-      expect(checkPassword(password, singleFactor, blocklist)).toEqual({
+  it('SEC-AUTH-02: allows a minimum of 8 to 14 only when MFA is required', () => {
+    for (const minLength of [8, 14]) {
+      expect(passwordPolicyFor({ mfaRequired: true, minLength })).toEqual({
+        ok: true,
+        policy: { minLength, maxLength: 128 },
+      });
+      expect(passwordPolicyFor({ mfaRequired: false, minLength })).toEqual({
         ok: false,
-        reason: 'blocklisted',
+        reason: 'min_length_below_floor',
       });
     }
   });
 
-  it('refuses a password equal to a context word such as the e-mail address', () => {
-    const context = ['', 'Alice.Example@Mail.Test'];
-
-    expect(checkPassword('alice.example@mail.test', singleFactor, none, context)).toEqual({
-      ok: false,
-      reason: 'matches_context',
+  it('allows raising the minimum up to the maximum', () => {
+    expect(passwordPolicyFor({ mfaRequired: false, minLength: 128 })).toEqual({
+      ok: true,
+      policy: { minLength: 128, maxLength: 128 },
     });
-    expect(checkPassword('alice.example@mail.test!', singleFactor, none, context).ok).toBe(true);
   });
 
-  it('refuses a lone surrogate, which cannot be hashed faithfully', () => {
-    const password = `${'a'.repeat(15)}\uD800`;
-
-    expect(checkPassword(password, singleFactor, none)).toEqual({
-      ok: false,
-      reason: 'not_well_formed',
-    });
-    expect(normalizePasswordForVerification(password)).toBeUndefined();
-  });
-
-  it('does not apply the policy at sign-in, only the hard maximum', () => {
-    expect(normalizePasswordForVerification('short')).toBe('short');
-    expect(normalizePasswordForVerification('a'.repeat(129))).toBeUndefined();
+  it.each([7, 0, -1, 129, 15.5, Number.NaN])('refuses a minimum of %s', (minLength) => {
+    for (const mfaRequired of [true, false]) {
+      expect(passwordPolicyFor({ mfaRequired, minLength })).toEqual({
+        ok: false,
+        reason: 'min_length_out_of_range',
+      });
+    }
   });
 });
 
-describe('createBlocklist', () => {
-  it('SEC-AUTH-02: looks up 100 000 entries in under 1 ms', () => {
-    const entries = Array.from(
-      { length: 100_000 },
-      (_, index) => `pw${String(index).padStart(6, '0')}`,
-    );
-    const big = createBlocklist(entries);
-    const start = performance.now();
-    for (let index = 0; index < 1_000; index += 1)
-      big.has(`pw${String(index * 97).padStart(6, '0')}`);
-    const perLookup = (performance.now() - start) / 1_000;
-
-    expect(big.size).toBe(100_000);
-    expect(big.has('pw099999')).toBe(true);
-    expect(big.has('pw100000')).toBe(false);
-    expect(big.has('a')).toBe(false);
-    expect(perLookup).toBeLessThan(1);
+describe('normalizePassword / passwordLength', () => {
+  it('SEC-AUTH-02: applies NFKC, so compatibility forms compare equal', () => {
+    // Full-width letters, a ligature and a composed vs decomposed é.
+    expect(normalizePassword('ｐａｓｓ')).toBe('pass');
+    expect(normalizePassword('ﬁle')).toBe('file');
+    expect(normalizePassword('é')).toBe('é');
   });
 
-  it.each([
-    ['an unsorted list', ['b', 'a']],
-    ['a repeated entry', ['a', 'a']],
-    ['an upper-case entry', ['A']],
-    ['a non-NFKC entry', ['ﬁ']],
-    ['an empty entry', ['']],
-  ])('refuses %s', (_label, entries) => {
-    expect(() => createBlocklist(entries)).toThrow();
+  it('counts code points, not UTF-16 units', () => {
+    expect(passwordLength('🔑🔑')).toBe(2);
+    expect(passwordLength('abc')).toBe(3);
+    expect(passwordLength('')).toBe(0);
+  });
+
+  it('normalising twice changes nothing', () => {
+    fc.assert(
+      fc.property(fc.string({ unit: 'grapheme' }), (raw) => {
+        const once = normalizePassword(raw);
+        expect(normalizePassword(once)).toBe(once);
+      }),
+    );
+  });
+});
+
+describe('checkNewPassword', () => {
+  it('SEC-AUTH-02: accepts any Unicode password within the length limits (no composition rules)', () => {
+    fc.assert(
+      fc.property(fc.string({ unit: 'grapheme', minLength: 15, maxLength: 40 }), (raw) => {
+        const normalized = normalizePassword(raw);
+        const length = passwordLength(normalized);
+        fc.pre(length >= 15 && length <= MAX_PASSWORD_LENGTH);
+        expect(checkNewPassword(raw, singleFactor, empty)).toEqual({ ok: true, normalized });
+      }),
+    );
+  });
+
+  it('SEC-AUTH-02: rejects passwords shorter than the minimum', () => {
+    expect(checkNewPassword('a'.repeat(14), singleFactor, empty)).toEqual({
+      ok: false,
+      reason: 'too_short',
+    });
+    expect(checkNewPassword('a'.repeat(15), singleFactor, empty)).toEqual({
+      ok: true,
+      normalized: 'a'.repeat(15),
+    });
+  });
+
+  it('SEC-AUTH-05: rejects more than 128 characters after normalisation', () => {
+    expect(checkNewPassword('a'.repeat(128), singleFactor, empty).ok).toBe(true);
+    expect(checkNewPassword('a'.repeat(129), singleFactor, empty)).toEqual({
+      ok: false,
+      reason: 'too_long',
+    });
+    // 'ﬃ' is one character before NFKC and three after.
+    expect(checkNewPassword('ﬃ'.repeat(43), singleFactor, empty)).toEqual({
+      ok: false,
+      reason: 'too_long',
+    });
+  });
+
+  it('measures length after normalisation, in code points', () => {
+    const policy: PasswordPolicy = { minLength: 8, maxLength: 128 };
+    // 8 emoji are 16 UTF-16 units but 8 characters.
+    expect(checkNewPassword('🔑'.repeat(8), policy, empty).ok).toBe(true);
+    expect(checkNewPassword('🔑'.repeat(7), policy, empty)).toEqual({
+      ok: false,
+      reason: 'too_short',
+    });
+  });
+
+  it('SEC-AUTH-02: rejects blocklisted passwords regardless of case and compatibility form', () => {
+    for (const raw of [
+      'correcthorsebatterystaple',
+      'CorrectHorseBatteryStaple',
+      'ｃｏｒｒｅｃｔｈｏｒｓｅｂａｔｔｅｒｙｓｔａｐｌｅ',
+    ]) {
+      expect(checkNewPassword(raw, singleFactor, blocklist)).toEqual({
+        ok: false,
+        reason: 'blocklisted',
+      });
+    }
+    expect(checkNewPassword('correcthorsebatterystaplf', singleFactor, blocklist).ok).toBe(true);
+  });
+
+  it('reports length before the blocklist', () => {
+    const shortList = parseBlocklist('short');
+    const policy: PasswordPolicy = { minLength: 8, maxLength: 128 };
+    expect(checkNewPassword('short', policy, shortList)).toEqual({
+      ok: false,
+      reason: 'too_short',
+    });
   });
 });

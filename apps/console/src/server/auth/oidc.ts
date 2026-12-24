@@ -16,7 +16,7 @@ const SCOPE = 'openid offline_access admin';
 const ACR = 'vrata:loa:2';
 const TIMEOUT_SECONDS = 5;
 
-export interface SignIn {
+interface SignIn {
   readonly state: string;
   readonly nonce: string;
   readonly codeVerifier: string;

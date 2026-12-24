@@ -2,10 +2,9 @@
   "$schema": "https://json.schemastore.org/tsconfig",
   "extends": "../../packages/tsconfig/nest.json",
   "compilerOptions": {
-    "types": ["node"],
-    // `@vrata/worker/bootstrap` is imported by enterprise entry points (ADR-0014), so it ships types.
-    "declaration": true
+    "declaration": true,
+    "types": ["node"]
   },
   "include": ["src"],
-  "exclude": ["src/**/*.test.ts", "src/test-support/**"]
+  "exclude": ["src/**/*.test.ts"]
 }

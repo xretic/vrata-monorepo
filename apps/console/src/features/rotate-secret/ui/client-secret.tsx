@@ -19,7 +19,7 @@ export interface ClientSecretProps {
 
 /**
  * Replaces the secret and shows the new one once. It lives in this component's state only: a
- * query or mutation cache would keep it after the page is gone (ADR-0020).
+ * query or mutation cache would keep it after the page is gone (ADR-0021).
  */
 export function ClientSecret({ realm, clientId, appName, isPublic, readOnly }: ClientSecretProps) {
   const t = useTranslations('secret');

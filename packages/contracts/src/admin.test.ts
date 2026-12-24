@@ -7,6 +7,7 @@ import {
   redirectUri,
   userSearchQuery,
 } from './admin.js';
+import { passwordLoginRequest } from './interaction.js';
 
 const base = {
   clientId: 'shop',
@@ -27,6 +28,14 @@ describe('admin contracts', () => {
     'com.example.app:/cb',
     ['java', 'script:alert(1)'].join(''),
     '/relative',
+    ' https://shop.example.test/cb',
+    'https://shop.example.test/c\nb',
+    'https://shop.example.test/a b',
+    'https://shop.example.test\\cb',
+    'https://sh\u00f6p.example.test/cb',
+    'https:shop.example.test/cb',
+    'https:/shop.example.test/cb',
+    'https:///shop.example.test/cb',
     `https://shop.example.test/${'a'.repeat(2048)}`,
   ])('SEC-PROT-03: refuses the redirect URI %s', (uri) => {
     expect(redirectUri.safeParse(uri).success).toBe(false);
@@ -89,5 +98,31 @@ describe('admin contracts', () => {
     expect(auditQuery.safeParse({ before: '0' }).success).toBe(false);
     expect(auditQuery.safeParse({ before: '99999999999999999999' }).success).toBe(false);
     expect(auditQuery.parse({ before: '42' })).toEqual({ limit: 50, before: '42' });
+  });
+});
+
+describe('input that PostgreSQL would refuse with an error', () => {
+  const nul = String.fromCharCode(0);
+
+  it('an audit cursor beyond a 64-bit id', () => {
+    expect(auditQuery.safeParse({ before: '9223372036854775807' }).success).toBe(true);
+    for (const before of ['9223372036854775808', '9'.repeat(19), 'abc', '-1', '']) {
+      expect(auditQuery.safeParse({ before }).success, before).toBe(false);
+    }
+  });
+
+  it('an unpaired surrogate', () => {
+    const name = `a${String.fromCharCode(0xd800)}`;
+    expect(clientCreateRequest.safeParse({ ...base, name }).success).toBe(false);
+    expect(clientCreateRequest.safeParse({ ...base, name: 'a\u{1f600}' }).success).toBe(true);
+  });
+
+  it('a NUL character in a filter, a cursor or a name', () => {
+    expect(auditQuery.safeParse({ action: `a${nul}` }).success).toBe(false);
+    expect(userSearchQuery.safeParse({ email: `a${nul}` }).success).toBe(false);
+    expect(clientCreateRequest.safeParse({ ...base, name: `a${nul}b` }).success).toBe(false);
+    expect(passwordLoginRequest.safeParse({ email: `a${nul}b`, password: 'x' }).success).toBe(
+      false,
+    );
   });
 });

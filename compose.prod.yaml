@@ -16,6 +16,10 @@ x-node-service: &node-service
   security_opt: ['no-new-privileges:true']
   tmpfs: [/tmp]
   pids_limit: 256
+  # Node.js as PID 1 ignores SIGTERM until a service has started and installed its handler.
+  init: true
+  # Longer than the services' own limit for a graceful stop (10 s).
+  stop_grace_period: 15s
   restart: unless-stopped
   logging:
     driver: json-file
@@ -63,6 +67,9 @@ services:
 
   postgres:
     image: postgres:18-alpine
+    # The image's postgres user with the group that may read the secrets. Started as root, the image
+    # switches to that user with its own groups only and cannot read them.
+    user: '70:65532'
     environment:
       POSTGRES_DB: vrata
       POSTGRES_USER: vrata_superuser
@@ -75,19 +82,21 @@ services:
     networks: [data]
     shm_size: 256m
     healthcheck:
-      test: ['CMD-SHELL', 'pg_isready -U vrata_superuser -d vrata']
+      # Over TCP: the server that runs the init scripts on the first start listens on the socket
+      # only, and `migrate` must not start before the real one.
+      test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U vrata_superuser -d vrata']
       interval: 10s
       timeout: 3s
       retries: 10
     read_only: true
     tmpfs: [/tmp, /var/run/postgresql]
     cap_drop: [ALL]
-    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
     security_opt: ['no-new-privileges:true']
     restart: unless-stopped
 
   valkey:
     image: valkey/valkey:8-alpine
+    user: '999:65532' # the image's valkey user, see postgres
     command: ['valkey-server', '/usr/local/etc/valkey/valkey.conf']
     secrets: [valkey_acl]
     volumes:
@@ -102,7 +111,6 @@ services:
     read_only: true
     tmpfs: [/tmp]
     cap_drop: [ALL]
-    cap_add: [SETGID, SETUID, CHOWN]
     security_opt: ['no-new-privileges:true']
     restart: unless-stopped
 
@@ -119,6 +127,24 @@ services:
     networks: [data]
     depends_on:
       postgres: { condition: service_healthy }
+
+  # Moves stored secrets to a new KEK, on request only (docs/security/kek-rotation.md):
+  #   docker compose -f compose.prod.yaml run --rm rewrap
+  rewrap:
+    <<: *node-service
+    profiles: [rewrap]
+    image: ${VRATA_REGISTRY:-ghcr.io}/${VRATA_IMAGE_OWNER}/vrata-migrate:${VRATA_VERSION}
+    command: ['dist/rewrap.js']
+    restart: 'no'
+    environment:
+      <<: *common-env
+      VRATA_DATABASE_USER: vrata_owner
+      VRATA_DATABASE_PASSWORD_FILE: /run/secrets/pg_owner
+      VRATA_KEK_FILE: /run/secrets/kek
+    secrets: [pg_owner, kek]
+    networks: [data]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
 
   idp:
     <<: *node-service
@@ -187,15 +213,10 @@ services:
       PORT: '3002'
       VRATA_DATABASE_USER: vrata_worker
       VRATA_DATABASE_PASSWORD_FILE: /run/secrets/pg_worker
-      VRATA_SMTP_HOST: ${VRATA_SMTP_HOST:?set VRATA_SMTP_HOST}
-      VRATA_SMTP_PORT: ${VRATA_SMTP_PORT:-587}
-      # SMTP auth is on only when VRATA_SMTP_USER is set; the password file is passed only then,
-      # so a relay without auth works. The smtp_password secret file must exist either way
-      # (leave it empty when the relay needs no auth).
-      VRATA_SMTP_USER: ${VRATA_SMTP_USER:-}
-      VRATA_SMTP_PASSWORD_FILE: ${VRATA_SMTP_USER:+/run/secrets/smtp_password}
+      # E-mails go through Resend (ADR-0020). The domain of the sender must be verified there.
+      VRATA_RESEND_API_KEY_FILE: /run/secrets/resend_api_key
       VRATA_MAIL_FROM: ${VRATA_MAIL_FROM:?set VRATA_MAIL_FROM}
-    secrets: [pg_worker, valkey_password, smtp_password]
+    secrets: [pg_worker, valkey_password, resend_api_key]
     networks: [data, egress]
     mem_limit: 512m
     healthcheck:
@@ -280,7 +301,7 @@ secrets:
   cookie_keys: { file: /etc/vrata/secrets/cookie_keys }
   console_client_secret: { file: /etc/vrata/secrets/console_client_secret }
   console_session_key: { file: /etc/vrata/secrets/console_session_key }
-  smtp_password: { file: /etc/vrata/secrets/smtp_password }
+  resend_api_key: { file: /etc/vrata/secrets/resend_api_key }
 
 volumes:
   caddy_data:
@@ -297,6 +318,6 @@ networks:
         - subnet: 10.213.0.0/24
   data:
     internal: true
-  # Outbound internet for idp (upstream IdPs, client JWKS) and worker (SMTP, webhooks).
+  # Outbound internet for idp (upstream IdPs, client JWKS) and worker (Resend, webhooks).
   # All requests still pass the in-process egress guard (SEC-NET-01).
   egress: {}

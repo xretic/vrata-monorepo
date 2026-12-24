@@ -5,8 +5,8 @@
 set -eu
 
 secret() {
-  # Read a Docker secret file and strip the trailing newline.
-  tr -d '\n' < "/run/secrets/$1"
+  # Read a Docker secret file and strip the trailing newline (CRLF too: the services do).
+  tr -d '\r\n' < "/run/secrets/$1"
 }
 
 psql -v ON_ERROR_STOP=1 \
@@ -27,6 +27,9 @@ CREATE ROLE vrata_worker LOGIN PASSWORD :'worker_pw' CONNECTION LIMIT 20;
 -- Nobody connects unless explicitly allowed.
 REVOKE ALL ON DATABASE :"dbname" FROM PUBLIC;
 GRANT CONNECT ON DATABASE :"dbname" TO vrata_owner, vrata_idp, vrata_admin, vrata_worker;
+-- The migrator runs `CREATE SCHEMA IF NOT EXISTS vrata` before every run, and PostgreSQL checks
+-- the database CREATE right even when the schema exists. Only the owner (migrations) gets it.
+GRANT CREATE ON DATABASE :"dbname" TO vrata_owner;
 
 -- Application schema owned by vrata_owner; the public schema stays unused.
 REVOKE ALL ON SCHEMA public FROM PUBLIC;

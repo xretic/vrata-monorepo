@@ -2,7 +2,7 @@
   "name": "@vrata/domain",
   "version": "0.0.0",
   "private": true,
-  "description": "Pure business rules of Vrata (no I/O): password policy, later MFA, account linking and permissions.",
+  "description": "Pure business rules of Vrata (no I/O): password policy first.",
   "license": "Apache-2.0",
   "type": "module",
   "exports": {
@@ -16,11 +16,15 @@
   ],
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
+    "dev": "tsc -p tsconfig.build.json -w",
     "lint": "eslint --max-warnings=0 .",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "vitest run --coverage"
+    "test": "vitest run --coverage",
+    "mutation": "stryker run"
   },
   "devDependencies": {
+    "@stryker-mutator/core": "^10.1.1",
+    "@stryker-mutator/vitest-runner": "^10.1.1",
     "@types/node": "^26.6.11",
     "@vitest/coverage-v8": "^5.1.2",
     "@vrata/eslint-config": "workspace:*",

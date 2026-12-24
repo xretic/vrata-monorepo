@@ -27,9 +27,9 @@ apps/console      admin UI, backend-for-frontend (Next.js 16)                  �
 apps/demo-rp      example relying party for e2e tests (Next.js)                🟢
 packages/crypto   hashing, envelope encryption, tokens                         🔴
 packages/egress   SSRF-safe outbound HTTP client                               🔴
+packages/server   shared NestJS/Fastify runtime: hardening, health, shutdown  🔴
 packages/db       Drizzle schema, migrations, repositories                     🔴
 packages/domain   business rules, no I/O                                       🔴
-packages/server-kit shared NestJS/Fastify runtime: HTTP defaults, errors, health 🔴
 packages/next-kit shared Next.js security: CSP and headers, Origin check, return paths 🔴
 packages/contracts Zod schemas shared by front and back                        🟡
 packages/extensions extension points for enterprise modules (ADR-0014), no I/O 🟡
@@ -49,7 +49,9 @@ Zones (🟢 green, 🟡 yellow, 🔴 red) are defined in `docs/plan/team-workflo
 ```bash
 pnpm install                  # never use npm or yarn; never pass --no-frozen-lockfile in CI
 pnpm verify                   # lint + typecheck + unit tests + dependency rules — run before saying "done"
-pnpm test                     # all tests (Testcontainers needs Docker)
+pnpm test                     # unit tests and in-process PostgreSQL (PGlite), no Docker
+pnpm test:integration         # real PostgreSQL 18 and Valkey, needs Docker
+pnpm test:system              # service images behind Caddy, needs Docker
 pnpm test -t SEC-             # security-rule tests only
 pnpm --filter @vrata/idp test # one package
 pnpm e2e                      # Playwright; needs the full stack: `pnpm docker:up`

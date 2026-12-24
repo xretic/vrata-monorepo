@@ -28,7 +28,7 @@
 /packages/egress/                   @xretic
 /packages/db/                       @xretic
 /packages/domain/                   @xretic
-/packages/server-kit/               @xretic
+/packages/server/                   @xretic
 /packages/next-kit/                 @xretic
 /apps/idp/                          @xretic
 /apps/admin-api/src/auth/           @xretic

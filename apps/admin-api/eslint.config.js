@@ -8,11 +8,8 @@ export default [
   ...node(),
   {
     files: ['**/*.ts'],
-    rules: {
-      // NestJS modules are classes that exist to carry `@Module(...)` (and a static forRoot);
-      // that is the framework's design, not a namespace-class. Undecorated empty or
-      // static-only classes are still errors.
-      '@typescript-eslint/no-extraneous-class': ['error', { allowWithDecorator: true }],
-    },
+    // NestJS modules are decorated classes that are empty or hold only `static forRoot()`.
+    // Undecorated empty classes stay an error.
+    rules: { '@typescript-eslint/no-extraneous-class': ['error', { allowWithDecorator: true }] },
   },
 ];

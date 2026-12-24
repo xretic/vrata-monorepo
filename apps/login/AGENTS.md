@@ -16,14 +16,14 @@ src/app/realms/[realm]/interaction/[uid]/     login / consent / mfa / error step
 src/app/realms/[realm]/account/               account portal (Phase 2, BFF)
 src/app/healthz/route.ts                      health (blocked at Caddy)
 src/server/                                   🔴 calls to idp internal listener, account BFF
-src/_app/ _pages/ features/ shared/           UI in Feature-Sliced Design layers (ADR-0020)
+src/_app/ _pages/ features/ shared/           UI in Feature-Sliced Design layers (ADR-0021)
 messages/{en,de,fr,cs,uk}.json                   translations
 ```
 
 ## Local rules
 
 - Files in `src/app/` only connect routes: UI lives in `_pages` and below. No Zustand and no
-  TanStack Query here; form and step state is React state (ADR-0020).
+  TanStack Query here; form and step state is React state (ADR-0021).
 - Allowed imports: `@vrata/ui`, `@vrata/contracts`, `@vrata/config`. Forbidden: `@vrata/db`,
   `@vrata/crypto`, `@vrata/domain` (dependency-cruiser fails the build).
 - Interaction steps: the browser `fetch`es `/realms/{realm}/interaction/{uid}/api/<step>` with

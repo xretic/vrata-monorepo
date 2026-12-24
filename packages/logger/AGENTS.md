@@ -10,7 +10,9 @@ pino-based structured logging plus OpenTelemetry bootstrap (task B0.3).
   `client_id`.
 - Redaction (censor `[REDACTED]`) for keys matching, at any depth: `password`, `newPassword`,
   `secret`, `clientSecret`, `token`, `accessToken`, `refreshToken`, `idToken`, `code`,
-  `codeVerifier`, `otp`, `authorization`, `cookie`, `set-cookie`, `x-api-key`, `kek`, `privateKey`.
+  `codeVerifier`, `otp`, `authorization`, `cookie`, `set-cookie`, `x-api-key`, `kek`, `privateKey`,
+  `secretKey`, `privateJwk`, `passwordHash`, `currentPassword`, `clientAssertion`,
+  `idTokenHint`, `logoutToken`, `cookieKeys`.
   Keys match case-insensitively and ignoring `-`/`_` (`client_secret`, `Set-Cookie`). pino's
   built-in `redact` only supports fixed paths, so `redactDeep` runs in `formatters.log` and
   `formatters.bindings`. It also redacts bearer tokens and JWT-shaped strings under any key,
@@ -18,6 +20,8 @@ pino-based structured logging plus OpenTelemetry bootstrap (task B0.3).
   and uses `toJSON` (config `Secret` prints `[REDACTED]`). The message and printf-style
   arguments (`logger.info('issued %s', token)`, `logger.error(err)`) never reach
   `formatters.log`, so a `hooks.logMethod` hook redacts them first.
+  Database errors lose the values they quote: `params`, `detail`, `where` and the `params:` part
+  of Drizzle's message and stack, and what SQLSTATE class 22 messages quote; the statement, table, constraint and `sqlstate` stay.
   Trade-off: `code` is redacted everywhere, including error codes; log them under `error_code`.
 - Request logging records method, route template (not raw URL with query), status, duration.
 - OpenTelemetry: metrics are always collected; `telemetry.scrapeMetrics()` returns them in the
@@ -51,3 +55,12 @@ pino-based structured logging plus OpenTelemetry bootstrap (task B0.3).
 - Span and metric attributes never carry personal data or unbounded values (user IDs,
   e-mails, IPs, raw URLs): metric labels end up on the scrape page and every label value is a
   new time series. Use route templates, realm IDs and fixed outcome codes.
+
+## Rules
+
+- The OTLP exporters are the only outbound HTTP that bypasses `@vrata/egress`
+  (SEC-NET-01 exception): their endpoint comes solely from `OTEL_EXPORTER_OTLP_ENDPOINT`.
+  Never let a tenant, a request or a job choose a telemetry target.
+- A test proves each redacted key never appears in output (SEC-DATA-03). Adding a new secret
+  field anywhere in the codebase means adding it here.
+- Never log full request/response bodies.

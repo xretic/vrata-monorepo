@@ -16,7 +16,7 @@ acceptance criteria, 🔴 for security-critical work.
    pages (privacy, CSP, and no secret can leak to a third party).
 5. **Every user-facing string is translated** (`en`, `de`, `fr`, `cs`, `uk` from Phase 1).
 6. **One structure**: Feature-Sliced Design in `login` and `console`
-   ([ADR-0020](../adr/0020-frontend-structure-and-state.md), proposed).
+   ([ADR-0021](../adr/0021-frontend-structure-and-state.md), proposed).
 7. **One look**: the Gate design, described in [UI design](../architecture/ui-design.md).
 
 ---
@@ -25,7 +25,7 @@ acceptance criteria, 🔴 for security-critical work.
 
 | ID | Task | Owner | Acceptance criteria |
 |---|---|---|---|
-| F0.1 | Create `apps/login`, `apps/console`, `apps/demo-rp`: Next.js 16 App Router, TypeScript strict, `output: 'standalone'`, `outputFileTracingRoot` = repo root; folders per [ADR-0020](../adr/0020-frontend-structure-and-state.md) in `login` and `console` | P | `pnpm dev` runs all three; Docker images build |
+| F0.1 | Create `apps/login`, `apps/console`, `apps/demo-rp`: Next.js 16 App Router, TypeScript strict, `output: 'standalone'`, `outputFileTracingRoot` = repo root; folders per [ADR-0021](../adr/0021-frontend-structure-and-state.md) in `login` and `console` | P | `pnpm dev` runs all three; Docker images build |
 | F0.2 🔴 | `proxy.ts` in each app: per-request CSP nonce + security headers per SEC-WEB-01/02; `/healthz` route handler (blocked at Caddy) | R+P | Header test in Playwright; securityheaders-style assertion list |
 | F0.3 | `packages/ui`: Tailwind CSS 4 preset, design tokens of the [Gate design](../architecture/ui-design.md) as CSS variables (so realm branding can override them), shadcn/ui base: Button, Input, Label, Card, Alert, Form, Dialog, Toast | P | Storybook (or Ladle) for `packages/ui` with a11y addon |
 | F0.4 | next-intl setup with `en`, `de`, `fr`, `cs`, `uk` message files, locale negotiation from `ui_locales` (OIDC) → cookie → `Accept-Language` | P | Switching locale works on placeholder page |
@@ -66,7 +66,7 @@ acceptance criteria, 🔴 for security-critical work.
 | ID | Task | Owner | Acceptance criteria |
 |---|---|---|---|
 | F1.15 | demo-rp: "Sign in with Vrata" (code + PKCE via `openid-client`), shows ID token claims and userinfo, refresh button, logout | P | Used by e2e tests; README doubles as integration guide |
-| F1.16 | React Email templates: verify e-mail, reset password, password changed, someone tried to register — in 4 languages, plain-text alternative, no remote images | P | Rendered snapshots tested |
+| F1.16 | E-mail templates (done with B1.17, plain TypeScript in `apps/worker/src/email/messages.ts`): verify e-mail, reset password, password changed, someone tried to register — in 4 languages, plain-text alternative, no remote images | P | Every mail tested in every language |
 | F1.17 | e2e suite: register → verify (read mail via Mailpit API) → sign in via demo-rp → refresh → logout; admin bootstrap → TOTP → create client | P | Runs in CI on every PR touching apps |
 
 ---

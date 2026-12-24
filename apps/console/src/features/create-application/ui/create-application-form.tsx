@@ -17,7 +17,7 @@ export type CreatedApplication = z.infer<typeof clientCreatedResponse>;
 
 export interface CreateApplicationFormProps {
   readonly realm: string;
-  /** Gets the new secret once. Keep it in component state only (ADR-0020). */
+  /** Gets the new secret once. Keep it in component state only (ADR-0021). */
   readonly onCreated: (created: CreatedApplication) => void;
   /** Shown beside the form: what the current answers lead to. */
   readonly children: (draft: Pick<NewApplication, 'kind' | 'name' | 'ownApp'>) => ReactNode;

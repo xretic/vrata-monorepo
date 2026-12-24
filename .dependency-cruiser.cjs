@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// ADR-0020, top to bottom. `src/app/` is Next.js routing and stands above all of them.
+// ADR-0021, top to bottom. `src/app/` is Next.js routing and stands above all of them.
 const FSD_LAYERS = ['_app', '_pages', 'widgets', 'features', 'entities', 'shared'];
 const FSD_SLICED = '(_pages|widgets|features|entities)';
 
@@ -14,21 +14,21 @@ module.exports = {
   forbidden: [
     ...FSD_LAYERS.map((layer, index) => ({
       name: `fsd-${layer}-imports-down`,
-      comment: `Feature-Sliced Design (ADR-0020): ${layer} may import only the layers below it.`,
+      comment: `Feature-Sliced Design (ADR-0021): ${layer} may import only the layers below it.`,
       severity: 'error',
       from: { path: `^apps/(login|console)/src/${layer}/` },
       to: { path: `^apps/[^/]+/src/(${['app', ...FSD_LAYERS.slice(0, index)].join('|')})/` },
     })),
     {
       name: 'fsd-no-cross-slice',
-      comment: 'Slices of one layer do not import each other (ADR-0020).',
+      comment: 'Slices of one layer do not import each other (ADR-0021).',
       severity: 'error',
       from: { path: `^apps/(login|console)/src/${FSD_SLICED}/([^/]+)/` },
       to: { path: '^apps/$1/src/$2/', pathNot: '^apps/$1/src/$2/$3/' },
     },
     {
       name: 'fsd-public-api',
-      comment: 'A slice is imported through its index.ts (ADR-0020).',
+      comment: 'A slice is imported through its index.ts (ADR-0021).',
       severity: 'error',
       from: { path: '^apps/(login|console)/src/([^/]+)/([^/]+)' },
       to: {
@@ -39,7 +39,7 @@ module.exports = {
     {
       name: 'server-code-from-routes-only',
       comment:
-        'src/server/ is imported by routes and by server components in _pages; lower layers get data as props or from a route handler (ADR-0020).',
+        'src/server/ is imported by routes and by server components in _pages; lower layers get data as props or from a route handler (ADR-0021).',
       severity: 'error',
       from: { path: '^apps/(login|console)/src/(_app|widgets|features|entities|shared)/' },
       to: { path: '^apps/[^/]+/src/server/' },
@@ -67,13 +67,13 @@ module.exports = {
     {
       name: 'frontend-no-server-internals',
       comment:
-        'login, console, demo-rp and ui must not import db, crypto, domain, egress or server-kit (ADR-0013: zero-secret presentation layer).',
+        'login, console, demo-rp and ui must not import db, crypto, domain, egress or server (ADR-0013: zero-secret presentation layer).',
       severity: 'error',
       from: { path: '^(apps/(login|console|demo-rp)|packages/ui)/' },
       to: {
         path: [
-          '^packages/(db|crypto|domain|egress|server-kit)/',
-          'node_modules/@vrata/(db|crypto|domain|egress|server-kit)/',
+          '^packages/(db|crypto|domain|egress|server)/',
+          'node_modules/@vrata/(db|crypto|domain|egress|server)/',
         ],
       },
     },
@@ -112,7 +112,7 @@ module.exports = {
     },
     {
       name: 'crypto-minimal-deps',
-      comment: 'packages/crypto depends only on Node built-ins (ADR-0011, ADR-0019).',
+      comment: 'packages/crypto depends only on Node built-ins and argon2 (ADR-0011).',
       severity: 'error',
       from: { path: '^packages/crypto/src/' },
       to: {
@@ -124,7 +124,7 @@ module.exports = {
           'npm-no-pkg',
           'npm-unknown',
         ],
-        pathNot: ['node_modules/(vitest|fast-check|@vitest)/'],
+        pathNot: ['node_modules/argon2/', 'node_modules/(vitest|fast-check|@vitest)/'],
       },
     },
     {
@@ -138,10 +138,7 @@ module.exports = {
       name: 'testing-not-in-production',
       comment: '@vrata/testing is for tests only.',
       severity: 'error',
-      from: {
-        path: '^(apps|packages)/[^/]+/src/',
-        pathNot: ['\\.test\\.tsx?$', '^packages/testing/'],
-      },
+      from: { path: '^(apps|packages)/[^/]+/src/', pathNot: '\\.test\\.tsx?$' },
       to: { path: ['^packages/testing/', 'node_modules/@vrata/testing/'] },
     },
     {

@@ -61,7 +61,9 @@ services:
     networks: [data]
     shm_size: 128m
     healthcheck:
-      test: ['CMD-SHELL', 'pg_isready -U vrata_superuser -d "$${POSTGRES_DB}"']
+      # Over TCP: the server that runs the init scripts on the first start listens on the socket
+      # only, and `migrate` must not start before the real one.
+      test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U vrata_superuser -d "$${POSTGRES_DB}"']
       interval: 5s
       timeout: 3s
       retries: 20
@@ -97,15 +99,17 @@ services:
     restart: unless-stopped
 
   mailpit:
-    # Development only: catches every e-mail. UI at https://mail.localhost
+    # Development only: catches every e-mail. UI at https://mail.localhost. The worker hands mails
+    # over with its HTTP API; the published port is for a worker that runs on the host.
     image: axllent/mailpit:latest
     environment:
-      MP_SMTP_AUTH_ACCEPT_ANY: '1'
-      MP_SMTP_AUTH_ALLOW_INSECURE: '1'
       MP_MAX_MESSAGES: '2000'
     ports:
-      - '127.0.0.1:1025:1025'
-    networks: [app]
+      - '127.0.0.1:8025:8025'
+    networks:
+      app:
+        # Fixed: the egress guard opens an exact address for it, not a name.
+        ipv4_address: 10.213.0.11
     read_only: true
     tmpfs: [/tmp, /data]
     cap_drop: [ALL]

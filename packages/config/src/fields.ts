@@ -3,7 +3,7 @@
 // Problem messages come from `expected` only, never from the parser, so they can never echo a
 // value (SEC-DATA-03).
 
-import { isIP } from 'node:net';
+import { BlockList, isIP } from 'node:net';
 import { isAbsolute } from 'node:path';
 import { z } from 'zod';
 import { Secret } from './secret.js';
@@ -233,6 +233,11 @@ export function serviceUrl(protocols: readonly string[]): Field<string> {
  */
 const MIN_PROXY_PREFIX = 8;
 
+/** Every IPv4 address written as IPv6 (`::ffff:a.b.c.d`): 96 bits, then the IPv4 address. */
+const MAPPED_IPV4_BITS = 96;
+const mappedIpv4 = new BlockList();
+mappedIpv4.addSubnet('::ffff:0:0', MAPPED_IPV4_BITS, 'ipv6');
+
 function isCidr(entry: string): boolean {
   const [address, prefix, ...rest] = entry.split('/');
   if (address === undefined || prefix === undefined || rest.length > 0) return false;
@@ -240,7 +245,13 @@ function isCidr(entry: string): boolean {
   const version = isIP(address);
   const bits = Number(prefix);
   if (version === 4) return bits >= MIN_PROXY_PREFIX && bits <= 32;
-  if (version === 6) return bits >= MIN_PROXY_PREFIX && bits <= 128;
+  if (version === 6) {
+    // `::ffff:0:0/96` matches every IPv4 client, so the limit counts from the IPv4 part.
+    const least = mappedIpv4.check(address, 'ipv6')
+      ? MAPPED_IPV4_BITS + MIN_PROXY_PREFIX
+      : MIN_PROXY_PREFIX;
+    return bits >= least && bits <= 128;
+  }
   return false;
 }
 

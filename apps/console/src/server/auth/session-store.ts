@@ -32,7 +32,7 @@ export interface KeyValue {
 }
 
 /** The right to refresh one session, until `expiresAt` (milliseconds since 1970). */
-export interface Lease {
+interface Lease {
   readonly expiresAt: number;
 }
 

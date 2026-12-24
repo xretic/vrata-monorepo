@@ -8,6 +8,12 @@
 		# Caddy is the edge: no trusted_proxies, so client-supplied X-Forwarded-* headers are
 		# replaced, not trusted (SEC-NET-04).
 		strict_sni_host on
+		# Slow clients must not hold connections open (threat model, TB2).
+		timeouts {
+			read_header 10s
+			read_body 30s
+			idle 2m
+		}
 	}
 }
 
@@ -25,8 +31,18 @@
 	}
 }
 
+# Caddy's own answers, such as 502 while a service restarts, get the headers too: without this an
+# error starts with an empty set.
+(errors) {
+	handle_errors {
+		import security_headers
+		respond "{err.status_code} {err.status_text}"
+	}
+}
+
 {$VRATA_AUTH_HOST} {
 	import security_headers
+	import errors
 	encode zstd gzip
 
 	request_body {
@@ -49,6 +65,7 @@
 
 {$VRATA_CONSOLE_HOST} {
 	import security_headers
+	import errors
 	encode zstd gzip
 
 	request_body {

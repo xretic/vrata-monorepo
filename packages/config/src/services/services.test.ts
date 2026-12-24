@@ -14,8 +14,11 @@ import { adminApiConfig } from './admin-api.js';
 import { consoleConfig } from './console.js';
 import { demoRpConfig } from './demo-rp.js';
 import { loginConfig } from './login.js';
-import { migrateConfig } from './migrate.js';
 import { idpConfig } from './idp.js';
+import { migrateConfig } from './migrate.js';
+import { recoverAdminConfig } from './recover-admin.js';
+import { rewrapConfig } from './rewrap.js';
+import { seedConfig } from './seed.js';
 import { workerConfig } from './worker.js';
 
 // Obviously fake secrets, generated at runtime (tests rules). `.corp.internal` is a private-use
@@ -25,6 +28,7 @@ const files = new Map<string, string>([
   ['/run/secrets/pg', `${fakeSecret('pg')}\n`],
   ['/run/secrets/valkey', `${fakeSecret('valkey')}\n`],
   ['/run/secrets/cookie_keys', `${fakeSecret('cookie-new')}\n${fakeSecret('cookie-old')}\n`],
+  ['/run/secrets/resend', `${fakeSecret('resend')}\n`],
   ['/run/secrets/client', `${fakeSecret('client')}\n`],
   [
     '/run/secrets/session_key',
@@ -40,7 +44,6 @@ const files = new Map<string, string>([
   ],
   ['/run/secrets/short_key', `${Buffer.from('short').toString('base64')}\n`],
   ['/run/secrets/zero_key', `${Buffer.alloc(32).toString('base64')}\n`],
-  ['/run/secrets/smtp', `${fakeSecret('smtp')}\n`],
 ]);
 function readFile(path: string): string {
   const content = files.get(path);
@@ -70,10 +73,7 @@ const validProduction = {
   adminApi: { ...common, VRATA_KEK_FILE: '/run/secrets/kek' },
   worker: {
     ...common,
-    VRATA_SMTP_HOST: 'smtp.corp.internal',
-    VRATA_SMTP_PORT: '587',
-    VRATA_SMTP_USER: 'vrata',
-    VRATA_SMTP_PASSWORD_FILE: '/run/secrets/smtp',
+    VRATA_RESEND_API_KEY_FILE: '/run/secrets/resend',
     VRATA_MAIL_FROM: 'Acme <no-reply@acme.com>',
   },
 } satisfies Record<string, Environment>;
@@ -93,6 +93,24 @@ function problems<F extends Fields, T>(
   const result = loadConfig(spec, { env, readFile });
   return result.ok ? [] : result.problems;
 }
+
+describe('migrateConfig', () => {
+  it('needs only the database, with its password from a file in production', () => {
+    const env = {
+      VRATA_ENV: 'production',
+      VRATA_DATABASE_HOST: 'postgres',
+      VRATA_DATABASE_NAME: 'vrata',
+      VRATA_DATABASE_USER: 'vrata_owner',
+      VRATA_DATABASE_PASSWORD_FILE: '/run/secrets/pg',
+    };
+    const config = load(migrateConfig, env);
+    expect(config.database).toMatchObject({ host: 'postgres', port: 5432, user: 'vrata_owner' });
+    expect(JSON.stringify(config)).toContain('"password":"[REDACTED]"');
+    expect(
+      problems(migrateConfig, { ...env, VRATA_DATABASE_PASSWORD_FILE: undefined }),
+    ).toHaveLength(1);
+  });
+});
 
 describe('idpConfig', () => {
   it('loads a production configuration', () => {
@@ -179,30 +197,45 @@ describe('adminApiConfig', () => {
 });
 
 describe('workerConfig', () => {
-  it('loads SMTP with authentication', () => {
-    const config = load(workerConfig, validProduction.worker);
-    expect(config.smtp.auth?.user).toBe('vrata');
-    expect(config.smtp.from).toBe('Acme <no-reply@acme.com>');
+  const development = {
+    ...validProduction.worker,
+    VRATA_ENV: 'development',
+    VRATA_RESEND_API_KEY_FILE: undefined,
+  };
+
+  it('sends through Resend, with the key from a file', () => {
+    const { mail } = load(workerConfig, validProduction.worker);
+    expect(mail.from).toBe('Acme <no-reply@acme.com>');
+    if (mail.provider.kind !== 'resend') throw new Error('expected Resend');
+    expect(mail.provider.apiKey.reveal()).toMatch(/^fake-resend-/);
+    expect(JSON.stringify(mail)).not.toContain('fake-resend-');
   });
 
-  it('allows SMTP without authentication (Mailpit) when both are unset', () => {
-    const config = load(workerConfig, {
-      ...validProduction.worker,
-      VRATA_SMTP_USER: undefined,
-      VRATA_SMTP_PASSWORD_FILE: undefined,
-    });
-    expect(config.smtp.auth).toBeUndefined();
+  it('keeps mails in Mailpit outside production, unless there is a key', () => {
+    const provider = (env: Environment) => load(workerConfig, env).mail.provider;
+    expect(provider(development)).toEqual({ kind: 'mailpit', url: 'http://127.0.0.1:8025' });
+    const url = 'http://10.213.0.11:8025';
+    expect(provider({ ...development, VRATA_MAILPIT_URL: url })).toEqual({ kind: 'mailpit', url });
+    const key = { VRATA_RESEND_API_KEY: fakeSecret('resend') };
+    expect(provider({ ...development, ...key, VRATA_MAILPIT_URL: url }).kind).toBe('resend');
   });
 
-  it('allows SMTP without authentication as compose.prod.yaml renders it (empty user and file)', () => {
-    // compose.prod.yaml: VRATA_SMTP_USER=${VRATA_SMTP_USER:-} and
-    // VRATA_SMTP_PASSWORD_FILE=${VRATA_SMTP_USER:+/run/secrets/smtp_password}.
-    const config = load(workerConfig, {
-      ...validProduction.worker,
-      VRATA_SMTP_USER: '',
-      VRATA_SMTP_PASSWORD_FILE: '',
-    });
-    expect(config.smtp.auth).toBeUndefined();
+  it('refuses production without a key, or with Mailpit, which would swallow every mail', () => {
+    const names = (env: Environment) =>
+      problems(workerConfig, env).map((problem) => problem.variable.split(' ')[0]);
+    expect(names({ ...validProduction.worker, VRATA_RESEND_API_KEY_FILE: undefined })).toEqual([
+      'VRATA_RESEND_API_KEY',
+    ]);
+    expect(
+      names({ ...validProduction.worker, VRATA_MAILPIT_URL: 'http://10.213.0.11:8025' }),
+    ).toEqual(['VRATA_MAILPIT_URL']);
+  });
+
+  it('SEC-NET-01: Mailpit is an address, not a name that may point anywhere', () => {
+    for (const url of ['http://mailpit:8025', 'http://localhost:8025', 'https://127.0.0.1']) {
+      const found = problems(workerConfig, { ...development, VRATA_MAILPIT_URL: url });
+      expect(found.map((problem) => problem.variable)).toEqual(['VRATA_MAILPIT_URL']);
+    }
   });
 
   it('builds e-mail links only from VRATA_PUBLIC_AUTH_URL, which is required', () => {
@@ -214,14 +247,6 @@ describe('workerConfig', () => {
       VRATA_PUBLIC_AUTH_URL: undefined,
     });
     expect(found.map((problem) => problem.variable)).toEqual(['VRATA_PUBLIC_AUTH_URL']);
-  });
-
-  it('refuses a user without a password', () => {
-    const found = problems(workerConfig, {
-      ...validProduction.worker,
-      VRATA_SMTP_PASSWORD_FILE: undefined,
-    });
-    expect(found.map((problem) => problem.variable)).toEqual(['VRATA_SMTP_USER']);
   });
 
   it('SEC-DATA-04: refuses the example sender in production', () => {
@@ -362,8 +387,6 @@ const SAFE_IN_PRODUCTION = new Map<string, string>([
   ['VRATA_DATABASE_PORT', 'standard port'],
   ['VRATA_VALKEY_URL', 'private network URL without credentials (credentials are refused)'],
   ['VRATA_VALKEY_USER', 'ACL user name, not a secret'],
-  ['VRATA_SMTP_HOST', 'relay host on the private network'],
-  ['VRATA_SMTP_PORT', 'standard port'],
   ['VRATA_TRUSTED_PROXY_CIDRS', 'private proxy range; ranges broader than /8 are refused'],
 ]);
 
@@ -403,10 +426,61 @@ describe('.env.example stays refused in production', () => {
   });
 });
 
-describe('migrateConfig', () => {
-  it('needs the database settings only, and keeps the owner password in a Secret', () => {
-    const config = load(migrateConfig, common);
-    expect(config.database.user).toBe('vrata_svc');
-    expect(JSON.stringify(config)).toContain('[REDACTED]');
+describe('recoverAdminConfig', () => {
+  it('builds the link only from VRATA_PUBLIC_AUTH_URL', () => {
+    expect(load(recoverAdminConfig, common).publicAuthUrl).toBe('https://auth.corp.internal');
+    const without = { ...common, VRATA_PUBLIC_AUTH_URL: undefined };
+    expect(problems(recoverAdminConfig, without).map((problem) => problem.variable)).toEqual([
+      'VRATA_PUBLIC_AUTH_URL',
+    ]);
+  });
+});
+
+describe('rewrapConfig', () => {
+  it('needs the database and the KEK file, also in production', () => {
+    const { kekFile } = load(rewrapConfig, { ...common, VRATA_KEK_FILE: '/run/secrets/kek' });
+    expect(kekFile).toBe('/run/secrets/kek');
+    expect(problems(rewrapConfig, common).map((problem) => problem.variable)).toEqual([
+      'VRATA_KEK_FILE',
+    ]);
+  });
+});
+
+describe('seedConfig', () => {
+  const env = {
+    VRATA_ENV: 'development',
+    VRATA_DATABASE_HOST: '127.0.0.1',
+    VRATA_DATABASE_NAME: 'vrata',
+    VRATA_DATABASE_USER: 'vrata_owner',
+    VRATA_DATABASE_PASSWORD_FILE: '/run/secrets/pg',
+    VRATA_KEK_FILE: '.secrets/kek',
+    VRATA_PUBLIC_CONSOLE_URL: 'https://console.localhost',
+    VRATA_PUBLIC_DEMO_URL: 'https://demo.localhost',
+    VRATA_CONSOLE_CLIENT_SECRET: fakeSecret('console'),
+    VRATA_DEMO_CLIENT_SECRET: fakeSecret('demo'),
+  };
+
+  it('loads a development configuration', () => {
+    const config = load(seedConfig, env);
+    expect(config).toMatchObject({ publicDemoUrl: 'https://demo.localhost' });
+    expect(JSON.stringify(config)).not.toContain('fake-');
+  });
+
+  it('SEC-DATA-04: refuses production, also with values that would be valid there', () => {
+    const production = {
+      ...env,
+      VRATA_ENV: 'production',
+      VRATA_KEK_FILE: '/run/secrets/kek',
+      VRATA_PUBLIC_CONSOLE_URL: 'https://console.corp.internal',
+      VRATA_PUBLIC_DEMO_URL: 'https://demo.corp.internal',
+      VRATA_CONSOLE_CLIENT_SECRET: undefined,
+      VRATA_CONSOLE_CLIENT_SECRET_FILE: '/run/secrets/valkey',
+      VRATA_DEMO_CLIENT_SECRET: undefined,
+      VRATA_DEMO_CLIENT_SECRET_FILE: '/run/secrets/valkey',
+    };
+    expect(problems(seedConfig, production).map((problem) => problem.variable)).toEqual([
+      'VRATA_ENV',
+    ]);
+    expect(problems(seedConfig, { ...production, VRATA_ENV: undefined })).not.toEqual([]);
   });
 });
