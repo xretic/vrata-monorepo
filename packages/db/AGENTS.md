@@ -11,6 +11,7 @@ src/repositories/    typed data access used by apps (return domain types)
 src/client.ts        pool creation per service role
 src/migrate.ts       entry of the one-off migrate job (`pnpm db:migrate`, vrata_owner)
 src/seed.ts          entry of `pnpm db:seed` (vrata_owner, development only)
+src/recover-admin.ts entry of the job for a locked-out administrator (vrata_owner, deployment.md)
 src/rewrap.ts        entry of the `rewrap` job (vrata_owner + KEK, docs/security/kek-rotation.md)
 migrations/          generated + reviewed SQL (immutable once merged)
 drizzle.config.ts
