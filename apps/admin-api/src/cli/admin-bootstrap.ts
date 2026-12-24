@@ -32,7 +32,7 @@ export interface AdminBootstrapDeps {
 
 const REFUSALS: Readonly<Record<'owner_exists' | 'email_in_use', string>> = {
   owner_exists:
-    'refused: an owner already exists. Further administrators are added by an owner in the console.',
+    'refused: an owner already exists. Further administrators are added by an owner in the console. Lost access? See docs/architecture/deployment.md#locked-out-administrator',
   email_in_use: 'refused: this address belongs to an existing system realm account.',
 };
 

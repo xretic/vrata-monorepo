@@ -139,6 +139,17 @@ async function journey(compose) {
 
   const again = await vrata('admin', 'bootstrap', '--email', 'second@example.test');
   check('SEC-AUTH-11: a second bootstrap is refused', again.code === 1 && again.stdout === '');
+  const recover = (email) =>
+    compose([...run, 'migrate', 'dist/recover-admin.js', '--email', email], true);
+  const recovered = await recover('root@example.test');
+  const stranger = await recover('alice@example.test');
+  check(
+    'SEC-AUTH-11: the operator can give a locked-out administrator a new link, nobody else',
+    recovered.code === 0 &&
+      /\/realms\/system\/account\/reset-password#token=[\w-]{43}$/.test(recovered.stdout.trim()) &&
+      stranger.code === 1 &&
+      stranger.stdout === '',
+  );
   const kids = ({ stdout }) => stdout.match(/^[\w-]{43}(?= )/gm) ?? [];
   const before = kids(await vrata('keys', 'list', '--realm', 'default'));
   const revoked = await vrata('keys', 'revoke', '--realm', 'default', '--all');

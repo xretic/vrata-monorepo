@@ -60,6 +60,9 @@ passkey or TOTP; admin-api rejects write requests whose token `acr` does not sho
 - Shown once. Regenerating invalidates the old set. Using one sends an e-mail alert.
 - A recovery code satisfies MFA once; the user is then prompted to review their factors.
 
+Until then (Phase 1) an administrator who loses the app needs the operator of the server:
+[locked-out administrator](deployment.md#locked-out-administrator).
+
 ## Step-up and claims
 
 - Clients request stronger authentication with `acr_values` and `max_age`. The idp
