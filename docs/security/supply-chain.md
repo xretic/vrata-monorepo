@@ -66,7 +66,8 @@ dev dependency can never silently become a runtime one.
 | Known vulnerabilities in deps | osv-scanner | yes (high/critical, with reviewed ignore list) |
 | Dependency review on PRs | `actions/dependency-review-action` | yes (high/critical, license deny-list) |
 | GitHub Actions security | zizmor | yes |
-| Container image | Trivy (vulns + secrets + misconfig) | yes (critical) |
+| Container images | Trivy, on every PR | yes (medium and higher, if a fix exists) |
+| Published images | Trivy, before signing (`release.yml`) | yes (critical, if a fix exists) |
 | Repo posture | OpenSSF Scorecard | report only |
 
 The repository is private and has no GitHub Advanced Security, so GitHub's code scanning page is not

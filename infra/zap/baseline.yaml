@@ -10,7 +10,7 @@
 env:
   contexts:
     - name: idp
-      urls: ['https://auth.localhost']
+      urls: ['https://auth.localhost/realms/default/.well-known/openid-configuration']
       includePaths: ['https://auth\.localhost.*']
   vars:
     oidc: https://auth.localhost/realms/default/protocol/openid-connect
@@ -24,6 +24,17 @@ jobs:
     parameters:
       maxAlertsPerRule: 10
       scanOnlyInScope: true
+
+  # "Cross-Domain Misconfiguration" (medium) means `Access-Control-Allow-Origin: *`. Every website may
+  # read the first two, they are public. userinfo says `*` only to a request without an Origin header,
+  # so not to a website, and without a token it has nothing to say. Cookies are never allowed.
+  - type: alertFilter
+    alertFilters:
+      - ruleId: 10098
+        newRisk: Info
+        context: idp
+        url: https://auth\.localhost/realms/default/(\.well-known/openid-configuration|protocol/openid-connect/(certs|userinfo))
+        urlRegex: true
 
   # One request per kind of answer: JSON, error page, form, refusal, redirect.
   - type: requestor
@@ -49,7 +60,7 @@ jobs:
       - name: token endpoint without a client
         url: ${oidc}/token
         method: POST
-        headers: ['Content-Type:application/x-www-form-urlencoded']
+        headers: ['Content-Type:application/x-www-form-urlencoded', 'Origin:https://demo.localhost']
         data: grant_type=authorization_code&code=none
       - name: interaction that does not exist
         url: https://auth.localhost/realms/default/interaction/none/api/password
@@ -63,7 +74,6 @@ jobs:
   - type: spider
     parameters:
       context: idp
-      url: https://auth.localhost/realms/default/.well-known/openid-configuration
       maxDuration: 1
 
   - type: passiveScan-wait
