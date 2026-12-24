@@ -89,6 +89,8 @@ URL.
 Same shape as registration (domain event `user.password_reset_requested`; the worker mints
 the token). Additional rules:
 
+- A request is answered after a fixed 300 ms: there is no password to hash that would hide whether
+  the address has an account.
 - The reset token is valid 30 minutes and single use; requesting a new one invalidates older
   ones.
 - A sign-in that started before the reset is void, even if it is finished after it or if a request

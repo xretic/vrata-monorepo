@@ -3,6 +3,8 @@
 // token is touched, and must differ from the current one; the database layer redeems the token,
 // stores the hash and revokes every session and token of the user (SEC-AUTH-07).
 
+import { setTimeout as sleep } from 'node:timers/promises';
+
 import type { RealmSettings } from '@vrata/contracts/realm-settings';
 import { hashPassword, verifyPassword } from '@vrata/crypto';
 import type { NewPassword, ResetResult } from '@vrata/db';
@@ -11,6 +13,8 @@ import { realmPasswordPolicy } from './policy.js';
 
 export interface PasswordResetDeps {
   readonly blocklist: PasswordBlocklist;
+  /** Waits; replaced in tests. */
+  readonly pause?: (ms: number) => Promise<unknown>;
   request(realmId: string, email: string): Promise<void>;
   complete(
     realmId: string,
@@ -36,9 +40,17 @@ export interface PasswordReset {
   }): Promise<CompleteOutcome>;
 }
 
+/**
+ * How long a reset request takes, whatever happens. A known address costs one more row and a
+ * transaction, and no argon2 work hides that difference (SEC-AUTH-03). Well above both.
+ */
+const REQUEST_MS = 300;
+
 export function createPasswordReset(deps: PasswordResetDeps): PasswordReset {
   return {
-    request: (realmId, email) => deps.request(realmId, email),
+    async request(realmId, email) {
+      await Promise.all([deps.request(realmId, email), (deps.pause ?? sleep)(REQUEST_MS)]);
+    },
     async complete({ realmId, settings, token, password }) {
       const policy = realmPasswordPolicy(settings);
       if (!policy.ok) return { ok: false, reason: 'misconfigured' };
