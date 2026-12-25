@@ -2,35 +2,54 @@
 
 # Vrata
 
-**Open-source identity and access management in TypeScript.**
+**An open-source identity provider in TypeScript: OpenID Connect and OAuth 2.1.**
 
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
-OpenID Connect · OAuth 2.1 · passkeys · MFA · social login · multi-realm
+[![Status: pre-alpha](https://img.shields.io/badge/status-pre--alpha-orange.svg)](#status-and-roadmap)
 
-*Working name: "vrata" means "gate" in Czech (Ukrainian: "ворота"). To rename, replace `vrata`/`Vrata` across the repository.*
+[Quick start](#quick-start) · [Documentation](docs/README.md) · [Roadmap](docs/plan/roadmap.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
 
 </div>
 
 > [!WARNING]
-> **Pre-alpha.** Not for production use. The security model is documented in
-> [`docs/security/`](docs/security/) and is being built phase by phase.
-> Report vulnerabilities privately: see [SECURITY.md](SECURITY.md).
+> **Pre-alpha: do not use it in production.** There is no release yet, and no external security
+> review. Report vulnerabilities privately, see [SECURITY.md](SECURITY.md).
+
+Vrata signs users in to your applications: it hosts the sign-in pages, issues the tokens and gives
+administrators a console. The name means "gate" in Czech.
+
+|                 Hosted sign-in                 |                    Admin console                     |
+| :--------------------------------------------: | :--------------------------------------------------: |
+| ![Sign-in page of Vrata](docs/assets/sign-in.png) | ![An application in the admin console](docs/assets/console.png) |
 
 ## Why
 
-Keycloak is powerful but heavy: JVM, FreeMarker themes, Java SPIs for every extension, painful
-config import/export. Vrata aims for the same protocol depth with a modern developer experience:
+Keycloak is powerful, but heavy to run and to extend for a team that works in TypeScript. Vrata aims
+for the same protocol depth in one language, from the server to the sign-in page.
 
-- **Standards first.** The protocol core is the OpenID-Certified
-  [`oidc-provider`](https://github.com/panva/node-oidc-provider). We do not hand-roll OAuth.
-- **Secure by default.** PKCE everywhere, no implicit flow, rotating refresh tokens, passkeys,
-  argon2id, encrypted secrets at rest, strict CSP, signed releases. See the
-  [security requirements](docs/security/requirements.md).
-- **Config as code.** Realms, clients and policies in Git, with `plan`/`apply` (Phase 3).
-- **Hooks in TypeScript.** Customize login, registration and token claims with sandboxed
-  TypeScript "actions" instead of Java SPIs (Phase 4).
-- **Themes in React.** Live-previewed branding instead of FreeMarker templates.
-- **One command to run.** `docker compose up` gives you the full stack locally.
+- **Standards first.** The protocol core is the OpenID Certified
+  [`oidc-provider`](https://github.com/panva/node-oidc-provider) library. We do not write our own
+  OAuth. (Vrata itself is not certified yet.)
+- **Secure by default.** PKCE for every client, no implicit flow, rotating refresh tokens, argon2id,
+  secrets encrypted at rest, a strict Content Security Policy. Every
+  [security rule](docs/security/requirements.md) has an ID, and the tests of the rules built so far
+  are named after it.
+- **No tokens in the browser.** The console is a backend-for-frontend; the sign-in app holds no secrets
+  and makes no decisions.
+- **Written down.** [Threat model](docs/security/threat-model.md),
+  [architecture](docs/architecture/overview.md) and [decisions](docs/adr/README.md) are part of the
+  repository.
+
+## What works today
+
+- Authorization code flow with PKCE, refresh tokens with reuse detection, consent, sign-out
+- Registration, e-mail confirmation and password reset
+- Sign-in with a password; an authenticator app (TOTP) as the second factor, required for administrators
+- Rate limits, a blocklist of 100,000 common passwords, a tamper-evident audit log
+- A console for applications, users and the audit log
+- Signing key rotation, and runbooks for a [stolen key](docs/security/signing-key-compromise.md)
+
+Social login, passkeys, more realms from the console, SAML and SCIM are **planned**, not built.
 
 ## Status and roadmap
 
@@ -47,20 +66,25 @@ Details: [docs/plan/roadmap.md](docs/plan/roadmap.md).
 
 ## Quick start
 
+**Just look around** (Node.js 26 and pnpm 12, no Docker): all apps with sample data and a stand-in backend.
+
 ```bash
-# prerequisites: Docker 27+, Node.js 26 LTS, pnpm 12, mkcert
+git clone https://github.com/xretic/vrata-monorepo.git vrata && cd vrata
 pnpm install
-pnpm dev:setup          # generates local TLS certs and .env from .env.example
-docker compose up -d    # Postgres, Valkey, Mailpit, Caddy
-pnpm db:migrate         # database schema
-pnpm db:seed            # development realms, clients and users
-pnpm dev                # runs all apps with hot reload
+pnpm build
+pnpm demo               # then open http://localhost:3424 for the accounts and links
 ```
 
-Or fully containerised (no Node.js on the host):
+**Run the real services** (also needs Docker 27+ and mkcert):
 
 ```bash
-pnpm docker:up    # = docker compose -f compose.yaml -f compose.apps.yaml up --build
+pnpm install
+pnpm dev:setup          # local TLS certificates, .env and random development secrets
+docker compose up -d    # PostgreSQL, Valkey, Mailpit, Caddy
+pnpm db:migrate         # database schema
+pnpm db:seed            # development realms, clients and users
+pnpm dev                # all apps with hot reload
+pnpm vrata admin bootstrap --email you@example.test   # in a second terminal: the first administrator
 ```
 
 | URL | What |
@@ -76,42 +100,42 @@ Full guide: [docs/contributing/dev-setup.md](docs/contributing/dev-setup.md).
 
 ```
 apps/
-  idp/          OIDC/OAuth server + login interaction API    (NestJS, oidc-provider)
-  admin-api/    Management API, internal network only        (NestJS)
-  worker/       Background jobs: e-mail, webhooks, cleanup   (NestJS + BullMQ)
-  login/        Hosted login, consent, MFA, account pages    (Next.js)
-  console/      Admin console, BFF pattern                   (Next.js)
-  demo-rp/      Example relying party used by e2e tests      (Next.js)
+  idp/          OIDC/OAuth server and interaction API       (NestJS, oidc-provider)
+  admin-api/    Management API, internal network only       (NestJS)
+  worker/       Background jobs: e-mail, maintenance        (NestJS, BullMQ)
+  login/        Hosted sign-in and account pages            (Next.js)
+  console/      Admin console, backend-for-frontend         (Next.js)
+  demo-rp/      Example relying party                       (Next.js)
 packages/
-  crypto/       Hashing, envelope encryption, tokens         (security-critical)
-  egress/       SSRF-safe outbound HTTP client               (security-critical)
+  crypto/       Hashing, envelope encryption, tokens
+  egress/       SSRF-safe outbound HTTP client
+  server/       Shared NestJS runtime: hardening, health, shutdown
   db/           Drizzle schema, migrations, repositories
-  domain/       Business rules shared by services (pure TS)
-  contracts/    Zod schemas shared between front and back
-  config/       Typed, validated environment configuration
-  logger/       pino + OpenTelemetry, with secret redaction
-  ui/           Shared React components (shadcn/ui based)
-  testing/      Shared test helpers (planned)
-  eslint-config/, tsconfig/
-ee/             Enterprise features, Vrata Enterprise License    (Phase 4, empty for now)
-e2e/            Playwright end-to-end tests (created in Phase 0)
-infra/          Docker, Caddy, Postgres init, Valkey config
-docs/           Architecture, security, plans, ADRs, contributing
+  domain/       Business rules, no I/O
+  next-kit/     Shared Next.js security: CSP, headers, Origin check
+  contracts/    Zod schemas shared by front and back
+  extensions/   Typed extension points
+  config/, logger/, ui/, eslint-config/, tsconfig/
+ee/             Enterprise features (empty for now, separate license)
+e2e/            Playwright tests
+infra/          Docker, Caddy, PostgreSQL, Valkey
+docs/           Architecture, security, plans, decisions
 ```
 
 ## Documentation
 
-- Architecture: [docs/architecture/overview.md](docs/architecture/overview.md)
-- Security: [docs/security/threat-model.md](docs/security/threat-model.md),
-  [requirements](docs/security/requirements.md)
-- Plans: [backend](docs/plan/backend.md), [frontend](docs/plan/frontend.md)
-- Decisions: [docs/adr/](docs/adr/)
-- For AI coding agents: [AGENTS.md](AGENTS.md)
+- [Documentation index](docs/README.md)
+- Architecture: [overview](docs/architecture/overview.md), [flows](docs/architecture/flows.md),
+  [deployment](docs/architecture/deployment.md)
+- Security: [threat model](docs/security/threat-model.md), [requirements](docs/security/requirements.md),
+  [cryptography](docs/security/cryptography.md)
+- Plans: [roadmap](docs/plan/roadmap.md), [backend](docs/plan/backend.md), [frontend](docs/plan/frontend.md)
 
 ## Contributing
 
-Read [CONTRIBUTING.md](CONTRIBUTING.md). Security-sensitive areas need review by a code owner
-(see [.github/CODEOWNERS](.github/CODEOWNERS)).
+Contributions are welcome: start with [CONTRIBUTING.md](CONTRIBUTING.md) and the
+[code of conduct](CODE_OF_CONDUCT.md). Security-critical code needs a plan before the pull request, see
+[zones](docs/plan/team-workflow.md#zones).
 
 ## License
 

@@ -26,7 +26,6 @@ export interface CreateApplicationFormProps {
 const KINDS = [
 	['server', 'serverText'],
 	['public', 'publicText'],
-	['service', 'serviceText'],
 ] as const;
 
 const URI_PROBLEMS: readonly string[] = [
@@ -127,33 +126,29 @@ export function CreateApplicationForm({ realm, onCreated, children }: CreateAppl
 						/>
 					)}
 				</Field>
-				{kind !== 'service' && (
-					<>
-						<Field
-							label={t('uri')}
-							hint={t('uriHint')}
-							error={isUriProblem(uriCode) ? uriProblem(uriCode) : undefined}
-						>
-							{(control) => (
-								<Input
-									{...control}
-									{...form.register('uri')}
-									mono
-									icon={LinkIcon}
-									type="url"
-									autoComplete="off"
-									placeholder="https://"
-								/>
-							)}
-						</Field>
-						<Choice
-							type="checkbox"
-							label={t('own')}
-							description={t('ownText')}
-							{...form.register('ownApp')}
+				<Field
+					label={t('uri')}
+					hint={t('uriHint')}
+					error={isUriProblem(uriCode) ? uriProblem(uriCode) : undefined}
+				>
+					{(control) => (
+						<Input
+							{...control}
+							{...form.register('uri')}
+							mono
+							icon={LinkIcon}
+							type="url"
+							autoComplete="off"
+							placeholder="https://"
 						/>
-					</>
-				)}
+					)}
+				</Field>
+				<Choice
+					type="checkbox"
+					label={t('own')}
+					description={t('ownText')}
+					{...form.register('ownApp')}
+				/>
 				<Failure error={error} />
 				<div>
 					<Button type="submit" disabled={isSubmitting}>

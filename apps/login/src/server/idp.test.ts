@@ -101,6 +101,26 @@ describe('account route handlers', () => {
 		);
 	});
 
+	it('SEC-NET-04: names the browser by the address the proxy saw, not by its own claims', async () => {
+		answer(200, { result: 'check_inbox' });
+		const sent = async (headers: Record<string, string>) => {
+			await requestReset(post({ email: 'a@example.test' }, headers), params);
+			return new Headers(upstream.mock.lastCall?.[1]?.headers);
+		};
+		const headers = await sent({
+			'X-Forwarded-For': '10.0.0.1, 203.0.113.7',
+			'X-Vrata-Client-Ip': '10.0.0.2',
+			'User-Agent': 'Browser/1',
+		});
+		expect(headers.get('x-vrata-client-ip')).toBe('203.0.113.7');
+		expect(headers.get('user-agent')).toBe('Browser/1');
+		expect((await sent({ 'X-Forwarded-For': 'nonsense' })).has('x-vrata-client-ip')).toBe(
+			false,
+		);
+		const none = await sent({ 'X-Vrata-Client-Ip': '10.0.0.2' });
+		expect(none.has('x-vrata-client-ip')).toBe(false);
+	});
+
 	it('SEC-SESS-03: a request from another site never reaches the idp', async () => {
 		const response = await requestReset(
 			post({ email: 'a@example.test' }, { Origin: 'https://evil.example' }),

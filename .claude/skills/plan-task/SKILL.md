@@ -38,5 +38,5 @@ Task ID: $ARGUMENTS
 ### Open questions for the human
 ```
 
-6. Do **not** edit files. Ask the human to approve the plan (for red/yellow zones, the lead maintainer must
-   approve). After approval, implement step by step and run `pnpm verify` at the end.
+6. Do **not** edit files. Ask the human to approve the plan (for red/yellow zones, the lead
+   maintainer must approve). After approval, implement step by step and run `pnpm verify` at the end.

@@ -4,7 +4,7 @@
 # Default: any maintainer may approve.
 *                                   @xretic @platowkaaa
 
-# 🟡 Yellow zone — the lead maintainer approves.
+# 🟡 Yellow zone — needs a plan and the lead maintainer.
 /packages/contracts/                @xretic
 /packages/extensions/               @xretic
 /packages/config/                   @xretic

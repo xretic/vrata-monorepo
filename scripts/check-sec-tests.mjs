@@ -24,7 +24,6 @@ const WITHOUT_TEST = {
 
 /** Has a test for what exists, but production does not meet the whole rule yet. */
 const INCOMPLETE = {
-	'SEC-AUTH-02': 'the list of common and breached passwords is empty (source undecided)',
 	'SEC-SESS-04': 'the console is done, the account portal is not built yet (F2.6)',
 	'SEC-SESS-05': 'session limits are not configurable per realm',
 };

@@ -179,7 +179,42 @@ describe('completePasswordReset', () => {
 			ok: false,
 			reason: 'invalid_token',
 		});
-		expect(await idp(() => verifyEmail(t.db, acme, verify))).toMatchObject({ ok: true });
+		expect(
+			await idp(() => verifyEmail(t.db, acme, verify, () => Promise.resolve(true))),
+		).toMatchObject({ ok: true });
+	});
+
+	it('SEC-AUTH-12: a reset drops the factors of an unverified address, and only of those', async () => {
+		const factorsOf = (id: string) =>
+			t.scalar<number>(
+				`select ((select count(*) from vrata.totp_credentials where user_id = $1)
+             + (select count(*) from vrata.mfa_failures where user_id = $1))::int as value`,
+				[id],
+			);
+		const prepare = async (email: string, verified: boolean) => {
+			const id = await user(email);
+			await t.pg.query(
+				`insert into vrata.totp_credentials (user_id, realm_id, secret_enc, confirmed_at)
+             values ($1, $2, '\\x00', now())`,
+				[id, acme],
+			);
+			await t.pg.query(
+				`insert into vrata.mfa_failures (user_id, realm_id, window_started_at, failures)
+             values ($1, $2, now(), 5)`,
+				[id, acme],
+			);
+			if (verified) {
+				await t.pg.query(`update vrata.users set email_verified_at = now() where id = $1`, [
+					id,
+				]);
+			}
+			const token = await worker(() => mintEmailToken(t.db, acme, id, 'reset_password'));
+			const result = await idp(() => completePasswordReset(t.db, acme, token, accept));
+			expect(result.ok).toBe(true);
+			return id;
+		};
+		expect(await factorsOf(await prepare('squatted@example.test', false))).toBe(0);
+		expect(await factorsOf(await prepare('settled@example.test', true))).toBe(2);
 	});
 
 	it('a newer request invalidates the older link', async () => {

@@ -12,6 +12,7 @@ import {
 import { publicConfig } from '../public.js';
 import { adminApiConfig } from './admin-api.js';
 import { consoleConfig } from './console.js';
+import { consoleClientConfig } from './console-client.js';
 import { demoRpConfig } from './demo-rp.js';
 import { loginConfig } from './login.js';
 import { idpConfig } from './idp.js';
@@ -457,6 +458,38 @@ describe('rewrapConfig', () => {
 		expect(problems(rewrapConfig, common).map((problem) => problem.variable)).toEqual([
 			'VRATA_KEK_FILE',
 		]);
+	});
+});
+
+describe('consoleClientConfig', () => {
+	const env = {
+		...common,
+		VRATA_KEK_FILE: '/run/secrets/kek',
+		VRATA_PUBLIC_CONSOLE_URL: 'https://console.corp.internal',
+		VRATA_CONSOLE_CLIENT_SECRET_FILE: '/run/secrets/client',
+	};
+
+	it('loads in production, without showing the secret', () => {
+		const config = load(consoleClientConfig, env);
+		expect(config).toMatchObject({
+			kekFile: '/run/secrets/kek',
+			publicConsoleUrl: 'https://console.corp.internal',
+		});
+		expect(JSON.stringify(config)).not.toContain('fake-');
+	});
+
+	it('SEC-DATA-04: needs every value, and the secret from a file', () => {
+		expect(problems(consoleClientConfig, common).map(({ variable }) => variable)).toEqual([
+			'VRATA_KEK_FILE',
+			'VRATA_PUBLIC_CONSOLE_URL',
+			'VRATA_CONSOLE_CLIENT_SECRET (or VRATA_CONSOLE_CLIENT_SECRET_FILE)',
+		]);
+		const plain = {
+			...env,
+			VRATA_CONSOLE_CLIENT_SECRET_FILE: undefined,
+			VRATA_CONSOLE_CLIENT_SECRET: fakeSecret('plain'),
+		};
+		expect(problems(consoleClientConfig, plain)).toHaveLength(1);
 	});
 });
 

@@ -7,7 +7,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 
 import type { RealmSettings } from '@vrata/contracts/realm-settings';
 import { hashPassword, verifyPassword } from '@vrata/crypto';
-import type { NewPassword, ResetResult } from '@vrata/db';
+import type { NewPassword, RequestContext, ResetResult } from '@vrata/db';
 import { checkNewPassword, type PasswordBlocklist } from '@vrata/domain';
 import { realmPasswordPolicy } from './policy.js';
 
@@ -15,11 +15,12 @@ export interface PasswordResetDeps {
 	readonly blocklist: PasswordBlocklist;
 	/** Waits; replaced in tests. */
 	readonly pause?: (ms: number) => Promise<unknown>;
-	request(realmId: string, email: string): Promise<void>;
+	request(realmId: string, email: string, request?: RequestContext): Promise<void>;
 	complete(
 		realmId: string,
 		token: string,
 		choose: (currentHash: string | undefined) => Promise<NewPassword>,
+		request?: RequestContext,
 	): Promise<ResetResult>;
 }
 
@@ -31,12 +32,13 @@ type CompleteOutcome =
 	| { readonly ok: false; readonly reason: 'weak_password'; readonly detail: WeakReason };
 
 export interface PasswordReset {
-	request(realmId: string, email: string): Promise<void>;
+	request(realmId: string, email: string, request?: RequestContext): Promise<void>;
 	complete(input: {
 		readonly realmId: string;
 		readonly settings: RealmSettings;
 		readonly token: string;
 		readonly password: string;
+		readonly request?: RequestContext;
 	}): Promise<CompleteOutcome>;
 }
 
@@ -48,15 +50,20 @@ const REQUEST_MS = 300;
 
 export function createPasswordReset(deps: PasswordResetDeps): PasswordReset {
 	return {
-		async request(realmId, email) {
-			await Promise.all([deps.request(realmId, email), (deps.pause ?? sleep)(REQUEST_MS)]);
+		async request(realmId, email, request) {
+			await Promise.all([
+				request === undefined
+					? deps.request(realmId, email)
+					: deps.request(realmId, email, request),
+				(deps.pause ?? sleep)(REQUEST_MS),
+			]);
 		},
-		async complete({ realmId, settings, token, password }) {
+		async complete({ realmId, settings, token, password, request }) {
 			const policy = realmPasswordPolicy(settings);
 			if (!policy.ok) return { ok: false, reason: 'misconfigured' };
 			const check = checkNewPassword(password, policy.policy, deps.blocklist);
 			if (!check.ok) return { ok: false, reason: 'weak_password', detail: check.reason };
-			const result = await deps.complete(realmId, token, async (currentHash) => {
+			const choose = async (currentHash: string | undefined): Promise<NewPassword> => {
 				if (
 					currentHash !== undefined &&
 					(await verifyPassword(currentHash, check.normalized))
@@ -64,7 +71,8 @@ export function createPasswordReset(deps: PasswordResetDeps): PasswordReset {
 					return { ok: false, reason: 'same_as_previous' };
 				}
 				return { ok: true, hash: await hashPassword(check.normalized) };
-			});
+			};
+			const result = await deps.complete(realmId, token, choose, request);
 			if (result.ok) return { ok: true };
 			return result.reason === 'same_as_previous'
 				? { ok: false, reason: 'weak_password', detail: 'same_as_previous' }

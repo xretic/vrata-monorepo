@@ -4,9 +4,10 @@ What "enterprise-ready" means for Vrata, which part of the design delivers each 
 which decisions must be made early because they are expensive to retrofit. Use it as a
 checklist when planning a phase and when a customer's security questionnaire arrives.
 
-Status: this describes the design. What of it exists is in [the plan](../plan/backend.md), and in the
-column "State" where a table has one. A row is done only when its task is merged and its acceptance
-criteria hold.
+Everything below is a **design target**, not a claim about the current code: Vrata is pre-alpha,
+and most of this is planned for later phases (see the [roadmap](../plan/roadmap.md)). What exists is
+in [the plan](../plan/backend.md), and in the column "State" where a table has one. A row is "done"
+only when its task is merged and its acceptance criteria hold.
 
 ## The eight pillars
 

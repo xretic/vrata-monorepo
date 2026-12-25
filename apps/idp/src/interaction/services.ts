@@ -7,6 +7,8 @@ import type { WorkLimiter } from '../authn/work-limiter.js';
 import type { PasswordReset } from '../registration/password-reset.js';
 import type { Registration } from '../registration/registration.js';
 import type { ProviderRegistry } from '../oidc/registry.js';
+import type { AttemptLimits } from '../security/attempt-limits.js';
+import type { EmailVerification } from '../registration/verify-email.js';
 
 export interface LoginEvent {
 	readonly realmId: string;
@@ -19,7 +21,19 @@ export interface LoginEvent {
 	readonly userAgent?: string;
 }
 
+/** Somebody ran into a limit (SEC-AUTH-04). */
+export interface LimitEvent {
+	readonly realmId: string;
+	readonly limit: 'sign_in' | 'register' | 'reset' | 'link';
+	readonly ip?: string;
+	readonly userAgent?: string;
+}
+
 export interface InteractionServices {
+	/** SEC-AUTH-04: asked before anything that costs argon2 work or sends a mail. */
+	readonly limits: AttemptLimits;
+	/** Audit event for a refused attempt. */
+	limited(event: LimitEvent): Promise<void>;
 	readonly passwords: PasswordAuthenticator;
 	/** Audit event; on success also records the login, in one transaction. */
 	login(event: LoginEvent): Promise<void>;
@@ -30,7 +44,7 @@ export interface InteractionServices {
 	/** Bounds concurrent argon2 work (sign-in, registration, reset); unbounded when absent. */
 	readonly passwordWork?: WorkLimiter;
 	/** Redeems an e-mail verification token of the realm (B1.14). */
-	verifyEmail(realmId: string, token: string): Promise<{ readonly ok: boolean }>;
+	readonly emailVerification: EmailVerification;
 }
 
 export interface InteractionDeps extends InteractionServices {

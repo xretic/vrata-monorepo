@@ -27,6 +27,6 @@ export function accountRoute(
 			const status = body.error === 'forbidden' ? 403 : 400;
 			return Response.json({ error: 'invalid_request' }, { status, headers });
 		}
-		return forwardAccountAction(realm.data, action, body.value, accepted);
+		return forwardAccountAction(realm.data, action, body.value, accepted, request.headers);
 	};
 }

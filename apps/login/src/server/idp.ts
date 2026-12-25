@@ -4,6 +4,8 @@
 import 'server-only';
 
 import {
+	CLIENT_ADDRESS_HEADER,
+	clientAddress,
 	interactionDetails,
 	interactionError,
 	weakPassword,
@@ -54,12 +56,27 @@ export async function readInteraction(realm: string, uid: string): Promise<Inter
 	throw new Error(`idp refused to describe the interaction: ${error}`);
 }
 
+/**
+ * Who is asking, for the limits and the audit log of the idp (SEC-AUTH-04, SEC-DATA-05). The proxy
+ * adds the address it saw at the end; anything before that is the client's own claim (SEC-NET-04).
+ */
+function browser(headers: Headers): Record<string, string> {
+	const nearest = headers.get('x-forwarded-for')?.split(',').at(-1)?.trim();
+	const address = clientAddress.safeParse(nearest);
+	return {
+		// Empty rather than missing: `fetch` would name itself.
+		'User-Agent': headers.get('user-agent') ?? '',
+		...(address.success ? { [CLIENT_ADDRESS_HEADER]: address.data } : {}),
+	};
+}
+
 /** Sends an account action and answers with what the contract allows, and nothing else. */
 export async function forwardAccountAction(
 	realm: string,
 	action: 'verify-email' | 'password-reset/request' | 'password-reset/complete',
 	input: object,
 	accepted: z.ZodType<object>,
+	from: Headers,
 ): Promise<Response> {
 	const headers = { 'Cache-Control': 'no-store' };
 	try {
@@ -67,7 +84,7 @@ export async function forwardAccountAction(
 			`/realms/${encodeURIComponent(realm)}/account/${action}`,
 			{
 				method: 'POST',
-				headers: { 'Content-Type': 'application/json' },
+				headers: { ...browser(from), 'Content-Type': 'application/json' },
 				body: JSON.stringify(input),
 			},
 		);

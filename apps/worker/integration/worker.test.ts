@@ -150,8 +150,12 @@ describe('the worker with two replicas', () => {
 		expect(mails[0]?.subject).toBe('Confirm your e-mail address for Worker');
 		const token =
 			/\/account\/verify-email#token=([\w-]{43})/.exec(mails[0]?.text ?? '')?.[1] ?? '';
-		expect(await verifyEmail(idp.db, realmId, token)).toMatchObject({ ok: true });
-		expect(await verifyEmail(idp.db, realmId, token)).toEqual({ ok: false });
+		const knows = () => Promise.resolve(true);
+		expect(await verifyEmail(idp.db, realmId, token, knows)).toMatchObject({ ok: true });
+		expect(await verifyEmail(idp.db, realmId, token, knows)).toEqual({
+			ok: false,
+			reason: 'invalid_token',
+		});
 	});
 
 	it('does not let a stranger flood a mailbox with reset mails', async () => {

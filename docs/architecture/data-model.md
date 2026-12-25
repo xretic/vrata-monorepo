@@ -78,7 +78,7 @@ its prefix explicitly:
 | Use | Library | Setting |
 |---|---|---|
 | Queues | BullMQ (`Queue`, `Worker`, `FlowProducer`) | `prefix: 'vrata:bull'` (default `bull`) |
-| Rate limits | `rate-limiter-flexible` (`RateLimiterRedis`) | `keyPrefix: 'vrata:rl:<name>'` (default `rlflx`) |
+| Rate limits | `rate-limiter-flexible` (`RateLimiterRedis`) | `keyPrefix: 'vrata:rl:<rule>'` (default `rlflx`); the rest of the key is a SHA-256, never an address or e-mail |
 | BFF sessions | our own session store | keys `vrata:session:<app>:<id>` |
 | Provider cache invalidation | pub/sub | channels `vrata:*` by convention (the ACL allows all channels) |
 

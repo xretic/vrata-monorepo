@@ -2,8 +2,8 @@
 // SEC-AUTH-05 / threat A15: argon2id costs 64 MiB of memory per call, and the endpoints that run
 // it are public. Without a bound, a burst of sign-in or registration requests exhausts the
 // process. This limiter runs at most `concurrency` of them, lets `queue` more wait, and turns
-// the rest away at once. It is a stopgap per instance, not the per-account and per-IP rate
-// limiting of B1.12.
+// the rest away at once. The limits per address and account (../security/attempt-limits.ts) come
+// first and keep one client from taking every place.
 
 export const BUSY: unique symbol = Symbol('busy');
 

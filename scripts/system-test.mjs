@@ -19,6 +19,7 @@ const root = process.cwd();
 const production = process.argv.includes('--production');
 const scan = process.argv.includes('--scan');
 const SERVICES = ['idp', 'admin-api', 'worker'];
+const WEB = ['login', 'console', 'demo-rp'];
 
 const needed = ['compose.apps.yaml', 'infra/certs/rootCA.pem', '.secrets/valkey.acl'];
 for (const file of production ? [...needed, '/etc/vrata/secrets/kek'] : needed) {
@@ -94,7 +95,7 @@ async function checkHardening(compose, title) {
 			),
 			privileged: HostConfig.Privileged,
 			// PostgreSQL, Valkey and Caddy are not our images; in production the first two do not either.
-			'runs as root': SERVICES.includes(name) && !/^[1-9]\d*:/.test(Config.User),
+			'runs as root': [...SERVICES, ...WEB].includes(name) && !/^[1-9]\d*:/.test(Config.User),
 		};
 		for (const [fact, bad] of Object.entries(facts)) if (bad) weak.push(`${name} ${fact}`);
 	}
@@ -156,6 +157,11 @@ async function journey(compose) {
 	const outbox = await compose([...run, 'worker', 'dist/outbox.js'], true);
 	check('the outbox has no dead events', outbox.code === 0, outbox.stdout);
 
+	const web = await compose(['up', '--build', '--detach', '--wait', ...WEB]);
+	if (check('login, console and demo-rp build and become ready', web.code === 0)) {
+		await checkHardening(compose, 'the web apps too');
+	}
+
 	if (scan) {
 		await zapImage;
 		const zap = await compose(['run', '--rm', '--no-deps', '--no-TTY', 'zap']);
@@ -206,6 +212,16 @@ async function productionStart(compose) {
 	const up = await compose(['up', '--detach', '--wait', ...SERVICES]);
 	if (!check('production: services become ready', up.code === 0)) return;
 	await checkHardening(compose, 'production containers too');
+	const consoleClient = () => compose(['run', '--rm', '--no-TTY', 'console-client'], true);
+	const created = await consoleClient();
+	const repeated = await consoleClient();
+	check(
+		'production: the console-client job creates the client once',
+		created.code === 0 &&
+			created.stdout.includes('"result":"created"') &&
+			repeated.code === 0 &&
+			repeated.stdout.includes('"result":"unchanged"'),
+	);
 	const rewrap = await compose(['run', '--rm', '--no-TTY', 'rewrap'], true);
 	check('production: the rewrap job reads the KEK and the database', rewrap.code === 0);
 	await checkStop(compose);

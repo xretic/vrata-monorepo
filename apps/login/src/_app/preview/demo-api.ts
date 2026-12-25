@@ -3,6 +3,7 @@
 // 111111 (locked), a new password that starts with "password" (refused as common).
 import type { AccountApi } from '../../shared/api/account-api';
 import type { InteractionApi } from '../../shared/api/interaction-api';
+import type { LogoutApi } from '../../shared/api/logout-api';
 import type { ApiResult } from '../../shared/api/result';
 
 const ok = <T>(value: T): Promise<ApiResult<T>> =>
@@ -42,5 +43,12 @@ export const demoAccountApi: AccountApi = {
 		password.startsWith('password')
 			? Promise.resolve(blocklisted)
 			: ok({ result: 'password_changed' as const }),
-	verifyEmail: () => ok({ result: 'email_verified' as const }),
+	verifyEmail: (_token, password) =>
+		password === 'wrong'
+			? fail('invalid_credentials')
+			: ok({ result: 'email_verified' as const }),
+};
+
+export const demoLogoutApi: LogoutApi = {
+	finish: () => ok({ redirectTo: '/dev/sign-in' }),
 };

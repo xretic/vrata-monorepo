@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Anybody can ask for a password reset, or register with somebody else's address, without signing
 // in. This cap keeps such requests from flooding a mailbox; the limits per IP and account that
-// stop the requests themselves belong to the idp (B1.12).
+// stop the requests themselves belong to the idp (apps/idp/src/security/attempt-limits.ts).
 
 import type { Redis } from 'ioredis';
 

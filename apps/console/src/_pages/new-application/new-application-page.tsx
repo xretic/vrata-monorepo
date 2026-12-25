@@ -53,27 +53,19 @@ function Outcome({ kind, name, ownApp }: Pick<NewApplication, 'kind' | 'name' | 
 	return (
 		<section aria-live="polite" className="min-w-0">
 			<h2>{t('result')}</h2>
-			{kind !== 'service' && (
-				<div className="mt-3.5">
-					<SignInPreview
-						appName={name.trim() === '' ? t('untitled') : name.trim()}
-						firstParty={ownApp}
-					/>
-				</div>
-			)}
+			<div className="mt-3.5">
+				<SignInPreview
+					appName={name.trim() === '' ? t('untitled') : name.trim()}
+					firstParty={ownApp}
+				/>
+			</div>
 			<ul className="mt-4.5 flex flex-col gap-3.5">
 				<Fact icon={KeyIcon} tone="amber">
 					{kind === 'public' ? t('noSecret') : t('withSecret')}
 				</Fact>
-				{kind === 'service' ? (
-					<Fact icon={SignInIcon} tone="neutral">
-						{t('noPage')}
-					</Fact>
-				) : (
-					<Fact icon={ownApp ? SignInIcon : SecureIcon} tone="blue">
-						{ownApp ? t('straight') : t('consent')}
-					</Fact>
-				)}
+				<Fact icon={ownApp ? SignInIcon : SecureIcon} tone="blue">
+					{ownApp ? t('straight') : t('consent')}
+				</Fact>
 			</ul>
 		</section>
 	);

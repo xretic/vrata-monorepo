@@ -24,5 +24,7 @@ evaluation, account-linking decisions, realm settings logic, permission model.
 - Blocklist: `parseBlocklist(text)` (one entry per line, any order) or
   `createBlocklist(sortedKeys)` (NFKC, lower case, strictly ascending; refused otherwise).
   Lookup is a binary search, case-insensitive. The 100 000-entry data file is loaded by the
-  service that uses it; this package never reads files.
+  service that uses it (`apps/idp/data`); this package never reads files.
+- `withPatterns(blocklist)` also refuses passwords that are one short piece repeated or a plain run
+  (`passwordpassword`, `abcdefghijklmnop`), which no list of a sensible size contains.
 - Mutation testing: `pnpm --filter @vrata/domain mutation` (break below 90 %, in CI).

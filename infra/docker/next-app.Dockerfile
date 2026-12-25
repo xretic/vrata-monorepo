@@ -21,7 +21,10 @@ ENV PNPM_HOME=/pnpm \
     CI=true \
     TURBO_TELEMETRY_DISABLED=1 \
     NEXT_TELEMETRY_DISABLED=1
-RUN npm install --global --ignore-scripts "pnpm@${PNPM_VERSION}" "turbo@${TURBO_VERSION}"
+# Without its install script `pnpm` is a placeholder that only a shell can run, and turbo does not
+# use one: put the binary in place, for this package alone.
+RUN npm install --global --ignore-scripts "pnpm@${PNPM_VERSION}" "turbo@${TURBO_VERSION}" \
+ && node "$(npm root --global)/pnpm/install.js"
 WORKDIR /repo
 
 # ---------------------------------------------------------------------------------------------
@@ -39,6 +42,9 @@ COPY --from=prune /repo/out/pnpm-lock.yaml ./pnpm-lock.yaml
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
     pnpm install --frozen-lockfile
 COPY --from=prune /repo/out/full/ ./
+# `turbo prune` keeps only what a package.json names; the TypeScript settings are extended by path.
+COPY --from=prune /repo/tsconfig.base.json ./
+COPY --from=prune /repo/packages/tsconfig/library.json /repo/packages/tsconfig/next.json ./packages/tsconfig/
 RUN turbo run build --filter="${PACKAGE}..."
 # Distroless has no shell, so CMD cannot expand variables: write a fixed entry file that
 # loads the app's standalone server from its monorepo path.

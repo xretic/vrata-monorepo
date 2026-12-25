@@ -5,5 +5,5 @@ This project follows the [Contributor Covenant, version 2.1](https://www.contrib
 In short: be respectful and constructive, assume good intent, critique code and ideas rather than
 people, and help newcomers. Harassment and discrimination are not tolerated.
 
-Report unacceptable behaviour privately to the maintainers (contact address to be added before
-the repository becomes public). Reports are handled confidentially.
+Maintainers may edit or remove comments, commits, issues and pull requests that break these rules, and
+block the people behind them. To report a comment, use *Report content* in its menu on GitHub.

@@ -25,7 +25,6 @@ import {
 	updatePasswordHash,
 	verifyEmail,
 } from '@vrata/db';
-import { createBlocklist } from '@vrata/domain';
 import type { HealthContributor } from '@vrata/extensions';
 import type { Logger } from '@vrata/logger';
 import { dependencyCheck } from '@vrata/server';
@@ -34,9 +33,13 @@ import { createPasswordAuthenticator } from '../authn/password.js';
 import { createWorkLimiter } from '../authn/work-limiter.js';
 import { refuseLostConsumeRace } from './adapter.js';
 import { createTotpService } from '../authn/totp.js';
+import { loadCommonPasswords } from '../registration/common-passwords.js';
 import { createPasswordReset } from '../registration/password-reset.js';
 import { createRegistration } from '../registration/registration.js';
-import type { InteractionServices, LoginEvent } from '../interaction/services.js';
+import { createEmailVerification } from '../registration/verify-email.js';
+import { createAttemptLimits } from '../security/attempt-limits.js';
+import { connectCounters } from '../security/valkey.js';
+import type { InteractionServices, LimitEvent, LoginEvent } from '../interaction/services.js';
 import type { SignedOut, TokenReuse } from './configuration.js';
 import { createRealmLoader } from './realm-loader.js';
 import { createProviderRegistry, type ProviderRegistry } from './registry.js';
@@ -51,7 +54,7 @@ export interface OidcRuntime {
 
 /**
  * argon2id at 64 MiB per call: 4 at a time (256 MiB) and 32 waiting per instance; more get 503
- * until B1.12 rate limiting exists.
+ * (attempt-limits.ts keeps one client from taking all of them).
  */
 const PASSWORD_WORK = Object.freeze({ concurrency: 4, queue: 32 });
 
@@ -61,7 +64,7 @@ const REALM_CACHE_MAX_AGE_MS = 60_000;
 /** The configuration the OIDC layer reads. */
 export type OidcRuntimeConfig = Pick<
 	IdpConfig,
-	'publicAuthUrl' | 'kekFile' | 'cookieKeys' | 'database'
+	'publicAuthUrl' | 'kekFile' | 'cookieKeys' | 'database' | 'valkey'
 >;
 
 /** SEC-PROT-04/05: who presented the token is the client; the account is the target. */
@@ -112,10 +115,24 @@ export function loginAudit(event: LoginEvent) {
 	};
 }
 
+/** SEC-AUTH-04: an attempt that a limit refused; the typed e-mail is not recorded. */
+export function limitAudit(event: LimitEvent) {
+	return {
+		realmId: event.realmId,
+		actorType: 'user' as const,
+		action: 'user.rate_limited',
+		outcome: 'failure' as const,
+		...(event.ip === undefined ? {} : { ip: event.ip }),
+		...(event.userAgent === undefined ? {} : { userAgent: event.userAgent.slice(0, 512) }),
+		details: { limit: event.limit },
+	};
+}
+
 export async function createOidcRuntime(
 	config: OidcRuntimeConfig,
 	logger: Logger,
 ): Promise<OidcRuntime> {
+	const blocklist = loadCommonPasswords();
 	const keyring = loadKeyringFile(config.kekFile);
 	const database = createDatabase(config.database, {
 		applicationName: 'vrata-idp',
@@ -159,9 +176,7 @@ export async function createOidcRuntime(
 			},
 		}),
 	});
-	// The breached-password list is not shipped yet (data source and licence undecided): until
-	// then only the length policy applies.
-	const blocklist = createBlocklist([]);
+	const counters = connectCounters(config.valkey, logger);
 	const passwords = await createPasswordAuthenticator({
 		findLogin: (realmId, email) => findPasswordLogin(db, realmId, email),
 		currentHash: (realmId, userId) => currentPasswordHash(db, realmId, userId),
@@ -179,7 +194,12 @@ export async function createOidcRuntime(
 				blocklist,
 				register: (input) => registerUser(db, input),
 			}),
-			verifyEmail: (realmId, token) => verifyEmail(db, realmId, token),
+			limits: createAttemptLimits(counters.counter),
+			limited: (event) => appendAuditEvent(db, limitAudit(event)),
+			emailVerification: await createEmailVerification({
+				verify: (realmId, token, checkPassword, request) =>
+					verifyEmail(db, realmId, token, checkPassword, request),
+			}),
 			totp: createTotpService({
 				start: (realmId, userId, secret, signedInAt) =>
 					startTotpEnrollment(db, keyring, realmId, userId, secret, signedInAt),
@@ -190,9 +210,10 @@ export async function createOidcRuntime(
 			}),
 			passwordReset: createPasswordReset({
 				blocklist,
-				request: (realmId, email) => requestPasswordReset(db, realmId, email),
-				complete: (realmId, token, choose) =>
-					completePasswordReset(db, realmId, token, choose),
+				request: (realmId, email, request) =>
+					requestPasswordReset(db, realmId, email, request),
+				complete: (realmId, token, choose, request) =>
+					completePasswordReset(db, realmId, token, choose, request),
 			}),
 			login: (event) =>
 				db.transaction(async (tx) => {
@@ -204,6 +225,7 @@ export async function createOidcRuntime(
 		},
 		async close() {
 			registry.close();
+			counters.close();
 			await database.close();
 		},
 	};

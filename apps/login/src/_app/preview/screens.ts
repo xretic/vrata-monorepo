@@ -9,6 +9,7 @@ const PREVIEW_SCREENS = [
 	'reset-password',
 	'verify-email',
 	'dead-link',
+	'logout',
 ] as const;
 export type PreviewScreen = (typeof PREVIEW_SCREENS)[number];
 

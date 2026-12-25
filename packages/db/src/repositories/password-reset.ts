@@ -4,22 +4,17 @@
 // every session, grant and token of the user in one transaction (SEC-AUTH-07).
 
 import { and, eq, sql } from 'drizzle-orm';
-import { oidcPayloads, passwordCredentials, users } from '../schema/index.js';
+import {
+	mfaFailures,
+	oidcPayloads,
+	passwordCredentials,
+	totpCredentials,
+	users,
+} from '../schema/index.js';
 import { appendAuditEvent, type Database } from './audit.js';
 import { redeemEmailToken, voidEmailTokens } from './email-tokens.js';
 import { withEvents } from './outbox.js';
-
-export interface RequestContext {
-	readonly ip?: string;
-	readonly userAgent?: string;
-}
-
-function context(input: RequestContext) {
-	return {
-		...(input.ip === undefined ? {} : { ip: input.ip }),
-		...(input.userAgent === undefined ? {} : { userAgent: input.userAgent.slice(0, 512) }),
-	};
-}
+import { context, type RequestContext } from './request-context.js';
 
 /**
  * Records a reset request. For an active user of the realm it emits
@@ -89,7 +84,9 @@ class Rollback extends Error {
  * and refresh tokens) and every sign-in made so far, voids the user's other reset links, marks the
  * address verified (the token proved the mailbox) and emits `user.password_changed` and
  * `session.revoked`. Any refusal rolls everything back, so the token
- * stays usable for another attempt. MFA factors are not touched.
+ * stays usable for another attempt. The MFA factors of a verified address are not touched (threat
+ * A12). Those of an unverified one go: until now anybody could have set them up (SEC-AUTH-12), and
+ * they would lock out the owner of the mailbox.
  */
 export async function completePasswordReset(
 	db: Database,
@@ -142,6 +139,13 @@ export async function completePasswordReset(
 					...(user.emailVerifiedAt === null ? { emailVerifiedAt: now } : {}),
 				})
 				.where(and(eq(users.realmId, realmId), eq(users.id, user.id)));
+			if (user.emailVerifiedAt === null) {
+				for (const table of [totpCredentials, mfaFailures]) {
+					await tx
+						.delete(table)
+						.where(and(eq(table.realmId, realmId), eq(table.userId, user.id)));
+				}
+			}
 			// Another link that is still out there must not undo the password just chosen.
 			await voidEmailTokens(tx, realmId, user.id, 'reset_password', now);
 			const revoked = await tx

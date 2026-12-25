@@ -19,6 +19,7 @@
 				"src/index.ts",
 				"src/migrate.ts",
 				"src/seed.ts",
+				"src/console-client.ts",
 				"src/rewrap.ts",
 				"src/recover-admin.ts",
 				"integration/*.test.ts"

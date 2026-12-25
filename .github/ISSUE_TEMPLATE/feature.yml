@@ -1,0 +1,26 @@
+name: Feature request
+description: Suggest something Vrata should do
+labels: ['type:feat']
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please look at the [roadmap](https://github.com/xretic/vrata-monorepo/blob/main/docs/plan/roadmap.md) first: it may be planned already.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem do you want to solve?
+      description: The situation you are in, not the solution.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What should Vrata do?
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: What do you do today, and what else did you consider?
+      description: If another identity provider already does this well, name it. Links to standards help.

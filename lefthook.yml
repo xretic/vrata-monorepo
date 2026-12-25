@@ -10,7 +10,13 @@ pre-commit:
       run: pnpm exec prettier --check {staged_files}
     - name: gitleaks
       # Optional locally (install: https://github.com/gitleaks/gitleaks); always runs in CI.
-      run: command -v gitleaks >/dev/null 2>&1 && gitleaks git --staged --redact --no-banner || echo "gitleaks not installed locally; CI will scan"
+      # `if`, not `a && b || c`: that would report a found secret as "not installed" and pass.
+      run: |
+        if command -v gitleaks >/dev/null 2>&1; then
+          gitleaks git --staged --redact --no-banner
+        else
+          echo "gitleaks not installed locally; CI will scan"
+        fi
 
 commit-msg:
   jobs:

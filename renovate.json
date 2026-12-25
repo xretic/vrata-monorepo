@@ -18,9 +18,20 @@
 		"schedule": ["at any time"],
 		"minimumReleaseAge": null
 	},
+	"customManagers": [
+		{
+			"customType": "regex",
+			"description": "Images that workflows start with `docker run`: no built-in manager sees them.",
+			"managerFilePatterns": ["/^\\.github/workflows/.+\\.ya?ml$/"],
+			"matchStrings": [
+				"(?<depName>ghcr\\.io/[a-z0-9._/-]+):(?<currentValue>[A-Za-z0-9._-]+)(?:@(?<currentDigest>sha256:[a-f0-9]{64}))?(?=\\s)"
+			],
+			"datasourceTemplate": "docker"
+		}
+	],
 	"packageRules": [
 		{
-			"description": "Security-critical runtime dependencies: never automerge, always reviewed by the lead maintainer.",
+			"description": "Security-critical runtime dependencies: never automerge, always reviewed by a maintainer.",
 			"matchPackageNames": [
 				"oidc-provider",
 				"openid-client",

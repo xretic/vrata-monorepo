@@ -43,7 +43,7 @@ dependency-cruiser allow-list.
 - PHC encoding and parsing is our code: it is tested against the reference known-answer
   vectors, for every malformed and out-of-limit form, and with properties.
 - The Node.js base images now carry the password-hash implementation: Renovate never
-  automerges them (the lead maintainer reviews).
+  automerges them (a maintainer reviews).
 - Node.js upgrades now also update the argon2 implementation; Node security releases are
   already applied within days.
 - Revisit if Node.js deprecates the API or if a cross-check against the reference

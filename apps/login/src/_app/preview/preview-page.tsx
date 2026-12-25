@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 'use client';
 
-import { followRedirect, type Navigate } from '../../shared/lib/navigate';
+import { followRedirect, leaveTo, type Navigate } from '../../shared/lib/navigate';
 import { InteractionPage } from '../../_pages/interaction';
+import { LogoutPage } from '../../_pages/logout';
 import { ResetPasswordPage } from '../../_pages/reset-password';
 import { VerifyEmailPage } from '../../_pages/verify-email';
-import { demoAccountApi, demoInteractionApi } from './demo-api';
+import { demoAccountApi, demoInteractionApi, demoLogoutApi } from './demo-api';
 import type { PreviewScreen } from './screens';
 
 // Long enough to see the gate open on the way back to the app.
@@ -27,6 +28,14 @@ export function PreviewPage({ screen }: PreviewPageProps) {
 			return <VerifyEmailPage token="demo" account={account} />;
 		case 'dead-link':
 			return <ResetPasswordPage token={null} minPasswordLength={15} account={account} />;
+		case 'logout':
+			return (
+				<LogoutPage
+					request={{ xsrf: 'demo', confirm: true }}
+					api={demoLogoutApi}
+					leave={leaveTo}
+				/>
+			);
 		case 'sign-in':
 		case 'code':
 		case 'authenticator':

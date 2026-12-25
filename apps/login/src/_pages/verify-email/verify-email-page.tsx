@@ -1,13 +1,19 @@
 // SPDX-License-Identifier: Apache-2.0
 'use client';
 
-import { ExpiredIcon, MailIcon, SuccessIcon } from '@vrata/ui';
+import { Button, ExpiredIcon, KeyIcon, MailIcon, SuccessIcon } from '@vrata/ui';
 import { useState } from 'react';
 import { useTranslations } from 'use-intl';
-import { ConfirmEmailButton } from '../../features/confirm-email';
+import { ConfirmEmailForm } from '../../features/confirm-email';
+import { ResetRequestForm } from '../../features/request-password-reset';
 import type { AccountApi } from '../../shared/api/account-api';
+import { CheckInbox } from '../../shared/ui/check-inbox';
 import { GateLayout } from '../../shared/ui/gate-layout';
 import { Screen } from '../../shared/ui/screen';
+
+type Step =
+	| { readonly name: 'ask' | 'done' | 'dead' | 'forgot' }
+	| { readonly name: 'sent'; readonly email: string };
 
 export interface VerifyEmailPageProps {
 	/** `null`: the link has no valid token. `undefined`: not known yet (server rendering). */
@@ -15,50 +21,94 @@ export interface VerifyEmailPageProps {
 	readonly account: AccountApi;
 }
 
+/**
+ * Whoever does not know the password did not create the account: they take it over with a new
+ * password instead, which also confirms the address (SEC-AUTH-12).
+ */
 export function VerifyEmailPage({ token, account }: VerifyEmailPageProps) {
 	const t = useTranslations();
-	const [step, setStep] = useState<'ask' | 'done' | 'dead'>('ask');
-	if (token === undefined) return <GateLayout>{null}</GateLayout>;
-	if (token === null || step === 'dead') {
-		return (
-			<GateLayout>
-				<Screen
-					icon={ExpiredIcon}
-					tone="amber"
-					announce={step === 'dead'}
-					title={t('deadLink.title')}
-					text={`${t('deadLink.text')} ${t('deadLink.signIn')}`}
-				/>
-			</GateLayout>
-		);
-	}
-	return (
-		<GateLayout>
-			{step === 'done' ? (
-				<Screen
-					icon={SuccessIcon}
-					announce
-					title={t('verify.doneTitle')}
-					text={t('verify.doneText')}
-				/>
-			) : (
-				<Screen
-					icon={MailIcon}
-					tone="blue"
-					title={t('verify.title')}
-					text={t('verify.text')}
-				>
-					<ConfirmEmailButton
-						verify={() => account.verifyEmail(token)}
-						onDone={() => {
-							setStep('done');
-						}}
-						onFailure={(failure) => {
-							if (failure.error === 'invalid_token') setStep('dead');
+	const [step, setStep] = useState<Step>({ name: 'ask' });
+	const deadLink = (
+		<Screen
+			icon={ExpiredIcon}
+			tone="amber"
+			announce={step.name === 'dead'}
+			title={t('deadLink.title')}
+			text={`${t('deadLink.text')} ${t('deadLink.signIn')}`}
+		/>
+	);
+
+	const content = () => {
+		switch (step.name) {
+			case 'ask':
+				if (token === undefined) return null;
+				if (token === null) return deadLink;
+				return (
+					<Screen
+						icon={MailIcon}
+						tone="blue"
+						title={t('verify.title')}
+						text={t('verify.text')}
+					>
+						<ConfirmEmailForm
+							verify={(password) => account.verifyEmail(token, password)}
+							onDone={() => {
+								setStep({ name: 'done' });
+							}}
+							onFailure={(failure) => {
+								if (failure.error === 'invalid_token') setStep({ name: 'dead' });
+							}}
+						/>
+						<Button
+							variant="link"
+							className="-mt-2 self-start"
+							onClick={() => {
+								setStep({ name: 'forgot' });
+							}}
+						>
+							{t('verify.unknown')}
+						</Button>
+					</Screen>
+				);
+			case 'done':
+				return (
+					<Screen
+						icon={SuccessIcon}
+						announce
+						title={t('verify.doneTitle')}
+						text={t('verify.doneText')}
+					/>
+				);
+			case 'dead':
+				return deadLink;
+			case 'forgot':
+				return (
+					<Screen
+						icon={KeyIcon}
+						tone="amber"
+						announce
+						title={t('forgot.title')}
+						text={t('forgot.text')}
+					>
+						<ResetRequestForm
+							requestReset={(email) => account.requestPasswordReset(email)}
+							onDone={(email) => {
+								setStep({ name: 'sent', email });
+							}}
+						/>
+					</Screen>
+				);
+			case 'sent':
+				return (
+					<CheckInbox
+						after="reset"
+						email={step.email}
+						onOtherEmail={() => {
+							setStep({ name: 'forgot' });
 						}}
 					/>
-				</Screen>
-			)}
-		</GateLayout>
-	);
+				);
+		}
+	};
+	return <GateLayout>{content()}</GateLayout>;
 }

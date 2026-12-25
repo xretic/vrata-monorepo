@@ -5,29 +5,21 @@
 
 import { and, eq } from 'drizzle-orm';
 import { passwordCredentials, users } from '../schema/index.js';
-import type { Database } from './audit.js';
+import { appendAuditEvent, type Database } from './audit.js';
 import { redeemEmailToken } from './email-tokens.js';
 import { withEvents, type Change } from './outbox.js';
+import { context, type RequestContext } from './request-context.js';
 
-export interface RegistrationInput {
+export interface RegistrationInput extends RequestContext {
 	readonly realmId: string;
 	readonly email: string;
 	/** argon2id PHC string of the normalised password (hashed in both branches by the caller). */
 	readonly passwordHash: string;
-	readonly ip?: string;
-	readonly userAgent?: string;
 }
 
 export interface RegistrationResult {
 	readonly created: boolean;
 	readonly userId: string;
-}
-
-function requestContext(input: RegistrationInput) {
-	return {
-		...(input.ip === undefined ? {} : { ip: input.ip }),
-		...(input.userAgent === undefined ? {} : { userAgent: input.userAgent.slice(0, 512) }),
-	};
 }
 
 /**
@@ -56,7 +48,7 @@ export function registerUser(db: Database, input: RegistrationInput): Promise<Re
 					targetType: 'user',
 					targetId: inserted.id,
 					outcome: 'success',
-					...requestContext(input),
+					...context(input),
 					details: { method: 'password' },
 				},
 				events: [
@@ -81,7 +73,7 @@ export function registerUser(db: Database, input: RegistrationInput): Promise<Re
 				targetType: 'user',
 				targetId: existing.id,
 				outcome: 'failure',
-				...requestContext(input),
+				...context(input),
 				details: { reason: 'email_taken' },
 			},
 			events: [{ type: 'user.registration_attempted', payload: { userId: existing.id } }],
@@ -89,23 +81,49 @@ export function registerUser(db: Database, input: RegistrationInput): Promise<Re
 	});
 }
 
+export type VerifyEmailResult =
+	| { readonly ok: true; readonly userId: string }
+	| { readonly ok: false; readonly reason: 'invalid_token' | 'wrong_password' };
+
 class NotVerified extends Error {}
+class WrongPassword extends Error {
+	constructor(readonly userId: string) {
+		super('wrong_password');
+	}
+}
 
 /**
  * Redeems a verification token and marks the address verified, with audit and domain event, in
  * one transaction. A token of another realm is not found here. The token of a disabled user rolls
  * back and stays usable, until the account is enabled again.
+ *
+ * The token proves the mailbox, and `checkPassword` that whoever opened the link also chose the
+ * password (SEC-AUTH-12): anybody can register somebody else's address, and its owner must not
+ * confirm a stranger's password. A wrong one rolls back too; the way out is a password reset.
  */
 export async function verifyEmail(
 	db: Database,
 	realmId: string,
 	token: string,
+	checkPassword: (currentHash: string | undefined) => Promise<boolean>,
+	request: RequestContext = {},
 	now: Date = new Date(),
-): Promise<{ readonly ok: true; readonly userId: string } | { readonly ok: false }> {
+): Promise<VerifyEmailResult> {
 	try {
 		const userId = await withEvents(db, async (tx) => {
 			const redeemed = await redeemEmailToken(tx, realmId, token, 'verify_email', now);
 			if (!redeemed.ok) throw new NotVerified();
+			const [current] = await tx
+				.select({ hash: passwordCredentials.hash })
+				.from(passwordCredentials)
+				.where(
+					and(
+						eq(passwordCredentials.realmId, realmId),
+						eq(passwordCredentials.userId, redeemed.userId),
+					),
+				)
+				.limit(1);
+			if (!(await checkPassword(current?.hash))) throw new WrongPassword(redeemed.userId);
 			const [user] = await tx
 				.update(users)
 				.set({ emailVerifiedAt: now })
@@ -128,13 +146,25 @@ export async function verifyEmail(
 					targetType: 'user',
 					targetId: user.id,
 					outcome: 'success',
+					...context(request),
 				},
 				events: [{ type: 'user.email_verified', payload: { userId: user.id } }],
 			};
 		});
 		return { ok: true, userId };
 	} catch (error) {
-		if (error instanceof NotVerified) return { ok: false };
-		throw error;
+		if (error instanceof NotVerified) return { ok: false, reason: 'invalid_token' };
+		if (!(error instanceof WrongPassword)) throw error;
+		await appendAuditEvent(db, {
+			realmId,
+			actorType: 'user',
+			action: 'user.email_verified',
+			targetType: 'user',
+			targetId: error.userId,
+			outcome: 'failure',
+			...context(request),
+			details: { reason: 'wrong_password' },
+		});
+		return { ok: false, reason: 'wrong_password' };
 	}
 }

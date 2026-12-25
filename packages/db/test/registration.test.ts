@@ -8,6 +8,9 @@ let t: TestDatabase;
 let acme: string;
 let beta: string;
 const HASH = '$argon2id$v=19$m=65536,t=3,p=1$c2FsdHNhbHQ$aGFzaGhhc2g';
+/** Stands for argon2: right for whoever knows the password behind HASH. */
+const knows = (hash: string | undefined) => Promise.resolve(hash === HASH);
+const invalid = { ok: false, reason: 'invalid_token' };
 
 const idp = <T>(work: () => Promise<T>) => t.as('vrata_idp', work);
 const events = async (userId: string) =>
@@ -110,8 +113,11 @@ describe('verifyEmail', () => {
 		const token = await t.as('vrata_worker', () =>
 			mintEmailToken(t.db, acme, userId, 'verify_email'),
 		);
-		expect(await idp(() => verifyEmail(t.db, acme, token))).toEqual({ ok: true, userId });
-		expect(await idp(() => verifyEmail(t.db, acme, token))).toEqual({ ok: false });
+		expect(await idp(() => verifyEmail(t.db, acme, token, knows))).toEqual({
+			ok: true,
+			userId,
+		});
+		expect(await idp(() => verifyEmail(t.db, acme, token, knows))).toEqual(invalid);
 		expect(await events(userId)).toContain('user.email_verified');
 		expect(
 			await t.scalar<boolean>(
@@ -129,17 +135,51 @@ describe('verifyEmail', () => {
 			mintEmailToken(t.db, acme, userId, 'verify_email'),
 		);
 		expect(
-			await idp(() => verifyEmail(t.db, acme, token, new Date(Date.now() + 25 * 3_600_000))),
-		).toEqual({ ok: false });
-		expect(await idp(() => verifyEmail(t.db, acme, 'not-a-token'))).toEqual({ ok: false });
+			await idp(() =>
+				verifyEmail(t.db, acme, token, knows, {}, new Date(Date.now() + 25 * 3_600_000)),
+			),
+		).toEqual(invalid);
+		expect(await idp(() => verifyEmail(t.db, acme, 'not-a-token', knows))).toEqual(invalid);
 		// Nor for a disabled account; the token survives until the account is enabled again.
 		const setStatus = (status: string) =>
 			t.pg.query('update vrata.users set status = $1 where id = $2', [status, userId]);
 		await setStatus('disabled');
-		expect(await idp(() => verifyEmail(t.db, acme, token))).toEqual({ ok: false });
+		expect(await idp(() => verifyEmail(t.db, acme, token, knows))).toEqual(invalid);
 		await setStatus('active');
-		expect(await idp(() => verifyEmail(t.db, beta, token))).toEqual({ ok: false });
-		expect(await idp(() => verifyEmail(t.db, acme, token))).toEqual({ ok: true, userId });
+		expect(await idp(() => verifyEmail(t.db, beta, token, knows))).toEqual(invalid);
+		expect(await idp(() => verifyEmail(t.db, acme, token, knows))).toEqual({
+			ok: true,
+			userId,
+		});
+	});
+
+	it('SEC-AUTH-12: whoever opens the link must know the password chosen at registration', async () => {
+		const { userId } = await idp(() =>
+			registerUser(t.db, { realmId: acme, email: 'x@example.test', passwordHash: HASH }),
+		);
+		const token = await t.as('vrata_worker', () =>
+			mintEmailToken(t.db, acme, userId, 'verify_email'),
+		);
+		const stranger = () => Promise.resolve(false);
+		expect(
+			await idp(() => verifyEmail(t.db, acme, token, stranger, { ip: '203.0.113.7' })),
+		).toEqual({ ok: false, reason: 'wrong_password' });
+		expect(
+			await t.scalar<boolean>(
+				`select email_verified_at is null as value from vrata.users where id = $1`,
+				[userId],
+			),
+		).toBe(true);
+		expect(await events(userId)).not.toContain('user.email_verified');
+		expect((await audit(userId)).at(-1)).toEqual({
+			action: 'user.email_verified',
+			outcome: 'failure',
+		});
+		// The link still works for the person who registered.
+		expect(await idp(() => verifyEmail(t.db, acme, token, knows))).toEqual({
+			ok: true,
+			userId,
+		});
 	});
 
 	it('a reset token cannot verify an address', async () => {
@@ -149,6 +189,6 @@ describe('verifyEmail', () => {
 		const token = await t.as('vrata_worker', () =>
 			mintEmailToken(t.db, acme, userId, 'reset_password'),
 		);
-		expect(await idp(() => verifyEmail(t.db, acme, token))).toEqual({ ok: false });
+		expect(await idp(() => verifyEmail(t.db, acme, token, knows))).toEqual(invalid);
 	});
 });

@@ -45,6 +45,30 @@ Networks: `edge` (Caddy only), `app` (Caddy + apps), `data` (apps + Postgres + V
 - Secrets are read from files (`*_FILE` variables pointing to `/run/secrets/...`), never
   from plain environment variables in production. See [secrets.md](../security/secrets.md).
 
+## The console client
+
+The console signs its users in like any other application, as the OIDC client `console` of the `system`
+realm. The job `console-client` of `compose.prod.yaml` creates it at the first start, after the
+migrations, from `VRATA_CONSOLE_HOST` and `/etc/vrata/secrets/console_client_secret`. At every later start
+it compares, and writes only a difference, with an audit event (`client.created`, `client.updated`). So
+these two are the source of truth: a change made to this client in the console lasts until the next start.
+
+The job creates no user. The first administrator still comes from
+`vrata admin bootstrap --email you@acme.com`, run in the admin-api image:
+
+```bash
+docker compose -f compose.prod.yaml run --rm --no-deps admin-api \
+  dist/cli/main.js admin bootstrap --email you@acme.com
+```
+
+To change the secret, replace the file and run the following; until the second command is done nobody can
+sign in to the console:
+
+```bash
+docker compose -f compose.prod.yaml run --rm console-client
+docker compose -f compose.prod.yaml up -d --force-recreate --no-deps console
+```
+
 ## E-mail
 
 The worker sends through [Resend](https://resend.com) ([ADR-0020](../adr/0020-email-through-resend.md)).
@@ -125,7 +149,7 @@ phone" is what a thief says too.
 - argon2 hashing is CPU and memory bound: the idp limits concurrent hashes per process (a
   semaphore) and returns `503` with `Retry-After` when saturated, instead of falling over.
 - Valkey: single instance is fine at first; losing it loses rate-limit counters and pending
-  jobs, not identities. Use Valkey with persistence (AOF) so queued e-mails survive restarts.
+  jobs, not identities. While it is away, sign-in goes on and each idp instance counts in memory. Use Valkey with persistence (AOF) so queued e-mails survive restarts.
 
 ## Observability
 

@@ -106,8 +106,10 @@
 	},
 	"verify": {
 		"title": "Potvrďte svůj e-mail",
-		"text": "Tím dokončíte vytvoření účtu.",
+		"text": "Zadejte heslo, které jste zvolili při vytváření účtu.",
 		"submit": "Potvrdit e-mail",
+		"wrong": "Toto není heslo k tomuto účtu. Pokud jste ho nevolili vy, nastavte si nové.",
+		"unknown": "Heslo neznám",
 		"doneTitle": "E-mail je potvrzen",
 		"doneText": "Vraťte se do aplikace a přihlaste se. Tuto stránku můžete zavřít."
 	},
@@ -116,6 +118,15 @@
 		"text": "Možná vypršel nebo už byl použit.",
 		"again": "Poslat nový odkaz",
 		"signIn": "Vraťte se do aplikace a zkuste se přihlásit."
+	},
+	"signOut": {
+		"title": "Odhlásit se?",
+		"text": "Příště budete k přihlášení potřebovat heslo.",
+		"submit": "Odhlásit se",
+		"stay": "Zůstat přihlášeni",
+		"busy": "Okamžik…",
+		"expiredTitle": "Platnost odhlášení vypršela",
+		"expiredText": "Vraťte se do aplikace a odhlaste se znovu."
 	},
 	"expired": {
 		"title": "Platnost přihlášení vypršela",

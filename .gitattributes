@@ -3,5 +3,6 @@
 *.jpg binary
 *.ico binary
 *.woff2 binary
+apps/idp/data/common-passwords.txt linguist-vendored=true -diff
 pnpm-lock.yaml linguist-generated=true -diff
 **/migrations/meta/** linguist-generated=true

@@ -25,7 +25,9 @@ import {
 	type RealmProvider,
 } from '../oidc/registry.js';
 import { ACCOUNT, PUBLIC_AUTH_URL, REDIRECT_URI, testRealmProvider } from '../oidc/test-support.js';
-import type { LoginEvent } from './services.js';
+import { createEmailVerification } from '../registration/verify-email.js';
+import { createAttemptLimits, type AttemptLimits } from '../security/attempt-limits.js';
+import type { LimitEvent, LoginEvent } from './services.js';
 
 const CHALLENGE = 'E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM';
 const PASSWORD = `${randomToken()}-correct`;
@@ -44,6 +46,11 @@ let storedHash = '';
 let sessionsRevokedAt: Date | null = null;
 /** When set, the password-work limiter is full (A15). */
 let saturated = false;
+/** Every test starts with fresh counters. */
+let limits: AttemptLimits = createAttemptLimits();
+const limitEvents: LimitEvent[] = [];
+/** Where the calls of the login app came from, as the storage gets it. */
+const origins: unknown[] = [];
 
 /** In-memory stand-in for the TOTP repository (the real one is tested in @vrata/db). */
 interface Factor {
@@ -160,16 +167,35 @@ beforeAll(async () => {
 						return Promise.resolve();
 					},
 				}),
-				verifyEmail: (realmId, token) =>
-					Promise.resolve({ ok: realmId === 'acme-id' && token === VERIFY_TOKEN }),
+				limits: {
+					signIn: (attempt) => limits.signIn(attempt),
+					allow: (action, attempt) => limits.allow(action, attempt),
+				},
+				limited: (event) => {
+					limitEvents.push(event);
+					return Promise.resolve();
+				},
+				emailVerification: await createEmailVerification({
+					verify: async (realmId, token, checkPassword, request) => {
+						origins.push(request);
+						if (realmId !== 'acme-id' || token !== VERIFY_TOKEN) {
+							return { ok: false, reason: 'invalid_token' };
+						}
+						return (await checkPassword(hash))
+							? { ok: true, userId: ACCOUNT.id }
+							: { ok: false, reason: 'wrong_password' };
+					},
+				}),
 				totp,
 				passwordReset: createPasswordReset({
 					blocklist: createBlocklist([]),
-					request: (_realmId, email) => {
+					request: (_realmId, email, request) => {
+						origins.push(request);
 						resetRequests.push(email);
 						return Promise.resolve();
 					},
-					complete: async (realmId, token, choose) => {
+					complete: async (realmId, token, choose, request) => {
+						origins.push(request);
 						if (realmId !== 'acme-id' || token !== RESET_TOKEN) {
 							return { ok: false, reason: 'invalid_token' };
 						}
@@ -192,6 +218,9 @@ afterAll(async () => {
 
 beforeEach(() => {
 	events.length = 0;
+	limitEvents.length = 0;
+	origins.length = 0;
+	limits = createAttemptLimits();
 });
 
 function cookieHeader(setCookie: string | string[] | undefined): string {
@@ -588,12 +617,12 @@ describe('POST register (B1.14)', () => {
 });
 
 describe('POST account/verify-email (internal listener)', () => {
-	function verify(token: unknown, realm = 'acme', target = internal) {
+	function verify(token: unknown, realm = 'acme', target = internal, password = PASSWORD) {
 		return target.inject({
 			method: 'POST',
 			url: `/realms/${realm}/account/verify-email`,
 			headers: { 'content-type': 'application/json' },
-			payload: JSON.stringify({ token }),
+			payload: JSON.stringify({ token, password }),
 		});
 	}
 
@@ -602,6 +631,12 @@ describe('POST account/verify-email (internal listener)', () => {
 		const bad = await verify(randomToken());
 		expect(bad.statusCode).toBe(400);
 		expect(bad.json()).toEqual({ error: 'invalid_token' });
+	});
+
+	it('SEC-AUTH-12: refuses a valid link without the password of the account', async () => {
+		const refused = await verify(VERIFY_TOKEN, 'acme', internal, `${PASSWORD}-other`);
+		expect(refused.statusCode).toBe(401);
+		expect(refused.json()).toEqual({ error: 'invalid_credentials' });
 	});
 
 	it('refuses malformed bodies and unknown realms, and is not on the public listener', async () => {
@@ -667,6 +702,100 @@ describe('POST account/password-reset (internal listener, B1.15)', () => {
 		expect((await call('request', { email: ACCOUNT.email }, 'acme', app)).statusCode).not.toBe(
 			200,
 		);
+	});
+});
+
+describe('SEC-AUTH-04: rate limits (B1.12)', () => {
+	const account = (action: string, body: unknown, headers: Record<string, string> = {}) =>
+		internal.inject({
+			method: 'POST',
+			url: `/realms/acme/account/${action}`,
+			headers: { 'content-type': 'application/json', ...headers },
+			payload: JSON.stringify(body),
+		});
+
+	it('SEC-AUTH-04: stops guessing before the password is checked, alike for unknown accounts', async () => {
+		const { uid, cookie } = await start();
+		const answers = [];
+		for (const email of [ACCOUNT.email, 'ghost@example.test']) {
+			for (let index = 0; index < 5; index += 1) {
+				const wrong = { email, password: 'not the password' };
+				expect((await post(uid, 'password', wrong, cookie)).statusCode).toBe(401);
+			}
+			events.length = 0;
+			// Now even the right password has to wait.
+			const refused = await post(uid, 'password', { email, password: PASSWORD }, cookie);
+			expect(refused.statusCode).toBe(429);
+			expect(refused.headers['retry-after']).toBe('30');
+			expect(events).toEqual([]);
+			answers.push(refused.body);
+		}
+		expect(answers[0]).toBe('{"error":"rate_limited"}');
+		expect(answers[1]).toBe(answers[0]);
+		expect(limitEvents[0]).toMatchObject({ realmId: 'acme-id', limit: 'sign_in' });
+		expect(JSON.stringify(limitEvents)).not.toContain('@');
+	});
+
+	it('SEC-AUTH-05: a busy server does not use up the attempts of the user', async () => {
+		const { uid, cookie } = await start();
+		const right = { email: ACCOUNT.email, password: PASSWORD };
+		saturated = true;
+		try {
+			for (let index = 0; index < 8; index += 1) {
+				expect((await post(uid, 'password', right, cookie)).statusCode).toBe(503);
+			}
+		} finally {
+			saturated = false;
+		}
+		expect((await post(uid, 'password', right, cookie)).statusCode).toBe(200);
+	});
+
+	it('SEC-AUTH-04: limits registrations with one e-mail', async () => {
+		const { uid, cookie } = await start();
+		const body = { email: 'often@example.test', password: 'short' };
+		for (let index = 0; index < 10; index += 1) {
+			expect((await post(uid, 'register', body, cookie)).statusCode).toBe(400);
+		}
+		expect((await post(uid, 'register', body, cookie)).statusCode).toBe(429);
+	});
+
+	it.each([
+		['password-reset/request', { email: 'ghost@example.test' }, 5],
+		['password-reset/complete', { token: 'x', password: 'short' }, 10],
+		['verify-email', { token: 'x', password: 'short' }, 10],
+	])('SEC-AUTH-04: limits %s', async (action, body, count) => {
+		const client = { 'x-vrata-client-ip': '203.0.113.7' };
+		await Promise.all(Array.from({ length: count }, () => account(action, body, client)));
+		const refused = await account(action, body, client);
+		expect(refused.statusCode).toBe(429);
+		expect(refused.json()).toEqual({ error: 'rate_limited' });
+		// Somebody else is not affected.
+		const other = await account(action, body, { 'x-vrata-client-ip': '203.0.113.8' });
+		expect(other.statusCode).not.toBe(429);
+	});
+
+	it('SEC-DATA-05: records the browser that the login app names, for every account action', async () => {
+		const headers = { 'x-vrata-client-ip': '2001:db8::7', 'user-agent': 'Browser/1' };
+		const password = 'seven pears sing';
+		await account('password-reset/request', { email: ACCOUNT.email }, headers);
+		await account('password-reset/complete', { token: randomToken(), password }, headers);
+		await account('verify-email', { token: randomToken(), password }, headers);
+		expect(origins).toEqual(
+			Array.from({ length: 3 }, () => ({ ip: '2001:db8::7', userAgent: 'Browser/1' })),
+		);
+	});
+
+	it('SEC-NET-04: takes no address that is not one, and none on the public listener', async () => {
+		await account(
+			'password-reset/request',
+			{ email: ACCOUNT.email },
+			{ 'x-vrata-client-ip': '203.0.113.7, 10.0.0.1' },
+		);
+		expect(origins[0]).not.toHaveProperty('ip');
+		const { uid, cookie } = await start();
+		const wrong = { email: ACCOUNT.email, password: 'not the password' };
+		await post(uid, 'password', wrong, cookie, { 'x-vrata-client-ip': '203.0.113.7' });
+		expect(events[0]?.ip).toBe('127.0.0.1');
 	});
 });
 

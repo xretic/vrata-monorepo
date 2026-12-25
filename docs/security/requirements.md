@@ -43,6 +43,7 @@ Legend: **[P1]** = must hold from Phase 1, **[P2]** = from Phase 2, and so on.
 | SEC-AUTH-09 [P2] | Sensitive account actions require recent authentication (≤ 5 minutes) and send a notification. |
 | SEC-AUTH-10 [P2] | Social login follows [federation.md](../architecture/federation.md): identity keyed by `(provider, subject)`; no auto-linking by e-mail unless the provider is authoritative and the admin enabled it. |
 | SEC-AUTH-11 [P1] | The `system` realm requires MFA for all users. No default administrator exists; the first admin is created by a CLI that prints a one-time enrollment link. |
+| SEC-AUTH-12 [P1] | An e-mail address is confirmed only with the link **and** the password of the account, so its owner never confirms an account that somebody else prepared. A password reset of an account whose address was never confirmed also removes its second factors. |
 
 ## Sessions, cookies, CSRF
 

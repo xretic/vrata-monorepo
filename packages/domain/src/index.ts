@@ -5,6 +5,7 @@ export {
 	parseBlocklist,
 	type PasswordBlocklist,
 } from './password/blocklist.js';
+export { withPatterns } from './password/guessable.js';
 export {
 	MAX_PASSWORD_LENGTH,
 	MFA_MIN_LENGTH_FLOOR,

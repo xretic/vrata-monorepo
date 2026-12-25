@@ -53,7 +53,13 @@ beforeAll(async () => {
 	);
 	const logger = createLogger({ service: 'idp-integration', level: 'warn' });
 	runtime = await createOidcRuntime(config, logger);
-	apps = await createIdpApps({ trustedProxyCidrs: [] }, logger, { extensions: [] }, runtime);
+	// The tests play the proxy, so that every sign-in comes from an address of its own.
+	apps = await createIdpApps(
+		{ trustedProxyCidrs: ['127.0.0.1/32'] },
+		logger,
+		{ extensions: [] },
+		runtime,
+	);
 });
 
 afterAll(async () => {
@@ -96,6 +102,13 @@ async function authorize(jar: string, scope = 'openid') {
 	};
 }
 
+/** SEC-AUTH-04: parallel sign-ins of one account from one address would run into the limits. */
+let clients = 0;
+function nextAddress(): string {
+	clients += 1;
+	return `10.${String(Date.now() % 250)}.${String(clients >> 8)}.${String(clients & 255)}`;
+}
+
 function password(uid: string, jar: string, email: string, value: string) {
 	return apps.publicApp.inject({
 		method: 'POST',
@@ -104,6 +117,7 @@ function password(uid: string, jar: string, email: string, value: string) {
 			origin: config.publicAuthUrl,
 			'content-type': 'application/json',
 			cookie: jar,
+			'x-forwarded-for': nextAddress(),
 		},
 		payload: JSON.stringify({ email, password: value }),
 	});
@@ -283,6 +297,8 @@ describe('malformed requests', () => {
 						origin: config.publicAuthUrl,
 						'content-type': 'application/json',
 						cookie: jar,
+						// Otherwise the limit per address (SEC-AUTH-04) answers most of them.
+						'x-forwarded-for': nextAddress(),
 					},
 					payload: JSON.stringify(body),
 				});

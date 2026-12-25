@@ -10,3 +10,12 @@ export const followRedirect: Navigate = (redirectTo) => {
 	window.location.assign(url);
 	return true;
 };
+
+/**
+ * Leaves for the application after a sign-out: often another origin, so there is nothing to compare
+ * with. The idp sends only a registered `post_logout_redirect_uri` or its own page, and the contract
+ * (`logoutRedirect`) lets only web addresses through.
+ */
+export const leaveTo = (redirectTo: string): void => {
+	window.location.assign(redirectTo);
+};

@@ -54,7 +54,7 @@ flowchart LR
 | A9 | **Refresh token theft** from a client. | Rotation with reuse detection (PROT-05); DPoP in Phase 4. |
 | A10 | **JWT algorithm confusion / `kid` injection.** | Algorithm allow-list (PROT-08); `oidc-provider` and `jose` validate; `kid` looked up only in our own key set. |
 | A11 | **Pre-account takeover via social login** and **nOAuth** (mutable e-mail claim). | Identity by `(provider, sub)`; no e-mail auto-linking by default (AUTH-10). |
-| A12 | **E-mail account compromise → password reset.** | Reset does not bypass MFA; notification e-mails; reset revokes sessions (AUTH-07). |
+| A12 | **E-mail account compromise → password reset.** | Reset does not bypass MFA of a confirmed account; notification e-mails; reset revokes sessions (AUTH-07). |
 | A13 | **MFA bypass** through recovery or fallback flows. | Recovery of an administrator needs access to the server and removes password, factor and sessions together, so an old password alone gains nothing. Recovery codes single use with alerts; e-mail OTP optional and not phishing-resistant; step-up checks `acr`. |
 | A14 | **SSRF** through client `jwks_uri`, upstream discovery, webhook URLs, logo URLs. | Egress guard on every outbound call (NET-01); logos uploaded and served by us, not hot-linked. |
 | A15 | **Denial of service via argon2** (many long passwords). | Length cap and concurrency semaphore (AUTH-05), rate limits before hashing. |
@@ -65,6 +65,7 @@ flowchart LR
 | A20 | **Insider/admin abuse.** | MFA for admins, audit hash chain, impersonation (Phase 3) requires reason + is visible to the user. |
 | A21 | **Signing key compromise.** | Keys encrypted at rest; emergency revocation with `vrata keys revoke` (gone from the JWKS within a minute; all tokens signed by it become invalid) and a [runbook](signing-key-compromise.md). |
 | A22 | **Host header / cache poisoning** of discovery documents. | Fixed issuer (PROT-09); `no-store` on dynamic responses; Caddy rejects unknown hosts. |
+| A23 | **Account prepared on somebody else's address** (registered by a stranger, confirmed by the owner of the mailbox, then shared by both). | Confirming needs the password of the account; a reset of an unconfirmed account removes the stranger's password and factors (AUTH-12). |
 
 ## Residual risks (accepted for now)
 
@@ -74,5 +75,11 @@ flowchart LR
 - The mail provider (Resend, [ADR-0020](../adr/0020-email-through-resend.md)) sees verification and
   reset links and could use one before the user does. Links are single use and short-lived, a reset
   does not remove MFA, and the user is told about a changed password.
-- Valkey loss resets rate limits. Acceptable; alerting covers sudden spikes.
+- Valkey loss resets rate limits; until it is back each idp instance counts in its own memory.
+  Acceptable; alerting covers sudden spikes.
+- Until ALTCHA exists (B1.12), a botnet with many addresses can use up the hourly number of failures of
+  one account. The user can still sign in from networks where they signed in within the last 20 days.
+- The list of common and breached passwords has 100 000 entries (`apps/idp/data`), about 11 000 of them
+  long enough for an account without MFA. A leaked password outside it is accepted until the optional
+  online check exists (B2.10).
 - Single-host deployments have no HA. Documented; cluster deployment is Phase 5.
