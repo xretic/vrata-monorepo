@@ -5,7 +5,7 @@
 #   3. docker compose -f compose.prod.yaml --env-file /etc/vrata/vrata.env up -d
 #
 # Images are signed; verify before deploying (docs/security/supply-chain.md#releases).
-# Renovate pins every image below to a digest.
+# Third-party images are not pinned to digests yet; Renovate proposes the digests (renovate.json).
 
 name: vrata
 
@@ -127,6 +127,24 @@ services:
     networks: [data]
     depends_on:
       postgres: { condition: service_healthy }
+
+  # Creates the console's OIDC client, or brings it in line with VRATA_CONSOLE_HOST and the secret
+  # file (docs/architecture/deployment.md#the-console-client). Changes nothing when they match.
+  console-client:
+    <<: *node-service
+    image: ${VRATA_REGISTRY:-ghcr.io}/${VRATA_IMAGE_OWNER}/vrata-migrate:${VRATA_VERSION}
+    command: ['dist/console-client.js']
+    restart: 'no'
+    environment:
+      <<: *common-env
+      VRATA_DATABASE_USER: vrata_owner
+      VRATA_DATABASE_PASSWORD_FILE: /run/secrets/pg_owner
+      VRATA_KEK_FILE: /run/secrets/kek
+      VRATA_CONSOLE_CLIENT_SECRET_FILE: /run/secrets/console_client_secret
+    secrets: [pg_owner, kek, console_client_secret]
+    networks: [data]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
 
   # Moves stored secrets to a new KEK, on request only (docs/security/kek-rotation.md):
   #   docker compose -f compose.prod.yaml run --rm rewrap
@@ -288,6 +306,7 @@ services:
       retries: 6
     depends_on:
       admin-api: { condition: service_healthy }
+      console-client: { condition: service_completed_successfully }
 
 secrets:
   pg_superuser: { file: /etc/vrata/secrets/pg_superuser }

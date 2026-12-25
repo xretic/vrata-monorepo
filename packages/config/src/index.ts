@@ -38,6 +38,7 @@ export {
 } from './load.js';
 export { Secret } from './secret.js';
 export { adminApiConfig, type AdminApiConfig } from './services/admin-api.js';
+export { consoleClientConfig, type ConsoleClientConfig } from './services/console-client.js';
 export { idpConfig, type IdpConfig } from './services/idp.js';
 export { migrateConfig, type MigrateConfig } from './services/migrate.js';
 export { recoverAdminConfig, type RecoverAdminConfig } from './services/recover-admin.js';

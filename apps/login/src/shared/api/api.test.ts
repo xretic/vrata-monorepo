@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { httpAccountApi } from './account-api';
 import { httpInteractionApi } from './interaction-api';
+import { httpLogoutApi } from './logout-api';
 import { sameOriginUrl } from './same-origin';
 
 function answer(status: number, body: unknown) {
@@ -68,6 +69,47 @@ describe('account API client', () => {
 		const [url, init] = fetchMock.mock.calls[0] ?? [];
 		expect(url).toBe('/realms/default/account/api/password-reset/complete');
 		expect(init?.body).toContain(token);
+	});
+});
+
+describe('sign-out API client', () => {
+	const xsrf = 'example-sign-out-secret';
+	const api = httpLogoutApi('default');
+
+	it('SEC-SESS-03: sends the secret in a form body to our own origin, never in the address', async () => {
+		const redirectTo = 'https://app.example.test/bye';
+		const fetchMock = answer(200, { redirectTo });
+		await expect(api.finish(xsrf, true)).resolves.toEqual({ ok: true, value: { redirectTo } });
+		const [url, init] = fetchMock.mock.calls[0] ?? [];
+		expect(url).toBe('/realms/default/protocol/openid-connect/logout/confirm');
+		expect(init).toMatchObject({
+			method: 'POST',
+			credentials: 'same-origin',
+			redirect: 'error',
+			headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+			body: `xsrf=${xsrf}&logout=yes`,
+		});
+	});
+
+	it('leaves "logout" out for someone who stays signed in', async () => {
+		const fetchMock = answer(200, { redirectTo: 'https://app.example.test/' });
+		await api.finish(xsrf, false);
+		expect(fetchMock.mock.calls[0]?.[1]?.body).toBe(`xsrf=${xsrf}`);
+	});
+
+	it('SEC-WEB-06: never follows an answer that is not a web address', async () => {
+		answer(200, { redirectTo: ['javascript', 'alert(1)'].join(':') });
+		await expect(api.finish(xsrf, true)).resolves.toEqual({ ok: false, error: 'unavailable' });
+	});
+
+	it('tells an expired sign-out from a server that does not answer', async () => {
+		vi.stubGlobal('fetch', () => Promise.resolve(new Response('<html>', { status: 400 })));
+		await expect(api.finish(xsrf, true)).resolves.toEqual({
+			ok: false,
+			error: 'interaction_expired',
+		});
+		vi.stubGlobal('fetch', () => Promise.reject(new TypeError('offline')));
+		await expect(api.finish(xsrf, true)).resolves.toEqual({ ok: false, error: 'unavailable' });
 	});
 });
 

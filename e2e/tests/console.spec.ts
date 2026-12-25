@@ -131,7 +131,8 @@ test('SEC-SESS-04: signs out here and at the idp, with no token in an address', 
 	await expect(page.getByText('admin@example.test')).toBeVisible();
 	const before = await context.cookies();
 	await page.getByRole('button', { name: 'Sign out' }).click();
-	await page.getByRole('button', { name: 'Yes, sign me out' }).click();
+	await expect(title(page, 'Sign out?')).toBeVisible();
+	await page.getByRole('button', { name: 'Sign out' }).click();
 	await expect(title(page, 'Sign in to Vrata console')).toBeVisible();
 	expect(seen.join('\n')).toContain('/protocol/openid-connect/logout?');
 	expect(seen.join('\n')).not.toMatch(/eyJ[A-Za-z0-9_-]{10,}/);
@@ -147,7 +148,7 @@ test('tells someone without a role, and lets them leave', async ({ page }) => {
 	await expect(title(page, 'You can’t use this console')).toBeVisible();
 	await checkAccessibility(page);
 	await page.getByRole('button', { name: 'Sign out' }).click();
-	await expect(page.getByRole('button', { name: 'Yes, sign me out' })).toBeVisible();
+	await expect(title(page, 'Sign out?')).toBeVisible();
 });
 
 test('the first administrator sets a password and an authenticator app', async ({ page }) => {

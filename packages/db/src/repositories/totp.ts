@@ -17,7 +17,7 @@ import { mfaFailures, totpCredentials, users } from '../schema/index.js';
 import { signInRevoked } from './accounts.js';
 import type { AuditEventInput, Database } from './audit.js';
 import { withEvents, type Change } from './outbox.js';
-import type { RequestContext } from './password-reset.js';
+import type { RequestContext } from './request-context.js';
 
 export const totpSecretAad = (id: string) => ({
 	table: 'totp_credentials',

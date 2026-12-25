@@ -10,6 +10,7 @@ src/schema/          Drizzle table definitions (one file per aggregate)
 src/repositories/    typed data access used by apps (return domain types)
 src/client.ts        pool creation per service role
 src/migrate.ts       entry of the one-off migrate job (`pnpm db:migrate`, vrata_owner)
+src/console-client.ts entry of the job that writes the console's client (vrata_owner + KEK, deployment.md)
 src/seed.ts          entry of `pnpm db:seed` (vrata_owner, development only)
 src/recover-admin.ts entry of the job for a locked-out administrator (vrata_owner, deployment.md)
 src/rewrap.ts        entry of the `rewrap` job (vrata_owner + KEK, docs/security/kek-rotation.md)
@@ -73,6 +74,9 @@ codes used in parallel, two relays. A new lock or "exactly once" rule needs a te
 - `mintEmailToken` (worker) / `redeemEmailToken` (idp) (SEC-AUTH-06): hash-only storage,
   newest token wins (minting for one user is serialised), single-use redemption in one UPDATE.
   `completePasswordReset` voids the user's other reset links (`voidEmailTokens`).
+- `putConsoleClient` (not exported: only `src/console-client.ts` uses it): the `console` client of the
+  `system` realm from the installation's configuration, at every start; writes and audits a difference
+  only. Shares `configured-client.ts` with the seed.
 - `seedDevelopment` (B1.3, not exported: only `src/seed.ts` uses it): realms, clients of the console
   and the demo app, two users. A second run rewrites the clients and leaves users and realms alone.
 - Signing keys (B1.8): `ensureSigningKeys` (idp: generates missing active/next keys, encrypts
@@ -86,13 +90,14 @@ codes used in parallel, two relays. A new lock or "exactly once" rule needs a te
 - `findPasswordLogin`, `updatePasswordHash` (compare-and-swap on the checked hash, so a reset
   that committed meanwhile wins), `currentPasswordHash` (`FOR SHARE`: waits for a password change
   being committed, SEC-AUTH-07), `recordLogin` (B1.11).
-- `registerUser`, `verifyEmail` (B1.14): both through `withEvents`; a taken e-mail commits only
+- `registerUser`, `verifyEmail` (B1.14): both through `withEvents`; `verifyEmail` asks the idp's
+  `checkPassword(currentHash)` callback, and a wrong password rolls the redemption back (SEC-AUTH-12); a taken e-mail commits only
   an audit event and `user.registration_attempted` (the unique index settles races with
   `ON CONFLICT DO NOTHING`); `findRealmBySlug` also returns raw `settings`.
 - `requestPasswordReset`, `completePasswordReset` (B1.15): the reset is one transaction (token,
   hash, `users.sessions_revoked_at`, verified flag, deletion of the user's `oidc_payloads`, audit, `user.password_changed`,
   `session.revoked`); the idp's `choose(currentHash)` callback can refuse, which rolls it all
-  back.
+  back. When the address was never confirmed it also deletes the user's TOTP factor (SEC-AUTH-12).
 - `startTotpEnrollment`, `attemptTotp`, `hasConfirmedTotp` (B1.16): seeds encrypted with AAD
   totp_credentials/secret_enc/id; a factor is pending until its first valid code (which emits
   `user.mfa_enrolled`); both refuse a sign-in older than `users.sessions_revoked_at`

@@ -106,8 +106,10 @@
 	},
 	"verify": {
 		"title": "Confirm your email",
-		"text": "This finishes creating your account.",
+		"text": "Enter the password you chose when you created the account.",
 		"submit": "Confirm email",
+		"wrong": "That isn’t the password of this account. If you didn’t choose it, set a new one.",
+		"unknown": "I don’t know the password",
 		"doneTitle": "Email confirmed",
 		"doneText": "Go back to your app and sign in. You can close this page."
 	},
@@ -116,6 +118,15 @@
 		"text": "It may have expired or been used already.",
 		"again": "Send a new link",
 		"signIn": "Go back to your app and try to sign in."
+	},
+	"signOut": {
+		"title": "Sign out?",
+		"text": "Next time you’ll need your password to sign in.",
+		"submit": "Sign out",
+		"stay": "Stay signed in",
+		"busy": "One moment…",
+		"expiredTitle": "This sign-out has expired",
+		"expiredText": "Go back to your app and sign out again."
 	},
 	"expired": {
 		"title": "This sign-in has expired",

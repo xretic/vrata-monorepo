@@ -25,6 +25,7 @@ type ActionKey = NonNullable<ReturnType<typeof auditActionKey>>;
 /** Green lets in, blue is about accounts, amber about secrets, rose needs a look. */
 const PICTURES: Readonly<Record<ActionKey, Picture>> = {
 	user_login: { icon: SignInIcon, tone: 'green' },
+	user_rate_limited: { icon: DangerIcon, tone: 'rose' },
 	user_registered: { icon: NewUserIcon, tone: 'blue' },
 	user_registration_attempted: { icon: NewUserIcon, tone: 'neutral' },
 	user_email_verified: { icon: MailSentIcon, tone: 'blue' },

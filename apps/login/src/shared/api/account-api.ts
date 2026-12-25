@@ -15,7 +15,7 @@ import type { ApiResult } from './result';
 export interface AccountApi {
 	requestPasswordReset(email: string): Promise<ApiResult<RegisterAccepted>>;
 	completePasswordReset(token: string, password: string): Promise<ApiResult<PasswordChanged>>;
-	verifyEmail(token: string): Promise<ApiResult<EmailVerified>>;
+	verifyEmail(token: string, password: string): Promise<ApiResult<EmailVerified>>;
 }
 
 export function httpAccountApi(realm: string): AccountApi {
@@ -25,6 +25,7 @@ export function httpAccountApi(realm: string): AccountApi {
 			postJson(`${base}/password-reset/request`, { email }, registerAccepted),
 		completePasswordReset: (token, password) =>
 			postJson(`${base}/password-reset/complete`, { token, password }, passwordChanged),
-		verifyEmail: (token) => postJson(`${base}/verify-email`, { token }, emailVerified),
+		verifyEmail: (token, password) =>
+			postJson(`${base}/verify-email`, { token, password }, emailVerified),
 	};
 }

@@ -50,7 +50,8 @@ Links with a one-time token (e-mails from the worker, `vrata admin bootstrap`) p
 `/realms/{realm}/account/reset-password` or `/realms/{realm}/account/verify-email` and carry the
 token in the fragment: `…#token=<43 base64url characters>` (`accountLink` in
 `@vrata/contracts/links`). Browsers never send a fragment to a server, so the token stays out of
-access logs and `Referer`; the page posts it to the idp in a request body.
+access logs and `Referer`; the page posts it to the idp in a request body. The verification page asks
+for the password of the account as well (SEC-AUTH-12).
 
 Sign-out works the same way (F1.8). The idp answers `/protocol/openid-connect/logout` with a
 redirect to `/realms/{realm}/account/logout#xsrf=<secret>&confirm=yes|no`
@@ -143,3 +144,8 @@ Caddy sets `X-Forwarded-For`, `X-Forwarded-Proto` and `X-Forwarded-Host`. Apps t
 headers **only** from the Caddy container's network (configured trusted proxy CIDR), and
 `oidc-provider`'s `proxy` flag is enabled only together with that restriction. Client IP
 extraction for rate limiting uses the right-most untrusted address in `X-Forwarded-For`.
+
+The account actions (password reset, e-mail verification) reach the idp through the login app's server.
+It sends the browser's address, the last entry of the `X-Forwarded-For` it got from Caddy, as
+`X-Vrata-Client-Ip`, and the browser's `User-Agent`. The idp reads that header on its internal listener
+only (SEC-NET-02) and uses it for rate limits and the audit log, never to decide who somebody is.

@@ -10,6 +10,7 @@ type ActionKey = keyof Messages['audit']['actions'];
 /** Actions the console has a name for. The server may send others; they show as they are. */
 export const AUDIT_ACTIONS = [
 	['user.login', 'user_login'],
+	['user.rate_limited', 'user_rate_limited'],
 	['user.registered', 'user_registered'],
 	['user.registration_attempted', 'user_registration_attempted'],
 	['user.email_verified', 'user_email_verified'],

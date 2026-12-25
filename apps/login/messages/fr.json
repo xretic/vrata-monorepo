@@ -106,8 +106,10 @@
 	},
 	"verify": {
 		"title": "Confirmez votre adresse e-mail",
-		"text": "C’est la dernière étape de la création de votre compte.",
+		"text": "Saisissez le mot de passe choisi à la création du compte.",
 		"submit": "Confirmer l’adresse",
+		"wrong": "Ce n’est pas le mot de passe de ce compte. Si vous ne l’avez pas choisi, définissez-en un nouveau.",
+		"unknown": "Je ne connais pas le mot de passe",
 		"doneTitle": "Adresse confirmée",
 		"doneText": "Revenez à votre application et connectez-vous. Vous pouvez fermer cette page."
 	},
@@ -116,6 +118,15 @@
 		"text": "Il a expiré ou a déjà été utilisé.",
 		"again": "Envoyer un nouveau lien",
 		"signIn": "Revenez à votre application et essayez de vous connecter."
+	},
+	"signOut": {
+		"title": "Se déconnecter ?",
+		"text": "La prochaine fois, vous aurez besoin de votre mot de passe pour vous connecter.",
+		"submit": "Se déconnecter",
+		"stay": "Rester connecté",
+		"busy": "Un instant…",
+		"expiredTitle": "Cette déconnexion a expiré",
+		"expiredText": "Revenez à votre application et déconnectez-vous de nouveau."
 	},
 	"expired": {
 		"title": "Cette connexion a expiré",

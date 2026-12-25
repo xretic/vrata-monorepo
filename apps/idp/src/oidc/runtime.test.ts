@@ -9,6 +9,7 @@ import { createLogger } from '@vrata/logger';
 import { Writable } from 'node:stream';
 import {
 	createOidcRuntime,
+	limitAudit,
 	loginAudit,
 	signOutAudit,
 	tokenReuseAudit,
@@ -45,6 +46,11 @@ function config(): OidcRuntimeConfig {
 			port: 1,
 			name: 'vrata',
 			user: 'vrata_idp',
+			password: new Secret(randomToken()),
+		},
+		valkey: {
+			url: 'redis://127.0.0.1:1',
+			user: 'vrata',
 			password: new Secret(randomToken()),
 		},
 	};
@@ -97,6 +103,28 @@ describe('signOutAudit', () => {
 		});
 		expect(bare.details).toEqual({});
 		expect(bare).not.toHaveProperty('userAgent');
+	});
+});
+
+describe('limitAudit', () => {
+	it('SEC-DATA-05: records which limit and from where, and nothing that was typed', () => {
+		expect(
+			limitAudit({
+				realmId: 'r1',
+				limit: 'reset',
+				ip: '203.0.113.7',
+				userAgent: 'x'.repeat(600),
+			}),
+		).toEqual({
+			realmId: 'r1',
+			actorType: 'user',
+			action: 'user.rate_limited',
+			outcome: 'failure',
+			ip: '203.0.113.7',
+			userAgent: 'x'.repeat(512),
+			details: { limit: 'reset' },
+		});
+		expect(limitAudit({ realmId: 'r1', limit: 'link' })).not.toHaveProperty('ip');
 	});
 });
 

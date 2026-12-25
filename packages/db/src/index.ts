@@ -73,7 +73,9 @@ export {
 	verifyEmail,
 	type RegistrationInput,
 	type RegistrationResult,
+	type VerifyEmailResult,
 } from './repositories/registration.js';
+export type { RequestContext } from './repositories/request-context.js';
 export {
 	ensureSigningKeys,
 	loadPublicSigningKeys,

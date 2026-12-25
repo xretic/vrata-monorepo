@@ -12,20 +12,18 @@ const input: NewApplication = {
 };
 
 describe('new application', () => {
-	it.each(['server', 'public', 'service'] as const)(
-		'admin-api accepts a %s application',
-		(kind) => {
-			const request = toCreateRequest({ ...input, kind });
-			expect(clientCreateRequest.parse(request)).toEqual(request);
-		},
-	);
+	it.each(['server', 'public'] as const)('admin-api accepts a %s application', (kind) => {
+		const request = toCreateRequest({ ...input, kind });
+		expect(clientCreateRequest.parse(request)).toEqual(request);
+	});
 
-	it('only a service goes without a redirect URI', () => {
-		const issues = (kind: NewApplication['kind']) =>
-			newApplicationSchema.safeParse({ ...input, kind, uri: '' }).error?.issues;
-		expect(issues('service')).toBeUndefined();
-		expect(issues('server')?.[0]).toMatchObject({ path: ['uri'], message: 'notUrl' });
-		expect(toCreateRequest({ ...input, kind: 'service' }).redirectUris).toEqual([]);
+	it('needs a redirect URI', () => {
+		const { error } = newApplicationSchema.safeParse({ ...input, uri: '' });
+		expect(error?.issues[0]).toMatchObject({ path: ['uri'], message: 'notUrl' });
+	});
+
+	it('does not offer a service without a user, which admin-api refuses', () => {
+		expect(newApplicationSchema.safeParse({ ...input, kind: 'service' }).success).toBe(false);
 	});
 
 	it('asks for consent unless the administrator says the application is ours', () => {

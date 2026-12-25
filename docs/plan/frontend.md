@@ -48,7 +48,7 @@ acceptance criteria, 🔴 for security-critical work.
 | F1.5 | E-mail verification landing page, "check your inbox" page, forgot-password and reset-password pages (`autocomplete="new-password"`) | P | Expired/used token pages; reset success → sign-in | SEC-AUTH-06 |
 | F1.6 | Consent page (third-party clients): client name, logo, requested scopes in plain language, approve/deny | P | Deny returns `access_denied` to client | — |
 | F1.7 🔴 | TOTP enrollment (QR code generated **in the browser** from the `otpauth://` URI with a local library, never via an external service; manual key shown with copy button) and TOTP challenge page | R+P | Secret never leaves our origin; enrollment needs a valid code | SEC-AUTH-11 |
-| F1.8 | Logout confirmation page (fetch + `location.assign`), logged-out page, generic error page with correlation ID (no internals) | P | | |
+| F1.8 | Logout confirmation page (fetch + `location.assign`), logged-out page, generic error page with correlation ID (no internals). Sign-out pages done | P | | |
 
 ### `apps/console`
 

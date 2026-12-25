@@ -16,6 +16,8 @@ import {
 	UseGuards,
 } from '@nestjs/common';
 import {
+	CLIENT_ADDRESS_HEADER,
+	clientAddress,
 	emptyRequest,
 	passwordLoginRequest,
 	passwordResetComplete,
@@ -33,13 +35,15 @@ import {
 	type InteractionErrorCode,
 	type InteractionRedirect,
 } from '@vrata/contracts/interaction';
+import type { RequestContext } from '@vrata/db';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { errors, type InteractionResults } from 'oidc-provider';
 import { BUSY } from '../authn/work-limiter.js';
 import { ACR, MFA_REASONS } from '../oidc/mfa.js';
 import type { RealmProvider } from '../oidc/registry.js';
+import type { LimitedAction, Refusal } from '../security/attempt-limits.js';
 import { JsonOriginGuard } from './json-origin.guard.js';
-import { INTERACTION_DEPS, type InteractionDeps } from './services.js';
+import { INTERACTION_DEPS, type InteractionDeps, type LimitEvent } from './services.js';
 
 type Details = Awaited<ReturnType<RealmProvider['provider']['interactionDetails']>>;
 interface Loaded {
@@ -68,6 +72,45 @@ function busy(reply: FastifyReply): InteractionError {
 	// SEC-AUTH-05: 503, not 429. The server is busy; this client did nothing wrong.
 	void reply.header('retry-after', '1');
 	return fail(reply, { status: 503, error: 'rate_limited' });
+}
+
+function userAgentOf(request: FastifyRequest): Pick<RequestContext, 'userAgent'> {
+	const userAgent = request.headers['user-agent'];
+	return userAgent === undefined || userAgent === '' ? {} : { userAgent };
+}
+
+/**
+ * The browser behind a call of the login app's server. Only for the internal listener, which
+ * nobody else reaches (SEC-NET-02): on the public one anybody could send this header (SEC-NET-04).
+ */
+function forwardedClient(request: FastifyRequest): RequestContext {
+	const address = clientAddress.safeParse(request.headers[CLIENT_ADDRESS_HEADER]);
+	return { ...(address.success ? { ip: address.data } : {}), ...userAgentOf(request) };
+}
+
+/** SEC-AUTH-04: the same answer for every limit and account; says when to come back. */
+async function limited(
+	deps: InteractionDeps,
+	reply: FastifyReply,
+	refusal: Refusal,
+	event: LimitEvent,
+): Promise<InteractionError> {
+	if (refusal.report) await deps.limited(event);
+	void reply.header('retry-after', String(refusal.retryAfterSeconds));
+	return fail(reply, { status: 429, error: 'rate_limited' });
+}
+
+/** Undefined when the action may go on, otherwise the answer. */
+async function overLimit(
+	deps: InteractionDeps,
+	reply: FastifyReply,
+	limit: LimitedAction,
+	realmId: string,
+	subject: string,
+	client: RequestContext,
+): Promise<InteractionError | undefined> {
+	const result = await deps.limits.allow(limit, { realmId, subject, address: client.ip });
+	return result.allowed ? undefined : limited(deps, reply, result, { realmId, limit, ...client });
 }
 
 /** A request parameter to show, dropped when it is longer than the contract allows. */
@@ -161,19 +204,29 @@ export class InteractionController {
 			return fail(reply, { status: 400, error: 'invalid_request' });
 
 		const realmId = loaded.realm.realmId;
+		const client = { ip: request.ip, ...userAgentOf(request) };
 		const context = {
 			realmId,
 			clientId: String(loaded.details.params['client_id']),
-			ip: request.ip,
-			...(request.headers['user-agent'] === undefined
-				? {}
-				: { userAgent: request.headers['user-agent'] }),
+			...client,
 		};
+		const attempt = await this.#deps.limits.signIn({
+			realmId,
+			subject: input.data.email,
+			address: request.ip,
+		});
+		if (!attempt.allowed) {
+			return limited(this.#deps, reply, attempt, { realmId, limit: 'sign_in', ...client });
+		}
 		const result = await withPasswordWork(this.#deps, () =>
 			this.#deps.passwords.authenticate(realmId, input.data.email, input.data.password),
 		);
-		if (result === BUSY) return busy(reply);
+		if (result === BUSY) {
+			await attempt.cancelled();
+			return busy(reply);
+		}
 		if (!result.ok) {
+			await attempt.failed();
 			await this.#deps.login({
 				...context,
 				outcome: 'failure',
@@ -183,6 +236,7 @@ export class InteractionController {
 			// SEC-AUTH-03: one status and body for every reason.
 			return fail(reply, { status: 401, error: 'invalid_credentials' });
 		}
+		await attempt.succeeded();
 		await this.#deps.login({ ...context, outcome: 'success', userId: result.userId });
 		// SEC-AUTH-07: the sign-in counts from before the check. Without `ts` oidc-provider takes the
 		// time the browser comes back, so a password checked before a reset would sign in after it.
@@ -218,12 +272,7 @@ export class InteractionController {
 			accountId,
 			input.data.code,
 			ts,
-			{
-				ip: request.ip,
-				...(request.headers['user-agent'] === undefined
-					? {}
-					: { userAgent: request.headers['user-agent'] }),
-			},
+			{ ip: request.ip, ...userAgentOf(request) },
 		);
 		if (!result.ok) {
 			if (result.reason === 'revoked')
@@ -290,17 +339,13 @@ export class InteractionController {
 		if ('error' in loaded) return fail(reply, loaded);
 		if (loaded.details.prompt.name !== 'login')
 			return fail(reply, { status: 400, error: 'invalid_request' });
+		const { realmId, settings } = loaded.realm;
+		const { email, password } = input.data;
+		const client = { ip: request.ip, ...userAgentOf(request) };
+		const refused = await overLimit(this.#deps, reply, 'register', realmId, email, client);
+		if (refused !== undefined) return refused;
 		const outcome = await withPasswordWork(this.#deps, () =>
-			this.#deps.registration.register({
-				realmId: loaded.realm.realmId,
-				settings: loaded.realm.settings,
-				email: input.data.email,
-				password: input.data.password,
-				ip: request.ip,
-				...(request.headers['user-agent'] === undefined
-					? {}
-					: { userAgent: request.headers['user-agent'] }),
-			}),
+			this.#deps.registration.register({ realmId, settings, email, password, ...client }),
 		);
 		if (outcome === BUSY) return busy(reply);
 		if (outcome.ok) return { result: 'check_inbox' };
@@ -442,16 +487,28 @@ export class AccountController {
 	async verifyEmail(
 		@Param('realm') realmSlug: string,
 		@Body() body: unknown,
+		@Req() request: FastifyRequest,
 		@Res({ passthrough: true }) reply: FastifyReply,
 	): Promise<EmailVerified | InteractionError> {
 		const input = verifyEmailRequest.safeParse(body);
 		if (!input.success) return fail(reply, { status: 400, error: 'invalid_request' });
 		const realm = await this.#deps.registry.get(realmSlug);
 		if (realm === undefined) return fail(reply, { status: 404, error: 'not_found' });
-		const result = await this.#deps.verifyEmail(realm.realmId, input.data.token);
+		const { realmId } = realm;
+		const { token, password } = input.data;
+		const client = forwardedClient(request);
+		const refused = await overLimit(this.#deps, reply, 'link', realmId, token, client);
+		if (refused !== undefined) return refused;
+		const result = await withPasswordWork(this.#deps, () =>
+			this.#deps.emailVerification.verify({ realmId, token, password, request: client }),
+		);
+		if (result === BUSY) return busy(reply);
+		if (result.ok) return { result: 'email_verified' };
+		// Only somebody with a valid link gets this answer, so it tells nobody else about an account.
+		if (result.reason === 'wrong_password')
+			return fail(reply, { status: 401, error: 'invalid_credentials' });
 		// Unknown, used, expired and foreign tokens look the same (SEC-AUTH-03).
-		if (!result.ok) return fail(reply, { status: 400, error: 'invalid_token' });
-		return { result: 'email_verified' };
+		return fail(reply, { status: 400, error: 'invalid_token' });
 	}
 
 	/** B1.15: the same answer whether or not the address has an account (SEC-AUTH-03). */
@@ -460,13 +517,19 @@ export class AccountController {
 	async requestPasswordReset(
 		@Param('realm') realmSlug: string,
 		@Body() body: unknown,
+		@Req() request: FastifyRequest,
 		@Res({ passthrough: true }) reply: FastifyReply,
 	): Promise<RegisterAccepted | InteractionError> {
 		const input = passwordResetRequest.safeParse(body);
 		if (!input.success) return fail(reply, { status: 400, error: 'invalid_request' });
 		const realm = await this.#deps.registry.get(realmSlug);
 		if (realm === undefined) return fail(reply, { status: 404, error: 'not_found' });
-		await this.#deps.passwordReset.request(realm.realmId, input.data.email);
+		const { realmId } = realm;
+		const { email } = input.data;
+		const client = forwardedClient(request);
+		const refused = await overLimit(this.#deps, reply, 'reset', realmId, email, client);
+		if (refused !== undefined) return refused;
+		await this.#deps.passwordReset.request(realmId, email, client);
 		return { result: 'check_inbox' };
 	}
 
@@ -476,18 +539,25 @@ export class AccountController {
 	async completePasswordReset(
 		@Param('realm') realmSlug: string,
 		@Body() body: unknown,
+		@Req() request: FastifyRequest,
 		@Res({ passthrough: true }) reply: FastifyReply,
 	): Promise<PasswordChanged | WeakPassword | InteractionError> {
 		const input = passwordResetComplete.safeParse(body);
 		if (!input.success) return fail(reply, { status: 400, error: 'invalid_request' });
 		const realm = await this.#deps.registry.get(realmSlug);
 		if (realm === undefined) return fail(reply, { status: 404, error: 'not_found' });
+		const { realmId, settings } = realm;
+		const { token, password } = input.data;
+		const client = forwardedClient(request);
+		const refused = await overLimit(this.#deps, reply, 'link', realmId, token, client);
+		if (refused !== undefined) return refused;
 		const outcome = await withPasswordWork(this.#deps, () =>
 			this.#deps.passwordReset.complete({
-				realmId: realm.realmId,
-				settings: realm.settings,
-				token: input.data.token,
-				password: input.data.password,
+				realmId,
+				settings,
+				token,
+				password,
+				request: client,
 			}),
 		);
 		if (outcome === BUSY) return busy(reply);

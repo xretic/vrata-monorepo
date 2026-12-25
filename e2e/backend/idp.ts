@@ -26,6 +26,7 @@ import {
 	type Person,
 } from './directory.ts';
 import { readJson, send } from './http.ts';
+import { fetchLogout } from './logout.ts';
 import { ORIGINS, readGenerated, REALMS, type Realm } from './settings.ts';
 
 const generated = readGenerated();
@@ -173,6 +174,7 @@ async function createProvider(realm: Realm): Promise<Provider> {
 		},
 	});
 	provider.proxy = true;
+	provider.use(fetchLogout(realm));
 	return provider;
 }
 
@@ -296,9 +298,11 @@ function weakness(candidate: string): string | undefined {
 function accountAction(realm: Realm, action: string, body: unknown): Step | Refusal {
 	switch (action) {
 		case 'verify-email': {
-			const { token } = verifyEmailRequest.parse(body);
-			const one = takeLink(realm, 'verify-email', token, true);
+			const { token, password } = verifyEmailRequest.parse(body);
+			const one = takeLink(realm, 'verify-email', token, false);
 			if (one === undefined) return refuse(400, 'invalid_token');
+			if (one.password !== password) return refuse(401, 'invalid_credentials');
+			takeLink(realm, 'verify-email', token, true);
 			one.verified = true;
 			return { result: 'email_verified' };
 		}
@@ -314,6 +318,8 @@ function accountAction(realm: Realm, action: string, body: unknown): Step | Refu
 			if (one === undefined) return refuse(400, 'invalid_token');
 			if (weak !== undefined) return { ...refuse(400, 'weak_password'), reason: weak };
 			one.password = input.password;
+			// The link proved the mailbox.
+			one.verified = true;
 			return { result: 'password_changed' };
 		}
 		default:

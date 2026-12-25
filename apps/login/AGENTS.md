@@ -29,6 +29,8 @@ messages/{en,de,fr,cs,uk}.json                   translations
 - Interaction steps: the browser `fetch`es `/realms/{realm}/interaction/{uid}/api/<step>` with
   `Content-Type: application/json`, then `window.location.assign(redirectTo)` from the JSON
   response. No HTML form posts that end in cross-origin redirects; no Server Actions for auth.
+- Account actions go through `src/server/idp.ts`, which names the browser to the idp: address (the last
+  `X-Forwarded-For` entry, set by Caddy) and `User-Agent`. Pass on nothing the browser claims itself.
 - Show only the generic error messages the idp returns. Never reveal whether an e-mail exists.
 - Pages: dynamic rendering (needed for CSP nonces), `Cache-Control: no-store`,
   `Referrer-Policy: no-referrer`.

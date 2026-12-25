@@ -19,6 +19,13 @@ export const emptyRequest = z.strictObject({});
 export const interactionRedirect = z.strictObject({ redirectTo: z.string().max(2_048) });
 export type InteractionRedirect = z.infer<typeof interactionRedirect>;
 
+/**
+ * Set by the login app's server on calls to the internal listener: the address of the browser, for
+ * limits and the audit log. The public listener never reads it (SEC-NET-04).
+ */
+export const CLIENT_ADDRESS_HEADER = 'x-vrata-client-ip';
+export const clientAddress = z.union([z.ipv4(), z.ipv6()]);
+
 export const INTERACTION_ERRORS = [
 	'invalid_request',
 	'weak_password',
@@ -83,8 +90,15 @@ export const weakPassword = z.strictObject({
 });
 export type WeakPassword = z.infer<typeof weakPassword>;
 
-/** POST /realms/{realm}/account/verify-email (internal listener, called by the login app). */
-export const verifyEmailRequest = z.strictObject({ token: z.string().min(1).max(64) });
+/**
+ * POST /realms/{realm}/account/verify-email (internal listener, called by the login app). With the
+ * password chosen at registration: the link alone would let the owner of a mailbox confirm an
+ * account that a stranger prepared (SEC-AUTH-12). A wrong one answers `invalid_credentials`.
+ */
+export const verifyEmailRequest = z.strictObject({
+	token: z.string().min(1).max(64),
+	password: z.string().min(1).max(4_096),
+});
 export const emailVerified = z.strictObject({ result: z.literal('email_verified') });
 export type EmailVerified = z.infer<typeof emailVerified>;
 export type InteractionDetails = z.infer<typeof interactionDetails>;

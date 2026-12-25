@@ -76,13 +76,19 @@ sequenceDiagram
     W->>P: one transaction: invalidate older tokens of this purpose, store new token hash
     W->>M: send link https://auth…/realms/r/account/verify-email#token=… (raw token only in the mail)
     W->>P: mark event dispatched (a failed send is retried with a fresh token)
-    B->>I: open link → token hash lookup, single use, not expired
+    B->>I: open link, type the password → token hash lookup, single use, not expired
+    I->>I: rate limit, argon2id verify of the account's password
     I->>P: set email_verified_at + audit event + domain event user.email_verified
 ```
 
 **Checks:** responses and timing do not reveal whether the e-mail exists; the token is 256-bit
 random, stored as SHA-256, valid 24 h, single use; links point only to the configured public
 URL.
+
+**Why the password** (SEC-AUTH-12): anybody can register somebody else's address. The link proves the
+mailbox, the password proves that its owner is also the one who registered. A wrong password leaves the
+link usable. Whoever does not know the password takes the account over with a password reset, which
+confirms the address too.
 
 ## 3. Password reset
 
@@ -98,7 +104,8 @@ the token). Additional rules:
 - On successful reset: revoke **all** sessions and refresh tokens of the user, send a
   "your password was changed" e-mail, write an audit event.
 - If the user has MFA, a reset does **not** remove MFA; the next login still requires the
-  second factor.
+  second factor. The one exception is an account whose address was never confirmed: whoever
+  registered it may be a stranger, so their factors go together with their password (SEC-AUTH-12).
 - The new password must pass the same policy and must not equal the previous one.
 
 ## 4. MFA step (TOTP or passkey)

@@ -377,7 +377,10 @@ async function join(): Promise<void> {
 			json(await interact(location(await startAtDemo()), 'register', credentials));
 		deepEqual(await register(), { result: 'check_inbox' });
 		const text = await mailTo(email, /^Confirm your e-mail address/);
-		const verify = () => follow(text, 'verify-email', 'verify-email');
+		const verify = (password = credentials.password) =>
+			follow(text, 'verify-email', 'verify-email', { password });
+		// SEC-AUTH-12: the link alone is not enough, and a wrong password does not use it up.
+		equal((await verify(randomToken())).status, 401);
 		deepEqual(await json(await verify()), { result: 'email_verified' });
 		equal((await verify()).status, 400);
 		// SEC-AUTH-03: the browser learns nothing about a taken address, its owner gets a mail.

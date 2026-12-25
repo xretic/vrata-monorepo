@@ -4,12 +4,13 @@
 // configuration and leaves everything else as it is. Runs as vrata_owner, never in production
 // (seedConfig refuses).
 
-import { encrypt, hashPassword, randomToken, type Keyring } from '@vrata/crypto';
+import { hashPassword, randomToken, type Keyring } from '@vrata/crypto';
 import { and, eq, sql } from 'drizzle-orm';
-import { oidcClients, passwordCredentials, realms, users } from '../schema/index.js';
+import { passwordCredentials, realms, users } from '../schema/index.js';
 import { appendAuditEvent, type Database } from './audit.js';
 import { SYSTEM_REALM } from './bootstrap.js';
-import { clientMetadata, clientSecretAad } from './client-admin.js';
+import { putClient, realmIdOf } from './configured-client.js';
+import { consoleClient } from './console-client.js';
 
 export interface DevSeedInput {
 	readonly consoleUrl: string;
@@ -56,16 +57,15 @@ export async function seedDevelopment(
 			.insert(realms)
 			.values([SYSTEM_REALM, DEFAULT_REALM])
 			.onConflictDoNothing({ target: realms.slug });
-		const system = await realmId(tx, SYSTEM_REALM.slug);
-		const standard = await realmId(tx, DEFAULT_REALM.slug);
+		const system = await realmIdOf(tx, SYSTEM_REALM.slug);
+		const standard = await realmIdOf(tx, DEFAULT_REALM.slug);
 
-		await putClient(tx, keyring, system, {
-			clientId: 'console',
-			name: 'Vrata Console',
-			url: input.consoleUrl,
-			secret: input.consoleSecret,
-			firstParty: true,
-		});
+		await putClient(
+			tx,
+			keyring,
+			system,
+			consoleClient({ url: input.consoleUrl, secret: input.consoleSecret }),
+		);
 		// Third-party, like the applications it stands for: signing in shows the consent screen.
 		await putClient(tx, keyring, standard, {
 			clientId: 'demo-rp',
@@ -91,60 +91,6 @@ export async function seedDevelopment(
 		}
 		return { users: seeded };
 	});
-}
-
-async function realmId(tx: Database, slug: string): Promise<string> {
-	const [realm] = await tx.select({ id: realms.id }).from(realms).where(eq(realms.slug, slug));
-	if (realm === undefined) throw new Error(`seed: realm ${slug} is missing after the insert`);
-	return realm.id;
-}
-
-interface SeedClient {
-	readonly clientId: string;
-	readonly name: string;
-	/** Origin of the app; both use the same paths. */
-	readonly url: string;
-	readonly secret: string;
-	readonly firstParty: boolean;
-}
-
-/** Writes the client as configured, whatever a run with other URLs or secrets left behind. */
-async function putClient(
-	tx: Database,
-	keyring: Keyring,
-	realm: string,
-	client: SeedClient,
-): Promise<void> {
-	const values = {
-		metadata: clientMetadata(
-			{
-				name: client.name,
-				redirectUris: [`${client.url}/auth/callback`],
-				postLogoutRedirectUris: [`${client.url}/`],
-				grantTypes: ['authorization_code', 'refresh_token'],
-			},
-			'confidential',
-		),
-		secretEnc: encrypt(
-			keyring,
-			new TextEncoder().encode(client.secret),
-			clientSecretAad(client.clientId),
-		),
-		firstParty: client.firstParty,
-	};
-	const [written] = await tx
-		.insert(oidcClients)
-		.values({ id: client.clientId, realmId: realm, ...values })
-		.onConflictDoUpdate({
-			target: oidcClients.id,
-			set: { ...values, updatedAt: sql`now()` },
-			// Client IDs are unique across realms: never take over somebody else's.
-			setWhere: eq(oidcClients.realmId, realm),
-		})
-		.returning({ id: oidcClients.id });
-	if (written === undefined) {
-		throw new Error(`seed: client ${client.clientId} already exists in another realm`);
-	}
 }
 
 /** Creates the user with a verified address; true when the password was set. */

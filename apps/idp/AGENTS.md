@@ -20,6 +20,7 @@ src/interaction/      /realms/:realm/interaction/:uid/api/* controllers
 src/authn/            password, TOTP, WebAuthn, recovery code, e-mail OTP verifiers
 src/broker/           upstream IdP connectors (openid-client)
 src/registration/     sign-up, e-mail verification, password reset
+data/                 common and leaked passwords, shipped with the image
 src/account/          account API (internal listener only)
 src/security/         origin guard, rate limits, ALTCHA, egress client
 src/audit/            audit writer usage
@@ -112,7 +113,7 @@ integration/          sign-in on real PostgreSQL (`pnpm test:integration`)
   as another user) the browser goes to the login app's `/account/logout`, and
   `POST …/logout/confirm` answers `{ redirectTo }` instead of a redirect, for the exact `Origin`
   only (SEC-SESS-03, besides the xsrf secret), and writes the audit event `user.logout`. Contract: routing-and-origins.md and
-  `@vrata/contracts/links`. The page itself is F1.8 (frontend, not built yet).
+  `@vrata/contracts/links`. The page is `apps/login/src/_pages/logout`.
 
 ## Interaction API (B1.11)
 
@@ -133,11 +134,27 @@ integration/          sign-in on real PostgreSQL (`pnpm test:integration`)
   (`InteractionDetails`), with the browser's interaction cookie forwarded by the login app.
 - argon2 work (sign-in, registration, reset completion) runs through a per-instance
   `WorkLimiter` (`src/authn/work-limiter.ts`: 4 at a time, 32 waiting); beyond that the answer
-  is 503 `rate_limited` with `Retry-After: 1` (SEC-AUTH-05, threat A15). A stopgap only: a
-  flood of 36 concurrent requests still blocks every sign-in on that instance.
-- Not yet: per-account and per-IP rate limits, backoff and ALTCHA (B1.12, needs the Valkey
-  client and `rate-limiter-flexible` approved); `select-account`. Until then the idp must not
-  face the public internet.
+  is 503 `rate_limited` with `Retry-After: 1` (SEC-AUTH-05, threat A15).
+- Not yet: ALTCHA (B1.12), so a flood from many addresses can still fill that queue; `select-account`.
+
+## Rate limits (B1.12, SEC-AUTH-04)
+
+- `src/security/attempt-limits.ts` holds every rule and number. Controllers ask it **before** argon2 and
+  before anything that sends a mail; a refusal is `429 rate_limited` with `Retry-After`, the same for
+  known and unknown accounts, because it counts what was typed.
+- Sign-in: 5 failures per address and account, then pauses of 30 s that double up to 15 minutes; also 100
+  failures an hour per address and per account, and 60 attempts a minute per address. An address from
+  which the account signed in within the last 20 days skips the limit per account, so nobody can lock
+  the user out. An attempt counts before the check, so parallel guesses gain nothing; a right password or
+  a 503 gives it back.
+- Registration, reset requests and one-time links (reset and verification together) have limits per pair,
+  address and account or link.
+- An IPv6 client counts as its /64 (`client-address.ts`). Keys are SHA-256 values.
+- `valkey.ts`: counters live in Valkey, shared by all instances. Without Valkey each instance counts in its
+  memory and logs a warning; sign-in goes on, so Valkey is not part of readiness.
+- A refused flood writes the audit event `user.rate_limited` once or twice per window, not per request.
+- On the internal listener the address is `X-Vrata-Client-Ip` from the login app's server
+  (`forwardedClient`). Never read that header on the public listener (SEC-NET-04).
 
 ## Registration and e-mail verification (B1.14)
 
@@ -150,12 +167,15 @@ integration/          sign-in on real PostgreSQL (`pnpm test:integration`)
   `user.registration_attempted` so the worker can tell the owner. Both answer
   `200 { result: 'check_inbox' }` (SEC-AUTH-03).
 - `POST /realms/{realm}/account/verify-email` (internal listener, called by the login app with
-  the token from the link in the body): `verifyEmail` redeems the token once and sets
-  `email_verified_at` with `user.email_verified`; any bad token answers `400 invalid_token`.
+  the token from the link and the password in the body): `verifyEmail` redeems the token once and sets
+  `email_verified_at` with `user.email_verified`; any bad token answers `400 invalid_token`. The
+  password must be the one of the account (SEC-AUTH-12, `src/registration/verify-email.ts`), otherwise
+  `401 invalid_credentials` and the link stays usable: the page offers a password reset instead.
 - Realm settings are parsed when the realm loads; invalid stored settings stop the realm from
   loading instead of falling back to defaults.
-- Open: the breached-password blocklist is empty until its data source and licence are decided;
-  the length policy applies. Registration has no rate limit or ALTCHA yet (B1.12).
+- `loadCommonPasswords` reads `data/common-passwords.txt` (source, licence and how to update it:
+  `data/README.md`) and adds `withPatterns` (repeats and runs, `@vrata/domain`). Without the complete
+  file the idp does not start.
 
 ## Password reset (B1.15)
 
@@ -172,9 +192,9 @@ Internal listener, called by the login app's server:
   (`weak_password` / `same_as_previous`, rolled back so the link still works), stores the new
   hash, marks the address verified, deletes every `oidc_payloads` row of the user in the realm
   (sessions, grants, codes, access and refresh tokens) and emits `user.password_changed` (the
-  worker sends the notice) and `session.revoked` (SEC-AUTH-07). MFA factors stay.
+  worker sends the notice) and `session.revoked` (SEC-AUTH-07). MFA factors stay, except on an account
+  whose address was never confirmed (SEC-AUTH-12).
 - Limits: JWT access tokens for admin-api (5 minutes) cannot be recalled and expire on their own.
-  Client IP and user agent are not recorded for these calls until the login app forwards them.
 
 ## Second factor: TOTP (B1.16)
 

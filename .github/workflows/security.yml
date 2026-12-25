@@ -78,7 +78,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - name: gitleaks
-        # Container image is pinned by digest by Renovate.
+        # Not pinned yet: the custom manager in renovate.json proposes the digest.
         run: >-
           docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/repo:ro" ghcr.io/gitleaks/gitleaks:latest
           git /repo --redact --no-banner --exit-code 1
@@ -94,6 +94,7 @@ jobs:
         with:
           persist-credentials: false
       - name: osv-scanner
+        # Not pinned yet, see gitleaks.
         run: >-
           docker run --rm -v "$PWD:/src:ro" ghcr.io/google/osv-scanner:latest
           scan source --lockfile /src/pnpm-lock.yaml

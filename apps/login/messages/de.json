@@ -106,8 +106,10 @@
 	},
 	"verify": {
 		"title": "E-Mail-Adresse bestätigen",
-		"text": "Damit ist Ihr Konto fertig erstellt.",
+		"text": "Geben Sie das Passwort ein, das Sie beim Erstellen des Kontos gewählt haben.",
 		"submit": "E-Mail-Adresse bestätigen",
+		"wrong": "Das ist nicht das Passwort dieses Kontos. Wenn Sie es nicht selbst gewählt haben, legen Sie ein neues fest.",
+		"unknown": "Ich kenne das Passwort nicht",
 		"doneTitle": "E-Mail-Adresse bestätigt",
 		"doneText": "Gehen Sie zurück zu Ihrer App und melden Sie sich an. Sie können diese Seite schließen."
 	},
@@ -116,6 +118,15 @@
 		"text": "Er ist abgelaufen oder wurde schon verwendet.",
 		"again": "Neuen Link senden",
 		"signIn": "Gehen Sie zurück zu Ihrer App und versuchen Sie, sich anzumelden."
+	},
+	"signOut": {
+		"title": "Abmelden?",
+		"text": "Beim nächsten Mal brauchen Sie zum Anmelden Ihr Passwort.",
+		"submit": "Abmelden",
+		"stay": "Angemeldet bleiben",
+		"busy": "Einen Moment …",
+		"expiredTitle": "Diese Abmeldung ist abgelaufen",
+		"expiredText": "Gehen Sie zurück zu Ihrer App und melden Sie sich dort noch einmal ab."
 	},
 	"expired": {
 		"title": "Diese Anmeldung ist abgelaufen",

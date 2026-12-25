@@ -25,7 +25,7 @@ BullMQ. The services come from `compose.yaml`, in a Compose project and volumes 
 removed afterwards. It needs Docker, and `docker compose down` first if the development stack runs.
 CI runs it on every PR. Everything that one connection can show stays in the faster PGlite tests.
 
-`pnpm test:system` builds the images of idp, admin-api and worker, starts them with PostgreSQL, Valkey
+`pnpm test:system` builds the images of all services and web apps, starts the backend with PostgreSQL, Valkey
 and Caddy, and takes the first administrator from `vrata admin bootstrap` through password, TOTP and
 token refresh to admin-api (`apps/admin-api/integration/journey.ts`). It covers what no other test
 reaches: the Dockerfiles, the Compose files, Caddy's routes and headers, the operator CLI and a clean
@@ -36,8 +36,8 @@ stop. CI, which runs it on every PR, adds `--production`: the same images starte
 ([`infra/zap/baseline.yaml`](../../infra/zap/baseline.yaml)). The scan is passive: it reads answers and
 attacks nothing. It fails on a finding of medium risk or higher, and on an answer the plan does not
 expect. Fix a finding; if it is none, add an `alertFilter` for exactly those addresses with the reason.
-Afterwards CI scans the images of this run with Trivy. The pages of login and console join the plan
-when those apps are part of the system test.
+Afterwards CI scans the images of this run with Trivy. The system test starts login, console and demo-rp,
+but the plan does not cover their pages yet.
 
 ## Coverage thresholds (CI-enforced)
 
