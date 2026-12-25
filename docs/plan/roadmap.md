@@ -3,13 +3,13 @@
 Five phases. Each phase ends with a **gate**: a list of checks that must pass before the next
 phase starts. Never skip a gate to "save time": unfinished security work compounds.
 
-Detailed task lists: [backend.md](backend.md), [frontend.md](frontend.md). Who does what and
-how: [team-workflow.md](team-workflow.md). **Order of steps and what to do next:
+Detailed task lists: [backend.md](backend.md), [frontend.md](frontend.md). How we
+work: [team-workflow.md](team-workflow.md). **Order of steps and what to do next:
 [execution.md](execution.md).** What "enterprise-ready" means and where each part is built:
 [enterprise readiness](../architecture/enterprise-readiness.md).
 
-**Estimates** assume two people working part-time (~10–15 focused hours per week each). They are ranges, not promises. Track
-actual time per task for the first two phases and recalibrate.
+**Estimates** assume two people working part-time (~10–15 focused hours per week each). They are
+ranges, not promises, and are recalibrated after the first two phases.
 
 ```mermaid
 gantt

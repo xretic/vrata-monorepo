@@ -13,7 +13,7 @@ before starting work, read this one.
    truth for order; work in parallel only on steps without a path between them.
 3. **A step is ready** (Definition of Ready) when: its dependencies are merged, its acceptance
    criteria are written in the task table, the zone is known, and for 🟡/🔴 steps the plan is
-   approved by the lead maintainer.
+   approved by a maintainer.
 4. **A step is done** (Definition of Done) when: acceptance criteria hold, tests exist (with
    `SEC-` IDs where relevant), `pnpm verify` is green locally and in CI, docs are updated, and
    the PR is merged. See [AGENTS.md](../../AGENTS.md#definition-of-done).
@@ -41,7 +41,7 @@ flowchart LR
 | Step | What | Done when |
 |---|---|---|
 | S0.1 | Install the toolchain from [dev-setup](../contributing/dev-setup.md): Docker 27+, Node.js 26, pnpm 12, mkcert, Git with commit signing (SSH or GPG). On Windows use WSL2 and keep the repo inside the Linux filesystem. | `docker compose version`, `node -v` (v26), `pnpm -v` (12.x), `mkcert -version` all work |
-| S0.2 | Put the repository under Git: `git init`, `git switch -c main`, first commit `chore(repo): initial documentation and tooling` with `git commit -s -S`; create a **private** GitHub repository and push. | `git log --show-signature` shows a signed, signed-off commit on GitHub |
+| S0.2 | Put the repository under Git: `git init`, `git switch -c main`, first commit `chore(repo): initial documentation and tooling` with `git commit -s -S`; create a GitHub repository and push. | `git log --show-signature` shows a signed, signed-off commit on GitHub |
 | S0.3 | [GitHub settings](team-workflow.md#github-setup): real logins in `CODEOWNERS`, branch protection on `main` (PR, CI, code owners, signed commits), secret scanning + push protection, private vulnerability reporting, Renovate app. | a test PR cannot be merged without review and green CI |
 | S0.4 | `pnpm install` on a clean clone. | install succeeds with the committed lockfile; `pnpm verify` runs (most steps report "nothing to check yet") |
 
@@ -75,24 +75,24 @@ flowchart TD
 
 | Step | Zone | Owner | Size | Depends on | Deliverable | Verify |
 |---|---|---|---|---|---|---|
-| B0.1a | 🟡 | R+P | S | S0.4 | Root workspace works as committed: `turbo` runs `build/lint/typecheck/test` across zero packages; lefthook hooks installed. Fix whatever the first real install reveals. | `pnpm verify` green; a commit without `-s` is rejected by commitlint |
-| B0.1b | 🟡 | R+P | M | B0.1a | `packages/eslint-config` (exports `base`, `node`, `react`, `next`) per its README; root `eslint.config.js` re-uses `base`. | `pnpm lint` green; a test file using `Math.random()` fails lint |
-| B0.7a | 🟡 | R | S | B0.1a | First PR runs `ci.yml` and `security.yml` green; Renovate onboarding PR merged (actions pinned by SHA); zizmor exception removed. | CI green on `main`; required checks set in branch protection |
-| B0.2 | 🟡 | R | M | B0.1b | `packages/config` ([AGENTS](../../packages/config/AGENTS.md)): Zod schemas per service, `*_FILE`, refusal of example values. Split into B0.2a (loader, field types, `Secret`) and B0.2b (service schemas, public subset). | unit tests incl. `SEC-DATA-04` |
-| B0.3 | 🟡 | R+P | M | B0.1b | `packages/logger`: pino, redaction, request ID, OTel bootstrap. Split into B0.3a (pino, redaction, log context) and B0.3b (OTel bootstrap, trace IDs in logs). | `SEC-DATA-03` redaction test |
-| B0.9 | 🟡 | R | S | B0.1b | `packages/extensions` ([ADR-0014](../adr/0014-extension-points.md)): `defineExtensionPoint`, registry, `license.state@1` (community default), `health.contributor@1`. Contract-test helper lands in B0.5. | unit tests: unknown point, version mismatch, double single-cardinality contribution all fail bootstrap |
-| B0.5 | 🟡 | P | M | B0.2 | Real Postgres 18 and Valkey with the dev ACL in tests (Docker Compose, `pnpm test:integration`; done); `packages/testing`: factories, `describeExtensionPointContract` (open). | example integration test; a key without `vrata:` prefix fails with `NOPERM` |
-| B0.4a | 🔴 | R | M | B0.2, B0.3, B0.9 | `apps/idp` skeleton: `bootstrap.ts` + `main.ts` split, Fastify, two listeners (:3000 public, :3010 internal), exception filter, helmet, graceful shutdown, `/healthz` `/readyz` `/metrics` on :3010 only. | public port returns 404 for health paths; app starts via `bootstrapIdp({ extensions: [] })` |
-| B0.4b | 🟡 | R+P | M | B0.4a | `apps/admin-api` and `apps/worker` skeletons with the same bootstrap pattern; admin-api routes under `/v1`. | both start; health on internal port only |
-| F0.1 | 🟢 | P | M | B0.1b | `apps/login`, `apps/console`, `apps/demo-rp`: Next.js 16, strict TS, `output: 'standalone'`. | `pnpm dev` runs all three |
-| F0.3 | 🟢 | P | M | B0.1b | `packages/ui`: Tailwind 4 preset, tokens as CSS variables, base components, Storybook/Ladle with a11y. | stories render; a11y addon clean |
-| F0.6 | 🟡 | R | S | F0.1 | React lint rules (`dom/no-dangerously-set-innerhtml` = error, hooks, a11y via oxlint). | a test component with `dangerouslySetInnerHTML` fails CI |
-| F0.7 | 🔴 | R | S | F0.1 | Feature-Sliced Design import rules in `dependency-cruiser` ([ADR-0021](../adr/0021-frontend-structure-and-state.md)). | an import that breaks each rule fails `pnpm depcruise` |
-| F0.2 | 🔴 | R+P | M | F0.1 | `proxy.ts` in each app: CSP nonce + security headers (SEC-WEB-01/02). | header assertions |
-| F0.4 | 🟢 | P | S | F0.1 | use-intl (core of next-intl, see `docs/stack.md`) with `en`, `de`, `fr`, `cs`, `uk`; locale from `ui_locales` → cookie → `Accept-Language`. | switching locale works |
-| B0.6 | 🟡 | R+P | M | B0.4b, F0.2 | Full stack in Docker: Dockerfiles build every app, `pnpm docker:up` healthy, Caddy routes per [routing](../architecture/routing-and-origins.md). | clean clone → `pnpm dev:setup && pnpm docker:up` → all healthy on macOS/Linux/WSL2 |
-| F0.5 | 🟢 | P | M | B0.6 | Playwright in `e2e/` with axe-core; CI e2e job activates. Runs against stand-ins first (`e2e/backend/`); B0.6 switches it to the full stack. | e2e job green in CI |
-| B0.8 | 🟢 | P | S | F0.5 | A newcomer follows `docs/contributing/*` from a clean machine and fixes every gap. | doc-fix PR merged |
+| B0.1a | 🟡 | M+C | S | S0.4 | Root workspace works as committed: `turbo` runs `build/lint/typecheck/test` across zero packages; lefthook hooks installed. Fix whatever the first real install reveals. | `pnpm verify` green; a commit without `-s` is rejected by commitlint |
+| B0.1b | 🟡 | M+C | M | B0.1a | `packages/eslint-config` (exports `base`, `node`, `react`, `next`) per its README; root `eslint.config.js` re-uses `base`. | `pnpm lint` green; a test file using `Math.random()` fails lint |
+| B0.7a | 🟡 | M | S | B0.1a | First PR runs `ci.yml` and `security.yml` green; Renovate onboarding PR merged (actions pinned by SHA); zizmor exception removed. | CI green on `main`; required checks set in branch protection |
+| B0.2 | 🟡 | M | M | B0.1b | `packages/config` ([AGENTS](../../packages/config/AGENTS.md)): Zod schemas per service, `*_FILE`, refusal of example values. Split into B0.2a (loader, field types, `Secret`) and B0.2b (service schemas, public subset). | unit tests incl. `SEC-DATA-04` |
+| B0.3 | 🟡 | M+C | M | B0.1b | `packages/logger`: pino, redaction, request ID, OTel bootstrap. Split into B0.3a (pino, redaction, log context) and B0.3b (OTel bootstrap, trace IDs in logs). | `SEC-DATA-03` redaction test |
+| B0.9 | 🟡 | M | S | B0.1b | `packages/extensions` ([ADR-0014](../adr/0014-extension-points.md)): `defineExtensionPoint`, registry, `license.state@1` (community default), `health.contributor@1`. Contract-test helper lands in B0.5. | unit tests: unknown point, version mismatch, double single-cardinality contribution all fail bootstrap |
+| B0.5 | 🟡 | C | M | B0.2 | Real Postgres 18 and Valkey with the dev ACL in tests (Docker Compose, `pnpm test:integration`; done); `packages/testing`: factories, `describeExtensionPointContract` (open). | example integration test; a key without `vrata:` prefix fails with `NOPERM` |
+| B0.4a | 🔴 | M | M | B0.2, B0.3, B0.9 | `apps/idp` skeleton: `bootstrap.ts` + `main.ts` split, Fastify, two listeners (:3000 public, :3010 internal), exception filter, helmet, graceful shutdown, `/healthz` `/readyz` `/metrics` on :3010 only. | public port returns 404 for health paths; app starts via `bootstrapIdp({ extensions: [] })` |
+| B0.4b | 🟡 | M+C | M | B0.4a | `apps/admin-api` and `apps/worker` skeletons with the same bootstrap pattern; admin-api routes under `/v1`. | both start; health on internal port only |
+| F0.1 | 🟢 | C | M | B0.1b | `apps/login`, `apps/console`, `apps/demo-rp`: Next.js 16, strict TS, `output: 'standalone'`. | `pnpm dev` runs all three |
+| F0.3 | 🟢 | C | M | B0.1b | `packages/ui`: Tailwind 4 preset, tokens as CSS variables, base components, Storybook/Ladle with a11y. | stories render; a11y addon clean |
+| F0.6 | 🟡 | M | S | F0.1 | React lint rules (`dom/no-dangerously-set-innerhtml` = error, hooks, a11y via oxlint). | a test component with `dangerouslySetInnerHTML` fails CI |
+| F0.7 | 🔴 | M | S | F0.1 | Feature-Sliced Design import rules in `dependency-cruiser` ([ADR-0021](../adr/0021-frontend-structure-and-state.md)). | an import that breaks each rule fails `pnpm depcruise` |
+| F0.2 | 🔴 | M+C | M | F0.1 | `proxy.ts` in each app: CSP nonce + security headers (SEC-WEB-01/02). | header assertions |
+| F0.4 | 🟢 | C | S | F0.1 | use-intl (core of next-intl, see `docs/stack.md`) with `en`, `de`, `fr`, `cs`, `uk`; locale from `ui_locales` → cookie → `Accept-Language`. | switching locale works |
+| B0.6 | 🟡 | M+C | M | B0.4b, F0.2 | Full stack in Docker: Dockerfiles build every app, `pnpm docker:up` healthy, Caddy routes per [routing](../architecture/routing-and-origins.md). | clean clone → `pnpm dev:setup && pnpm docker:up` → all healthy on macOS/Linux/WSL2 |
+| F0.5 | 🟢 | C | M | B0.6 | Playwright in `e2e/` with axe-core; CI e2e job activates. Runs against stand-ins first (`e2e/backend/`); B0.6 switches it to the full stack. | e2e job green in CI |
+| B0.8 | 🟢 | C | S | F0.5 | A newcomer follows `docs/contributing/*` from a clean machine and fixes every gap. | doc-fix PR merged |
 
 ## Phase 1 — MVP (≈ 8–10 weeks)
 

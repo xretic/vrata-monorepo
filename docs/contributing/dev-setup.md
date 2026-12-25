@@ -20,6 +20,7 @@ under `/mnt/c`, or file watching and Docker volumes will be slow.
 ## First run
 
 ```bash
+git clone https://github.com/xretic/vrata-monorepo.git vrata && cd vrata
 pnpm install                 # respects minimumReleaseAge and allowBuilds; see supply-chain doc
 pnpm dev:setup               # 1) mkcert -install (asks for your password once)
                              # 2) certs for auth/console/demo/mail/grafana .localhost
@@ -143,7 +144,7 @@ Registration is open in `default`. If the secrets, `VRATA_PUBLIC_CONSOLE_URL` or
 | Windows PowerShell: `npm`/`pnpm` fails with "running scripts is disabled on this system" | The default execution policy blocks the `npm.ps1`/`pnpm.ps1` shims. Call `npm.cmd`/`pnpm.cmd` instead, or allow local scripts for your user once: `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`. Git Bash and WSL2 are not affected. |
 | `pnpm` not found right after `npm install -g pnpm@12` | Open a new terminal: terminals that were already open keep the old `PATH`. |
 | `ERR_PNPM_MINIMUM_RELEASE_AGE_VIOLATION` | A dependency version is younger than 3 days. Wait, or pick an older version. Never disable the setting. |
-| `ERR_PNPM_... build scripts` blocked | A new dependency wants to run install scripts. Ask the lead maintainer before adding it to `allowBuilds`. |
+| `ERR_PNPM_... build scripts` blocked | A new dependency wants to run install scripts. Ask a maintainer before adding it to `allowBuilds`. |
 | Caddy 502 for an app | The app is not running on the host, or the `*_UPSTREAM` variable is wrong. |
 | Port 443 already in use | Stop other local web servers, or change `CADDY_HTTPS_PORT` in `.env`. |
 | App on the host fails TLS when calling `https://auth.localhost` | Node does not read the OS trust store by default. The apps' `dev` scripts start Node with `--use-system-ca` (mkcert installed its CA there). |

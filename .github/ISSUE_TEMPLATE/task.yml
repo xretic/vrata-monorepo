@@ -14,6 +14,7 @@ body:
     id: zone
     attributes:
       label: Zone
+      description: See docs/plan/team-workflow.md#zones
       options: ['green', 'yellow', 'red']
     validations:
       required: true
@@ -33,4 +34,4 @@ body:
     id: plan
     attributes:
       label: Implementation plan
-      description: Paste the output of /plan-task here (required for yellow/red before coding).
+      description: Files, tests and risks. Required for yellow and red zones before coding.

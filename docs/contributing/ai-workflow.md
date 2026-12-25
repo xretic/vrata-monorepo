@@ -1,7 +1,7 @@
 # Working with AI coding agents
 
-Most code in this repository will be written with Claude Code (and possibly other agents).
-That is fine — **as long as humans stay responsible for every line that gets merged.**
+Much of the code in this repository is written with AI coding agents, mainly Claude Code. That
+is fine **as long as humans stay responsible for every line that gets merged.**
 
 ## How the agent is configured
 
@@ -56,7 +56,7 @@ That is fine — **as long as humans stay responsible for every line that gets m
 - "Write only the tests for SEC-AUTH-03 first. They must fail against the current code. Show
   me why they fail."
 - "Review this diff as an attacker. What would you try first?"
-- "Explain this change to someone who knows basic React but not OAuth, in Russian, then give
-  me three quiz questions."
+- "Explain this change to someone who knows basic React but not OAuth, then give me three quiz
+  questions."
 - "This test fails. Find the root cause; do not change the test unless you can prove the test
   is wrong."

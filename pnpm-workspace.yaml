@@ -5,7 +5,7 @@ packages:
 
 # ---------------------------------------------------------------------------------------------
 # Supply-chain hardening. See docs/security/supply-chain.md.
-# Do not relax any of these without an ADR and the lead maintainer's review.
+# Do not relax any of these without an ADR and a maintainer's review.
 # ---------------------------------------------------------------------------------------------
 
 # Never install a version younger than 3 days (minutes). Most malicious releases are pulled

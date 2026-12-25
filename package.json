@@ -2,7 +2,13 @@
 	"name": "vrata",
 	"version": "0.0.0",
 	"private": true,
-	"description": "Open-source identity and access management in TypeScript (OpenID Connect, OAuth 2.1, passkeys, MFA).",
+	"description": "Open-source identity provider in TypeScript (OpenID Connect, OAuth 2.1).",
+	"homepage": "https://github.com/xretic/vrata-monorepo#readme",
+	"bugs": "https://github.com/xretic/vrata-monorepo/issues",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/xretic/vrata-monorepo.git"
+	},
 	"license": "Apache-2.0",
 	"type": "module",
 	"packageManager": "pnpm@12.26.0",

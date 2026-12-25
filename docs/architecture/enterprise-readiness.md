@@ -4,7 +4,8 @@ What "enterprise-ready" means for Vrata, which part of the design delivers each 
 which decisions must be made early because they are expensive to retrofit. Use it as a
 checklist when planning a phase and when a customer's security questionnaire arrives.
 
-Status of everything below: **designed, not built** (Phase 0 has not started). A row moves to
+Everything below is a **design target**, not a claim about the current code: Vrata is pre-alpha,
+and most of this is planned for later phases (see the [roadmap](../plan/roadmap.md)). A row is
 "done" only when its task is merged and its acceptance criteria hold.
 
 ## The eight pillars
