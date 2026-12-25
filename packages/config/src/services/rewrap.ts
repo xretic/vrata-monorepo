@@ -3,25 +3,25 @@
 import { filePath } from '../fields.js';
 import { defineConfig } from '../load.js';
 import {
-  buildDatabase,
-  buildRuntime,
-  databaseFields,
-  runtimeFields,
-  type DatabaseConfig,
-  type RuntimeConfig,
+	buildDatabase,
+	buildRuntime,
+	databaseFields,
+	runtimeFields,
+	type DatabaseConfig,
+	type RuntimeConfig,
 } from './shared.js';
 
 export interface RewrapConfig extends RuntimeConfig {
-  readonly database: DatabaseConfig;
-  readonly kekFile: string;
+	readonly database: DatabaseConfig;
+	readonly kekFile: string;
 }
 
 export const rewrapConfig = defineConfig({
-  service: 'rewrap',
-  fields: { ...runtimeFields, ...databaseFields, VRATA_KEK_FILE: filePath() },
-  build: (values): RewrapConfig => ({
-    ...buildRuntime(values),
-    database: buildDatabase(values),
-    kekFile: values.VRATA_KEK_FILE,
-  }),
+	service: 'rewrap',
+	fields: { ...runtimeFields, ...databaseFields, VRATA_KEK_FILE: filePath() },
+	build: (values): RewrapConfig => ({
+		...buildRuntime(values),
+		database: buildDatabase(values),
+		kekFile: values.VRATA_KEK_FILE,
+	}),
 });

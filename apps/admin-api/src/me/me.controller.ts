@@ -9,14 +9,14 @@ import { permissionsOf } from '../auth/permissions.js';
 
 @Controller('me')
 export class MeController {
-  @Get()
-  @AdminRoute('read')
-  me(@Admin() admin: AdminPrincipal): MeResponse {
-    return {
-      sub: admin.sub,
-      roles: [...admin.roles],
-      permissions: [...permissionsOf(admin.roles)],
-      mfa: admin.mfa,
-    };
-  }
+	@Get()
+	@AdminRoute('read')
+	me(@Admin() admin: AdminPrincipal): MeResponse {
+		return {
+			sub: admin.sub,
+			roles: [...admin.roles],
+			permissions: [...permissionsOf(admin.roles)],
+			mfa: admin.mfa,
+		};
+	}
 }

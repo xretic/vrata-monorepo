@@ -1,35 +1,35 @@
 {
-  "name": "@vrata/egress",
-  "version": "0.0.0",
-  "private": true,
-  "description": "SSRF-safe outbound HTTP client (SEC-NET-01).",
-  "license": "Apache-2.0",
-  "type": "module",
-  "exports": {
-    ".": {
-      "types": "./dist/index.d.ts",
-      "default": "./dist/index.js"
-    }
-  },
-  "files": [
-    "dist"
-  ],
-  "scripts": {
-    "build": "tsc -p tsconfig.build.json",
-    "dev": "tsc -p tsconfig.build.json -w",
-    "lint": "eslint --max-warnings=0 .",
-    "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "vitest run --coverage"
-  },
-  "dependencies": {
-    "undici": "^8.14.1"
-  },
-  "devDependencies": {
-    "@types/node": "^26.6.11",
-    "@vitest/coverage-v8": "^5.1.2",
-    "@vrata/eslint-config": "workspace:*",
-    "eslint": "^10.16.0",
-    "typescript": "~6.0.3",
-    "vitest": "^5.1.2"
-  }
+	"name": "@vrata/egress",
+	"version": "0.0.0",
+	"private": true,
+	"description": "SSRF-safe outbound HTTP client (SEC-NET-01).",
+	"license": "Apache-2.0",
+	"type": "module",
+	"exports": {
+		".": {
+			"types": "./dist/index.d.ts",
+			"default": "./dist/index.js"
+		}
+	},
+	"files": [
+		"dist"
+	],
+	"scripts": {
+		"build": "tsc -p tsconfig.build.json",
+		"dev": "tsc -p tsconfig.build.json -w",
+		"lint": "eslint --max-warnings=0 .",
+		"typecheck": "tsc -p tsconfig.json --noEmit",
+		"test": "vitest run --coverage"
+	},
+	"dependencies": {
+		"undici": "^8.14.1"
+	},
+	"devDependencies": {
+		"@types/node": "^26.6.11",
+		"@vitest/coverage-v8": "^5.1.2",
+		"@vrata/eslint-config": "workspace:*",
+		"eslint": "^10.16.0",
+		"typescript": "~6.0.3",
+		"vitest": "^5.1.2"
+	}
 }

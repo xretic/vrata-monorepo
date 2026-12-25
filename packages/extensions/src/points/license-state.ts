@@ -8,30 +8,30 @@ export const LICENSE_STATES = ['community', 'valid', 'grace', 'expired', 'invali
 export type LicenseStateName = (typeof LICENSE_STATES)[number];
 
 export interface LicenseState {
-  readonly state: LicenseStateName;
-  /** Enterprise entitlements currently granted; empty in the community state. */
-  readonly entitlements: readonly string[];
+	readonly state: LicenseStateName;
+	/** Enterprise entitlements currently granted; empty in the community state. */
+	readonly entitlements: readonly string[];
 }
 
 export interface LicenseStateProvider {
-  current(): LicenseState;
+	current(): LicenseState;
 }
 
 const COMMUNITY: LicenseState = Object.freeze({
-  state: 'community',
-  entitlements: Object.freeze([]),
+	state: 'community',
+	entitlements: Object.freeze([]),
 });
 
 /** Core default: no license, no entitlements. */
 export const communityLicense: LicenseStateProvider = Object.freeze({
-  current: () => COMMUNITY,
+	current: () => COMMUNITY,
 });
 
 export const licenseStatePoint = defineExtensionPoint<LicenseStateProvider, 'one'>({
-  id: 'license.state',
-  version: 1,
-  cardinality: 'one',
-  // A failing provider means "community": enterprise features off, sign-in unaffected.
-  failure: 'closed',
-  defaults: [communityLicense],
+	id: 'license.state',
+	version: 1,
+	cardinality: 'one',
+	// A failing provider means "community": enterprise features off, sign-in unaffected.
+	failure: 'closed',
+	defaults: [communityLicense],
 });

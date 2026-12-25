@@ -18,12 +18,12 @@ const { bin } = JSON.parse(readFileSync(pkgJsonPath, 'utf8'));
 const cli = path.join(path.dirname(pkgJsonPath), typeof bin === 'string' ? bin : bin.turbo);
 
 const result = spawnSync(process.execPath, [cli, ...process.argv.slice(2)], {
-  stdio: 'inherit',
-  env: { ...process.env, TURBO_TELEMETRY_DISABLED: '1', DO_NOT_TRACK: '1' },
+	stdio: 'inherit',
+	env: { ...process.env, TURBO_TELEMETRY_DISABLED: '1', DO_NOT_TRACK: '1' },
 });
 
 if (result.error) {
-  console.error(`turbo: ${result.error.message}`);
-  process.exit(1);
+	console.error(`turbo: ${result.error.message}`);
+	process.exit(1);
 }
 process.exit(result.status ?? 1);

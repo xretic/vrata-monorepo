@@ -1,14 +1,14 @@
 {
-  "$schema": "https://json.schemastore.org/tsconfig",
-  "display": "Vrata NestJS service",
-  "extends": "../../tsconfig.base.json",
-  "compilerOptions": {
-    "experimentalDecorators": true,
-    "emitDecoratorMetadata": true,
-    "outDir": "${configDir}/dist",
-    "rootDir": "${configDir}/src",
-    "declaration": false,
-    "declarationMap": false
-  },
-  "include": ["${configDir}/src"]
+	"$schema": "https://json.schemastore.org/tsconfig",
+	"display": "Vrata NestJS service",
+	"extends": "../../tsconfig.base.json",
+	"compilerOptions": {
+		"experimentalDecorators": true,
+		"emitDecoratorMetadata": true,
+		"outDir": "${configDir}/dist",
+		"rootDir": "${configDir}/src",
+		"declaration": false,
+		"declarationMap": false
+	},
+	"include": ["${configDir}/src"]
 }

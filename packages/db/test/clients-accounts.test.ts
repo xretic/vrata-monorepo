@@ -11,132 +11,138 @@ let acme: string;
 let beta: string;
 
 const newKeyring = () =>
-  parseKeyring(`${Buffer.from(randomToken(32), 'base64url').toString('base64')}\n`);
+	parseKeyring(`${Buffer.from(randomToken(32), 'base64url').toString('base64')}\n`);
 const metadata = {
-  redirect_uris: ['https://app.example.test/callback'],
-  token_endpoint_auth_method: 'client_secret_basic',
+	redirect_uris: ['https://app.example.test/callback'],
+	token_endpoint_auth_method: 'client_secret_basic',
 };
 
 beforeAll(async () => {
-  t = await createTestDatabase();
-  keyring = newKeyring();
-  acme = await t.scalar<string>(
-    `insert into vrata.realms (slug, display_name) values ('acme', 'A') returning id as value`,
-  );
-  beta = await t.scalar<string>(
-    `insert into vrata.realms (slug, display_name) values ('beta', 'B') returning id as value`,
-  );
+	t = await createTestDatabase();
+	keyring = newKeyring();
+	acme = await t.scalar<string>(
+		`insert into vrata.realms (slug, display_name) values ('acme', 'A') returning id as value`,
+	);
+	beta = await t.scalar<string>(
+		`insert into vrata.realms (slug, display_name) values ('beta', 'B') returning id as value`,
+	);
 }, 60_000);
 
 afterAll(async () => {
-  await t.close();
+	await t.close();
 });
 
 describe('clients', () => {
-  it('stores the secret encrypted and returns it with the metadata to the idp', async () => {
-    const secret = randomToken();
-    await t.as('vrata_admin', () =>
-      insertClient(t.db, keyring, {
-        realmId: acme,
-        clientId: 'web',
-        metadata,
-        secret,
-        firstParty: true,
-      }),
-    );
-    const stored = await t.scalar<number>(
-      `select count(*)::int as value from vrata.oidc_clients
+	it('stores the secret encrypted and returns it with the metadata to the idp', async () => {
+		const secret = randomToken();
+		await t.as('vrata_admin', () =>
+			insertClient(t.db, keyring, {
+				realmId: acme,
+				clientId: 'web',
+				metadata,
+				secret,
+				firstParty: true,
+			}),
+		);
+		const stored = await t.scalar<number>(
+			`select count(*)::int as value from vrata.oidc_clients
         where id = 'web' and position(convert_to($1, 'UTF8') in secret_enc) = 0`,
-      [secret],
-    );
-    expect(stored).toBe(1);
-    const client = await t.as('vrata_idp', () => findClient(t.db, keyring, acme, 'web'));
-    expect(client).toEqual({
-      ...metadata,
-      client_id: 'web',
-      client_secret: secret,
-      first_party: true,
-    });
-  });
+			[secret],
+		);
+		expect(stored).toBe(1);
+		const client = await t.as('vrata_idp', () => findClient(t.db, keyring, acme, 'web'));
+		expect(client).toEqual({
+			...metadata,
+			client_id: 'web',
+			client_secret: secret,
+			first_party: true,
+		});
+	});
 
-  it('returns public clients without a secret, and never a client of another realm', async () => {
-    await t.as('vrata_admin', () =>
-      insertClient(t.db, keyring, {
-        realmId: acme,
-        clientId: 'spa',
-        metadata: { ...metadata, token_endpoint_auth_method: 'none' },
-      }),
-    );
-    const client = await t.as('vrata_idp', () => findClient(t.db, keyring, acme, 'spa'));
-    expect(client).not.toHaveProperty('client_secret');
-    expect(client?.first_party).toBe(false);
-    expect(await t.as('vrata_idp', () => findClient(t.db, keyring, beta, 'spa'))).toBeUndefined();
-    expect(
-      await t.as('vrata_idp', () => findClient(t.db, keyring, acme, 'nobody')),
-    ).toBeUndefined();
-  });
+	it('returns public clients without a secret, and never a client of another realm', async () => {
+		await t.as('vrata_admin', () =>
+			insertClient(t.db, keyring, {
+				realmId: acme,
+				clientId: 'spa',
+				metadata: { ...metadata, token_endpoint_auth_method: 'none' },
+			}),
+		);
+		const client = await t.as('vrata_idp', () => findClient(t.db, keyring, acme, 'spa'));
+		expect(client).not.toHaveProperty('client_secret');
+		expect(client?.first_party).toBe(false);
+		expect(
+			await t.as('vrata_idp', () => findClient(t.db, keyring, beta, 'spa')),
+		).toBeUndefined();
+		expect(
+			await t.as('vrata_idp', () => findClient(t.db, keyring, acme, 'nobody')),
+		).toBeUndefined();
+	});
 
-  it.each(['client_id', 'client_secret', 'first_party'])(
-    'refuses metadata that carries %s',
-    async (key) => {
-      await expect(
-        insertClient(t.db, keyring, {
-          realmId: acme,
-          clientId: `bad-${key}`,
-          metadata: { ...metadata, [key]: 'x' },
-        }),
-      ).rejects.toThrow(/must not contain/);
-    },
-  );
+	it.each(['client_id', 'client_secret', 'first_party'])(
+		'refuses metadata that carries %s',
+		async (key) => {
+			await expect(
+				insertClient(t.db, keyring, {
+					realmId: acme,
+					clientId: `bad-${key}`,
+					metadata: { ...metadata, [key]: 'x' },
+				}),
+			).rejects.toThrow(/must not contain/);
+		},
+	);
 
-  it('refuses a secret moved to another client row or read with another KEK', async () => {
-    await insertClient(t.db, keyring, {
-      realmId: acme,
-      clientId: 'other',
-      metadata,
-      secret: randomToken(),
-    });
-    await t.pg.query(
-      `update vrata.oidc_clients set secret_enc = (select secret_enc from vrata.oidc_clients where id = 'web')
+	it('refuses a secret moved to another client row or read with another KEK', async () => {
+		await insertClient(t.db, keyring, {
+			realmId: acme,
+			clientId: 'other',
+			metadata,
+			secret: randomToken(),
+		});
+		await t.pg.query(
+			`update vrata.oidc_clients set secret_enc = (select secret_enc from vrata.oidc_clients where id = 'web')
         where id = 'other'`,
-    );
-    await expect(findClient(t.db, keyring, acme, 'other')).rejects.toThrow('decryption failed');
-    await expect(findClient(t.db, newKeyring(), acme, 'web')).rejects.toThrow('decryption failed');
-  });
+		);
+		await expect(findClient(t.db, keyring, acme, 'other')).rejects.toThrow('decryption failed');
+		await expect(findClient(t.db, newKeyring(), acme, 'web')).rejects.toThrow(
+			'decryption failed',
+		);
+	});
 });
 
 describe('findAccount', () => {
-  it('returns claims of an active user of the realm only', async () => {
-    const id = await t.scalar<string>(
-      `insert into vrata.users (realm_id, email, email_verified_at, display_name)
+	it('returns claims of an active user of the realm only', async () => {
+		const id = await t.scalar<string>(
+			`insert into vrata.users (realm_id, email, email_verified_at, display_name)
        values ($1, 'ada@example.test', now(), 'Ada') returning id as value`,
-      [acme],
-    );
-    const disabled = await t.scalar<string>(
-      `insert into vrata.users (realm_id, email, status) values ($1, 'off@example.test', 'disabled') returning id as value`,
-      [acme],
-    );
-    expect(await t.as('vrata_idp', () => findAccount(t.db, acme, id))).toEqual({
-      id,
-      email: 'ada@example.test',
-      emailVerified: true,
-      displayName: 'Ada',
-      sessionsRevokedAt: null,
-    });
-    expect(await findAccount(t.db, beta, id)).toBeUndefined();
-    expect(await findAccount(t.db, acme, disabled)).toBeUndefined();
-    expect(await findAccount(t.db, acme, 'not-a-uuid')).toBeUndefined();
-    expect(await findAccount(t.db, acme, '00000000-0000-4000-8000-000000000000')).toBeUndefined();
-  });
+			[acme],
+		);
+		const disabled = await t.scalar<string>(
+			`insert into vrata.users (realm_id, email, status) values ($1, 'off@example.test', 'disabled') returning id as value`,
+			[acme],
+		);
+		expect(await t.as('vrata_idp', () => findAccount(t.db, acme, id))).toEqual({
+			id,
+			email: 'ada@example.test',
+			emailVerified: true,
+			displayName: 'Ada',
+			sessionsRevokedAt: null,
+		});
+		expect(await findAccount(t.db, beta, id)).toBeUndefined();
+		expect(await findAccount(t.db, acme, disabled)).toBeUndefined();
+		expect(await findAccount(t.db, acme, 'not-a-uuid')).toBeUndefined();
+		expect(
+			await findAccount(t.db, acme, '00000000-0000-4000-8000-000000000000'),
+		).toBeUndefined();
+	});
 
-  it('reports an unverified e-mail as unverified', async () => {
-    const id = await t.scalar<string>(
-      `insert into vrata.users (realm_id, email) values ($1, 'new@example.test') returning id as value`,
-      [acme],
-    );
-    expect(await findAccount(t.db, acme, id)).toMatchObject({
-      emailVerified: false,
-      displayName: null,
-    });
-  });
+	it('reports an unverified e-mail as unverified', async () => {
+		const id = await t.scalar<string>(
+			`insert into vrata.users (realm_id, email) values ($1, 'new@example.test') returning id as value`,
+			[acme],
+		);
+		expect(await findAccount(t.db, acme, id)).toMatchObject({
+			emailVerified: false,
+			displayName: null,
+		});
+	});
 });

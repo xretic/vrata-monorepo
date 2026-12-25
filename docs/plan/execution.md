@@ -63,11 +63,13 @@ flowchart TD
     B04a --> B04b[B0.4b admin-api + worker]
     B02 --> B05[B0.5 testing]
     F01 --> F06[F0.6 React lint rules]
+    F01 --> F07[F0.7 FSD import rules]
     F01 --> F02[F0.2 proxy.ts + CSP]
     F01 --> F04[F0.4 i18n]
     B04b & F02 --> B06[B0.6 full Docker stack]
     B06 --> F05[F0.5 Playwright smoke]
     F05 --> B08[B0.8 docs verified from scratch]
+    F07 --> G0
     B08 --> G0{{Gate 0}}
 ```
 
@@ -85,10 +87,11 @@ flowchart TD
 | F0.1 | 🟢 | P | M | B0.1b | `apps/login`, `apps/console`, `apps/demo-rp`: Next.js 16, strict TS, `output: 'standalone'`. | `pnpm dev` runs all three |
 | F0.3 | 🟢 | P | M | B0.1b | `packages/ui`: Tailwind 4 preset, tokens as CSS variables, base components, Storybook/Ladle with a11y. | stories render; a11y addon clean |
 | F0.6 | 🟡 | R | S | F0.1 | React lint rules (`dom/no-dangerously-set-innerhtml` = error, hooks, a11y via oxlint). | a test component with `dangerouslySetInnerHTML` fails CI |
+| F0.7 | 🔴 | R | S | F0.1 | Feature-Sliced Design import rules in `dependency-cruiser` ([ADR-0021](../adr/0021-frontend-structure-and-state.md)). | an import that breaks each rule fails `pnpm depcruise` |
 | F0.2 | 🔴 | R+P | M | F0.1 | `proxy.ts` in each app: CSP nonce + security headers (SEC-WEB-01/02). | header assertions |
-| F0.4 | 🟢 | P | S | F0.1 | next-intl with `en`, `cs`, `uk`, `ru`; locale from `ui_locales` → cookie → `Accept-Language`. | switching locale works |
+| F0.4 | 🟢 | P | S | F0.1 | use-intl (core of next-intl, see `docs/stack.md`) with `en`, `de`, `fr`, `cs`, `uk`; locale from `ui_locales` → cookie → `Accept-Language`. | switching locale works |
 | B0.6 | 🟡 | R+P | M | B0.4b, F0.2 | Full stack in Docker: Dockerfiles build every app, `pnpm docker:up` healthy, Caddy routes per [routing](../architecture/routing-and-origins.md). | clean clone → `pnpm dev:setup && pnpm docker:up` → all healthy on macOS/Linux/WSL2 |
-| F0.5 | 🟢 | P | M | B0.6 | Playwright in `e2e/` with axe-core; smoke test against the stack; CI e2e job activates. | e2e job green in CI |
+| F0.5 | 🟢 | P | M | B0.6 | Playwright in `e2e/` with axe-core; CI e2e job activates. Runs against stand-ins first (`e2e/backend/`); B0.6 switches it to the full stack. | e2e job green in CI |
 | B0.8 | 🟢 | P | S | F0.5 | A newcomer follows `docs/contributing/*` from a clean machine and fixes every gap. | doc-fix PR merged |
 
 ## Phase 1 — MVP (≈ 8–10 weeks)
@@ -157,7 +160,7 @@ Tick a step when its PR is merged. Keep this list in the same PR as the step.
 
 - **Step 0:** [ ] S0.1 · [ ] S0.2 · [ ] S0.3 · [x] S0.4
 - **Phase 0:** [x] B0.1a · [x] B0.1b · [ ] B0.7a · [x] B0.2 · [x] B0.3 · [x] B0.9 · [ ] B0.5 ·
-  [x] B0.4a · [x] B0.4b · [ ] F0.1 · [ ] F0.3 · [ ] F0.6 · [ ] F0.2 · [ ] F0.4 · [ ] B0.6 ·
+  [x] B0.4a · [x] B0.4b · [ ] F0.1 · [ ] F0.3a · [ ] F0.3b · [ ] F0.3c · [ ] F0.6 · [ ] F0.7 · [ ] F0.2 · [ ] F0.4 · [ ] B0.6 ·
   [ ] F0.5 · [ ] B0.8 · [ ] **Gate 0**
 - **Phase 1:** tracked on the GitHub Projects board (milestone "Phase 1"); this page keeps the
   order.

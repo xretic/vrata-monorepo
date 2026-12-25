@@ -4,12 +4,12 @@
 // interaction cookie is SameSite=Lax.
 
 import {
-  ForbiddenException,
-  Inject,
-  Injectable,
-  UnsupportedMediaTypeException,
-  type CanActivate,
-  type ExecutionContext,
+	ForbiddenException,
+	Inject,
+	Injectable,
+	UnsupportedMediaTypeException,
+	type CanActivate,
+	type ExecutionContext,
 } from '@nestjs/common';
 import type { FastifyRequest } from 'fastify';
 import { INTERACTION_DEPS, type InteractionDeps } from './services.js';
@@ -18,18 +18,18 @@ const JSON_TYPE = /^application\/json\s*(;|$)/i;
 
 @Injectable()
 export class JsonOriginGuard implements CanActivate {
-  readonly #origin: string;
+	readonly #origin: string;
 
-  constructor(@Inject(INTERACTION_DEPS) deps: InteractionDeps) {
-    this.#origin = new URL(deps.publicAuthUrl).origin;
-  }
+	constructor(@Inject(INTERACTION_DEPS) deps: InteractionDeps) {
+		this.#origin = new URL(deps.publicAuthUrl).origin;
+	}
 
-  canActivate(context: ExecutionContext): boolean {
-    const request = context.switchToHttp().getRequest<FastifyRequest>();
-    if (request.method === 'GET' || request.method === 'HEAD') return true;
-    if (request.headers.origin !== this.#origin) throw new ForbiddenException();
-    if (!JSON_TYPE.test(request.headers['content-type'] ?? ''))
-      throw new UnsupportedMediaTypeException();
-    return true;
-  }
+	canActivate(context: ExecutionContext): boolean {
+		const request = context.switchToHttp().getRequest<FastifyRequest>();
+		if (request.method === 'GET' || request.method === 'HEAD') return true;
+		if (request.headers.origin !== this.#origin) throw new ForbiddenException();
+		if (!JSON_TYPE.test(request.headers['content-type'] ?? ''))
+			throw new UnsupportedMediaTypeException();
+		return true;
+	}
 }

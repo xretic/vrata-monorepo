@@ -1,55 +1,55 @@
 {
-  "name": "@vrata/contracts",
-  "version": "0.0.0",
-  "private": true,
-  "description": "Zod schemas shared by front and back: API bodies, errors, settings, domain event catalog.",
-  "license": "Apache-2.0",
-  "type": "module",
-  "exports": {
-    ".": {
-      "types": "./dist/index.d.ts",
-      "default": "./dist/index.js"
-    },
-    "./admin": {
-      "types": "./dist/admin.d.ts",
-      "default": "./dist/admin.js"
-    },
-    "./events": {
-      "types": "./dist/events.d.ts",
-      "default": "./dist/events.js"
-    },
-    "./interaction": {
-      "types": "./dist/interaction.d.ts",
-      "default": "./dist/interaction.js"
-    },
-    "./links": {
-      "types": "./dist/links.d.ts",
-      "default": "./dist/links.js"
-    },
-    "./realm-settings": {
-      "types": "./dist/realm-settings.d.ts",
-      "default": "./dist/realm-settings.js"
-    }
-  },
-  "files": [
-    "dist"
-  ],
-  "scripts": {
-    "build": "tsc -p tsconfig.build.json",
-    "dev": "tsc -p tsconfig.build.json -w",
-    "lint": "eslint --max-warnings=0 .",
-    "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "vitest run --coverage"
-  },
-  "dependencies": {
-    "zod": "^4.6.7"
-  },
-  "devDependencies": {
-    "@types/node": "^26.6.11",
-    "@vitest/coverage-v8": "^5.1.2",
-    "@vrata/eslint-config": "workspace:*",
-    "eslint": "^10.16.0",
-    "typescript": "~6.0.3",
-    "vitest": "^5.1.2"
-  }
+	"name": "@vrata/contracts",
+	"version": "0.0.0",
+	"private": true,
+	"description": "Zod schemas shared by front and back: API bodies, errors, settings, domain event catalog.",
+	"license": "Apache-2.0",
+	"type": "module",
+	"exports": {
+		".": {
+			"types": "./dist/index.d.ts",
+			"default": "./dist/index.js"
+		},
+		"./admin": {
+			"types": "./dist/admin.d.ts",
+			"default": "./dist/admin.js"
+		},
+		"./events": {
+			"types": "./dist/events.d.ts",
+			"default": "./dist/events.js"
+		},
+		"./interaction": {
+			"types": "./dist/interaction.d.ts",
+			"default": "./dist/interaction.js"
+		},
+		"./links": {
+			"types": "./dist/links.d.ts",
+			"default": "./dist/links.js"
+		},
+		"./realm-settings": {
+			"types": "./dist/realm-settings.d.ts",
+			"default": "./dist/realm-settings.js"
+		}
+	},
+	"files": [
+		"dist"
+	],
+	"scripts": {
+		"build": "tsc -p tsconfig.build.json",
+		"dev": "tsc -p tsconfig.build.json -w",
+		"lint": "eslint --max-warnings=0 .",
+		"typecheck": "tsc -p tsconfig.json --noEmit",
+		"test": "vitest run --coverage"
+	},
+	"dependencies": {
+		"zod": "^4.6.7"
+	},
+	"devDependencies": {
+		"@types/node": "^26.6.11",
+		"@vitest/coverage-v8": "^5.1.2",
+		"@vrata/eslint-config": "workspace:*",
+		"eslint": "^10.16.0",
+		"typescript": "~6.0.3",
+		"vitest": "^5.1.2"
+	}
 }

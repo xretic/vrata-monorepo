@@ -1,42 +1,42 @@
 {
-  "name": "@vrata/logger",
-  "version": "0.0.0",
-  "private": true,
-  "description": "Structured JSON logging for Vrata services with deep secret redaction (SEC-DATA-03).",
-  "license": "Apache-2.0",
-  "type": "module",
-  "exports": {
-    ".": {
-      "types": "./dist/index.d.ts",
-      "default": "./dist/index.js"
-    }
-  },
-  "files": [
-    "dist"
-  ],
-  "scripts": {
-    "build": "tsc -p tsconfig.build.json",
-    "lint": "eslint --max-warnings=0 .",
-    "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "vitest run --coverage"
-  },
-  "dependencies": {
-    "@opentelemetry/api": "^1.10.0",
-    "@opentelemetry/context-async-hooks": "^3.1.2",
-    "@opentelemetry/exporter-metrics-otlp-http": "^0.302.0",
-    "@opentelemetry/exporter-prometheus": "^0.302.0",
-    "@opentelemetry/exporter-trace-otlp-http": "^0.302.0",
-    "@opentelemetry/resources": "^3.1.2",
-    "@opentelemetry/sdk-metrics": "^3.1.2",
-    "@opentelemetry/sdk-trace": "^3.1.2",
-    "pino": "^10.4.0"
-  },
-  "devDependencies": {
-    "@types/node": "^26.6.11",
-    "@vitest/coverage-v8": "^5.1.2",
-    "@vrata/eslint-config": "workspace:*",
-    "eslint": "^10.16.0",
-    "typescript": "~6.0.3",
-    "vitest": "^5.1.2"
-  }
+	"name": "@vrata/logger",
+	"version": "0.0.0",
+	"private": true,
+	"description": "Structured JSON logging for Vrata services with deep secret redaction (SEC-DATA-03).",
+	"license": "Apache-2.0",
+	"type": "module",
+	"exports": {
+		".": {
+			"types": "./dist/index.d.ts",
+			"default": "./dist/index.js"
+		}
+	},
+	"files": [
+		"dist"
+	],
+	"scripts": {
+		"build": "tsc -p tsconfig.build.json",
+		"lint": "eslint --max-warnings=0 .",
+		"typecheck": "tsc -p tsconfig.json --noEmit",
+		"test": "vitest run --coverage"
+	},
+	"dependencies": {
+		"@opentelemetry/api": "^1.10.0",
+		"@opentelemetry/context-async-hooks": "^3.1.2",
+		"@opentelemetry/exporter-metrics-otlp-http": "^0.302.0",
+		"@opentelemetry/exporter-prometheus": "^0.302.0",
+		"@opentelemetry/exporter-trace-otlp-http": "^0.302.0",
+		"@opentelemetry/resources": "^3.1.2",
+		"@opentelemetry/sdk-metrics": "^3.1.2",
+		"@opentelemetry/sdk-trace": "^3.1.2",
+		"pino": "^10.4.0"
+	},
+	"devDependencies": {
+		"@types/node": "^26.6.11",
+		"@vitest/coverage-v8": "^5.1.2",
+		"@vrata/eslint-config": "workspace:*",
+		"eslint": "^10.16.0",
+		"typescript": "~6.0.3",
+		"vitest": "^5.1.2"
+	}
 }

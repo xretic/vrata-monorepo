@@ -11,6 +11,7 @@ playwright-report/
 test-results/
 reports/
 .stryker-tmp/
+e2e/.tmp/
 
 # Secrets — never commit (see docs/security/secrets.md)
 .env

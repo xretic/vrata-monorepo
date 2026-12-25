@@ -1,0 +1,124 @@
+{
+	"meta": {
+		"title": "Anmelden · Vrata"
+	},
+	"common": {
+		"language": "Sprache",
+		"email": "E-Mail",
+		"password": "Passwort",
+		"show": "Anzeigen",
+		"hide": "Verbergen",
+		"emailInvalid": "Geben Sie eine E-Mail-Adresse ein, zum Beispiel name@example.com.",
+		"passwordMissing": "Geben Sie Ihr Passwort ein.",
+		"failed": "Das hat nicht geklappt. Versuchen Sie es noch einmal.",
+		"unavailable": "Der Server ist nicht erreichbar. Prüfen Sie Ihre Verbindung und versuchen Sie es noch einmal.",
+		"tooMany": "Zu viele Versuche. Warten Sie einige Minuten und versuchen Sie es noch einmal.",
+		"breadcrumb": "Brotkrümelnavigation",
+		"signIn": "Anmeldung"
+	},
+	"home": {
+		"title": "Starten Sie in Ihrer App",
+		"text": "Öffnen Sie die gewünschte App und wählen Sie dort die Anmeldung. Sie kommen dann auf die richtige Seite."
+	},
+	"notFound": {
+		"title": "Diese Seite gibt es nicht",
+		"text": "Prüfen Sie die Adresse oder gehen Sie zurück zu Ihrer App und melden Sie sich neu an."
+	},
+	"signIn": {
+		"title": "Bei {app} anmelden",
+		"submit": "Anmelden",
+		"wrong": "E-Mail oder Passwort ist falsch. Prüfen Sie die Tastatursprache und die Feststelltaste.",
+		"forgot": "Passwort vergessen?",
+		"create": "Konto erstellen"
+	},
+	"code": {
+		"title": "Geben Sie den Code aus der App ein",
+		"text": "Öffnen Sie Ihre Authenticator-App und suchen Sie den Code für Vrata.",
+		"label": "6-stelliger Code",
+		"submit": "Bestätigen",
+		"wrong": "Dieser Code stimmt nicht. Warten Sie auf den nächsten in der App und geben Sie ihn ein.",
+		"lockedTitle": "Zu viele falsche Codes",
+		"lockedText": "Warten Sie 15 Minuten. Gehen Sie dann zurück zu Ihrer App und melden Sie sich neu an."
+	},
+	"authenticator": {
+		"title": "Authenticator-App einrichten",
+		"text": "Sie brauchen bei jeder Anmeldung einen Code daraus.",
+		"start": "Jetzt einrichten",
+		"open": "Authenticator-App öffnen",
+		"scan": "Scannen Sie diesen Code mit der App:",
+		"qr": "QR-Code für die Authenticator-App",
+		"key": "Oder fügen Sie diesen Schlüssel von Hand hinzu:",
+		"copy": "Schlüssel kopieren",
+		"copied": "Kopiert",
+		"then": "Geben Sie dann den angezeigten Code ein."
+	},
+	"consent": {
+		"title": "{app} möchte Zugriff",
+		"text": "Wenn Sie zustimmen, kann diese App:",
+		"email": "Ihre E-Mail-Adresse sehen",
+		"profile": "Ihren Namen sehen",
+		"offline": "den Zugriff behalten, wenn Sie sie nicht nutzen",
+		"openid": "erkennen, dass Sie es sind",
+		"other": "„{scope}“ verwenden",
+		"allow": "Zulassen",
+		"deny": "Ablehnen"
+	},
+	"return": {
+		"title": "Sie sind angemeldet",
+		"text": "Sie werden zu {app} zurückgeleitet."
+	},
+	"signUp": {
+		"title": "Konto erstellen",
+		"text": "Damit melden Sie sich bei {app} an.",
+		"submit": "Konto erstellen",
+		"have": "Ich habe schon ein Konto",
+		"closed": "Für diese App können gerade keine neuen Konten erstellt werden."
+	},
+	"newPassword": {
+		"label": "Neues Passwort",
+		"hint": "Mindestens {count, plural, one {# Zeichen} other {# Zeichen}}. Mehrere Wörter ohne Zusammenhang merkt man sich leicht.",
+		"left": "Noch {count, plural, one {# Zeichen} other {# Zeichen}}",
+		"enough": "Lang genug",
+		"tooShort": "Verwenden Sie mindestens {count, plural, one {# Zeichen} other {# Zeichen}}.",
+		"tooLong": "Verwenden Sie höchstens 128 Zeichen.",
+		"blocklisted": "Dieses Passwort steht auf einer Liste häufiger oder bekannt gewordener Passwörter. Wählen Sie ein anderes.",
+		"sameAsPrevious": "Das ist Ihr jetziges Passwort. Wählen Sie ein anderes."
+	},
+	"inbox": {
+		"title": "Sehen Sie in Ihr Postfach",
+		"signUp": "Wir haben eine Nachricht an <mail>{email}</mail> gesendet. Folgen Sie den Schritten darin innerhalb von 24 Stunden.",
+		"reset": "Falls es zu <mail>{email}</mail> ein Konto gibt, haben wir einen Link dorthin gesendet. Er funktioniert einmal, 30 Minuten lang.",
+		"help": "Nichts da? Sehen Sie im Spam-Ordner nach oder prüfen Sie die Adresse auf Tippfehler.",
+		"other": "Andere E-Mail-Adresse verwenden"
+	},
+	"forgot": {
+		"title": "Passwort zurücksetzen",
+		"text": "Geben Sie Ihre E-Mail-Adresse ein. Wir senden Ihnen einen Link.",
+		"submit": "Link senden"
+	},
+	"reset": {
+		"title": "Neues Passwort wählen",
+		"text": "Beim Speichern werden Sie auf allen Geräten abgemeldet.",
+		"submit": "Passwort speichern",
+		"doneTitle": "Passwort gespeichert",
+		"doneText": "Sie sind auf allen Geräten abgemeldet. Gehen Sie zurück zu Ihrer App und melden Sie sich mit dem neuen Passwort an.",
+		"doneMfa": "Wenn Sie eine Authenticator-App verwenden, brauchen Sie weiterhin deren Code."
+	},
+	"verify": {
+		"title": "E-Mail-Adresse bestätigen",
+		"text": "Damit ist Ihr Konto fertig erstellt.",
+		"submit": "E-Mail-Adresse bestätigen",
+		"doneTitle": "E-Mail-Adresse bestätigt",
+		"doneText": "Gehen Sie zurück zu Ihrer App und melden Sie sich an. Sie können diese Seite schließen."
+	},
+	"deadLink": {
+		"title": "Dieser Link funktioniert nicht mehr",
+		"text": "Er ist abgelaufen oder wurde schon verwendet.",
+		"again": "Neuen Link senden",
+		"signIn": "Gehen Sie zurück zu Ihrer App und versuchen Sie, sich anzumelden."
+	},
+	"expired": {
+		"title": "Diese Anmeldung ist abgelaufen",
+		"text": "Gehen Sie zurück zu Ihrer App und beginnen Sie neu. Es ist nichts verloren."
+	}
+}

@@ -62,6 +62,15 @@ than no test, because it gives false confidence.
 
 ## e2e specifics
 
+Until the full stack runs in Docker (B0.6), `pnpm e2e` starts the built `login`, `console` and
+`demo-rp` against stand-ins in `e2e/backend/`: the real `oidc-provider` with our routes, cookies
+and contracts, an admin-api and the few Valkey commands in memory, and a TLS proxy with the routes
+of the Caddyfile. It needs Node, `openssl` (part of Git for Windows) and Chrome, not Docker. It
+tests the frontend, **not** `apps/idp` or `apps/admin-api`: run the same tests against the full
+stack once B0.6 lands. `pnpm --filter @vrata/e2e stack` keeps the stand-ins running for a look in
+the browser.
+
+
 - Mail is read through the Mailpit HTTP API.
 - WebAuthn uses Chromium's virtual authenticator via CDP (`WebAuthn.addVirtualAuthenticator`).
 - TOTP codes are computed in the test from the enrollment secret.

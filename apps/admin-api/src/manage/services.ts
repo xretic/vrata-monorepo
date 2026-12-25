@@ -4,88 +4,89 @@
 
 import type { Keyring } from '@vrata/crypto';
 import {
-  createClient,
-  findRealmBySlug,
-  getClient,
-  getUser,
-  listClients,
-  queryAuditEvents,
-  revokeUserSessions,
-  rotateClientSecret,
-  searchUsers,
-  setUserStatus,
-  updateClient,
-  type AdminActor,
-  type AuditQuery,
-  type AuditRecord,
-  type ClientSpec,
-  type ClientSummary,
-  type ClientType,
-  type CreateClientResult,
-  type Database,
-  type RotateSecretResult,
-  type UserCommandResult,
-  type UserDetails,
-  type UserSummary,
+	createClient,
+	findRealmBySlug,
+	getClient,
+	getUser,
+	listClients,
+	queryAuditEvents,
+	revokeUserSessions,
+	rotateClientSecret,
+	searchUsers,
+	setUserStatus,
+	updateClient,
+	type AdminActor,
+	type AuditQuery,
+	type AuditRecord,
+	type ClientSpec,
+	type ClientSummary,
+	type ClientType,
+	type CreateClientResult,
+	type Database,
+	type RotateSecretResult,
+	type UserCommandResult,
+	type UserDetails,
+	type UserSummary,
 } from '@vrata/db';
 
 export interface AdminServices {
-  findRealm(slug: string): Promise<{ readonly id: string } | undefined>;
-  listClients(
-    realmId: string,
-    page: { limit: number; after?: string | undefined },
-  ): Promise<readonly ClientSummary[]>;
-  getClient(realmId: string, clientId: string): Promise<ClientSummary | undefined>;
-  createClient(
-    realmId: string,
-    input: ClientSpec & { clientId: string; type: ClientType; firstParty: boolean },
-    actor: AdminActor,
-  ): Promise<CreateClientResult>;
-  updateClient(
-    realmId: string,
-    clientId: string,
-    spec: ClientSpec,
-    actor: AdminActor,
-  ): Promise<ClientSummary | undefined>;
-  rotateClientSecret(
-    realmId: string,
-    clientId: string,
-    actor: AdminActor,
-  ): Promise<RotateSecretResult>;
-  searchUsers(
-    realmId: string,
-    query: { limit: number; after?: string | undefined; email?: string | undefined },
-  ): Promise<readonly UserSummary[]>;
-  getUser(realmId: string, userId: string): Promise<UserDetails | undefined>;
-  setUserStatus(
-    realmId: string,
-    userId: string,
-    status: 'active' | 'disabled',
-    actor: AdminActor,
-  ): Promise<UserCommandResult>;
-  revokeUserSessions(
-    realmId: string,
-    userId: string,
-    actor: AdminActor,
-  ): Promise<UserCommandResult>;
-  queryAudit(realmId: string, query: AuditQuery): Promise<readonly AuditRecord[]>;
+	findRealm(slug: string): Promise<{ readonly id: string } | undefined>;
+	listClients(
+		realmId: string,
+		page: { limit: number; after?: string | undefined },
+	): Promise<readonly ClientSummary[]>;
+	getClient(realmId: string, clientId: string): Promise<ClientSummary | undefined>;
+	createClient(
+		realmId: string,
+		input: ClientSpec & { clientId: string; type: ClientType; firstParty: boolean },
+		actor: AdminActor,
+	): Promise<CreateClientResult>;
+	updateClient(
+		realmId: string,
+		clientId: string,
+		spec: ClientSpec,
+		actor: AdminActor,
+	): Promise<ClientSummary | undefined>;
+	rotateClientSecret(
+		realmId: string,
+		clientId: string,
+		actor: AdminActor,
+	): Promise<RotateSecretResult>;
+	searchUsers(
+		realmId: string,
+		query: { limit: number; after?: string | undefined; email?: string | undefined },
+	): Promise<readonly UserSummary[]>;
+	getUser(realmId: string, userId: string): Promise<UserDetails | undefined>;
+	setUserStatus(
+		realmId: string,
+		userId: string,
+		status: 'active' | 'disabled',
+		actor: AdminActor,
+	): Promise<UserCommandResult>;
+	revokeUserSessions(
+		realmId: string,
+		userId: string,
+		actor: AdminActor,
+	): Promise<UserCommandResult>;
+	queryAudit(realmId: string, query: AuditQuery): Promise<readonly AuditRecord[]>;
 }
 
 export function createAdminServices(db: Database, keyring: Keyring): AdminServices {
-  return {
-    findRealm: (slug) => findRealmBySlug(db, slug),
-    listClients: (realmId, page) => listClients(db, realmId, page),
-    getClient: (realmId, clientId) => getClient(db, realmId, clientId),
-    createClient: (realmId, input, actor) => createClient(db, keyring, realmId, input, actor),
-    updateClient: (realmId, clientId, spec, actor) =>
-      updateClient(db, realmId, clientId, spec, actor),
-    rotateClientSecret: (realmId, clientId, actor) =>
-      rotateClientSecret(db, keyring, realmId, clientId, actor),
-    searchUsers: (realmId, query) => searchUsers(db, realmId, query),
-    getUser: (realmId, userId) => getUser(db, realmId, userId),
-    setUserStatus: (realmId, userId, status, actor) =>
-      setUserStatus(db, realmId, userId, status, actor),
-    revokeUserSessions: (realmId, userId, actor) => revokeUserSessions(db, realmId, userId, actor),
-    queryAudit: (realmId, query) => queryAuditEvents(db, realmId, query),
-  };
+	return {
+		findRealm: (slug) => findRealmBySlug(db, slug),
+		listClients: (realmId, page) => listClients(db, realmId, page),
+		getClient: (realmId, clientId) => getClient(db, realmId, clientId),
+		createClient: (realmId, input, actor) => createClient(db, keyring, realmId, input, actor),
+		updateClient: (realmId, clientId, spec, actor) =>
+			updateClient(db, realmId, clientId, spec, actor),
+		rotateClientSecret: (realmId, clientId, actor) =>
+			rotateClientSecret(db, keyring, realmId, clientId, actor),
+		searchUsers: (realmId, query) => searchUsers(db, realmId, query),
+		getUser: (realmId, userId) => getUser(db, realmId, userId),
+		setUserStatus: (realmId, userId, status, actor) =>
+			setUserStatus(db, realmId, userId, status, actor),
+		revokeUserSessions: (realmId, userId, actor) =>
+			revokeUserSessions(db, realmId, userId, actor),
+		queryAudit: (realmId, query) => queryAuditEvents(db, realmId, query),
+	};
 }

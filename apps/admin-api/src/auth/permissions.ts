@@ -7,13 +7,13 @@ import type { AdminRole } from '@vrata/db';
 export type Permission = 'read' | 'write' | 'manage_admins';
 
 const ROLE_PERMISSIONS: Readonly<Record<AdminRole, readonly Permission[]>> = Object.freeze({
-  viewer: ['read'],
-  admin: ['read', 'write'],
-  owner: ['read', 'write', 'manage_admins'],
+	viewer: ['read'],
+	admin: ['read', 'write'],
+	owner: ['read', 'write', 'manage_admins'],
 });
 
 export function permissionsOf(roles: readonly AdminRole[]): ReadonlySet<Permission> {
-  return new Set(roles.flatMap((role) => ROLE_PERMISSIONS[role]));
+	return new Set(roles.flatMap((role) => ROLE_PERMISSIONS[role]));
 }
 
 /** The realm whose users are the administrators; its configuration is theirs to protect. */
@@ -25,11 +25,11 @@ const SYSTEM_REALM = 'system';
  * could otherwise redirect the console's codes to itself or disable every owner.
  */
 export function requiredPermission(declared: Permission, realm: unknown): Permission {
-  const system = typeof realm === 'string' && realm.toLowerCase() === SYSTEM_REALM;
-  return declared === 'write' && system ? 'manage_admins' : declared;
+	const system = typeof realm === 'string' && realm.toLowerCase() === SYSTEM_REALM;
+	return declared === 'write' && system ? 'manage_admins' : declared;
 }
 
 /** Everything but `read` changes state, so it needs a second factor. */
 export function isWrite(permission: Permission): boolean {
-  return permission !== 'read';
+	return permission !== 'read';
 }

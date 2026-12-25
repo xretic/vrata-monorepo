@@ -5,8 +5,8 @@
  * AAD, tampered bytes, bad format), so callers cannot be turned into an oracle.
  */
 export class DecryptionError extends Error {
-  constructor() {
-    super('decryption failed');
-    this.name = 'DecryptionError';
-  }
+	constructor() {
+		super('decryption failed');
+		this.name = 'DecryptionError';
+	}
 }

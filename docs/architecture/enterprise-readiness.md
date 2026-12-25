@@ -147,7 +147,7 @@ Each must hold from the first line of code. If a task would break one, stop and 
 | Envelope encryption with key IDs | re-encrypting all secrets | ADR-0011 |
 | Expand/contract migrations | downtime for every customer upgrade | ADR-0016 |
 | Every Valkey key prefixed `vrata:` | ACL failures, key collisions in shared Valkey | [data-model](data-model.md#valkey-keys) |
-| i18n from the first page (`en`, `cs`, `uk`, `ru`) | rewriting every UI string | frontend F0.4 |
+| i18n from the first page (`en`, `de`, `fr`, `cs`, `uk`) | rewriting every UI string | frontend F0.4 |
 | SPDX headers and the core/ee boundary | relicensing audits of every file | ADR-0012 |
 
 ## Fitness functions

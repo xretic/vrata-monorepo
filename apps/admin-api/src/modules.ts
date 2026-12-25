@@ -18,40 +18,40 @@ import type { AdminApiDeps } from './runtime.js';
 /** Versioned management API; every controller uses AdminRoute (B1.19). */
 @Module({})
 class V1Module {
-  static forRoot(deps: AdminApiDeps, capabilities: CapabilitiesResponse): DynamicModule {
-    return {
-      module: V1Module,
-      controllers: [
-        MeController,
-        CapabilitiesController,
-        ClientsController,
-        UsersController,
-        AuditController,
-      ],
-      providers: [
-        AdminGuard,
-        { provide: ADMIN_AUTH, useValue: deps.auth },
-        { provide: ADMIN_SERVICES, useValue: deps.services },
-        { provide: CAPABILITIES, useValue: capabilities },
-      ],
-    };
-  }
+	static forRoot(deps: AdminApiDeps, capabilities: CapabilitiesResponse): DynamicModule {
+		return {
+			module: V1Module,
+			controllers: [
+				MeController,
+				CapabilitiesController,
+				ClientsController,
+				UsersController,
+				AuditController,
+			],
+			providers: [
+				AdminGuard,
+				{ provide: ADMIN_AUTH, useValue: deps.auth },
+				{ provide: ADMIN_SERVICES, useValue: deps.services },
+				{ provide: CAPABILITIES, useValue: capabilities },
+			],
+		};
+	}
 }
 
 @Module({})
 export class AdminApiModule {
-  /** Without `deps` only health is served: no API route can exist without its guard. */
-  static forRoot(
-    contributors: readonly HealthContributor[],
-    metrics?: MetricsSource,
-    v1?: { readonly deps: AdminApiDeps; readonly capabilities: CapabilitiesResponse },
-  ): DynamicModule {
-    return {
-      module: AdminApiModule,
-      imports: [
-        HealthModule.forRoot(contributors, metrics),
-        ...(v1 === undefined ? [] : [V1Module.forRoot(v1.deps, v1.capabilities)]),
-      ],
-    };
-  }
+	/** Without `deps` only health is served: no API route can exist without its guard. */
+	static forRoot(
+		contributors: readonly HealthContributor[],
+		metrics?: MetricsSource,
+		v1?: { readonly deps: AdminApiDeps; readonly capabilities: CapabilitiesResponse },
+	): DynamicModule {
+		return {
+			module: AdminApiModule,
+			imports: [
+				HealthModule.forRoot(contributors, metrics),
+				...(v1 === undefined ? [] : [V1Module.forRoot(v1.deps, v1.capabilities)]),
+			],
+		};
+	}
 }

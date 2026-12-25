@@ -1,8 +1,7 @@
 # Local development setup
 
-> The apps `login`, `console` and `demo-rp` are being rebuilt and are not in `apps/` yet. Until
-> they are, `pnpm dev` runs `idp`, `admin-api` and `worker`, Caddy answers 502 for the pages, and
-> `pnpm docker:up` cannot build; use the command under "Everything in containers".
+> The sign-in screens, the console and the demo application also run without a backend, on
+> sample data: see [Frontend on sample data](#frontend-on-sample-data).
 
 ## Option A — Native (recommended for daily work: hot reload)
 
@@ -49,7 +48,7 @@ pnpm docker:up     # = docker compose -f compose.yaml -f compose.apps.yaml up --
 pnpm docker:down
 ```
 
-While the frontend apps are missing, name the services that exist:
+The images of the frontend apps are not verified yet (B0.6). To start only the backend, name its services:
 `docker compose -f compose.yaml -f compose.apps.yaml up --build caddy idp admin-api worker`.
 
 Uses production-like images (distroless, read-only, non-root) with development configuration.
@@ -69,6 +68,14 @@ extension.
    before `pnpm dev:setup`, or simply run `pnpm dev:setup` on the host.
 3. Use **full-container mode** (`pnpm docker:up`). Host-mode hot reload (`pnpm dev`) is not
    reachable from Caddy when the apps run inside the dev container.
+
+## Frontend on sample data
+
+| What | Command | Needs |
+|---|---|---|
+| Sign-in screens on sample data | `pnpm --filter @vrata/login dev`, then http://localhost:3100/dev/sign-in | no backend. Also `/dev/code`, `authenticator`, `consent`, `expired`, `reset-password`, `verify-email`, `dead-link`. The password `wrong` and the code `000000` are refused, `111111` locks |
+| Everything on sample data, with real sign-in | `pnpm build`, then `pnpm demo`, then http://localhost:3424 | no Docker and no backend: stand-ins from `e2e/backend/`. The page lists the accounts, their current codes and the mail |
+| Console on sample data | `pnpm --filter @vrata/console dev`, then http://localhost:3200 | no backend; the data resets when the server restarts |
 
 ## E-mails
 
@@ -103,7 +110,7 @@ Grafana at https://grafana.localhost with logs, traces and metrics from all serv
 | `pnpm test -t SEC-` | only security-rule tests |
 | `pnpm outbox` | events (e-mails) that wait or were given up; `--retry` starts those again |
 | `pnpm mail:test <address>` | send one test e-mail (see [E-mails](#e-mails)) |
-| `pnpm e2e` | Playwright against the running stack |
+| `pnpm e2e` | Playwright against the built apps and a stand-in backend; build first with `pnpm build` ([testing](testing.md#e2e-specifics)) |
 | `pnpm db:generate` | generate a migration from schema changes (red zone) |
 | `pnpm db:migrate` | apply migrations |
 | `pnpm db:seed` | dev data: realms, clients, users; safe to run again, refuses to run in production |

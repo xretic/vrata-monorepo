@@ -1,96 +1,96 @@
 {
-  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": [
-    "config:best-practices",
-    ":semanticCommits",
-    ":semanticCommitScope(deps)",
-    "helpers:pinGitHubActionDigests",
-    ":pinDevDependencies"
-  ],
-  "timezone": "Europe/Prague",
-  "schedule": ["before 7am on monday"],
-  "minimumReleaseAge": "3 days",
-  "prConcurrentLimit": 10,
-  "labels": ["type:chore", "deps"],
-  "vulnerabilityAlerts": {
-    "enabled": true,
-    "labels": ["type:security"],
-    "schedule": ["at any time"],
-    "minimumReleaseAge": null
-  },
-  "packageRules": [
-    {
-      "description": "Security-critical runtime dependencies: never automerge, always reviewed by the lead maintainer.",
-      "matchPackageNames": [
-        "oidc-provider",
-        "openid-client",
-        "jose",
-        "argon2",
-        "@simplewebauthn/**",
-        "otpauth",
-        "undici",
-        "next",
-        "react",
-        "react-dom",
-        "@nestjs/**",
-        "fastify",
-        "@fastify/**"
-      ],
-      "labels": ["type:security-review", "deps"],
-      "automerge": false
-    },
-    {
-      "description": "Next.js and React security releases: open immediately (ADR-0013, 48 h patch SLA).",
-      "matchPackageNames": ["next", "react", "react-dom"],
-      "matchUpdateTypes": ["patch"],
-      "schedule": ["at any time"]
-    },
-    {
-      "description": "Group lint/format tooling.",
-      "matchPackageNames": [
-        "eslint",
-        "@eslint/**",
-        "typescript-eslint",
-        "eslint-plugin-**",
-        "@eslint-react/**",
-        "oxlint",
-        "prettier",
-        "globals"
-      ],
-      "groupName": "lint tooling"
-    },
-    {
-      "description": "Group test tooling.",
-      "matchPackageNames": [
-        "vitest",
-        "@vitest/**",
-        "@playwright/test",
-        "testcontainers",
-        "@testcontainers/**",
-        "fast-check"
-      ],
-      "groupName": "test tooling"
-    },
-    {
-      "description": "Hold Drizzle on 0.x until 1.0 is GA (ADR-0007).",
-      "matchPackageNames": ["drizzle-orm", "drizzle-kit"],
-      "allowedVersions": "<1.0.0"
-    },
-    {
-      "description": "Hold TypeScript on 6.x until typescript-eslint supports 7 (ADR-0003).",
-      "matchPackageNames": ["typescript"],
-      "allowedVersions": "<7.0.0"
-    },
-    {
-      "description": "Docker images: pin digests, group infra images.",
-      "matchDatasources": ["docker"],
-      "pinDigests": true,
-      "groupName": "container images"
-    },
-    {
-      "description": "GitHub Actions: group, pinned to SHAs by the helper preset.",
-      "matchManagers": ["github-actions"],
-      "groupName": "github actions"
-    }
-  ]
+	"$schema": "https://docs.renovatebot.com/renovate-schema.json",
+	"extends": [
+		"config:best-practices",
+		":semanticCommits",
+		":semanticCommitScope(deps)",
+		"helpers:pinGitHubActionDigests",
+		":pinDevDependencies"
+	],
+	"timezone": "Europe/Prague",
+	"schedule": ["before 7am on monday"],
+	"minimumReleaseAge": "3 days",
+	"prConcurrentLimit": 10,
+	"labels": ["type:chore", "deps"],
+	"vulnerabilityAlerts": {
+		"enabled": true,
+		"labels": ["type:security"],
+		"schedule": ["at any time"],
+		"minimumReleaseAge": null
+	},
+	"packageRules": [
+		{
+			"description": "Security-critical runtime dependencies: never automerge, always reviewed by the lead maintainer.",
+			"matchPackageNames": [
+				"oidc-provider",
+				"openid-client",
+				"jose",
+				"argon2",
+				"@simplewebauthn/**",
+				"otpauth",
+				"undici",
+				"next",
+				"react",
+				"react-dom",
+				"@nestjs/**",
+				"fastify",
+				"@fastify/**"
+			],
+			"labels": ["type:security-review", "deps"],
+			"automerge": false
+		},
+		{
+			"description": "Next.js and React security releases: open immediately (ADR-0013, 48 h patch SLA).",
+			"matchPackageNames": ["next", "react", "react-dom"],
+			"matchUpdateTypes": ["patch"],
+			"schedule": ["at any time"]
+		},
+		{
+			"description": "Group lint/format tooling.",
+			"matchPackageNames": [
+				"eslint",
+				"@eslint/**",
+				"typescript-eslint",
+				"eslint-plugin-**",
+				"@eslint-react/**",
+				"oxlint",
+				"prettier",
+				"globals"
+			],
+			"groupName": "lint tooling"
+		},
+		{
+			"description": "Group test tooling.",
+			"matchPackageNames": [
+				"vitest",
+				"@vitest/**",
+				"@playwright/test",
+				"testcontainers",
+				"@testcontainers/**",
+				"fast-check"
+			],
+			"groupName": "test tooling"
+		},
+		{
+			"description": "Hold Drizzle on 0.x until 1.0 is GA (ADR-0007).",
+			"matchPackageNames": ["drizzle-orm", "drizzle-kit"],
+			"allowedVersions": "<1.0.0"
+		},
+		{
+			"description": "Hold TypeScript on 6.x until typescript-eslint supports 7 (ADR-0003).",
+			"matchPackageNames": ["typescript"],
+			"allowedVersions": "<7.0.0"
+		},
+		{
+			"description": "Docker images: pin digests, group infra images.",
+			"matchDatasources": ["docker"],
+			"pinDigests": true,
+			"groupName": "container images"
+		},
+		{
+			"description": "GitHub Actions: group, pinned to SHAs by the helper preset.",
+			"matchManagers": ["github-actions"],
+			"groupName": "github actions"
+		}
+	]
 }

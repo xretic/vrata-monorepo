@@ -14,7 +14,10 @@ acceptance criteria, 🔴 for security-critical work.
    every e2e test.
 4. **Works without third parties**: no external fonts, analytics, CDNs or QR services on auth
    pages (privacy, CSP, and no secret can leak to a third party).
-5. **Every user-facing string is translated** (`en`, `cs`, `uk`, `ru` from Phase 1).
+5. **Every user-facing string is translated** (`en`, `de`, `fr`, `cs`, `uk` from Phase 1).
+6. **One structure**: Feature-Sliced Design in `login` and `console`
+   ([ADR-0021](../adr/0021-frontend-structure-and-state.md), proposed).
+7. **One look**: the Gate design, described in [UI design](../architecture/ui-design.md).
 
 ---
 
@@ -22,12 +25,13 @@ acceptance criteria, 🔴 for security-critical work.
 
 | ID | Task | Owner | Acceptance criteria |
 |---|---|---|---|
-| F0.1 | Create `apps/login`, `apps/console`, `apps/demo-rp`: Next.js 16 App Router, TypeScript strict, `output: 'standalone'`, `outputFileTracingRoot` = repo root | P | `pnpm dev` runs all three; Docker images build |
+| F0.1 | Create `apps/login`, `apps/console`, `apps/demo-rp`: Next.js 16 App Router, TypeScript strict, `output: 'standalone'`, `outputFileTracingRoot` = repo root; folders per [ADR-0021](../adr/0021-frontend-structure-and-state.md) in `login` and `console` | P | `pnpm dev` runs all three; Docker images build |
 | F0.2 🔴 | `proxy.ts` in each app: per-request CSP nonce + security headers per SEC-WEB-01/02; `/healthz` route handler (blocked at Caddy) | R+P | Header test in Playwright; securityheaders-style assertion list |
-| F0.3 | `packages/ui`: Tailwind CSS 4 preset, design tokens as CSS variables (so realm branding can override them), shadcn/ui base: Button, Input, Label, Card, Alert, Form, Dialog, Toast | P | Storybook (or Ladle) for `packages/ui` with a11y addon |
-| F0.4 | next-intl setup with `en`, `cs`, `uk`, `ru` message files, locale negotiation from `ui_locales` (OIDC) → cookie → `Accept-Language` | P | Switching locale works on placeholder page |
-| F0.5 | Playwright project in `e2e/` with axe-core, running against the full stack (`pnpm docker:up`) | P | Smoke test green in CI |
+| F0.3 | `packages/ui`: Tailwind CSS 4 preset, design tokens of the [Gate design](../architecture/ui-design.md) as CSS variables (so realm branding can override them), shadcn/ui base: Button, Input, Label, Card, Alert, Form, Dialog, Toast | P | Storybook (or Ladle) for `packages/ui` with a11y addon |
+| F0.4 | next-intl setup with `en`, `de`, `fr`, `cs`, `uk` message files, locale negotiation from `ui_locales` (OIDC) → cookie → `Accept-Language` | P | Switching locale works on placeholder page |
+| F0.5 | Playwright project in `e2e/` with axe-core, running against stand-ins until B0.6 provides the full stack (`pnpm docker:up`) | P | Smoke test green in CI |
 | F0.6 | Lint rules for React: `@eslint-react` (`dom/no-dangerously-set-innerhtml` = error), `react-hooks`, oxlint `jsx-a11y` rules, no `next/script` with inline content | R | CI enforces |
+| F0.7 🔴 | Feature-Sliced Design import rules in `dependency-cruiser`: layers import downwards only, no imports between slices of one layer, slices only through `index.ts`, `src/server/` only from `src/app/` and `_pages` | R | A test import that breaks each rule fails `pnpm depcruise` |
 
 ---
 
@@ -51,10 +55,10 @@ acceptance criteria, 🔴 for security-critical work.
 | ID | Task | Owner | Acceptance criteria | Rules |
 |---|---|---|---|---|
 | F1.9 🔴 | BFF auth: `openid-client` code flow + PKCE against `system` realm, callback handler, encrypted token storage in Valkey, `__Host-vrata-console` cookie, refresh on demand, logout (local + RP-initiated) | R | No token visible in browser devtools (Playwright checks `document.cookie`, storage, network responses) | SEC-SESS-04, SEC-SESS-01 |
-| F1.10 | Layout: sidebar, realm switcher (two realms read-only), user menu, dark mode | P | | |
-| F1.11 | Clients: list, create (type: web/SPA/native/M2M with safe defaults per type), edit redirect URIs (validation: exact URLs, https), rotate secret (shown once, copy button, never retrievable later) | P (R reviews validation) | | SEC-PROT-03 |
+| F1.10 | Layout: top navigation (a menu button on phones), realm switcher (two realms read-only), user menu, dark mode | P | | |
+| F1.11 | Clients: list, create (runs on a server / in a browser or on a device / with no user, with safe defaults for each; the API stores `confidential` or `public`, not web/SPA/native), edit redirect URIs (validation: exact URLs, https), redirect URI check (paste the address from an error, see the first character that differs; in the browser, for diagnosis only), rotate secret (shown once, copy button, never retrievable later) | P (R reviews validation) | | SEC-PROT-03 |
 | F1.12 | Users: search, detail, disable/enable, revoke sessions; audit tab per user | P | | |
-| F1.13 | Audit log page: filter by action/actor/date, detail drawer | P | | |
+| F1.13 | Audit log page: filter by action, actor and target (what the API offers), details beside the list, under the event on phones | P | | |
 | F1.14 | Admin enrollment page for the bootstrap link (set password + TOTP) — lives in `login` under the `system` realm | R+P | | SEC-AUTH-11 |
 
 ### `apps/demo-rp` and e-mails

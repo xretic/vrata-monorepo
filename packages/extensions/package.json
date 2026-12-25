@@ -1,31 +1,31 @@
 {
-  "name": "@vrata/extensions",
-  "version": "0.0.0",
-  "private": true,
-  "description": "Build-time extension points for Vrata (ADR-0014): typed points, a validated and frozen registry, no I/O.",
-  "license": "Apache-2.0",
-  "type": "module",
-  "exports": {
-    ".": {
-      "types": "./dist/index.d.ts",
-      "default": "./dist/index.js"
-    }
-  },
-  "files": [
-    "dist"
-  ],
-  "scripts": {
-    "build": "tsc -p tsconfig.build.json",
-    "lint": "eslint --max-warnings=0 .",
-    "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "vitest run --coverage"
-  },
-  "devDependencies": {
-    "@types/node": "^26.6.11",
-    "@vitest/coverage-v8": "^5.1.2",
-    "@vrata/eslint-config": "workspace:*",
-    "eslint": "^10.16.0",
-    "typescript": "~6.0.3",
-    "vitest": "^5.1.2"
-  }
+	"name": "@vrata/extensions",
+	"version": "0.0.0",
+	"private": true,
+	"description": "Build-time extension points for Vrata (ADR-0014): typed points, a validated and frozen registry, no I/O.",
+	"license": "Apache-2.0",
+	"type": "module",
+	"exports": {
+		".": {
+			"types": "./dist/index.d.ts",
+			"default": "./dist/index.js"
+		}
+	},
+	"files": [
+		"dist"
+	],
+	"scripts": {
+		"build": "tsc -p tsconfig.build.json",
+		"lint": "eslint --max-warnings=0 .",
+		"typecheck": "tsc -p tsconfig.json --noEmit",
+		"test": "vitest run --coverage"
+	},
+	"devDependencies": {
+		"@types/node": "^26.6.11",
+		"@vitest/coverage-v8": "^5.1.2",
+		"@vrata/eslint-config": "workspace:*",
+		"eslint": "^10.16.0",
+		"typescript": "~6.0.3",
+		"vitest": "^5.1.2"
+	}
 }

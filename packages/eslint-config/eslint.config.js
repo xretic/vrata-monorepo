@@ -5,8 +5,8 @@ import { base } from './src/base.js';
 import { node } from './src/node.js';
 
 export default [
-  // Placeholder files the rule tests lint other text against; not real code.
-  { ignores: ['test/fixtures/**'] },
-  ...base,
-  ...node(),
+	// Placeholder files the rule tests lint other text against; not real code.
+	{ ignores: ['test/fixtures/**'] },
+	...base,
+	...node(),
 ];

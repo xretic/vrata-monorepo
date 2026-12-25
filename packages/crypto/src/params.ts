@@ -4,12 +4,12 @@
 
 /** argon2id, ADR-0011 and SEC-AUTH-01: m = 64 MiB, t = 3, p = 1, 16-byte salt, 32-byte tag. */
 export const ARGON2 = Object.freeze({
-  memoryCostKiB: 65_536,
-  timeCost: 3,
-  parallelism: 1,
-  hashLength: 32,
-  saltLength: 16,
-  version: 0x13,
+	memoryCostKiB: 65_536,
+	timeCost: 3,
+	parallelism: 1,
+	hashLength: 32,
+	saltLength: 16,
+	version: 0x13,
 });
 
 /**
@@ -17,9 +17,9 @@ export const ARGON2 = Object.freeze({
  * somebody who can write there could make one sign-in allocate gigabytes.
  */
 export const ARGON2_STORED_LIMITS = Object.freeze({
-  memoryCostKiB: 131_072,
-  timeCost: 10,
-  parallelism: 4,
+	memoryCostKiB: 131_072,
+	timeCost: 10,
+	parallelism: 4,
 });
 
 /**
@@ -33,11 +33,11 @@ export const TOKEN_BYTES = Object.freeze({ default: 32, min: 16, max: 1_024 });
 
 /** Envelope format v1 (docs/security/cryptography.md#envelope-encryption-format). */
 export const ENVELOPE = Object.freeze({
-  version: 1,
-  kekIdLength: 16,
-  keyLength: 32,
-  ivLength: 12,
-  tagLength: 16,
+	version: 1,
+	kekIdLength: 16,
+	keyLength: 32,
+	ivLength: 12,
+	tagLength: 16,
 });
 
 /**
@@ -46,18 +46,18 @@ export const ENVELOPE = Object.freeze({
  * 90 days.
  */
 export const SIGNING_KEYS = Object.freeze({
-  algorithms: Object.freeze(['RS256', 'ES256'] as const),
-  rsaModulusBits: 3_072,
-  rsaPublicExponent: 0x10001,
-  ecCurve: 'P-256',
+	algorithms: Object.freeze(['RS256', 'ES256'] as const),
+	rsaModulusBits: 3_072,
+	rsaPublicExponent: 0x10001,
+	ecCurve: 'P-256',
 });
 
 /** TOTP (RFC 6238) as every authenticator app supports it; docs/architecture/mfa.md. */
 export const TOTP = Object.freeze({
-  /** 160-bit secret, the RFC 4226 recommendation for HMAC-SHA-1. */
-  secretBytes: 20,
-  digits: 6,
-  periodSeconds: 30,
-  /** Accepted steps around the current one: clock drift of up to one period either way. */
-  window: 1,
+	/** 160-bit secret, the RFC 4226 recommendation for HMAC-SHA-1. */
+	secretBytes: 20,
+	digits: 6,
+	periodSeconds: 30,
+	/** Accepted steps around the current one: clock drift of up to one period either way. */
+	window: 1,
 });

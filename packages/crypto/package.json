@@ -1,39 +1,39 @@
 {
-  "name": "@vrata/crypto",
-  "version": "0.0.0",
-  "private": true,
-  "description": "The only cryptography in Vrata: tokens, hashes, argon2id passwords, envelope encryption.",
-  "license": "Apache-2.0",
-  "type": "module",
-  "exports": {
-    ".": {
-      "types": "./dist/index.d.ts",
-      "default": "./dist/index.js"
-    }
-  },
-  "files": [
-    "dist"
-  ],
-  "scripts": {
-    "build": "tsc -p tsconfig.build.json",
-    "dev": "tsc -p tsconfig.build.json -w",
-    "lint": "eslint --max-warnings=0 .",
-    "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "vitest run --coverage",
-    "mutation": "stryker run"
-  },
-  "devDependencies": {
-    "@stryker-mutator/core": "^10.1.1",
-    "@stryker-mutator/vitest-runner": "^10.1.1",
-    "@types/node": "^26.6.11",
-    "@vitest/coverage-v8": "^5.1.2",
-    "@vrata/eslint-config": "workspace:*",
-    "eslint": "^10.16.0",
-    "fast-check": "^4.11.0",
-    "typescript": "~6.0.3",
-    "vitest": "^5.1.2"
-  },
-  "dependencies": {
-    "argon2": "~0.45.2"
-  }
+	"name": "@vrata/crypto",
+	"version": "0.0.0",
+	"private": true,
+	"description": "The only cryptography in Vrata: tokens, hashes, argon2id passwords, envelope encryption.",
+	"license": "Apache-2.0",
+	"type": "module",
+	"exports": {
+		".": {
+			"types": "./dist/index.d.ts",
+			"default": "./dist/index.js"
+		}
+	},
+	"files": [
+		"dist"
+	],
+	"scripts": {
+		"build": "tsc -p tsconfig.build.json",
+		"dev": "tsc -p tsconfig.build.json -w",
+		"lint": "eslint --max-warnings=0 .",
+		"typecheck": "tsc -p tsconfig.json --noEmit",
+		"test": "vitest run --coverage",
+		"mutation": "stryker run"
+	},
+	"devDependencies": {
+		"@stryker-mutator/core": "^10.1.1",
+		"@stryker-mutator/vitest-runner": "^10.1.1",
+		"@types/node": "^26.6.11",
+		"@vitest/coverage-v8": "^5.1.2",
+		"@vrata/eslint-config": "workspace:*",
+		"eslint": "^10.16.0",
+		"fast-check": "^4.11.0",
+		"typescript": "~6.0.3",
+		"vitest": "^5.1.2"
+	},
+	"dependencies": {
+		"argon2": "~0.45.2"
+	}
 }

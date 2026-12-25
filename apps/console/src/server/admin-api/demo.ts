@@ -1,0 +1,330 @@
+// SPDX-License-Identifier: Apache-2.0
+// Sample data for `pnpm dev`: an admin-api in memory with the same answers and errors as the
+// real one. It restarts with the server.
+import 'server-only';
+
+import type {
+	auditEventResponse,
+	ClientResponse,
+	userDetailsResponse,
+	userResponse,
+} from '@vrata/contracts/admin';
+import type { z } from 'zod';
+import { AdminApiError, type AdminApi, type Page } from './admin-api';
+
+type User = z.infer<typeof userDetailsResponse>;
+type AuditEvent = z.infer<typeof auditEventResponse>;
+
+interface Store {
+	clients: ClientResponse[];
+	users: User[];
+	audit: AuditEvent[];
+}
+
+const ADMIN_ID = '0192e0aa-31c7-7e55-8d11-0c9a7be21f01';
+const ALICE_ID = '0193a1c4-7b2e-7c10-9f3a-5d2e8b6a4c01';
+const BOHDAN_ID = '0192f0aa-31c7-7e55-8d11-0c9a7be21f42';
+const WEB = ['authorization_code', 'refresh_token'];
+
+function client(
+	clientId: string,
+	name: string,
+	type: ClientResponse['type'],
+	firstParty: boolean,
+	redirectUris: string[],
+	grantTypes = WEB,
+): ClientResponse {
+	const at = '2026-12-02T09:00:00.000Z';
+	return {
+		clientId,
+		name,
+		type,
+		firstParty,
+		redirectUris,
+		postLogoutRedirectUris: [],
+		grantTypes,
+		createdAt: at,
+		updatedAt: at,
+	};
+}
+
+function user(
+	id: string,
+	displayName: string | null,
+	email: string,
+	createdAt: string,
+	lastLoginAt: string | null,
+	mfa: boolean,
+	status: User['status'] = 'active',
+): User {
+	const emailVerified = lastLoginAt !== null;
+	return {
+		id,
+		email,
+		emailVerified,
+		displayName,
+		status,
+		createdAt,
+		lastLoginAt,
+		hasPassword: true,
+		mfa,
+	};
+}
+
+type EventSeed = readonly [
+	at: string,
+	action: string,
+	actor: string | null,
+	target: string,
+	outcome?: AuditEvent['outcome'],
+	details?: object,
+];
+
+const EVENTS: readonly EventSeed[] = [
+	['2026-10-14T08:10:00Z', 'user.registered', BOHDAN_ID, BOHDAN_ID],
+	['2026-12-02T14:21:00Z', 'user.email_verified', ALICE_ID, ALICE_ID],
+	['2026-12-11T09:12:00Z', 'user.password_reset', ALICE_ID, ALICE_ID],
+	['2026-12-01T10:02:00Z', 'user.disabled', ADMIN_ID, BOHDAN_ID],
+	['2026-12-18T15:30:00Z', 'client.created', ADMIN_ID, 'billing-sync'],
+	['2026-12-18T15:47:00Z', 'client.secret_rotated', ADMIN_ID, 'billing-sync'],
+	['2026-12-19T18:03:00Z', 'user.login', null, ALICE_ID, 'failure', { reason: 'wrong_password' }],
+	['2026-12-19T18:04:00Z', 'user.login', ALICE_ID, ALICE_ID],
+	[
+		'2026-12-19T18:12:00Z',
+		'token.reuse_detected',
+		null,
+		ALICE_ID,
+		'failure',
+		{ clientId: 'mobile' },
+	],
+	['2026-12-19T18:21:00Z', 'client.updated', ADMIN_ID, 'partner-reports'],
+];
+
+function seed(): Store {
+	const store: Store = {
+		clients: [
+			client(
+				'billing-sync',
+				'Invoice export',
+				'confidential',
+				true,
+				[],
+				['client_credentials'],
+			),
+			client('customer-portal', 'Customer portal', 'public', true, [
+				'https://my.example.com/callback',
+			]),
+			client('demo-rp', 'Demo app', 'confidential', true, [
+				'https://demo.example.com/auth/callback',
+			]),
+			client('mobile', 'Mobile app', 'public', true, ['https://app.example.com/signed-in']),
+			client('partner-reports', 'Partner reports', 'confidential', false, [
+				'https://reports.example.org/oidc/callback',
+				'https://staging.reports.example.org/oidc/callback',
+			]),
+		],
+		users: [
+			user(
+				ALICE_ID,
+				'Alice Novak',
+				'alice@example.test',
+				'2026-12-02T14:05:00Z',
+				'2026-12-19T18:04:00Z',
+				true,
+			),
+			user(
+				BOHDAN_ID,
+				'Bohdan Kravets',
+				'bohdan@example.test',
+				'2026-10-14T08:10:00Z',
+				'2026-11-30T11:20:00Z',
+				false,
+				'disabled',
+			),
+			user(
+				'0193c7d2-90ab-7b3c-a4d8-71ee05b3c9d7',
+				'Eva Dvořáková',
+				'eva.dvorakova@example.test',
+				'2026-12-18T16:40:00Z',
+				null,
+				false,
+			),
+			user(
+				'0193b0e8-12fd-7a06-b7c2-3f4411d08a9e',
+				null,
+				'maxim.konstantinopolsky@example.test',
+				'2026-12-05T07:30:00Z',
+				'2026-12-17T08:55:00Z',
+				true,
+			),
+		],
+		audit: [],
+	};
+	for (const event of EVENTS.toSorted(([a], [b]) => a.localeCompare(b))) record(store, ...event);
+	return store;
+}
+
+function record(
+	store: Store,
+	at: string,
+	action: string,
+	actorId: string | null,
+	targetId: string,
+	outcome: AuditEvent['outcome'] = 'success',
+	details: object = {},
+): void {
+	store.audit.unshift({
+		id: String(8_832 + store.audit.length),
+		occurredAt: at,
+		actorType: actorId === null ? 'anonymous' : actorId === ADMIN_ID ? 'admin' : 'user',
+		actorId,
+		action,
+		targetType: action.startsWith('client.') ? 'client' : 'user',
+		targetId,
+		ip: actorId === ADMIN_ID ? '198.51.100.7' : '203.0.113.24',
+		userAgent: 'Mozilla/5.0 (sample)',
+		requestId: `0193c9f2-0000-7d10-8a5e-${String(store.audit.length).padStart(12, '0')}`,
+		outcome,
+		details,
+	});
+}
+
+/** Cuts one page out of a sorted list, like the keyset pagination of admin-api. */
+function page<T>(items: readonly T[], limit: number, cursor: (item: T) => string): Page<T> {
+	const last = items[limit - 1];
+	return {
+		items: items.slice(0, limit),
+		next: items.length > limit && last !== undefined ? cursor(last) : null,
+	};
+}
+
+function found<T>(item: T | undefined): T {
+	if (item === undefined) throw new AdminApiError('not_found');
+	return item;
+}
+
+// Survives hot reload, which evaluates this module again.
+const holder = globalThis as typeof globalThis & { vrataDemo?: Map<string, Store> };
+const stores = (holder.vrataDemo ??= new Map([
+	['default', seed()],
+	['system', { clients: [], users: [], audit: [] }],
+]));
+const open = (realm: string): Store => found(stores.get(realm));
+
+const SAMPLE_SECRET = 'example-secret-shown-once';
+
+const now = () => new Date().toISOString();
+
+/** admin-api answers asynchronously and refuses by rejecting; so does this. */
+const answer = <T>(work: () => T): Promise<T> =>
+	new Promise((resolve) => {
+		resolve(work());
+	});
+
+const api: AdminApi = {
+	me: () => answer(() => ({ subject: ADMIN_ID, canWrite: true })),
+	listClients: (realm) => answer(() => ({ items: open(realm).clients, next: null })),
+	getClient: (realm, clientId) =>
+		answer(() => found(open(realm).clients.find((item) => item.clientId === clientId))),
+	createClient: (realm, input) =>
+		answer(() => {
+			const store = open(realm);
+			if (store.clients.some((item) => item.clientId === input.clientId)) {
+				throw new AdminApiError('conflict');
+			}
+			const created: ClientResponse = { ...input, createdAt: now(), updatedAt: now() };
+			store.clients = [...store.clients, created].sort((a, b) =>
+				a.clientId < b.clientId ? -1 : 1,
+			);
+			record(store, now(), 'client.created', ADMIN_ID, input.clientId);
+			return {
+				client: created,
+				...(input.type === 'confidential' ? { clientSecret: SAMPLE_SECRET } : {}),
+			};
+		}),
+	updateClient: (realm, clientId, input) =>
+		answer(() => {
+			const store = open(realm);
+			const before = found(store.clients.find((item) => item.clientId === clientId));
+			const after: ClientResponse = { ...before, ...input, updatedAt: now() };
+			store.clients = store.clients.map((item) => (item === before ? after : item));
+			record(store, now(), 'client.updated', ADMIN_ID, clientId);
+			return after;
+		}),
+	rotateSecret: (realm, clientId) =>
+		answer(() => {
+			const store = open(realm);
+			const target = found(store.clients.find((item) => item.clientId === clientId));
+			if (target.type === 'public') throw new AdminApiError('conflict');
+			record(store, now(), 'client.secret_rotated', ADMIN_ID, clientId);
+			return { clientSecret: SAMPLE_SECRET };
+		}),
+	searchUsers: (realm, { email = '', after, limit }) =>
+		answer(() => {
+			const prefix = email.toLowerCase();
+			const items: z.infer<typeof userResponse>[] = open(realm)
+				.users.filter((item) => item.email.startsWith(prefix))
+				.map(
+					({
+						id,
+						email: address,
+						emailVerified,
+						displayName,
+						status,
+						createdAt,
+						lastLoginAt,
+					}) => ({
+						id,
+						email: address,
+						emailVerified,
+						displayName,
+						status,
+						createdAt,
+						lastLoginAt,
+					}),
+				);
+			const start =
+				after === undefined ? 0 : items.findIndex((item) => item.id === after) + 1;
+			return page(items.slice(start), limit, (item) => item.id);
+		}),
+	getUser: (realm, userId) =>
+		answer(() => found(open(realm).users.find((item) => item.id === userId))),
+	commandUser: (realm, userId, command) =>
+		answer(() => {
+			const store = open(realm);
+			const before = found(store.users.find((item) => item.id === userId));
+			const status =
+				command === 'disable'
+					? 'disabled'
+					: command === 'enable'
+						? 'active'
+						: before.status;
+			store.users = store.users.map((item) => (item === before ? { ...item, status } : item));
+			const action = {
+				disable: 'user.disabled',
+				enable: 'user.enabled',
+				'revoke-sessions': 'user.sessions_revoked',
+			};
+			record(store, now(), action[command], ADMIN_ID, userId);
+			return { revoked: command === 'enable' ? 0 : 2 };
+		}),
+	queryAudit: (realm, { limit, before, action, targetType, targetId, actorId }) =>
+		answer(() =>
+			page(
+				open(realm).audit.filter(
+					(event) =>
+						(before === undefined || Number(event.id) < Number(before)) &&
+						(action === undefined || event.action === action) &&
+						(targetType === undefined || event.targetType === targetType) &&
+						(targetId === undefined || event.targetId === targetId) &&
+						(actorId === undefined || event.actorId === actorId),
+				),
+				limit,
+				(event) => event.id,
+			),
+		),
+};
+
+export function demoAdminApi(): AdminApi {
+	return api;
+}

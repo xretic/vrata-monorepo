@@ -16,20 +16,20 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
  * another realm's user, or a malformed id).
  */
 export async function findAdminRoles(db: Database, userId: string): Promise<readonly AdminRole[]> {
-  if (!UUID.test(userId)) return [];
-  const rows = await db
-    .select({ name: roles.name })
-    .from(userRoles)
-    .innerJoin(users, and(eq(users.id, userRoles.userId), eq(users.realmId, userRoles.realmId)))
-    .innerJoin(roles, and(eq(roles.id, userRoles.roleId), eq(roles.realmId, userRoles.realmId)))
-    .innerJoin(realms, eq(realms.id, userRoles.realmId))
-    .where(
-      and(
-        eq(realms.slug, 'system'),
-        eq(users.id, userId),
-        eq(users.status, 'active'),
-        inArray(roles.name, [...ADMIN_ROLES]),
-      ),
-    );
-  return Object.freeze(ADMIN_ROLES.filter((role) => rows.some((row) => row.name === role)));
+	if (!UUID.test(userId)) return [];
+	const rows = await db
+		.select({ name: roles.name })
+		.from(userRoles)
+		.innerJoin(users, and(eq(users.id, userRoles.userId), eq(users.realmId, userRoles.realmId)))
+		.innerJoin(roles, and(eq(roles.id, userRoles.roleId), eq(roles.realmId, userRoles.realmId)))
+		.innerJoin(realms, eq(realms.id, userRoles.realmId))
+		.where(
+			and(
+				eq(realms.slug, 'system'),
+				eq(users.id, userId),
+				eq(users.status, 'active'),
+				inArray(roles.name, [...ADMIN_ROLES]),
+			),
+		);
+	return Object.freeze(ADMIN_ROLES.filter((role) => rows.some((row) => row.name === role)));
 }

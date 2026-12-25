@@ -1,12 +1,12 @@
 {
-  "recommendations": [
-    "dbaeumer.vscode-eslint",
-    "esbenp.prettier-vscode",
-    "bradlc.vscode-tailwindcss",
-    "ms-playwright.playwright",
-    "vitest.explorer",
-    "anthropic.claude-code",
-    "redhat.vscode-yaml",
-    "ms-vscode-remote.remote-containers"
-  ]
+	"recommendations": [
+		"dbaeumer.vscode-eslint",
+		"esbenp.prettier-vscode",
+		"bradlc.vscode-tailwindcss",
+		"ms-playwright.playwright",
+		"vitest.explorer",
+		"anthropic.claude-code",
+		"redhat.vscode-yaml",
+		"ms-vscode-remote.remote-containers"
+	]
 }

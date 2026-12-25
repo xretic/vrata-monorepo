@@ -7,11 +7,11 @@ import { base } from '@vrata/eslint-config/base';
 import { node } from '@vrata/eslint-config/node';
 
 export default [
-  {
-    ignores: ['apps/**', 'packages/**', 'e2e/**', 'ee/**'],
-  },
-  ...base,
-  // Repository tooling (dev setup, license check, hooks) legitimately reads the environment
-  // and generates development secrets with node:crypto. It never runs in a service.
-  ...node({ allowProcessEnv: true, allowNodeCrypto: true }),
+	{
+		ignores: ['apps/**', 'packages/**', 'e2e/**', 'ee/**'],
+	},
+	...base,
+	// Repository tooling (dev setup, license check, hooks) legitimately reads the environment
+	// and generates development secrets with node:crypto. It never runs in a service.
+	...node({ allowProcessEnv: true, allowNodeCrypto: true }),
 ];

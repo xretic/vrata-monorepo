@@ -233,28 +233,20 @@ jobs:
           cache: pnpm
       - if: steps.check.outputs.enabled == 'true'
         run: pnpm install --frozen-lockfile
-      - name: Local CA and certificates
+      # The tests start stand-ins for the backend (docs/contributing/testing.md) until the full
+      # stack runs in Docker (B0.6).
+      - name: Build the apps
         if: steps.check.outputs.enabled == 'true'
-        run: |
-          sudo apt-get update && sudo apt-get install -y mkcert libnss3-tools
-          pnpm dev:setup
-      - name: Start stack
-        if: steps.check.outputs.enabled == 'true'
-        run: docker compose -f compose.yaml -f compose.apps.yaml up --build --detach --wait
+        run: pnpm build
       - name: Playwright browsers
         if: steps.check.outputs.enabled == 'true'
         run: pnpm --filter @vrata/e2e exec playwright install --with-deps chromium
       - name: Run e2e
         if: steps.check.outputs.enabled == 'true'
         run: pnpm e2e
-      - name: Service logs on failure
-        if: failure() && steps.check.outputs.enabled == 'true'
-        run: docker compose -f compose.yaml -f compose.apps.yaml logs --no-color > compose-logs.txt
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: failure() && steps.check.outputs.enabled == 'true'
         with:
           name: e2e-report
-          path: |
-            e2e/playwright-report
-            compose-logs.txt
+          path: e2e/playwright-report
           retention-days: 7

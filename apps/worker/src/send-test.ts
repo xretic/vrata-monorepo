@@ -13,10 +13,10 @@ import { createMailTransport } from './email/transport.js';
 const config = loadConfigOrExit(workerConfig);
 const transport = createMailTransport(config.mail, config.vrataEnv);
 process.exitCode = await sendTest(process.argv.slice(2), {
-  transport,
-  provider: config.mail.provider,
-  eventId: `test-${randomToken()}`,
-  out: (line) => process.stdout.write(`${line}\n`),
-  err: (line) => process.stderr.write(`${line}\n`),
+	transport,
+	provider: config.mail.provider,
+	eventId: `test-${randomToken()}`,
+	out: (line) => process.stdout.write(`${line}\n`),
+	err: (line) => process.stderr.write(`${line}\n`),
 });
 await transport.close();

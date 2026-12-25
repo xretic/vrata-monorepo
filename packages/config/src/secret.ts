@@ -9,26 +9,26 @@ const REDACTED = '[REDACTED]';
  * value calls `reveal()` at the point of use (for example when opening a database connection).
  */
 export class Secret {
-  readonly #value: string;
+	readonly #value: string;
 
-  constructor(value: string) {
-    this.#value = value;
-  }
+	constructor(value: string) {
+		this.#value = value;
+	}
 
-  /** The secret value. Use it, never log, return or store it. */
-  reveal(): string {
-    return this.#value;
-  }
+	/** The secret value. Use it, never log, return or store it. */
+	reveal(): string {
+		return this.#value;
+	}
 
-  toString(): string {
-    return REDACTED;
-  }
+	toString(): string {
+		return REDACTED;
+	}
 
-  toJSON(): string {
-    return REDACTED;
-  }
+	toJSON(): string {
+		return REDACTED;
+	}
 
-  [inspect.custom](): string {
-    return `Secret(${REDACTED})`;
-  }
+	[inspect.custom](): string {
+		return `Secret(${REDACTED})`;
+	}
 }

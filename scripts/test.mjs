@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 
 const args = process.argv.slice(2);
 const filtered = args.some(
-  (arg) => arg === '-t' || arg.startsWith('-t=') || arg.startsWith('--testNamePattern'),
+	(arg) => arg === '-t' || arg.startsWith('-t=') || arg.startsWith('--testNamePattern'),
 );
 // Vitest reads this flag; `node --test` (packages/eslint-config) treats it as a file pattern
 // that matches nothing, as it already does with `-t`, and runs its whole small suite.
@@ -20,10 +20,10 @@ const extra = filtered ? ['--coverage.enabled=false'] : [];
 
 const turbo = fileURLToPath(new URL('turbo.mjs', import.meta.url));
 const result = spawnSync(process.execPath, [turbo, 'run', 'test', '--', ...args, ...extra], {
-  stdio: 'inherit',
+	stdio: 'inherit',
 });
 if (result.error) {
-  console.error(`test: ${result.error.message}`);
-  process.exit(1);
+	console.error(`test: ${result.error.message}`);
+	process.exit(1);
 }
 process.exit(result.status ?? 1);

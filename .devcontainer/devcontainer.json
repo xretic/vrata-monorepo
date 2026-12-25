@@ -1,34 +1,34 @@
 {
-  "$schema": "https://raw.githubusercontent.com/devcontainers/spec/main/schemas/devContainer.schema.json",
-  "name": "Vrata",
-  "image": "mcr.microsoft.com/devcontainers/base:trixie",
-  "features": {
-    "ghcr.io/devcontainers/features/node:1": { "version": "26", "pnpmVersion": "none" },
-    "ghcr.io/devcontainers/features/docker-outside-of-docker:1": {},
-    "ghcr.io/devcontainers/features/github-cli:1": {}
-  },
-  "postCreateCommand": "npm install --global pnpm@12.26.0 && sudo apt-get update && sudo apt-get install -y mkcert libnss3-tools && pnpm install",
-  "forwardPorts": [3000, 3001, 3100, 3200, 3300],
-  "remoteEnv": {
-    "VRATA_ENV": "development"
-  },
-  "customizations": {
-    "vscode": {
-      "extensions": [
-        "dbaeumer.vscode-eslint",
-        "esbenp.prettier-vscode",
-        "bradlc.vscode-tailwindcss",
-        "ms-playwright.playwright",
-        "vitest.explorer",
-        "anthropic.claude-code",
-        "redhat.vscode-yaml",
-        "matthewpi.caddyfile-support"
-      ],
-      "settings": {
-        "editor.formatOnSave": true,
-        "editor.defaultFormatter": "esbenp.prettier-vscode",
-        "typescript.tsdk": "node_modules/typescript/lib"
-      }
-    }
-  }
+	"$schema": "https://raw.githubusercontent.com/devcontainers/spec/main/schemas/devContainer.schema.json",
+	"name": "Vrata",
+	"image": "mcr.microsoft.com/devcontainers/base:trixie",
+	"features": {
+		"ghcr.io/devcontainers/features/node:1": { "version": "26", "pnpmVersion": "none" },
+		"ghcr.io/devcontainers/features/docker-outside-of-docker:1": {},
+		"ghcr.io/devcontainers/features/github-cli:1": {}
+	},
+	"postCreateCommand": "npm install --global pnpm@12.26.0 && sudo apt-get update && sudo apt-get install -y mkcert libnss3-tools && pnpm install",
+	"forwardPorts": [3000, 3001, 3100, 3200, 3300],
+	"remoteEnv": {
+		"VRATA_ENV": "development"
+	},
+	"customizations": {
+		"vscode": {
+			"extensions": [
+				"dbaeumer.vscode-eslint",
+				"esbenp.prettier-vscode",
+				"bradlc.vscode-tailwindcss",
+				"ms-playwright.playwright",
+				"vitest.explorer",
+				"anthropic.claude-code",
+				"redhat.vscode-yaml",
+				"matthewpi.caddyfile-support"
+			],
+			"settings": {
+				"editor.formatOnSave": true,
+				"editor.defaultFormatter": "esbenp.prettier-vscode",
+				"typescript.tsdk": "node_modules/typescript/lib"
+			}
+		}
+	}
 }

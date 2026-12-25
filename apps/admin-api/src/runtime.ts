@@ -16,42 +16,42 @@ import { createAdminServices, type AdminServices } from './manage/services.js';
 
 /** Everything the /v1 API needs; without it only health is served. */
 export interface AdminApiDeps {
-  readonly auth: AdminAuthDeps;
-  readonly services: AdminServices;
-  /** Core readiness checks (database), reported next to those of extensions. */
-  readonly health?: readonly HealthContributor[];
+	readonly auth: AdminAuthDeps;
+	readonly services: AdminServices;
+	/** Core readiness checks (database), reported next to those of extensions. */
+	readonly health?: readonly HealthContributor[];
 }
 
 export interface AdminRuntime extends AdminApiDeps {
-  close(): Promise<void>;
+	close(): Promise<void>;
 }
 
 export function createAdminRuntime(
-  config: Pick<AdminApiConfig, 'database' | 'adminIssuer' | 'kekFile'>,
-  logger: Logger,
+	config: Pick<AdminApiConfig, 'database' | 'adminIssuer' | 'kekFile'>,
+	logger: Logger,
 ): AdminRuntime {
-  const keyring = loadKeyringFile(config.kekFile);
-  const database = createDatabase(config.database, {
-    applicationName: 'vrata-admin-api',
-    onConnectionError: (error) => {
-      logger.warn({ err: error }, 'database connection lost');
-    },
-  });
-  const { db } = database;
-  const stopAnchors = startAuditAnchors({ heads: () => auditHeads(db), logger });
-  return {
-    auth: {
-      verify: createAdminTokenVerifier({
-        issuer: config.adminIssuer,
-        loadKeys: () => loadPublicSigningKeys(db, 'system'),
-      }),
-      findRoles: (userId) => findAdminRoles(db, userId),
-    },
-    services: createAdminServices(db, keyring),
-    health: [dependencyCheck('database', () => database.ping())],
-    close: async () => {
-      await stopAnchors();
-      await database.close();
-    },
-  };
+	const keyring = loadKeyringFile(config.kekFile);
+	const database = createDatabase(config.database, {
+		applicationName: 'vrata-admin-api',
+		onConnectionError: (error) => {
+			logger.warn({ err: error }, 'database connection lost');
+		},
+	});
+	const { db } = database;
+	const stopAnchors = startAuditAnchors({ heads: () => auditHeads(db), logger });
+	return {
+		auth: {
+			verify: createAdminTokenVerifier({
+				issuer: config.adminIssuer,
+				loadKeys: () => loadPublicSigningKeys(db, 'system'),
+			}),
+			findRoles: (userId) => findAdminRoles(db, userId),
+		},
+		services: createAdminServices(db, keyring),
+		health: [dependencyCheck('database', () => database.ping())],
+		close: async () => {
+			await stopAnchors();
+			await database.close();
+		},
+	};
 }

@@ -15,38 +15,38 @@ export type ClientType = 'confidential' | 'public';
 export type ClientGrantType = 'authorization_code' | 'refresh_token' | 'client_credentials';
 
 export interface ClientSpec {
-  readonly name: string;
-  readonly redirectUris: readonly string[];
-  readonly postLogoutRedirectUris: readonly string[];
-  readonly grantTypes: readonly ClientGrantType[];
+	readonly name: string;
+	readonly redirectUris: readonly string[];
+	readonly postLogoutRedirectUris: readonly string[];
+	readonly grantTypes: readonly ClientGrantType[];
 }
 
 export interface ClientSummary extends ClientSpec {
-  readonly clientId: string;
-  readonly type: ClientType;
-  readonly firstParty: boolean;
-  readonly createdAt: Date;
-  readonly updatedAt: Date;
+	readonly clientId: string;
+	readonly type: ClientType;
+	readonly firstParty: boolean;
+	readonly createdAt: Date;
+	readonly updatedAt: Date;
 }
 
 /** Who acts, for the audit event (SEC-DATA-05). */
 export interface AdminActor {
-  readonly adminId: string;
-  readonly requestId?: string;
+	readonly adminId: string;
+	readonly requestId?: string;
 }
 
 const SECRET_BYTES = 32;
 
 export const clientSecretAad = (clientId: string) => ({
-  table: 'oidc_clients',
-  column: 'secret_enc',
-  rowId: clientId,
+	table: 'oidc_clients',
+	column: 'secret_enc',
+	rowId: clientId,
 });
 
 const GRANT_TYPES: readonly unknown[] = [
-  'authorization_code',
-  'refresh_token',
-  'client_credentials',
+	'authorization_code',
+	'refresh_token',
+	'client_credentials',
 ] satisfies ClientGrantType[];
 const isGrantType = (value: unknown): value is ClientGrantType => GRANT_TYPES.includes(value);
 
@@ -56,272 +56,284 @@ const isGrantType = (value: unknown): value is ClientGrantType => GRANT_TYPES.in
  * clients of the page. Unknown keys stay with oidc-provider.
  */
 const storedMetadata = z.looseObject({
-  client_name: z.string().optional().catch(undefined),
-  redirect_uris: z.array(z.string()).default([]).catch([]),
-  post_logout_redirect_uris: z.array(z.string()).default([]).catch([]),
-  grant_types: z
-    .array(z.unknown())
-    .default(['authorization_code'])
-    .catch([])
-    .transform((values) => values.filter(isGrantType)),
+	client_name: z.string().optional().catch(undefined),
+	redirect_uris: z.array(z.string()).default([]).catch([]),
+	post_logout_redirect_uris: z.array(z.string()).default([]).catch([]),
+	grant_types: z
+		.array(z.unknown())
+		.default(['authorization_code'])
+		.catch([])
+		.transform((values) => values.filter(isGrantType)),
 });
 
 /** The metadata document oidc-provider reads, for a client this API can describe. */
 export function clientMetadata(spec: ClientSpec, type: ClientType): Record<string, unknown> {
-  return {
-    client_name: spec.name,
-    redirect_uris: [...spec.redirectUris],
-    post_logout_redirect_uris: [...spec.postLogoutRedirectUris],
-    grant_types: [...spec.grantTypes],
-    // client_credentials alone issues no code, so it has no response type.
-    response_types: spec.grantTypes.includes('authorization_code') ? ['code'] : [],
-    token_endpoint_auth_method: type === 'confidential' ? 'client_secret_basic' : 'none',
-  };
+	return {
+		client_name: spec.name,
+		redirect_uris: [...spec.redirectUris],
+		post_logout_redirect_uris: [...spec.postLogoutRedirectUris],
+		grant_types: [...spec.grantTypes],
+		// client_credentials alone issues no code, so it has no response type.
+		response_types: spec.grantTypes.includes('authorization_code') ? ['code'] : [],
+		token_endpoint_auth_method: type === 'confidential' ? 'client_secret_basic' : 'none',
+	};
 }
 
 const columns = {
-  id: oidcClients.id,
-  metadata: oidcClients.metadata,
-  confidential: sql<boolean>`${oidcClients.secretEnc} is not null`,
-  firstParty: oidcClients.firstParty,
-  createdAt: oidcClients.createdAt,
-  updatedAt: oidcClients.updatedAt,
+	id: oidcClients.id,
+	metadata: oidcClients.metadata,
+	confidential: sql<boolean>`${oidcClients.secretEnc} is not null`,
+	firstParty: oidcClients.firstParty,
+	createdAt: oidcClients.createdAt,
+	updatedAt: oidcClients.updatedAt,
 };
 
 interface Row {
-  readonly id: string;
-  readonly metadata: unknown;
-  readonly confidential: boolean;
-  readonly firstParty: boolean;
-  readonly createdAt: Date;
-  readonly updatedAt: Date;
+	readonly id: string;
+	readonly metadata: unknown;
+	readonly confidential: boolean;
+	readonly firstParty: boolean;
+	readonly createdAt: Date;
+	readonly updatedAt: Date;
 }
 
 function summaryOf(row: Row): ClientSummary {
-  const parsed = storedMetadata.safeParse(row.metadata);
-  const metadata = parsed.success ? parsed.data : storedMetadata.parse({});
-  return Object.freeze({
-    clientId: row.id,
-    name: metadata.client_name ?? row.id,
-    type: row.confidential ? 'confidential' : 'public',
-    firstParty: row.firstParty,
-    redirectUris: Object.freeze(metadata.redirect_uris),
-    postLogoutRedirectUris: Object.freeze(metadata.post_logout_redirect_uris),
-    grantTypes: Object.freeze(metadata.grant_types),
-    createdAt: row.createdAt,
-    updatedAt: row.updatedAt,
-  });
+	const parsed = storedMetadata.safeParse(row.metadata);
+	const metadata = parsed.success ? parsed.data : storedMetadata.parse({});
+	return Object.freeze({
+		clientId: row.id,
+		name: metadata.client_name ?? row.id,
+		type: row.confidential ? 'confidential' : 'public',
+		firstParty: row.firstParty,
+		redirectUris: Object.freeze(metadata.redirect_uris),
+		postLogoutRedirectUris: Object.freeze(metadata.post_logout_redirect_uris),
+		grantTypes: Object.freeze(metadata.grant_types),
+		createdAt: row.createdAt,
+		updatedAt: row.updatedAt,
+	});
 }
 
 export async function listClients(
-  db: Database,
-  realmId: string,
-  page: { readonly limit: number; readonly after?: string | undefined },
+	db: Database,
+	realmId: string,
+	page: { readonly limit: number; readonly after?: string | undefined },
 ): Promise<readonly ClientSummary[]> {
-  const rows = await db
-    .select(columns)
-    .from(oidcClients)
-    .where(
-      and(
-        eq(oidcClients.realmId, realmId),
-        page.after === undefined ? undefined : gt(oidcClients.id, page.after),
-      ),
-    )
-    .orderBy(asc(oidcClients.id))
-    .limit(page.limit);
-  return Object.freeze(rows.map(summaryOf));
+	const rows = await db
+		.select(columns)
+		.from(oidcClients)
+		.where(
+			and(
+				eq(oidcClients.realmId, realmId),
+				page.after === undefined ? undefined : gt(oidcClients.id, page.after),
+			),
+		)
+		.orderBy(asc(oidcClients.id))
+		.limit(page.limit);
+	return Object.freeze(rows.map(summaryOf));
 }
 
 export async function getClient(
-  db: Database,
-  realmId: string,
-  clientId: string,
+	db: Database,
+	realmId: string,
+	clientId: string,
 ): Promise<ClientSummary | undefined> {
-  const [row] = await db
-    .select(columns)
-    .from(oidcClients)
-    .where(and(eq(oidcClients.realmId, realmId), eq(oidcClients.id, clientId)))
-    .limit(1);
-  return row === undefined ? undefined : summaryOf(row);
+	const [row] = await db
+		.select(columns)
+		.from(oidcClients)
+		.where(and(eq(oidcClients.realmId, realmId), eq(oidcClients.id, clientId)))
+		.limit(1);
+	return row === undefined ? undefined : summaryOf(row);
 }
 
 export type CreateClientResult =
-  | { readonly ok: true; readonly client: ClientSummary; readonly secret?: string }
-  /** `client_id` is unique across realms. */
-  | { readonly ok: false; readonly reason: 'client_id_taken' };
+	| { readonly ok: true; readonly client: ClientSummary; readonly secret?: string }
+	/** `client_id` is unique across realms. */
+	| { readonly ok: false; readonly reason: 'client_id_taken' };
 
 export async function createClient(
-  db: Database,
-  keyring: Keyring,
-  realmId: string,
-  input: ClientSpec & {
-    readonly clientId: string;
-    readonly type: ClientType;
-    readonly firstParty: boolean;
-  },
-  actor: AdminActor,
+	db: Database,
+	keyring: Keyring,
+	realmId: string,
+	input: ClientSpec & {
+		readonly clientId: string;
+		readonly type: ClientType;
+		readonly firstParty: boolean;
+	},
+	actor: AdminActor,
 ): Promise<CreateClientResult> {
-  const secret = input.type === 'confidential' ? randomToken(SECRET_BYTES) : undefined;
-  const audit = (outcome: 'success' | 'failure', details: Record<string, unknown>) => ({
-    realmId,
-    actorType: 'admin' as const,
-    actorId: actor.adminId,
-    action: 'client.created',
-    targetType: 'client',
-    targetId: input.clientId,
-    outcome,
-    details,
-    ...(actor.requestId === undefined ? {} : { requestId: actor.requestId }),
-  });
-  return withEvents<CreateClientResult>(db, async (tx) => {
-    const [row] = await tx
-      .insert(oidcClients)
-      .values({
-        id: input.clientId,
-        realmId,
-        metadata: clientMetadata(input, input.type),
-        secretEnc:
-          secret === undefined
-            ? null
-            : encrypt(keyring, new TextEncoder().encode(secret), clientSecretAad(input.clientId)),
-        firstParty: input.firstParty,
-      })
-      .onConflictDoNothing({ target: oidcClients.id })
-      .returning(columns);
-    if (row === undefined) {
-      return {
-        result: { ok: false, reason: 'client_id_taken' } as const,
-        audit: audit('failure', { reason: 'client_id_taken' }),
-        events: [],
-      };
-    }
-    return {
-      result: { ok: true, client: summaryOf(row), ...(secret === undefined ? {} : { secret }) },
-      audit: audit('success', { type: input.type, firstParty: input.firstParty }),
-      events: [],
-    };
-  });
+	const secret = input.type === 'confidential' ? randomToken(SECRET_BYTES) : undefined;
+	const audit = (outcome: 'success' | 'failure', details: Record<string, unknown>) => ({
+		realmId,
+		actorType: 'admin' as const,
+		actorId: actor.adminId,
+		action: 'client.created',
+		targetType: 'client',
+		targetId: input.clientId,
+		outcome,
+		details,
+		...(actor.requestId === undefined ? {} : { requestId: actor.requestId }),
+	});
+	return withEvents<CreateClientResult>(db, async (tx) => {
+		const [row] = await tx
+			.insert(oidcClients)
+			.values({
+				id: input.clientId,
+				realmId,
+				metadata: clientMetadata(input, input.type),
+				secretEnc:
+					secret === undefined
+						? null
+						: encrypt(
+								keyring,
+								new TextEncoder().encode(secret),
+								clientSecretAad(input.clientId),
+							),
+				firstParty: input.firstParty,
+			})
+			.onConflictDoNothing({ target: oidcClients.id })
+			.returning(columns);
+		if (row === undefined) {
+			return {
+				result: { ok: false, reason: 'client_id_taken' } as const,
+				audit: audit('failure', { reason: 'client_id_taken' }),
+				events: [],
+			};
+		}
+		return {
+			result: {
+				ok: true,
+				client: summaryOf(row),
+				...(secret === undefined ? {} : { secret }),
+			},
+			audit: audit('success', { type: input.type, firstParty: input.firstParty }),
+			events: [],
+		};
+	});
 }
 
 /** Replaces the client's spec; type, first-party flag and secret do not change here. */
 export async function updateClient(
-  db: Database,
-  realmId: string,
-  clientId: string,
-  spec: ClientSpec,
-  actor: AdminActor,
+	db: Database,
+	realmId: string,
+	clientId: string,
+	spec: ClientSpec,
+	actor: AdminActor,
 ): Promise<ClientSummary | undefined> {
-  return withEvents(db, async (tx) => {
-    const [current] = await tx
-      .select(columns)
-      .from(oidcClients)
-      .where(and(eq(oidcClients.realmId, realmId), eq(oidcClients.id, clientId)))
-      .for('update');
-    if (current === undefined) {
-      return {
-        result: undefined,
-        audit: notFound(realmId, clientId, 'client.updated', actor),
-        events: [],
-      };
-    }
-    const type: ClientType = current.confidential ? 'confidential' : 'public';
-    // Keys this API does not manage (none in Phase 1, maybe set by the seed) are kept.
-    const kept = z.looseObject({}).safeParse(current.metadata);
-    const metadata = { ...(kept.success ? kept.data : {}), ...clientMetadata(spec, type) };
-    const [row] = await tx
-      .update(oidcClients)
-      .set({ metadata, updatedAt: sql`now()` })
-      .where(and(eq(oidcClients.realmId, realmId), eq(oidcClients.id, clientId)))
-      .returning(columns);
-    const before = summaryOf(current);
-    const changed = (
-      ['name', 'redirectUris', 'postLogoutRedirectUris', 'grantTypes'] as const
-    ).filter((key) => JSON.stringify(before[key]) !== JSON.stringify(spec[key]));
-    return {
-      result: row === undefined ? undefined : summaryOf(row),
-      audit: {
-        realmId,
-        actorType: 'admin',
-        actorId: actor.adminId,
-        action: 'client.updated',
-        targetType: 'client',
-        targetId: clientId,
-        outcome: 'success',
-        details: { changed },
-        ...(actor.requestId === undefined ? {} : { requestId: actor.requestId }),
-      },
-      events: [],
-    };
-  });
+	return withEvents(db, async (tx) => {
+		const [current] = await tx
+			.select(columns)
+			.from(oidcClients)
+			.where(and(eq(oidcClients.realmId, realmId), eq(oidcClients.id, clientId)))
+			.for('update');
+		if (current === undefined) {
+			return {
+				result: undefined,
+				audit: notFound(realmId, clientId, 'client.updated', actor),
+				events: [],
+			};
+		}
+		const type: ClientType = current.confidential ? 'confidential' : 'public';
+		// Keys this API does not manage (none in Phase 1, maybe set by the seed) are kept.
+		const kept = z.looseObject({}).safeParse(current.metadata);
+		const metadata = { ...(kept.success ? kept.data : {}), ...clientMetadata(spec, type) };
+		const [row] = await tx
+			.update(oidcClients)
+			.set({ metadata, updatedAt: sql`now()` })
+			.where(and(eq(oidcClients.realmId, realmId), eq(oidcClients.id, clientId)))
+			.returning(columns);
+		const before = summaryOf(current);
+		const changed = (
+			['name', 'redirectUris', 'postLogoutRedirectUris', 'grantTypes'] as const
+		).filter((key) => JSON.stringify(before[key]) !== JSON.stringify(spec[key]));
+		return {
+			result: row === undefined ? undefined : summaryOf(row),
+			audit: {
+				realmId,
+				actorType: 'admin',
+				actorId: actor.adminId,
+				action: 'client.updated',
+				targetType: 'client',
+				targetId: clientId,
+				outcome: 'success',
+				details: { changed },
+				...(actor.requestId === undefined ? {} : { requestId: actor.requestId }),
+			},
+			events: [],
+		};
+	});
 }
 
 export type RotateSecretResult =
-  | { readonly ok: true; readonly secret: string }
-  | { readonly ok: false; readonly reason: 'not_found' | 'public_client' };
+	| { readonly ok: true; readonly secret: string }
+	| { readonly ok: false; readonly reason: 'not_found' | 'public_client' };
 
 /** A new secret replaces the old one at once; the old one stops working on the next request. */
 export async function rotateClientSecret(
-  db: Database,
-  keyring: Keyring,
-  realmId: string,
-  clientId: string,
-  actor: AdminActor,
+	db: Database,
+	keyring: Keyring,
+	realmId: string,
+	clientId: string,
+	actor: AdminActor,
 ): Promise<RotateSecretResult> {
-  const secret = randomToken(SECRET_BYTES);
-  return withEvents<RotateSecretResult>(db, async (tx) => {
-    const [row] = await tx
-      .update(oidcClients)
-      .set({
-        secretEnc: encrypt(keyring, new TextEncoder().encode(secret), clientSecretAad(clientId)),
-        updatedAt: sql`now()`,
-      })
-      .where(
-        and(
-          eq(oidcClients.realmId, realmId),
-          eq(oidcClients.id, clientId),
-          sql`${oidcClients.secretEnc} is not null`,
-        ),
-      )
-      .returning({ id: oidcClients.id });
-    if (row !== undefined) {
-      return {
-        result: { ok: true, secret } as const,
-        audit: {
-          realmId,
-          actorType: 'admin',
-          actorId: actor.adminId,
-          action: 'client.secret_rotated',
-          targetType: 'client',
-          targetId: clientId,
-          outcome: 'success',
-          ...(actor.requestId === undefined ? {} : { requestId: actor.requestId }),
-        },
-        events: [],
-      };
-    }
-    const exists = await getClient(tx, realmId, clientId);
-    const reason = exists === undefined ? 'not_found' : 'public_client';
-    return {
-      result: { ok: false, reason } as const,
-      audit: {
-        ...notFound(realmId, clientId, 'client.secret_rotated', actor),
-        details: { reason },
-      },
-      events: [],
-    };
-  });
+	const secret = randomToken(SECRET_BYTES);
+	return withEvents<RotateSecretResult>(db, async (tx) => {
+		const [row] = await tx
+			.update(oidcClients)
+			.set({
+				secretEnc: encrypt(
+					keyring,
+					new TextEncoder().encode(secret),
+					clientSecretAad(clientId),
+				),
+				updatedAt: sql`now()`,
+			})
+			.where(
+				and(
+					eq(oidcClients.realmId, realmId),
+					eq(oidcClients.id, clientId),
+					sql`${oidcClients.secretEnc} is not null`,
+				),
+			)
+			.returning({ id: oidcClients.id });
+		if (row !== undefined) {
+			return {
+				result: { ok: true, secret } as const,
+				audit: {
+					realmId,
+					actorType: 'admin',
+					actorId: actor.adminId,
+					action: 'client.secret_rotated',
+					targetType: 'client',
+					targetId: clientId,
+					outcome: 'success',
+					...(actor.requestId === undefined ? {} : { requestId: actor.requestId }),
+				},
+				events: [],
+			};
+		}
+		const exists = await getClient(tx, realmId, clientId);
+		const reason = exists === undefined ? 'not_found' : 'public_client';
+		return {
+			result: { ok: false, reason } as const,
+			audit: {
+				...notFound(realmId, clientId, 'client.secret_rotated', actor),
+				details: { reason },
+			},
+			events: [],
+		};
+	});
 }
 
 function notFound(realmId: string, clientId: string, action: string, actor: AdminActor) {
-  return {
-    realmId,
-    actorType: 'admin' as const,
-    actorId: actor.adminId,
-    action,
-    targetType: 'client',
-    targetId: clientId,
-    outcome: 'failure' as const,
-    details: { reason: 'not_found' },
-    ...(actor.requestId === undefined ? {} : { requestId: actor.requestId }),
-  };
+	return {
+		realmId,
+		actorType: 'admin' as const,
+		actorId: actor.adminId,
+		action,
+		targetType: 'client',
+		targetId: clientId,
+		outcome: 'failure' as const,
+		details: { reason: 'not_found' },
+		...(actor.requestId === undefined ? {} : { requestId: actor.requestId }),
+	};
 }

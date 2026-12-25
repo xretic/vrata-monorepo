@@ -8,10 +8,10 @@ import { HealthModule, type MetricsSource } from '@vrata/server';
 
 @Module({})
 export class WorkerModule {
-  static forRoot(
-    contributors: readonly HealthContributor[],
-    metrics?: MetricsSource,
-  ): DynamicModule {
-    return { module: WorkerModule, imports: [HealthModule.forRoot(contributors, metrics)] };
-  }
+	static forRoot(
+		contributors: readonly HealthContributor[],
+		metrics?: MetricsSource,
+	): DynamicModule {
+		return { module: WorkerModule, imports: [HealthModule.forRoot(contributors, metrics)] };
+	}
 }

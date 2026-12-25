@@ -1,0 +1,36 @@
+// SPDX-License-Identifier: Apache-2.0
+// Makes a certificate for https://localhost and random test secrets in `.tmp/`, once.
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { TMP } from './settings.ts';
+
+const random = (format: 'hex' | 'base64') =>
+	execFileSync('openssl', ['rand', `-${format}`, '32'], { encoding: 'utf8' }).trim();
+
+if (!existsSync(new URL('generated.json', TMP))) {
+	mkdirSync(TMP, { recursive: true });
+	const file = (name: string) => fileURLToPath(new URL(name, TMP));
+	execFileSync(
+		'openssl',
+		[
+			...['req', '-x509', '-newkey', 'ec', '-pkeyopt', 'ec_paramgen_curve:P-256', '-nodes'],
+			...['-days', '30', '-subj', '/CN=localhost', '-addext', 'subjectAltName=DNS:localhost'],
+			...['-keyout', file('localhost.key'), '-out', file('localhost.pem')],
+		],
+		// Git Bash would turn "/CN=localhost" into a path.
+		{ stdio: 'ignore', env: { ...process.env, MSYS_NO_PATHCONV: '1' } },
+	);
+	writeFileSync(
+		file('generated.json'),
+		JSON.stringify({
+			consoleClientSecret: random('hex'),
+			demoClientSecret: random('hex'),
+			sessionKey: random('base64'),
+			valkeyPassword: random('hex'),
+			cookieKey: random('hex'),
+			password: `fake-${random('hex').slice(0, 20)}`,
+		}),
+		{ mode: 0o600 },
+	);
+}

@@ -7,25 +7,25 @@ import type { VrataEnv } from './fields.js';
 import { defineConfig } from './load.js';
 
 export interface PublicConfig {
-  readonly vrataEnv: VrataEnv;
-  readonly publicAuthUrl: string;
-  readonly publicConsoleUrl: string | undefined;
-  readonly publicDemoUrl: string | undefined;
+	readonly vrataEnv: VrataEnv;
+	readonly publicAuthUrl: string;
+	readonly publicConsoleUrl: string | undefined;
+	readonly publicDemoUrl: string | undefined;
 }
 
 export const publicConfig = defineConfig({
-  service: 'public',
-  fields: {
-    VRATA_PUBLIC_AUTH_URL: publicOrigin(),
-    VRATA_PUBLIC_CONSOLE_URL: optional(publicOrigin()),
-    VRATA_PUBLIC_DEMO_URL: optional(publicOrigin()),
-  },
-  build: (values, { vrataEnv }): PublicConfig => ({
-    vrataEnv,
-    publicAuthUrl: values.VRATA_PUBLIC_AUTH_URL,
-    publicConsoleUrl: values.VRATA_PUBLIC_CONSOLE_URL,
-    publicDemoUrl: values.VRATA_PUBLIC_DEMO_URL,
-  }),
+	service: 'public',
+	fields: {
+		VRATA_PUBLIC_AUTH_URL: publicOrigin(),
+		VRATA_PUBLIC_CONSOLE_URL: optional(publicOrigin()),
+		VRATA_PUBLIC_DEMO_URL: optional(publicOrigin()),
+	},
+	build: (values, { vrataEnv }): PublicConfig => ({
+		vrataEnv,
+		publicAuthUrl: values.VRATA_PUBLIC_AUTH_URL,
+		publicConsoleUrl: values.VRATA_PUBLIC_CONSOLE_URL,
+		publicDemoUrl: values.VRATA_PUBLIC_DEMO_URL,
+	}),
 });
 
 export { formatProblems, loadConfig, loadConfigOrExit } from './load.js';

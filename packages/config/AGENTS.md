@@ -31,5 +31,6 @@ Typed, validated configuration for every service (task B0.2).
 
 - No other package reads `process.env` directly (lint rule `no-process-env` outside this
   package and tests).
-- Frontend apps import only the public subset (`@vrata/config/public`), which never contains
-  secrets.
+- Frontend apps import only their own entry: `@vrata/config/login` (no secrets), `/console`,
+  `/demo-rp`, or the public subset `/public`. The console entry holds secrets, so only modules
+  marked `server-only` may import it.

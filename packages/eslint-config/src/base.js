@@ -17,19 +17,19 @@ export const TOOL_CONFIG_FILES = ['**/*.config.{js,mjs,cjs,ts,mts,cts}', '**/esl
  * without losing an entry (ESLint replaces a rule's options, it does not merge them).
  */
 export const restrictedProperties = {
-  mathRandom: {
-    object: 'Math',
-    property: 'random',
-    message: 'Not cryptographically secure. Use randomToken() from @vrata/crypto.',
-  },
+	mathRandom: {
+		object: 'Math',
+		property: 'random',
+		message: 'Not cryptographically secure. Use randomToken() from @vrata/crypto.',
+	},
 };
 
 /** Building blocks of `no-restricted-syntax` (project conventions, docs/contributing/conventions.md). */
 export const restrictedSyntax = {
-  enum: {
-    selector: 'TSEnumDeclaration',
-    message: 'No enum: use an `as const` object or a union type.',
-  },
+	enum: {
+		selector: 'TSEnumDeclaration',
+		message: 'No enum: use an `as const` object or a union type.',
+	},
 };
 
 /**
@@ -38,16 +38,16 @@ export const restrictedSyntax = {
  * @type {import('eslint').Linter.RuleEntry}
  */
 export const noDefaultExports = [
-  'error',
-  {
-    restrictDefaultExports: {
-      direct: true,
-      named: true,
-      defaultFrom: true,
-      namedFrom: true,
-      namespaceFrom: true,
-    },
-  },
+	'error',
+	{
+		restrictDefaultExports: {
+			direct: true,
+			named: true,
+			defaultFrom: true,
+			namedFrom: true,
+			namespaceFrom: true,
+		},
+	},
 ];
 
 /**
@@ -55,61 +55,67 @@ export const noDefaultExports = [
  * @type {import('eslint').Linter.RulesRecord}
  */
 export const securityRules = {
-  'no-eval': 'error',
-  'no-implied-eval': 'error',
-  'no-new-func': 'error',
-  'no-script-url': 'error',
-  'no-restricted-properties': ['error', restrictedProperties.mathRandom],
+	'no-eval': 'error',
+	'no-implied-eval': 'error',
+	'no-new-func': 'error',
+	'no-script-url': 'error',
+	'no-restricted-properties': ['error', restrictedProperties.mathRandom],
 };
 
 /** @type {import('eslint').Linter.Config[]} */
 export const base = [
-  {
-    name: 'vrata/ignores',
-    ignores: ['**/node_modules/**', '**/dist/**', '**/.next/**', '**/coverage/**', '**/.turbo/**'],
-  },
-  { name: 'vrata/js-recommended', ...js.configs.recommended },
-  {
-    name: 'vrata/language',
-    languageOptions: { ecmaVersion: 'latest', sourceType: 'module' },
-    linterOptions: { reportUnusedDisableDirectives: 'error' },
-  },
-  ...[...tseslint.configs.strictTypeChecked, ...tseslint.configs.stylisticTypeChecked].map(
-    (config) => ({ ...config, files: TS_FILES }),
-  ),
-  {
-    name: 'vrata/typescript',
-    files: TS_FILES,
-    languageOptions: { parserOptions: { projectService: true } },
-    rules: {
-      '@typescript-eslint/no-implied-eval': 'error',
-      // Make the strictest rules explicit so a preset change can never silently drop them.
-      '@typescript-eslint/no-explicit-any': 'error',
-      '@typescript-eslint/no-non-null-assertion': 'error',
-      '@typescript-eslint/no-floating-promises': 'error',
-      '@typescript-eslint/no-misused-promises': 'error',
-      '@typescript-eslint/switch-exhaustiveness-check': 'error',
-      '@typescript-eslint/consistent-type-imports': 'error',
-    },
-  },
-  {
-    name: 'vrata/security',
-    rules: {
-      ...securityRules,
-      'no-restricted-syntax': ['error', restrictedSyntax.enum],
-      'no-restricted-exports': noDefaultExports,
-    },
-  },
-  {
-    // In TypeScript files @typescript-eslint/no-implied-eval (type-aware) replaces the core rule.
-    name: 'vrata/security-typescript',
-    files: TS_FILES,
-    rules: { 'no-implied-eval': 'off' },
-  },
-  {
-    // ESLint, Prettier, Vitest and other tool configs must default-export.
-    name: 'vrata/tool-configs',
-    files: TOOL_CONFIG_FILES,
-    rules: { 'no-restricted-exports': 'off' },
-  },
+	{
+		name: 'vrata/ignores',
+		ignores: [
+			'**/node_modules/**',
+			'**/dist/**',
+			'**/.next/**',
+			'**/coverage/**',
+			'**/.turbo/**',
+		],
+	},
+	{ name: 'vrata/js-recommended', ...js.configs.recommended },
+	{
+		name: 'vrata/language',
+		languageOptions: { ecmaVersion: 'latest', sourceType: 'module' },
+		linterOptions: { reportUnusedDisableDirectives: 'error' },
+	},
+	...[...tseslint.configs.strictTypeChecked, ...tseslint.configs.stylisticTypeChecked].map(
+		(config) => ({ ...config, files: TS_FILES }),
+	),
+	{
+		name: 'vrata/typescript',
+		files: TS_FILES,
+		languageOptions: { parserOptions: { projectService: true } },
+		rules: {
+			'@typescript-eslint/no-implied-eval': 'error',
+			// Make the strictest rules explicit so a preset change can never silently drop them.
+			'@typescript-eslint/no-explicit-any': 'error',
+			'@typescript-eslint/no-non-null-assertion': 'error',
+			'@typescript-eslint/no-floating-promises': 'error',
+			'@typescript-eslint/no-misused-promises': 'error',
+			'@typescript-eslint/switch-exhaustiveness-check': 'error',
+			'@typescript-eslint/consistent-type-imports': 'error',
+		},
+	},
+	{
+		name: 'vrata/security',
+		rules: {
+			...securityRules,
+			'no-restricted-syntax': ['error', restrictedSyntax.enum],
+			'no-restricted-exports': noDefaultExports,
+		},
+	},
+	{
+		// In TypeScript files @typescript-eslint/no-implied-eval (type-aware) replaces the core rule.
+		name: 'vrata/security-typescript',
+		files: TS_FILES,
+		rules: { 'no-implied-eval': 'off' },
+	},
+	{
+		// ESLint, Prettier, Vitest and other tool configs must default-export.
+		name: 'vrata/tool-configs',
+		files: TOOL_CONFIG_FILES,
+		rules: { 'no-restricted-exports': 'off' },
+	},
 ];

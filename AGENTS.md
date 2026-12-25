@@ -30,6 +30,7 @@ packages/egress   SSRF-safe outbound HTTP client                               �
 packages/server   shared NestJS/Fastify runtime: hardening, health, shutdown  🔴
 packages/db       Drizzle schema, migrations, repositories                     🔴
 packages/domain   business rules, no I/O                                       🔴
+packages/next-kit shared Next.js security: CSP and headers, Origin check, return paths 🔴
 packages/contracts Zod schemas shared by front and back                        🟡
 packages/extensions extension points for enterprise modules (ADR-0014), no I/O 🟡
 packages/config   validated env config · packages/logger pino + OTel           🟡

@@ -20,7 +20,7 @@ and `jose`.
 | Token signing | RS256 (default, widest client support), ES256, PS256, EdDSA (Ed25519) available per realm | `oidc-provider` / `jose` |
 | TOTP (RFC 6238) | HMAC-SHA-1, 6 digits, 30 s, window ±1 step, 160-bit secret envelope-encrypted at rest; all window candidates compared in constant time | `node:crypto` in `packages/crypto/src/totp.ts`, pinned by the RFC 6238 and RFC 4648 test vectors |
 | Webhook signatures | HMAC-SHA256 over `timestamp.body`, secret per webhook | `node:crypto` |
-| BFF session data in Valkey | AES-256-GCM with a dedicated session key | `node:crypto` |
+| BFF session data in Valkey, sign-in state in the console cookie | AES-256-GCM with a dedicated session key, as a JWE (`dir`, `A256GCM`) bound to its purpose and session ID | `jose`, because frontend apps may not import `packages/crypto` ([ADR-0013](../adr/0013-nextjs-containment.md)) |
 
 ## Envelope encryption format
 
