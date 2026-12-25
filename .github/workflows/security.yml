@@ -78,7 +78,8 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - name: gitleaks
-        # Not pinned yet: the custom manager in renovate.json proposes the digest.
+        # Not pinned yet: the custom manager in renovate.json proposes the digest. The container gets
+        # the code read-only and no token.
         run: >-
           docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/repo:ro" ghcr.io/gitleaks/gitleaks:latest
           git /repo --redact --no-banner --exit-code 1
