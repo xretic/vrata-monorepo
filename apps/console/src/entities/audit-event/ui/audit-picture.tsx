@@ -35,6 +35,7 @@ const PICTURES: Readonly<Record<ActionKey, Picture>> = {
 	user_enabled: { icon: EnableIcon, tone: 'green' },
 	user_sessions_revoked: { icon: SignOutIcon, tone: 'rose' },
 	token_reuse_detected: { icon: DangerIcon, tone: 'rose' },
+	realm_created: { icon: AddIcon, tone: 'violet' },
 	client_created: { icon: AddIcon, tone: 'violet' },
 	client_updated: { icon: EditIcon, tone: 'violet' },
 	client_secret_rotated: { icon: KeyIcon, tone: 'amber' },

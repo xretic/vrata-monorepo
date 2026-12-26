@@ -8,7 +8,7 @@ import { AdminRoute } from '../auth/admin.guard.js';
 export const CAPABILITIES = Symbol('CAPABILITIES');
 
 /** Core features of this API version; may grow. */
-export const CORE_FEATURES = ['clients', 'users', 'audit'] as const;
+export const CORE_FEATURES = ['realms', 'clients', 'users', 'audit'] as const;
 
 @Controller('capabilities')
 export class CapabilitiesController {

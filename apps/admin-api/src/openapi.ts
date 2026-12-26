@@ -16,6 +16,9 @@ import {
 	meResponse,
 	pageOf,
 	pageQuery,
+	realmCreateRequest,
+	realmPageQuery,
+	realmResponse,
 	realmSlug,
 	userCommandResponse,
 	userDetailsResponse,
@@ -37,6 +40,9 @@ const SCHEMAS = {
 	ClientSecret: clientSecretResponse,
 	ClientUpdate: clientUpdateRequest,
 	Me: meResponse,
+	Realm: realmResponse,
+	RealmCreate: realmCreateRequest,
+	RealmPage: pageOf(realmResponse),
 	User: userDetailsResponse,
 	UserPage: pageOf(userResponse),
 	UserSessionsRevoked: userCommandResponse,
@@ -80,6 +86,27 @@ export const OPERATIONS: readonly Operation[] = [
 		summary: 'What this server offers: features, license state, extensions.',
 		status: 200,
 		answer: 'Capabilities',
+	},
+	{
+		id: 'listRealms',
+		method: 'get',
+		path: '/v1/realms',
+		permission: 'read',
+		summary: 'Realms (organizations) of this installation.',
+		query: realmPageQuery,
+		status: 200,
+		answer: 'RealmPage',
+	},
+	{
+		id: 'createRealm',
+		method: 'post',
+		path: '/v1/realms',
+		permission: 'write',
+		summary: 'Creates a realm (organization) with its own users, clients, keys and issuer.',
+		body: 'RealmCreate',
+		status: 201,
+		answer: 'Realm',
+		conflict: 'The slug is taken.',
 	},
 	{
 		id: 'listClients',
@@ -247,8 +274,9 @@ function parameters(operation: Operation): readonly Json[] {
 
 function errorsOf(operation: Operation): readonly ErrorStatus[] {
 	const realm = operation.path.includes('{realm}');
+	const input = realm || operation.body !== undefined || operation.query !== undefined;
 	return [
-		...(realm ? ([400] as const) : []),
+		...(input ? ([400] as const) : []),
 		401,
 		403,
 		...(realm ? ([404] as const) : []),

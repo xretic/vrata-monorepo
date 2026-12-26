@@ -235,6 +235,7 @@
 		},
 		"actions": {
 			"admin_bootstrap": "Vytvořen první správce",
+			"realm_created": "Organizace vytvořena",
 			"client_created": "Aplikace vytvořena",
 			"client_updated": "Aplikace změněna",
 			"client_secret_rotated": "Tajný klíč klienta nahrazen",

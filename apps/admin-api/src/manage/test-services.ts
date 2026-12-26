@@ -2,7 +2,7 @@
 // Test helper: an in-memory AdminServices that records every call. Storage semantics are tested
 // against PGlite in @vrata/db (test/admin-management.test.ts); this only drives the HTTP layer.
 
-import type { AdminActor, AuditRecord, ClientSummary, UserDetails } from '@vrata/db';
+import type { AdminActor, AuditRecord, ClientSummary, RealmSummary, UserDetails } from '@vrata/db';
 import type { AdminServices } from './services.js';
 
 export const REALM_ID = '0190a1b2-0000-7000-8000-000000000001';
@@ -14,6 +14,7 @@ export function fakeServices() {
 		readonly actor?: AdminActor;
 		readonly args: unknown[];
 	}[] = [];
+	const realms = new Map<string, RealmSummary>();
 	const clients = new Map<string, ClientSummary>();
 	const secrets = new Map<string, string>();
 	const at = new Date('2026-12-16T10:00:00Z');
@@ -49,6 +50,17 @@ export function fakeServices() {
 
 	const services: AdminServices = {
 		findRealm: (slug) => Promise.resolve(slug === 'acme' ? { id: REALM_ID } : undefined),
+		listRealms: (page) => {
+			record('listRealms', [page]);
+			return Promise.resolve([...realms.values()].slice(0, page.limit));
+		},
+		createRealm: (input, actor) => {
+			record('createRealm', [input], actor);
+			if (realms.has(input.slug)) return Promise.resolve({ ok: false, reason: 'slug_taken' });
+			const realm = { slug: input.slug, displayName: input.displayName, createdAt: at };
+			realms.set(input.slug, realm);
+			return Promise.resolve({ ok: true, realm });
+		},
 		listClients: (realmId, page) => {
 			record('listClients', [realmId, page]);
 			return Promise.resolve([...clients.values()].slice(0, page.limit));

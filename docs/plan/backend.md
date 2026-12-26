@@ -86,7 +86,7 @@ See [team-workflow.md](team-workflow.md) for zones.
 | ID | Task | Owner | Acceptance criteria | Rules |
 |---|---|---|---|---|
 | B1.26 🔴 | ADR-0022, rules SEC-API-01..07, threats A24–A27 | M | ADR accepted by the maintainer | — |
-| B1.27 🔴 | Create an organization: `POST /v1/realms` and `GET /v1/realms` in admin-api (slug, display name, default settings; reserved slugs refused). Editing settings stays B3.1 | M | A new realm serves discovery with its own keys; a duplicate or reserved slug is refused; audit event | SEC-DATA-05 |
+| B1.27 🔴 | Create an organization: `POST /v1/realms` and `GET /v1/realms` in admin-api (slug, display name, e-mail language, open registration or not; reserved slugs refused). Editing settings stays B3.1 | M | A new realm serves discovery with its own keys; a duplicate or reserved slug is refused; audit event | SEC-DATA-05 |
 | B1.28 🔴 | Client flag `headless` (migration, contracts, admin-api): confidential clients only, never in `system` | M | Tests for each refused combination; off for existing clients | SEC-API-02 |
 | B1.29 🔴 | Client authentication guard and `sign-in` with a password in idp; limits per client | M | Foreign realm, unknown client, wrong secret and missing flag answer the same; the code works only with the right client and verifier; false addresses of one client do not limit another | SEC-API-01, 03, 05, 07 |
 | B1.30 🔴 | Second step: `auth_session`, `sign-in/totp`, `sign-in/totp/enroll` | M | No code without the second factor; `auth_session` of another client, expired, used or revoked is refused | SEC-API-04 |

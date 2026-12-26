@@ -235,6 +235,7 @@
 		},
 		"actions": {
 			"admin_bootstrap": "Premier administrateur créé",
+			"realm_created": "Organisation créée",
 			"client_created": "Application créée",
 			"client_updated": "Application modifiée",
 			"client_secret_rotated": "Secret client remplacé",

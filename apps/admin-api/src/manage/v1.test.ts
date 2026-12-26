@@ -10,6 +10,7 @@ import {
 	clientCreatedResponse,
 	clientResponse,
 	pageOf,
+	realmResponse,
 	userDetailsResponse,
 	userResponse,
 } from '@vrata/contracts/admin';
@@ -116,10 +117,55 @@ describe('GET /v1/capabilities', () => {
 		const response = await call('GET', 'capabilities');
 		expect(capabilitiesResponse.parse(response.json())).toEqual({
 			apiVersion: 'v1',
-			features: ['clients', 'users', 'audit'],
+			features: ['realms', 'clients', 'users', 'audit'],
 			license: { state: 'community', entitlements: [] },
 			extensions: { active: [], inactive: [] },
 		});
+	});
+});
+
+describe('/v1/realms', () => {
+	const beta = { slug: 'beta', displayName: 'Beta', registrationEnabled: true };
+
+	it('creates a realm as the calling admin and lists it', async () => {
+		roles.set(ADMIN_ID, ['admin']);
+		const created = await call('POST', 'realms', { body: beta });
+		expect(created.statusCode).toBe(201);
+		expect(realmResponse.parse(created.json())).toMatchObject({
+			slug: 'beta',
+			displayName: 'Beta',
+		});
+		expect(fake.calls.at(-1)).toMatchObject({
+			method: 'createRealm',
+			args: [{ ...beta, locale: 'en' }],
+			actor: { adminId: ADMIN_ID },
+		});
+		const page = await call('GET', 'realms?limit=1');
+		expect(pageOf(realmResponse).parse(page.json())).toMatchObject({
+			items: [{ slug: 'beta' }],
+			next: null,
+		});
+	});
+
+	it('answers 409 to a taken slug and 400 to a reserved one', async () => {
+		roles.set(ADMIN_ID, ['owner']);
+		expect((await call('POST', 'realms', { body: beta })).statusCode).toBe(409);
+		for (const slug of ['system', 'SYSTEM', 'master']) {
+			expect((await call('POST', 'realms', { body: { ...beta, slug } })).statusCode).toBe(
+				400,
+			);
+		}
+		expect((await call('GET', 'realms?after=Not%20a%20slug')).statusCode).toBe(400);
+	});
+
+	it('SEC-AUTH-11: viewers cannot create realms and creating needs MFA', async () => {
+		const body = { ...beta, slug: 'gamma' };
+		roles.set(ADMIN_ID, ['viewer']);
+		expect((await call('POST', 'realms', { body })).statusCode).toBe(403);
+		expect((await call('GET', 'realms')).statusCode).toBe(200);
+		roles.set(ADMIN_ID, ['owner']);
+		const bearer = await key.sign({ acr: 'vrata:loa:1', amr: ['pwd'] });
+		expect((await call('POST', 'realms', { body, bearer })).statusCode).toBe(401);
 	});
 });
 

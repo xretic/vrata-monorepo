@@ -235,6 +235,7 @@
 		},
 		"actions": {
 			"admin_bootstrap": "Створено першого адміністратора",
+			"realm_created": "Організацію створено",
 			"client_created": "Застосунок створено",
 			"client_updated": "Застосунок змінено",
 			"client_secret_rotated": "Секрет клієнта замінено",

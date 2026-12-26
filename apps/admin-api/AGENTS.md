@@ -65,6 +65,8 @@ All under `/v1`, every one with `@AdminRoute`; bodies and queries are the Zod co
 | Route | Permission | Notes |
 |---|---|---|
 | `GET /v1/capabilities` | read | API version, features, license state, extensions (ADR-0014 §5) |
+| `GET /v1/realms` | read | realms (organizations) by slug |
+| `POST /v1/realms` | write | B1.27: slug (permanent; `system` and similar are reserved), display name, e-mail language, open registration or not (required: nothing else creates users yet); `409` for a taken slug. Editing comes with B3.1: vrata_admin has no `UPDATE` on `realms` |
 | `GET /v1/realms/{realm}/clients` · `GET …/clients/{clientId}` | read | never contains a secret |
 | `POST /v1/realms/{realm}/clients` | write | `201 { client, clientSecret? }`: the secret is generated server-side and shown once; `409 conflict` for a taken `client_id` (unique across realms) |
 | `PUT …/clients/{clientId}` | write | replaces name, redirect URIs, grant types; type and secret stay |
@@ -86,7 +88,7 @@ All under `/v1`, every one with `@AdminRoute`; bodies and queries are the Zod co
   the KEK keyring (`src/runtime.ts`). HTTP tests use `src/manage/test-services.ts`; storage
   semantics are tested against PGlite in `@vrata/db`.
 - Not yet: a CI check that compares `openapi.json` with the last release and fails on a breaking
-  change (there is no release yet; the tool needs approval). Until then it is the reviewer's job. Roles, realms, identity providers and signing keys come later.
+  change (there is no release yet; the tool needs approval). Until then it is the reviewer's job. Roles, editing realms, identity providers and signing keys come later.
 
 ## Signing keys in an emergency (B1.8)
 
