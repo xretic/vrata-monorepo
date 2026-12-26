@@ -2,11 +2,11 @@
 'use client';
 
 import { keepPreviousData, useInfiniteQuery } from '@tanstack/react-query';
-import { pageOf, userResponse } from '@vrata/contracts/admin';
 import { Button, Field, Input, SearchIcon } from '@vrata/ui';
 import { useState } from 'react';
 import { useTranslations } from 'use-intl';
 import { UserRow, type UserSummary } from '../../entities/user';
+import { pageOf, userResponse } from '../../shared/api/answers';
 import { bffPath, callBff } from '../../shared/api/call-bff';
 import { useDebounced } from '../../shared/lib/use-debounced';
 import { Failure } from '../../shared/ui/failure';

@@ -53,6 +53,8 @@ export async function putClient(
 			clientSecretAad(client.clientId),
 		),
 		firstParty: client.firstParty,
+		// Our own apps send people to the pages of the login app (SEC-API-02).
+		headless: false,
 	};
 	const [written] = await tx
 		.insert(oidcClients)

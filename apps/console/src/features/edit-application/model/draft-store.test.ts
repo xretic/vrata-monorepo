@@ -9,6 +9,7 @@ const client: ClientResponse = {
 	name: 'Partner reports',
 	type: 'confidential',
 	firstParty: false,
+	headless: false,
 	redirectUris: ['https://a.example.com/cb', 'https://b.example.com/cb'],
 	postLogoutRedirectUris: [],
 	grantTypes: ['authorization_code'],

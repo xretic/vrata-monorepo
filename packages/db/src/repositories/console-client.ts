@@ -63,6 +63,7 @@ export async function putConsoleClient(
 				metadata: oidcClients.metadata,
 				secretEnc: oidcClients.secretEnc,
 				firstParty: oidcClients.firstParty,
+				headless: oidcClients.headless,
 			})
 			.from(oidcClients)
 			.where(and(eq(oidcClients.realmId, realmId), eq(oidcClients.id, client.clientId)))
@@ -70,9 +71,14 @@ export async function putConsoleClient(
 
 		const changed: string[] = [];
 		if (current !== undefined) {
-			const settings = { metadata: configuredMetadata(client), firstParty: true };
-			const { metadata, firstParty } = current;
-			if (!isDeepStrictEqual({ metadata, firstParty }, settings)) changed.push('settings');
+			const settings = {
+				metadata: configuredMetadata(client),
+				firstParty: true,
+				headless: false,
+			};
+			const { metadata, firstParty, headless } = current;
+			if (!isDeepStrictEqual({ metadata, firstParty, headless }, settings))
+				changed.push('settings');
 			if (!sameSecret(keyring, current.secretEnc, client)) changed.push('secret');
 			if (changed.length === 0) return 'unchanged';
 		}

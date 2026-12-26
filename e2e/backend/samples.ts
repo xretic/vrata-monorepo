@@ -48,6 +48,7 @@ const client = (
 	name,
 	type,
 	firstParty,
+	headless: false,
 	redirectUris,
 	postLogoutRedirectUris: [],
 	grantTypes,

@@ -4,6 +4,7 @@ import {
 	auditQuery,
 	clientCreateRequest,
 	clientUpdateRequest,
+	realmCreateRequest,
 	redirectUri,
 	userSearchQuery,
 } from './admin.js';
@@ -16,6 +17,57 @@ const base = {
 	redirectUris: ['https://shop.example.test/callback'],
 	grantTypes: ['authorization_code'],
 };
+
+describe('realmCreateRequest', () => {
+	const acme = { slug: 'acme', displayName: 'Acme', registrationEnabled: false };
+
+	it('trims the name and writes e-mails in English by default', () => {
+		expect(realmCreateRequest.parse({ ...acme, displayName: ' Acme ' })).toEqual({
+			...acme,
+			locale: 'en',
+		});
+	});
+
+	it('needs a decision about registration, which cannot be changed later', () => {
+		const { registrationEnabled, ...undecided } = acme;
+		expect(registrationEnabled).toBe(false);
+		expect(realmCreateRequest.safeParse(undecided).error?.issues).toMatchObject([
+			{ path: ['registrationEnabled'] },
+		]);
+	});
+
+	it.each(['Ромашка', 'हिन्दी', '株式会社', '42', '❤️'])('takes the name %s', (displayName) => {
+		expect(realmCreateRequest.safeParse({ ...acme, displayName }).success).toBe(true);
+	});
+
+	// Written as escapes: they look like nothing, which is the point.
+	it.each(['\u200b\u2060', '\u3164', '\uffa0', '\u2800', '\u034f', '\ufe0f', '\u0301'])(
+		'refuses the invisible name %j',
+		(displayName) => {
+			expect(realmCreateRequest.safeParse({ ...acme, displayName }).success).toBe(false);
+		},
+	);
+
+	it.each(['system', 'master', 'vrata', 'admin'])('refuses the reserved slug %s', (slug) => {
+		expect(realmCreateRequest.safeParse({ ...acme, slug }).success).toBe(false);
+	});
+
+	it.each(['a', '-acme', 'acme-', 'Acme', 'ac me', 'ac/me', 'ac.me', '', 'a'.repeat(33)])(
+		'refuses the malformed slug "%s"',
+		(slug) => {
+			expect(realmCreateRequest.safeParse({ ...acme, slug }).success).toBe(false);
+		},
+	);
+
+	it.each([
+		['an id', { id: '0190a1b2-0000-7000-8000-000000000001' }],
+		['raw settings', { settings: { mfa: { required: false } } }],
+		['an empty name', { displayName: '  ' }],
+		['an unknown language', { locale: 'xx' }],
+	])('refuses %s', (_name, extra) => {
+		expect(realmCreateRequest.safeParse({ ...acme, ...extra }).success).toBe(false);
+	});
+});
 
 describe('admin contracts', () => {
 	it.each([

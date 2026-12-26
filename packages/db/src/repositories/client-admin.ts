@@ -7,8 +7,9 @@
 import { encrypt, randomToken, type Keyring } from '@vrata/crypto';
 import { and, asc, eq, gt, sql } from 'drizzle-orm';
 import { z } from 'zod';
-import { oidcClients } from '../schema/index.js';
+import { oidcClients, realms } from '../schema/index.js';
 import type { Database } from './audit.js';
+import { SYSTEM_REALM } from './bootstrap.js';
 import { withEvents } from './outbox.js';
 
 export type ClientType = 'confidential' | 'public';
@@ -25,6 +26,8 @@ export interface ClientSummary extends ClientSpec {
 	readonly clientId: string;
 	readonly type: ClientType;
 	readonly firstParty: boolean;
+	/** May call the headless sign-in API (ADR-0022). */
+	readonly headless: boolean;
 	readonly createdAt: Date;
 	readonly updatedAt: Date;
 }
@@ -84,6 +87,7 @@ const columns = {
 	metadata: oidcClients.metadata,
 	confidential: sql<boolean>`${oidcClients.secretEnc} is not null`,
 	firstParty: oidcClients.firstParty,
+	headless: oidcClients.headless,
 	createdAt: oidcClients.createdAt,
 	updatedAt: oidcClients.updatedAt,
 };
@@ -93,6 +97,7 @@ interface Row {
 	readonly metadata: unknown;
 	readonly confidential: boolean;
 	readonly firstParty: boolean;
+	readonly headless: boolean;
 	readonly createdAt: Date;
 	readonly updatedAt: Date;
 }
@@ -105,6 +110,7 @@ function summaryOf(row: Row): ClientSummary {
 		name: metadata.client_name ?? row.id,
 		type: row.confidential ? 'confidential' : 'public',
 		firstParty: row.firstParty,
+		headless: row.headless,
 		redirectUris: Object.freeze(metadata.redirect_uris),
 		postLogoutRedirectUris: Object.freeze(metadata.post_logout_redirect_uris),
 		grantTypes: Object.freeze(metadata.grant_types),
@@ -211,7 +217,7 @@ export async function createClient(
 	});
 }
 
-/** Replaces the client's spec; type, first-party flag and secret do not change here. */
+/** Replaces the client's spec; type, first-party and headless flags and secret do not change here. */
 export async function updateClient(
 	db: Database,
 	realmId: string,
@@ -256,6 +262,62 @@ export async function updateClient(
 				targetId: clientId,
 				outcome: 'success',
 				details: { changed },
+				...(actor.requestId === undefined ? {} : { requestId: actor.requestId }),
+			},
+			events: [],
+		};
+	});
+}
+
+export type SetHeadlessResult =
+	| { readonly ok: true; readonly client: ClientSummary }
+	| { readonly ok: false; readonly reason: 'not_found' | 'public_client' | 'system_realm' };
+
+/**
+ * SEC-API-02: lets a client call the headless sign-in API, or stops it. Never a public client, which
+ * cannot prove who it is, and never in the `system` realm: administrators sign in on Vrata's page.
+ * Turning it off is always possible.
+ */
+export function setClientHeadless(
+	db: Database,
+	realmId: string,
+	clientId: string,
+	enabled: boolean,
+	actor: AdminActor,
+): Promise<SetHeadlessResult> {
+	const action = 'client.headless_changed';
+	const own = and(eq(oidcClients.realmId, realmId), eq(oidcClients.id, clientId));
+	return withEvents<SetHeadlessResult>(db, async (tx) => {
+		const refuse = (reason: 'not_found' | 'public_client' | 'system_realm') => ({
+			result: { ok: false, reason } as const,
+			audit: { ...notFound(realmId, clientId, action, actor), details: { reason } },
+			events: [],
+		});
+		const [current] = await tx
+			.select({ confidential: columns.confidential, realm: realms.slug })
+			.from(oidcClients)
+			.innerJoin(realms, eq(realms.id, oidcClients.realmId))
+			.where(own);
+		if (current === undefined) return refuse('not_found');
+		if (enabled && !current.confidential) return refuse('public_client');
+		if (enabled && current.realm === SYSTEM_REALM.slug) return refuse('system_realm');
+		const [row] = await tx
+			.update(oidcClients)
+			.set({ headless: enabled, updatedAt: sql`now()` })
+			.where(own)
+			.returning(columns);
+		if (row === undefined) return refuse('not_found');
+		return {
+			result: { ok: true, client: summaryOf(row) },
+			audit: {
+				realmId,
+				actorType: 'admin',
+				actorId: actor.adminId,
+				action,
+				targetType: 'client',
+				targetId: clientId,
+				outcome: 'success',
+				details: { enabled },
 				...(actor.requestId === undefined ? {} : { requestId: actor.requestId }),
 			},
 			events: [],

@@ -42,6 +42,7 @@ only the host name.
 | `/broker/{providerAlias}/endpoint` | idp | Callback from upstream IdPs (social login) |
 | `/interaction/{uid}` | **login** | Login / consent / MFA pages |
 | `/interaction/{uid}/api/*` | idp | JSON API used by those pages |
+| `/api/v1/*` | idp | Headless sign-in API for the backends of sites ([ADR-0022](../adr/0022-headless-sign-in-api.md), planned: B1.29) |
 | `/account`, `/account/*` | **login** | Account self-service pages (BFF) |
 
 Everything else on the auth host (`/`, `/_next/*`, static assets, error pages) goes to `login`.
@@ -121,6 +122,9 @@ asserts the `Set-Cookie` headers, so a library upgrade cannot silently change th
   `Content-Type: application/json`, the `Origin` header equals `VRATA_PUBLIC_AUTH_URL`, and the
   interaction cookie matches the `uid` in the path. HTML forms cannot send JSON with a custom
   content type cross-site, and `SameSite=Lax` stops cross-site POSTs from carrying cookies.
+- **Headless sign-in API** (`/api/v1/*`): called by servers, not by browsers. It uses no cookies, so there
+  is nothing to forge; it needs the client's secret and refuses requests with an `Origin` header
+  (SEC-API-07). A site that uses it must protect its own forms against CSRF.
 - **Next.js Server Actions** (console, account): Next.js compares `Origin` and `Host`.
   Configure `serverActions.allowedOrigins` to the exact public origin only. Server Actions are
   **not used for authentication logic** (see [ADR-0013](../adr/0013-nextjs-containment.md)).

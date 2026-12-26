@@ -107,10 +107,13 @@ codes used in parallel, two relays. A new lock or "exactly once" rule needs a te
 - `loadPublicSigningKeys(db, realmSlug)`, `findAdminRoles(db, userId)` (B1.19, admin-api):
   public JWKs only; the fixed roles `owner`/`admin`/`viewer` of active `system` realm users.
 - Management for admin-api (B1.20): `listClients`, `getClient`, `createClient` (secret generated
-  and encrypted here, returned once), `updateClient`, `rotateClientSecret`; `searchUsers`,
+  and encrypted here, returned once), `updateClient`, `rotateClientSecret`, `setClientHeadless`
+  (SEC-API-02); `searchUsers`,
   `getUser`, `setUserStatus` (disabling revokes), `revokeUserSessions` (through
   `vrata.revoke_user_grants`); `queryAuditEvents`. Every write goes through `withEvents` with
   an `admin` audit event, refusals included.
+- `listRealms`, `createRealm` (B1.27, vrata_admin): organizations; the event `realm.created` goes to the
+  audit log of the new realm, or of the existing one when the slug is taken.
 - `bootstrapOwner(db, email)` (B1.21, vrata_admin): first owner of the `system` realm with a
   one-time 24-hour link; refuses once an owner has a password (SEC-AUTH-11).
 - `createDatabase(config)`: a node-postgres pool for one service role.

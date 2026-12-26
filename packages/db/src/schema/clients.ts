@@ -18,10 +18,16 @@ export const oidcClients = vrata.table(
 		secretEnc: bytea('secret_enc'),
 		/** First-party clients skip the consent screen. */
 		firstParty: boolean('first_party').notNull().default(false),
+		/** May call the headless sign-in API (ADR-0022). Never in the `system` realm (client-admin.ts). */
+		headless: boolean('headless').notNull().default(false),
 		createdAt: createdAt(),
 		updatedAt: timestamptz('updated_at').notNull().defaultNow(),
 	},
-	(table) => [index('oidc_clients_realm_idx').on(table.realmId)],
+	(table) => [
+		index('oidc_clients_realm_idx').on(table.realmId),
+		// SEC-API-02: a client without a secret cannot prove which realm it belongs to.
+		check('oidc_clients_headless_confidential', sql`not headless or secret_enc is not null`),
+	],
 );
 
 /** Per-realm signing keys; rotation in docs/security/cryptography.md. */

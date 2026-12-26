@@ -10,6 +10,7 @@ import {
 	clientCreatedResponse,
 	clientResponse,
 	pageOf,
+	realmResponse,
 	userDetailsResponse,
 	userResponse,
 } from '@vrata/contracts/admin';
@@ -116,10 +117,55 @@ describe('GET /v1/capabilities', () => {
 		const response = await call('GET', 'capabilities');
 		expect(capabilitiesResponse.parse(response.json())).toEqual({
 			apiVersion: 'v1',
-			features: ['clients', 'users', 'audit'],
+			features: ['realms', 'clients', 'users', 'audit'],
 			license: { state: 'community', entitlements: [] },
 			extensions: { active: [], inactive: [] },
 		});
+	});
+});
+
+describe('/v1/realms', () => {
+	const beta = { slug: 'beta', displayName: 'Beta', registrationEnabled: true };
+
+	it('creates a realm as the calling admin and lists it', async () => {
+		roles.set(ADMIN_ID, ['admin']);
+		const created = await call('POST', 'realms', { body: beta });
+		expect(created.statusCode).toBe(201);
+		expect(realmResponse.parse(created.json())).toMatchObject({
+			slug: 'beta',
+			displayName: 'Beta',
+		});
+		expect(fake.calls.at(-1)).toMatchObject({
+			method: 'createRealm',
+			args: [{ ...beta, locale: 'en' }],
+			actor: { adminId: ADMIN_ID },
+		});
+		const page = await call('GET', 'realms?limit=1');
+		expect(pageOf(realmResponse).parse(page.json())).toMatchObject({
+			items: [{ slug: 'beta' }],
+			next: null,
+		});
+	});
+
+	it('answers 409 to a taken slug and 400 to a reserved one', async () => {
+		roles.set(ADMIN_ID, ['owner']);
+		expect((await call('POST', 'realms', { body: beta })).statusCode).toBe(409);
+		for (const slug of ['system', 'SYSTEM', 'master']) {
+			expect((await call('POST', 'realms', { body: { ...beta, slug } })).statusCode).toBe(
+				400,
+			);
+		}
+		expect((await call('GET', 'realms?after=Not%20a%20slug')).statusCode).toBe(400);
+	});
+
+	it('SEC-AUTH-11: viewers cannot create realms and creating needs MFA', async () => {
+		const body = { ...beta, slug: 'gamma' };
+		roles.set(ADMIN_ID, ['viewer']);
+		expect((await call('POST', 'realms', { body })).statusCode).toBe(403);
+		expect((await call('GET', 'realms')).statusCode).toBe(200);
+		roles.set(ADMIN_ID, ['owner']);
+		const bearer = await key.sign({ acr: 'vrata:loa:1', amr: ['pwd'] });
+		expect((await call('POST', 'realms', { body, bearer })).statusCode).toBe(401);
 	});
 });
 
@@ -239,6 +285,30 @@ describe('/v1/realms/{realm}/clients', () => {
 		expect((await call('POST', 'realms/acme/clients/nope/secret')).statusCode).toBe(404);
 	});
 
+	it('SEC-API-02: turns the headless API on for confidential clients only', async () => {
+		roles.set(ADMIN_ID, ['admin']);
+		const put = (clientId: string, body: unknown, bearer = token) =>
+			call('PUT', `realms/acme/clients/${clientId}/headless`, { body, bearer });
+		expect(
+			clientResponse.parse((await call('GET', 'realms/acme/clients/shop')).json()),
+		).toMatchObject({ headless: false });
+		const enabled = await put('shop', { enabled: true });
+		expect(enabled.statusCode).toBe(200);
+		expect(clientResponse.parse(enabled.json())).toMatchObject({ headless: true });
+		expect((await put('spa', { enabled: true })).statusCode).toBe(409);
+		expect((await put('nope', { enabled: true })).statusCode).toBe(404);
+		expect((await put('shop', {})).statusCode).toBe(400);
+		expect((await put('shop', { enabled: 'yes' })).statusCode).toBe(400);
+		// There is one way to turn it on: not when creating or saving a client.
+		const created = { ...shop, clientId: 'shop-2', headless: true };
+		expect((await call('POST', 'realms/acme/clients', { body: created })).statusCode).toBe(400);
+
+		const noMfa = await key.sign({ acr: 'vrata:loa:1', amr: ['pwd'] });
+		expect((await put('shop', { enabled: true }, noMfa)).statusCode).toBe(401);
+		roles.set(ADMIN_ID, ['viewer']);
+		expect((await put('shop', { enabled: true })).statusCode).toBe(403);
+	});
+
 	it('answers 404 for unknown realms and clients, 400 for malformed ids', async () => {
 		roles.set(ADMIN_ID, ['viewer']);
 		expect((await call('GET', 'realms/nowhere/clients')).statusCode).toBe(404);
@@ -321,6 +391,7 @@ describe('A20: the system realm belongs to owners', () => {
 			['POST', 'realms/system/clients', { body: { ...shop, clientId: 'evil' } }],
 			['PUT', 'realms/system/clients/console', { body: { name: 'Console' } }],
 			['POST', 'realms/system/clients/console/secret', {}],
+			['PUT', 'realms/system/clients/console/headless', { body: { enabled: true } }],
 			['POST', `realms/system/users/${USER_ID}/disable`, {}],
 			['POST', `realms/SYSTEM/users/${USER_ID}/enable`, {}],
 			['POST', `realms/system/users/${USER_ID}/revoke-sessions`, {}],

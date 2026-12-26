@@ -72,6 +72,118 @@
         }
       }
     },
+    "/v1/realms": {
+      "get": {
+        "operationId": "listRealms",
+        "summary": "Realms (organizations) of this installation.",
+        "x-vrata-permission": "read",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,62}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Realms (organizations) of this installation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RealmPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/invalid_request"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/forbidden"
+          }
+        }
+      },
+      "post": {
+        "operationId": "createRealm",
+        "summary": "Creates a realm (organization) with its own users, clients, keys and issuer.",
+        "x-vrata-permission": "write",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RealmCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Creates a realm (organization) with its own users, clients, keys and issuer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Realm"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/invalid_request"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/forbidden"
+          },
+          "409": {
+            "description": "The slug is taken.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "const": "conflict"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "413": {
+            "$ref": "#/components/responses/request_too_large"
+          },
+          "415": {
+            "$ref": "#/components/responses/unsupported_media_type"
+          }
+        }
+      }
+    },
     "/v1/realms/{realm}/clients": {
       "get": {
         "operationId": "listClients",
@@ -315,6 +427,92 @@
           },
           "404": {
             "$ref": "#/components/responses/not_found"
+          },
+          "413": {
+            "$ref": "#/components/responses/request_too_large"
+          },
+          "415": {
+            "$ref": "#/components/responses/unsupported_media_type"
+          }
+        }
+      }
+    },
+    "/v1/realms/{realm}/clients/{clientId}/headless": {
+      "put": {
+        "operationId": "setClientHeadless",
+        "summary": "Turns the headless sign-in API on or off for a client: the site's backend sends its users' passwords.",
+        "x-vrata-permission": "write",
+        "parameters": [
+          {
+            "name": "realm",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,62}$"
+            }
+          },
+          {
+            "name": "clientId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{2,63}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClientHeadless"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Turns the headless sign-in API on or off for a client: the site's backend sends its users' passwords.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Client"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/invalid_request"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/not_found"
+          },
+          "409": {
+            "description": "A public client, or a client of the realm `system`, cannot use it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "const": "conflict"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
           },
           "413": {
             "$ref": "#/components/responses/request_too_large"
@@ -1088,6 +1286,9 @@
           "firstParty": {
             "type": "boolean"
           },
+          "headless": {
+            "type": "boolean"
+          },
           "redirectUris": {
             "type": "array",
             "items": {
@@ -1120,6 +1321,7 @@
           "name",
           "type",
           "firstParty",
+          "headless",
           "redirectUris",
           "postLogoutRedirectUris",
           "grantTypes",
@@ -1214,6 +1416,9 @@
               "firstParty": {
                 "type": "boolean"
               },
+              "headless": {
+                "type": "boolean"
+              },
               "redirectUris": {
                 "type": "array",
                 "items": {
@@ -1246,6 +1451,7 @@
               "name",
               "type",
               "firstParty",
+              "headless",
               "redirectUris",
               "postLogoutRedirectUris",
               "grantTypes",
@@ -1260,6 +1466,18 @@
         "required": [
           "client"
         ]
+      },
+      "ClientHeadless": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enabled"
+        ],
+        "additionalProperties": false
       },
       "ClientPage": {
         "type": "object",
@@ -1283,6 +1501,9 @@
                   ]
                 },
                 "firstParty": {
+                  "type": "boolean"
+                },
+                "headless": {
                   "type": "boolean"
                 },
                 "redirectUris": {
@@ -1317,6 +1538,7 @@
                 "name",
                 "type",
                 "firstParty",
+                "headless",
                 "redirectUris",
                 "postLogoutRedirectUris",
                 "grantTypes",
@@ -1423,6 +1645,99 @@
           "roles",
           "permissions",
           "mfa"
+        ]
+      },
+      "Realm": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string"
+          },
+          "displayName": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "slug",
+          "displayName",
+          "createdAt"
+        ]
+      },
+      "RealmCreate": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,30}[a-z0-9]$",
+            "description": "Permanent. Reserved: `system`, `master`, `admin`, `vrata`."
+          },
+          "displayName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "locale": {
+            "default": "en",
+            "type": "string",
+            "enum": [
+              "en",
+              "cs",
+              "uk",
+              "ru"
+            ]
+          },
+          "registrationEnabled": {
+            "type": "boolean",
+            "description": "Whether anybody may register. Permanent for now; without it the organization gets no users."
+          }
+        },
+        "required": [
+          "slug",
+          "displayName",
+          "registrationEnabled"
+        ],
+        "additionalProperties": false
+      },
+      "RealmPage": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "slug": {
+                  "type": "string"
+                },
+                "displayName": {
+                  "type": "string"
+                },
+                "createdAt": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              },
+              "required": [
+                "slug",
+                "displayName",
+                "createdAt"
+              ]
+            }
+          },
+          "next": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "next"
         ]
       },
       "User": {

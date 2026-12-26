@@ -24,6 +24,19 @@ afterEach(() => {
 	vi.unstubAllGlobals();
 });
 
+const shop = (clientId: string) => ({
+	clientId,
+	name: 'Shop',
+	type: 'public',
+	firstParty: false,
+	headless: false,
+	redirectUris: [],
+	postLogoutRedirectUris: [],
+	grantTypes: ['authorization_code'],
+	createdAt: '2027-01-01T00:00:00.000Z',
+	updatedAt: '2027-01-01T00:00:00.000Z',
+});
+
 describe('httpAdminApi', () => {
 	it('attaches the token, escapes the path and leaves out empty filters', async () => {
 		answer(200, { items: [], next: null });
@@ -68,18 +81,33 @@ describe('httpAdminApi', () => {
 		expect(JSON.stringify(log.mock.calls)).not.toContain('internal');
 	});
 
-	it('reads all pages of the applications, as large as admin-api allows', async () => {
-		const shop = (clientId: string) => ({
-			clientId,
-			name: 'Shop',
-			type: 'public',
-			firstParty: false,
-			redirectUris: [],
-			postLogoutRedirectUris: [],
-			grantTypes: ['authorization_code'],
-			createdAt: '2027-01-01T00:00:00.000Z',
-			updatedAt: '2027-01-01T00:00:00.000Z',
+	it('reads the answers of a newer and of an older admin-api (ADR-0016)', async () => {
+		const { headless, ...older } = shop('a');
+		expect(headless).toBe(false);
+		answer(201, {
+			client: { ...older, headless: true, addedLater: 'x' },
+			clientSecret: 'shown-once',
+			alsoNew: 1,
 		});
+		const input = {
+			clientId: 'a',
+			name: 'Shop',
+			type: 'confidential' as const,
+			firstParty: false,
+			redirectUris: ['https://shop.example.test/cb'],
+			postLogoutRedirectUris: [],
+			grantTypes: ['authorization_code' as const],
+		};
+		// Refusing it would lose the secret, which admin-api shows only once.
+		expect(await api.createClient('default', input)).toEqual({
+			client: { ...older, headless: true },
+			clientSecret: 'shown-once',
+		});
+		answer(200, older);
+		expect(await api.getClient('default', 'a')).toEqual({ ...older, headless: false });
+	});
+
+	it('reads all pages of the applications, as large as admin-api allows', async () => {
 		upstream
 			.mockResolvedValueOnce(Response.json({ items: [shop('a')], next: 'a' }))
 			.mockResolvedValueOnce(Response.json({ items: [shop('b')], next: null }));

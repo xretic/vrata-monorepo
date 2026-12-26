@@ -362,6 +362,32 @@ describe('SEC-DATA-02: least-privilege grants', () => {
 		expect(await attempt('vrata_admin', 'DELETE FROM oidc_clients')).toBe('denied');
 	});
 
+	it('SEC-API-02: only admin-api turns the headless API on, and never for a public client', async () => {
+		expect(await columnPrivilege('vrata_admin', 'oidc_clients', 'headless', 'UPDATE')).toBe(
+			true,
+		);
+		for (const role of ['vrata_idp', 'vrata_worker'] as const) {
+			expect(await columnPrivilege(role, 'oidc_clients', 'headless', 'UPDATE')).toBe(false);
+		}
+		const realm = await t.scalar<string>(
+			`insert into vrata.realms (slug, display_name) values ('headless', 'H') returning id as value`,
+		);
+		const insert = (id: string, columns: string, values: string) =>
+			t.pg.query(
+				`insert into vrata.oidc_clients (id, realm_id, metadata${columns}) values ($1, $2, '{}'${values})`,
+				[id, realm],
+			);
+		await insert('headless-default', '', '');
+		expect(
+			await t.scalar(
+				`select headless as value from vrata.oidc_clients where id = 'headless-default'`,
+			),
+		).toBe(false);
+		await expect(insert('headless-public', ', headless', ', true')).rejects.toThrow(
+			'oidc_clients_headless_confidential',
+		);
+	});
+
 	it('idp redeems e-mail tokens but cannot mint them (ADR-0017)', async () => {
 		expect(await columnPrivilege('vrata_idp', 'email_tokens', 'used_at', 'UPDATE')).toBe(true);
 		expect(await columnPrivilege('vrata_idp', 'email_tokens', 'expires_at', 'UPDATE')).toBe(

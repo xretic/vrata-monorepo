@@ -2,10 +2,11 @@
 'use client';
 
 import { useMutation } from '@tanstack/react-query';
-import { clientResponse, clientUpdateRequest } from '@vrata/contracts/admin';
+import { clientUpdateRequest } from '@vrata/contracts/admin';
 import { Button, DoneIcon, EditIcon, UndoIcon } from '@vrata/ui';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'use-intl';
+import { clientResponse } from '../../../shared/api/answers';
 import { bffPath, callBff } from '../../../shared/api/call-bff';
 import { Failure } from '../../../shared/ui/failure';
 import { useDraft } from '../model/draft-context';

@@ -55,6 +55,13 @@ export {
 export { findMailRecipient, type MailRecipient } from './repositories/mail-recipients.js';
 export { findRealmBySlug, type RealmRef } from './repositories/realms.js';
 export {
+	createRealm,
+	listRealms,
+	type CreateRealmResult,
+	type NewRealm,
+	type RealmSummary,
+} from './repositories/realm-admin.js';
+export {
 	completePasswordReset,
 	requestPasswordReset,
 	type NewPassword,
@@ -97,6 +104,7 @@ export {
 	getClient,
 	listClients,
 	rotateClientSecret,
+	setClientHeadless,
 	updateClient,
 	type AdminActor,
 	type ClientGrantType,
@@ -105,6 +113,7 @@ export {
 	type ClientType,
 	type CreateClientResult,
 	type RotateSecretResult,
+	type SetHeadlessResult,
 } from './repositories/client-admin.js';
 export {
 	getUser,

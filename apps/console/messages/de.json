@@ -235,8 +235,10 @@
 		},
 		"actions": {
 			"admin_bootstrap": "Erster Administrator erstellt",
+			"realm_created": "Organisation erstellt",
 			"client_created": "Anwendung erstellt",
 			"client_updated": "Anwendung geändert",
+			"client_headless_changed": "Eigenes Anmeldeformular ein- oder ausgeschaltet",
 			"client_secret_rotated": "Client-Secret ersetzt",
 			"token_reuse_detected": "Refresh-Token wiederverwendet",
 			"user_login": "Anmeldung",

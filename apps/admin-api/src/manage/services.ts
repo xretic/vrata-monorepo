@@ -5,14 +5,17 @@
 import type { Keyring } from '@vrata/crypto';
 import {
 	createClient,
+	createRealm,
 	findRealmBySlug,
 	getClient,
 	getUser,
 	listClients,
+	listRealms,
 	queryAuditEvents,
 	revokeUserSessions,
 	rotateClientSecret,
 	searchUsers,
+	setClientHeadless,
 	setUserStatus,
 	updateClient,
 	type AdminActor,
@@ -22,8 +25,12 @@ import {
 	type ClientSummary,
 	type ClientType,
 	type CreateClientResult,
+	type CreateRealmResult,
 	type Database,
+	type NewRealm,
+	type RealmSummary,
 	type RotateSecretResult,
+	type SetHeadlessResult,
 	type UserCommandResult,
 	type UserDetails,
 	type UserSummary,
@@ -31,6 +38,11 @@ import {
 
 export interface AdminServices {
 	findRealm(slug: string): Promise<{ readonly id: string } | undefined>;
+	listRealms(page: {
+		limit: number;
+		after?: string | undefined;
+	}): Promise<readonly RealmSummary[]>;
+	createRealm(input: NewRealm, actor: AdminActor): Promise<CreateRealmResult>;
 	listClients(
 		realmId: string,
 		page: { limit: number; after?: string | undefined },
@@ -47,6 +59,12 @@ export interface AdminServices {
 		spec: ClientSpec,
 		actor: AdminActor,
 	): Promise<ClientSummary | undefined>;
+	setClientHeadless(
+		realmId: string,
+		clientId: string,
+		enabled: boolean,
+		actor: AdminActor,
+	): Promise<SetHeadlessResult>;
 	rotateClientSecret(
 		realmId: string,
 		clientId: string,
@@ -74,11 +92,15 @@ export interface AdminServices {
 export function createAdminServices(db: Database, keyring: Keyring): AdminServices {
 	return {
 		findRealm: (slug) => findRealmBySlug(db, slug),
+		listRealms: (page) => listRealms(db, page),
+		createRealm: (input, actor) => createRealm(db, input, actor),
 		listClients: (realmId, page) => listClients(db, realmId, page),
 		getClient: (realmId, clientId) => getClient(db, realmId, clientId),
 		createClient: (realmId, input, actor) => createClient(db, keyring, realmId, input, actor),
 		updateClient: (realmId, clientId, spec, actor) =>
 			updateClient(db, realmId, clientId, spec, actor),
+		setClientHeadless: (realmId, clientId, enabled, actor) =>
+			setClientHeadless(db, realmId, clientId, enabled, actor),
 		rotateClientSecret: (realmId, clientId, actor) =>
 			rotateClientSecret(db, keyring, realmId, clientId, actor),
 		searchUsers: (realmId, query) => searchUsers(db, realmId, query),

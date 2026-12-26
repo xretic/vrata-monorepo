@@ -3,7 +3,14 @@
 // mapping from storage types to response bodies (never database rows, never secrets).
 
 import { BadRequestException, Inject, NotFoundException } from '@nestjs/common';
-import type { AdminActor, AuditRecord, ClientSummary, UserDetails, UserSummary } from '@vrata/db';
+import type {
+	AdminActor,
+	AuditRecord,
+	ClientSummary,
+	RealmSummary,
+	UserDetails,
+	UserSummary,
+} from '@vrata/db';
 import type { FastifyRequest } from 'fastify';
 import type { z } from 'zod';
 import type { AdminPrincipal } from '../auth/admin.guard.js';
@@ -52,11 +59,18 @@ export async function readPage<T, Body>(
 	};
 }
 
+export const realmBody = (realm: RealmSummary) => ({
+	slug: realm.slug,
+	displayName: realm.displayName,
+	createdAt: realm.createdAt.toISOString(),
+});
+
 export const clientBody = (client: ClientSummary) => ({
 	clientId: client.clientId,
 	name: client.name,
 	type: client.type,
 	firstParty: client.firstParty,
+	headless: client.headless,
 	redirectUris: [...client.redirectUris],
 	postLogoutRedirectUris: [...client.postLogoutRedirectUris],
 	grantTypes: [...client.grantTypes],

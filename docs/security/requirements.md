@@ -45,6 +45,18 @@ Legend: **[P1]** = must hold from Phase 1, **[P2]** = from Phase 2, and so on.
 | SEC-AUTH-11 [P1] | The `system` realm requires MFA for all users. No default administrator exists; the first admin is created by a CLI that prints a one-time enrollment link. |
 | SEC-AUTH-12 [P1] | An e-mail address is confirmed only with the link **and** the password of the account, so its owner never confirms an account that somebody else prepared. A password reset of an account whose address was never confirmed also removes its second factors. |
 
+## Headless sign-in API ([ADR-0022](../adr/0022-headless-sign-in-api.md))
+
+| ID | Rule |
+|---|---|
+| SEC-API-01 [P1] | Every call authenticates a confidential client with its secret. The realm of the call is the realm of that client; an identifier in the request never selects or changes it. A client of another realm, an unknown client, a wrong secret and a client without the headless flag get the same `401 invalid_client`, before any other work. |
+| SEC-API-02 [P1] | The API is off by default, is turned on per client by an administrator, and is impossible for public clients and for the `system` realm. |
+| SEC-API-03 [P1] | The API never returns tokens. A finished sign-in gives an authorization code (SEC-PROT-04) bound to the client and to a required `S256` PKCE challenge; only the token endpoint issues tokens. |
+| SEC-API-04 [P1] | A sign-in that needs a second factor gives no code before it is complete. The `auth_session` between the steps is 256-bit random, lives ≤ 10 minutes, is bound to realm, client, account and PKCE challenge, and ends when the user's sign-ins are revoked. |
+| SEC-API-05 [P1] | The user's address sent by a site is used only for limits and the audit log. Limits per address are counted per client, so a site that sends false addresses affects no other client; each client also has a total limit. |
+| SEC-API-06 [P1] | Links in e-mails lead to a site only at an exact `https` URL that an administrator registered for the client, never at one from a request. |
+| SEC-API-07 [P1] | Requests with an `Origin` header are refused and no CORS headers are sent: the client secret does not belong in a browser. |
+
 ## Sessions, cookies, CSRF
 
 | ID | Rule |

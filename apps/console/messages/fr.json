@@ -235,8 +235,10 @@
 		},
 		"actions": {
 			"admin_bootstrap": "Premier administrateur créé",
+			"realm_created": "Organisation créée",
 			"client_created": "Application créée",
 			"client_updated": "Application modifiée",
+			"client_headless_changed": "Formulaire de connexion propre activé ou désactivé",
 			"client_secret_rotated": "Secret client remplacé",
 			"token_reuse_detected": "Jeton d’actualisation réutilisé",
 			"user_login": "Connexion",

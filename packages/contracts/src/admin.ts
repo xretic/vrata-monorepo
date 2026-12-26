@@ -3,6 +3,7 @@
 // are additive only; enum-like fields documented as "may grow" can gain values.
 
 import { z } from 'zod';
+import { LOCALES } from './realm-settings.js';
 import { storable } from './text.js';
 
 const MAX_PAGE = 100;
@@ -133,6 +134,8 @@ export const clientResponse = z.strictObject({
 	name: z.string(),
 	type: z.enum(['confidential', 'public']),
 	firstParty: z.boolean(),
+	/** May call the headless sign-in API (ADR-0022). */
+	headless: z.boolean(),
 	redirectUris: z.array(z.string()),
 	postLogoutRedirectUris: z.array(z.string()),
 	grantTypes: z.array(z.string()),
@@ -140,6 +143,12 @@ export const clientResponse = z.strictObject({
 	updatedAt: z.iso.datetime(),
 });
 export type ClientResponse = z.infer<typeof clientResponse>;
+
+/**
+ * PUT …/clients/{clientId}/headless (SEC-API-02). A call of its own, so that saving a client never
+ * changes it by accident.
+ */
+export const clientHeadlessRequest = z.strictObject({ enabled: z.boolean() });
 
 /** The only responses that ever carry a client secret; it cannot be read again. */
 export const clientCreatedResponse = z.strictObject({
@@ -152,6 +161,52 @@ export const pageQuery = z.strictObject({
 	limit,
 	after: storable(z.string().max(64)).optional(),
 });
+
+/**
+ * Slugs nobody may create. `system` belongs to the administrators and only the bootstrap CLI makes
+ * it, with MFA required; the others would look like it, or like Vrata itself, to a user.
+ */
+const RESERVED_SLUGS: readonly string[] = ['system', 'master', 'admin', 'vrata'];
+
+/**
+ * Something that people can see. Not only spaces and control characters look like nothing: some
+ * letters and symbols do too (U+3164, U+2800), and so does a combining mark without its letter.
+ */
+const VISIBLE = /[^\p{C}\p{Z}\p{M}\p{Default_Ignorable_Code_Point}\u2800]/u;
+
+/** The slug is part of the issuer and of every token, so it never changes. */
+export const realmCreateRequest = z.strictObject({
+	slug: z
+		.string()
+		.regex(/^[a-z0-9][a-z0-9-]{0,30}[a-z0-9]$/)
+		.refine((slug) => !RESERVED_SLUGS.includes(slug), { error: 'reserved slug' })
+		.meta({
+			description: `Permanent. Reserved: ${RESERVED_SLUGS.map((slug) => `\`${slug}\``).join(', ')}.`,
+		}),
+	/** Shown in e-mails, and cannot be changed yet: it needs a character that people can see. */
+	displayName: storable(z.string().trim().min(1).max(100)).refine((name) => VISIBLE.test(name), {
+		error: 'must contain a visible character',
+	}),
+	/** Language of the e-mails. */
+	locale: z.enum(LOCALES).default('en'),
+	/**
+	 * Whether anybody may register. No default: until settings can be edited (B3.1) registration is
+	 * the only way to get users, so an organization closed by accident would stay empty for good.
+	 */
+	registrationEnabled: z.boolean().meta({
+		description:
+			'Whether anybody may register. Permanent for now; without it the organization gets no users.',
+	}),
+});
+export type RealmCreateRequest = z.infer<typeof realmCreateRequest>;
+
+export const realmResponse = z.strictObject({
+	slug: z.string(),
+	displayName: z.string(),
+	createdAt: z.iso.datetime(),
+});
+
+export const realmPageQuery = z.strictObject({ limit, after: realmSlug.optional() });
 
 export const userSearchQuery = z.strictObject({
 	limit,
