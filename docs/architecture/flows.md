@@ -185,3 +185,37 @@ refuses it.
 Confidential clients only, authenticated with `private_key_jwt` (preferred) or
 `client_secret_basic`. Access tokens are JWTs with `aud` set through resource indicators
 (RFC 8707), TTL ≤ 10 minutes. No refresh tokens.
+
+## 9. Headless sign-in (planned, B1.26–B1.32)
+
+The site shows its own forms and its backend calls Vrata
+([ADR-0022](../adr/0022-headless-sign-in-api.md)). The browser never talks to Vrata.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant B as Browser
+    participant S as Site's backend
+    participant I as idp
+
+    B->>S: e-mail and password (the site's own form)
+    S->>S: check CSRF, create code_verifier
+    S->>I: POST /realms/r/api/v1/sign-in (client credentials) {email, password, user_ip, code_challenge…}
+    I->>I: client belongs to realm r? secret right? headless on? otherwise 401 invalid_client
+    I->>I: limits, argon2id verify (constant work if user missing)
+    alt second factor due
+        I-->>S: 403 insufficient_authorization {auth_session}
+        S->>B: ask for the code
+        B->>S: code
+        S->>I: POST …/sign-in/totp (client credentials) {auth_session, code, user_ip}
+    end
+    I-->>S: 200 {authorization_code}
+    S->>I: POST token (code, code_verifier, client credentials)
+    I-->>S: id_token, access_token, refresh_token
+    S->>S: check iss, aud, exp and signature
+    S-->>B: the site's own session cookie, no tokens
+```
+
+**Checks:** the realm is the one of the authenticated client (SEC-API-01); no code before the second
+factor (SEC-API-04); the code is bound to the client and to PKCE and only the token endpoint issues
+tokens (SEC-API-03); answers do not reveal whether an account exists (SEC-AUTH-03).

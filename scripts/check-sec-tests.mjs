@@ -10,6 +10,13 @@ import { readFileSync } from 'node:fs';
 /** Remove a line when its rule gets a test. */
 const WITHOUT_TEST = {
 	'SEC-AUTH-04': 'not built yet: rate limits (B1.12)',
+	'SEC-API-01': 'not built yet: headless sign-in (B1.29)',
+	'SEC-API-02': 'not built yet: headless client flag (B1.28)',
+	'SEC-API-03': 'not built yet: headless sign-in (B1.29)',
+	'SEC-API-04': 'not built yet: headless second step (B1.30)',
+	'SEC-API-05': 'not built yet: headless sign-in (B1.29)',
+	'SEC-API-06': 'not built yet: links to the pages of a site (B1.31)',
+	'SEC-API-07': 'not built yet: headless sign-in (B1.29)',
 	'SEC-WEB-01': 'frontend: login and console pages (F1)',
 	'SEC-WEB-04': 'frontend: login and console pages (F1)',
 	'SEC-WEB-05': 'frontend: login app (F1)',

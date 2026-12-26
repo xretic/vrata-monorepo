@@ -45,13 +45,16 @@ Docker, and CI enforces the rules from day one.
 **Goal:** a relying party can sign users in with authorization code + PKCE, get ID/access/
 refresh tokens, refresh with rotation, and log out. Users can register, verify e-mail and
 reset their password. Admins sign in to a minimal console with TOTP and manage clients and
-users.
+users. A site can also keep its own forms and call Vrata from its backend
+([ADR-0022](../adr/0022-headless-sign-in-api.md)).
 
-**Out of scope:** social login, passkeys, multiple custom realms, theming beyond logo/colors.
+**Out of scope:** social login, passkeys, theming beyond logo/colors, editing realm settings in the
+console (realms can be created through the admin API, B1.27).
 
 **Gate 1**
 - [ ] Every `SEC-*` rule marked [P1] has a passing test (`pnpm test -t SEC-`).
 - [ ] Playwright e2e: register → verify → login via demo-rp → refresh → logout; admin login with TOTP → create client → client works.
+- [ ] The same user journey through the headless API; a site cannot act for another realm (SEC-API-01).
 - [ ] OWASP ZAP baseline scan: no high or medium findings.
 - [ ] Threat model reviewed and updated.
 - [ ] Release `v0.1.0-alpha` with signed images.

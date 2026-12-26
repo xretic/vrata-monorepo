@@ -123,7 +123,14 @@ flowchart TD
     B110 & B116 --> B119[B1.19 admin auth guard 🔴]
     B119 --> B120[B1.20 admin endpoints /v1 + OpenAPI + capabilities]
     B119 --> B121[B1.21 bootstrap CLI 🔴]
-    B120 & B121 & B115 & B117 --> B122[B1.22 security suite complete]
+    B120 --> B126[B1.26 headless ADR 🔴]
+    B126 --> B127[B1.27 create realms 🔴]
+    B126 --> B128[B1.28 headless flag 🔴]
+    B112 & B128 --> B129[B1.29 headless sign-in 🔴]
+    B116 & B129 --> B130[B1.30 headless second step 🔴]
+    B115 & B117 & B129 --> B131[B1.31 headless registration and reset 🔴]
+    B127 & B130 & B131 --> B132[B1.32 headless demo and guide]
+    B120 & B121 & B115 & B117 & B132 --> B122[B1.22 security suite complete]
     B122 --> B123[B1.23 ZAP + Trivy] --> B124[B1.24 threat model, v0.1.0-alpha]
     B124 --> G1{{Gate 1}}
 ```
