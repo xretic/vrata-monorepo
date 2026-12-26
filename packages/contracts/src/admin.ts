@@ -134,6 +134,8 @@ export const clientResponse = z.strictObject({
 	name: z.string(),
 	type: z.enum(['confidential', 'public']),
 	firstParty: z.boolean(),
+	/** May call the headless sign-in API (ADR-0022). */
+	headless: z.boolean(),
 	redirectUris: z.array(z.string()),
 	postLogoutRedirectUris: z.array(z.string()),
 	grantTypes: z.array(z.string()),
@@ -141,6 +143,12 @@ export const clientResponse = z.strictObject({
 	updatedAt: z.iso.datetime(),
 });
 export type ClientResponse = z.infer<typeof clientResponse>;
+
+/**
+ * PUT …/clients/{clientId}/headless (SEC-API-02). A call of its own, so that saving a client never
+ * changes it by accident.
+ */
+export const clientHeadlessRequest = z.strictObject({ enabled: z.boolean() });
 
 /** The only responses that ever carry a client secret; it cannot be read again. */
 export const clientCreatedResponse = z.strictObject({

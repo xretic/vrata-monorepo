@@ -8,6 +8,7 @@ import {
 	getClient,
 	listClients,
 	rotateClientSecret,
+	setClientHeadless,
 	updateClient,
 } from '../src/repositories/client-admin.js';
 import { findClient } from '../src/repositories/clients.js';
@@ -70,6 +71,80 @@ beforeAll(async () => {
 
 afterAll(async () => {
 	await t.close();
+});
+
+describe('SEC-API-02: the headless API is turned on per client', () => {
+	const create = (realmId: string, clientId: string, type: 'confidential' | 'public') =>
+		admin(() =>
+			createClient(
+				t.db,
+				keyring,
+				realmId,
+				{ ...spec, clientId, type, firstParty: false },
+				actor,
+			),
+		);
+	const set = (realmId: string, clientId: string, enabled: boolean) =>
+		admin(() => setClientHeadless(t.db, realmId, clientId, enabled, actor));
+	const read = async (realmId: string, clientId: string) =>
+		(await admin(() => getClient(t.db, realmId, clientId)))?.headless;
+	let gamma: string;
+
+	beforeAll(async () => {
+		gamma = await t.scalar<string>(
+			`insert into vrata.realms (slug, display_name) values ('gamma', 'Gamma') returning id as value`,
+		);
+	});
+
+	it('is off for a new client, and goes on and off with an audit event', async () => {
+		expect(await create(gamma, 'site', 'confidential')).toMatchObject({
+			ok: true,
+			client: { headless: false },
+		});
+		expect(await set(gamma, 'site', true)).toMatchObject({
+			ok: true,
+			client: { headless: true },
+		});
+		expect(await lastAudit(gamma)).toMatchObject({
+			action: 'client.headless_changed',
+			outcome: 'success',
+			actor_id: actor.adminId,
+			target_id: 'site',
+			details: { enabled: true },
+		});
+		// Saving the client's other settings does not touch it.
+		await admin(() => updateClient(t.db, gamma, 'site', { ...spec, name: 'Site' }, actor));
+		expect(await read(gamma, 'site')).toBe(true);
+		expect(await set(gamma, 'site', false)).toMatchObject({ client: { headless: false } });
+	});
+
+	it('is refused for a public client', async () => {
+		await create(gamma, 'site-spa', 'public');
+		expect(await set(gamma, 'site-spa', true)).toEqual({ ok: false, reason: 'public_client' });
+		expect(await read(gamma, 'site-spa')).toBe(false);
+		expect(await lastAudit(gamma)).toMatchObject({
+			action: 'client.headless_changed',
+			outcome: 'failure',
+			details: { reason: 'public_client' },
+		});
+	});
+
+	it('is refused in the system realm', async () => {
+		const system = await t.scalar<string>(
+			`insert into vrata.realms (slug, display_name) values ('system', 'System') returning id as value`,
+		);
+		await create(system, 'site-admin', 'confidential');
+		expect(await set(system, 'site-admin', true)).toEqual({
+			ok: false,
+			reason: 'system_realm',
+		});
+		expect(await read(system, 'site-admin')).toBe(false);
+	});
+
+	it('does not find a client of another realm', async () => {
+		expect(await set(beta, 'site', true)).toEqual({ ok: false, reason: 'not_found' });
+		expect(await read(gamma, 'site')).toBe(false);
+	});
 });
 
 describe('clients', () => {

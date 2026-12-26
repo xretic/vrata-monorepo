@@ -3,17 +3,18 @@
 // may do; this client only attaches the access token and checks the answers.
 import 'server-only';
 
+import type { ClientResponse } from '@vrata/contracts/admin';
+import { z } from 'zod';
 import {
 	auditEventResponse,
 	clientCreatedResponse,
 	clientResponse,
 	clientSecretResponse,
+	pageOf,
 	userCommandResponse,
 	userDetailsResponse,
 	userResponse,
-	type ClientResponse,
-} from '@vrata/contracts/admin';
-import { z } from 'zod';
+} from '../../shared/api/answers';
 import { AdminApiError, type AdminApi, type AdminApiErrorCode } from './admin-api';
 
 const TIMEOUT_MS = 10_000;
@@ -27,9 +28,6 @@ const CODES: Readonly<Partial<Record<number, AdminApiErrorCode>>> = {
 	404: 'not_found',
 	409: 'conflict',
 };
-
-const page = <T extends z.ZodType>(item: T) =>
-	z.object({ items: z.array(item), next: z.string().nullable() });
 
 const meResponse = z.object({
 	sub: z.string(),
@@ -97,7 +95,9 @@ export function httpAdminApi({ baseUrl, accessToken, onUnauthorized }: HttpAdmin
 			let after: string | null | undefined;
 			do {
 				const query = { limit: PAGE_SIZE, after };
-				const part = await call(realms(realm, 'clients'), page(clientResponse), { query });
+				const part = await call(realms(realm, 'clients'), pageOf(clientResponse), {
+					query,
+				});
 				items.push(...part.items);
 				if (part.next === after) throw failed('a page that points to itself');
 				after = part.next;
@@ -117,7 +117,8 @@ export function httpAdminApi({ baseUrl, accessToken, onUnauthorized }: HttpAdmin
 				method: 'POST',
 				body: {},
 			}),
-		searchUsers: (realm, query) => call(realms(realm, 'users'), page(userResponse), { query }),
+		searchUsers: (realm, query) =>
+			call(realms(realm, 'users'), pageOf(userResponse), { query }),
 		getUser: (realm, userId) => call(realms(realm, 'users', userId), userDetailsResponse),
 		commandUser: (realm, userId, command) =>
 			call(realms(realm, 'users', userId, command), userCommandResponse, {
@@ -125,7 +126,7 @@ export function httpAdminApi({ baseUrl, accessToken, onUnauthorized }: HttpAdmin
 				body: {},
 			}),
 		queryAudit: (realm, query) =>
-			call(realms(realm, 'audit'), page(auditEventResponse), { query }),
+			call(realms(realm, 'audit'), pageOf(auditEventResponse), { query }),
 	};
 	return api;
 }

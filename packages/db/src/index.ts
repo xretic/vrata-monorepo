@@ -104,6 +104,7 @@ export {
 	getClient,
 	listClients,
 	rotateClientSecret,
+	setClientHeadless,
 	updateClient,
 	type AdminActor,
 	type ClientGrantType,
@@ -112,6 +113,7 @@ export {
 	type ClientType,
 	type CreateClientResult,
 	type RotateSecretResult,
+	type SetHeadlessResult,
 } from './repositories/client-admin.js';
 export {
 	getUser,

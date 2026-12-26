@@ -2,7 +2,6 @@
 'use client';
 
 import { keepPreviousData, useInfiniteQuery } from '@tanstack/react-query';
-import { auditEventResponse, pageOf } from '@vrata/contracts/admin';
 import { Button, NativeSelect } from '@vrata/ui';
 import { useState } from 'react';
 import { useFormatter, useTranslations } from 'use-intl';
@@ -15,6 +14,7 @@ import {
 	groupByDay,
 	type AuditEvent,
 } from '../../entities/audit-event';
+import { auditEventResponse, pageOf } from '../../shared/api/answers';
 import { bffPath, callBff } from '../../shared/api/call-bff';
 import { Failure } from '../../shared/ui/failure';
 import { Trail } from '../../shared/ui/trail';

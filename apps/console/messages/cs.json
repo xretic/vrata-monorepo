@@ -238,6 +238,7 @@
 			"realm_created": "Organizace vytvořena",
 			"client_created": "Aplikace vytvořena",
 			"client_updated": "Aplikace změněna",
+			"client_headless_changed": "Vlastní přihlašovací formulář zapnut nebo vypnut",
 			"client_secret_rotated": "Tajný klíč klienta nahrazen",
 			"token_reuse_detected": "Opakované použití refresh tokenu",
 			"user_login": "Přihlášení",

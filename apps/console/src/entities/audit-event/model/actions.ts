@@ -23,6 +23,7 @@ export const AUDIT_ACTIONS = [
 	['realm.created', 'realm_created'],
 	['client.created', 'client_created'],
 	['client.updated', 'client_updated'],
+	['client.headless_changed', 'client_headless_changed'],
 	['client.secret_rotated', 'client_secret_rotated'],
 	['admin.bootstrap', 'admin_bootstrap'],
 ] as const satisfies readonly (readonly [string, ActionKey])[];

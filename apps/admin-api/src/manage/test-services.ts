@@ -75,6 +75,7 @@ export function fakeServices() {
 				name: input.name,
 				type: input.type,
 				firstParty: input.firstParty,
+				headless: false,
 				redirectUris: input.redirectUris,
 				postLogoutRedirectUris: input.postLogoutRedirectUris,
 				grantTypes: input.grantTypes,
@@ -95,6 +96,16 @@ export function fakeServices() {
 			const updated = { ...current, ...spec };
 			clients.set(clientId, updated);
 			return Promise.resolve(updated);
+		},
+		setClientHeadless: (realmId, clientId, enabled, actor) => {
+			record('setClientHeadless', [realmId, clientId, enabled], actor);
+			const current = clients.get(clientId);
+			if (current === undefined) return Promise.resolve({ ok: false, reason: 'not_found' });
+			if (current.type === 'public')
+				return Promise.resolve({ ok: false, reason: 'public_client' });
+			const client = { ...current, headless: enabled };
+			clients.set(clientId, client);
+			return Promise.resolve({ ok: true, client });
 		},
 		rotateClientSecret: (realmId, clientId, actor) => {
 			record('rotateClientSecret', [realmId, clientId], actor);

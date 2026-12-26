@@ -80,6 +80,19 @@ describe('putConsoleClient', () => {
 		expect(reports.map(({ result }) => result.ok)).toEqual([true]);
 	});
 
+	it('SEC-API-02: turns the headless API off again for the console', async () => {
+		const headless = () =>
+			t.scalar<boolean>(
+				`select headless as value from vrata.oidc_clients where id = 'console'`,
+			);
+		// admin-api refuses this in the system realm, so only SQL or a restored backup can do it.
+		await t.pg.exec(`update vrata.oidc_clients set headless = true where id = 'console'`);
+		const input = { ...first, secret: (await stored())?.client_secret ?? '' };
+		await put(input);
+		expect(await headless()).toBe(false);
+		expect(await put(input)).toBe('unchanged');
+	});
+
 	it('stores the secret again when its KEK is gone', async () => {
 		const ring = testKeyring();
 		expect(await put(first, ring)).toBe('updated');

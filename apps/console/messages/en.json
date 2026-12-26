@@ -238,6 +238,7 @@
 			"realm_created": "Organization created",
 			"client_created": "Application created",
 			"client_updated": "Application changed",
+			"client_headless_changed": "Own sign-in form turned on or off",
 			"client_secret_rotated": "Client secret replaced",
 			"token_reuse_detected": "Refresh token reused",
 			"user_login": "Sign-in",

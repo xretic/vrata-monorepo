@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 'use client';
 
-import { clientSecretResponse } from '@vrata/contracts/admin';
 import { Button, ConfirmDialog, KeyIcon, RefreshIcon } from '@vrata/ui';
 import { useId, useState } from 'react';
 import { useTranslations } from 'use-intl';
+import { clientSecretResponse } from '../../../shared/api/answers';
 import { bffPath, callBff } from '../../../shared/api/call-bff';
 import { CopyField } from '../../../shared/ui/copy-field';
 import { Failure } from '../../../shared/ui/failure';

@@ -99,6 +99,13 @@
       "when": 1798072656286,
       "tag": "0013_realm_on_credentials",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1798314195288,
+      "tag": "0014_client_headless",
+      "breakpoints": true
     }
   ]
 }

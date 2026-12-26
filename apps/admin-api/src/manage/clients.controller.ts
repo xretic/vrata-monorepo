@@ -17,6 +17,7 @@ import {
 } from '@nestjs/common';
 import {
 	clientCreateRequest,
+	clientHeadlessRequest,
 	clientIdParam,
 	clientUpdateRequest,
 	pageQuery,
@@ -102,6 +103,30 @@ export class ClientsController {
 		const client = await this.#services.updateClient(id, target, spec, actorOf(admin, request));
 		if (client === undefined) throw new NotFoundException();
 		return clientBody(client);
+	}
+
+	/** SEC-API-02: lets the client call the headless sign-in API (ADR-0022), or stops it. */
+	@Put(':clientId/headless')
+	@AdminRoute('write')
+	async setHeadless(
+		@Param('realm') realm: unknown,
+		@Param('clientId') clientId: unknown,
+		@Body() body: unknown,
+		@Admin() admin: AdminPrincipal,
+		@Req() request: FastifyRequest,
+	) {
+		const id = await realmId(this.#services, realm, realmSlug);
+		const target = parse(clientIdParam, clientId);
+		const { enabled } = parse(clientHeadlessRequest, body);
+		const result = await this.#services.setClientHeadless(
+			id,
+			target,
+			enabled,
+			actorOf(admin, request),
+		);
+		if (result.ok) return clientBody(result.client);
+		if (result.reason === 'not_found') throw new NotFoundException();
+		throw new ConflictException();
 	}
 
 	@Post(':clientId/secret')

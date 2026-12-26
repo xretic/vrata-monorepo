@@ -2,13 +2,13 @@
 'use client';
 
 import { zodResolver } from '@hookform/resolvers/zod';
-import { clientCreatedResponse } from '@vrata/contracts/admin';
 import { AddIcon, Button, Choice, Field, Input, LinkIcon } from '@vrata/ui';
 import { useState, type ReactNode } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { useTranslations } from 'use-intl';
 import type { z } from 'zod';
 import { CLIENT_PICTURES, type RedirectUriProblem } from '../../../entities/client';
+import { clientCreatedResponse } from '../../../shared/api/answers';
 import { bffErrorCode, bffPath, callBff } from '../../../shared/api/call-bff';
 import { Failure } from '../../../shared/ui/failure';
 import { newApplicationSchema, toCreateRequest, type NewApplication } from '../model/form';

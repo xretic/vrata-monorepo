@@ -2,7 +2,6 @@
 'use client';
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { userCommandResponse } from '@vrata/contracts/admin';
 import {
 	Button,
 	ConfirmDialog,
@@ -16,6 +15,7 @@ import { useRouter } from 'next/navigation';
 import { useId, useState } from 'react';
 import { useTranslations } from 'use-intl';
 import type { UserDetails } from '../../../entities/user';
+import { userCommandResponse } from '../../../shared/api/answers';
 import { bffPath, callBff } from '../../../shared/api/call-bff';
 import { Failure } from '../../../shared/ui/failure';
 

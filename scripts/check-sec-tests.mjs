@@ -11,7 +11,6 @@ import { readFileSync } from 'node:fs';
 const WITHOUT_TEST = {
 	'SEC-AUTH-04': 'not built yet: rate limits (B1.12)',
 	'SEC-API-01': 'not built yet: headless sign-in (B1.29)',
-	'SEC-API-02': 'not built yet: headless client flag (B1.28)',
 	'SEC-API-03': 'not built yet: headless sign-in (B1.29)',
 	'SEC-API-04': 'not built yet: headless second step (B1.30)',
 	'SEC-API-05': 'not built yet: headless sign-in (B1.29)',

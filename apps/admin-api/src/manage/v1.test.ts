@@ -285,6 +285,30 @@ describe('/v1/realms/{realm}/clients', () => {
 		expect((await call('POST', 'realms/acme/clients/nope/secret')).statusCode).toBe(404);
 	});
 
+	it('SEC-API-02: turns the headless API on for confidential clients only', async () => {
+		roles.set(ADMIN_ID, ['admin']);
+		const put = (clientId: string, body: unknown, bearer = token) =>
+			call('PUT', `realms/acme/clients/${clientId}/headless`, { body, bearer });
+		expect(
+			clientResponse.parse((await call('GET', 'realms/acme/clients/shop')).json()),
+		).toMatchObject({ headless: false });
+		const enabled = await put('shop', { enabled: true });
+		expect(enabled.statusCode).toBe(200);
+		expect(clientResponse.parse(enabled.json())).toMatchObject({ headless: true });
+		expect((await put('spa', { enabled: true })).statusCode).toBe(409);
+		expect((await put('nope', { enabled: true })).statusCode).toBe(404);
+		expect((await put('shop', {})).statusCode).toBe(400);
+		expect((await put('shop', { enabled: 'yes' })).statusCode).toBe(400);
+		// There is one way to turn it on: not when creating or saving a client.
+		const created = { ...shop, clientId: 'shop-2', headless: true };
+		expect((await call('POST', 'realms/acme/clients', { body: created })).statusCode).toBe(400);
+
+		const noMfa = await key.sign({ acr: 'vrata:loa:1', amr: ['pwd'] });
+		expect((await put('shop', { enabled: true }, noMfa)).statusCode).toBe(401);
+		roles.set(ADMIN_ID, ['viewer']);
+		expect((await put('shop', { enabled: true })).statusCode).toBe(403);
+	});
+
 	it('answers 404 for unknown realms and clients, 400 for malformed ids', async () => {
 		roles.set(ADMIN_ID, ['viewer']);
 		expect((await call('GET', 'realms/nowhere/clients')).statusCode).toBe(404);
@@ -367,6 +391,7 @@ describe('A20: the system realm belongs to owners', () => {
 			['POST', 'realms/system/clients', { body: { ...shop, clientId: 'evil' } }],
 			['PUT', 'realms/system/clients/console', { body: { name: 'Console' } }],
 			['POST', 'realms/system/clients/console/secret', {}],
+			['PUT', 'realms/system/clients/console/headless', { body: { enabled: true } }],
 			['POST', `realms/system/users/${USER_ID}/disable`, {}],
 			['POST', `realms/SYSTEM/users/${USER_ID}/enable`, {}],
 			['POST', `realms/system/users/${USER_ID}/revoke-sessions`, {}],

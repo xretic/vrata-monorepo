@@ -437,6 +437,92 @@
         }
       }
     },
+    "/v1/realms/{realm}/clients/{clientId}/headless": {
+      "put": {
+        "operationId": "setClientHeadless",
+        "summary": "Turns the headless sign-in API on or off for a client: the site's backend sends its users' passwords.",
+        "x-vrata-permission": "write",
+        "parameters": [
+          {
+            "name": "realm",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,62}$"
+            }
+          },
+          {
+            "name": "clientId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{2,63}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClientHeadless"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Turns the headless sign-in API on or off for a client: the site's backend sends its users' passwords.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Client"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/invalid_request"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/not_found"
+          },
+          "409": {
+            "description": "A public client, or a client of the realm `system`, cannot use it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "const": "conflict"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "413": {
+            "$ref": "#/components/responses/request_too_large"
+          },
+          "415": {
+            "$ref": "#/components/responses/unsupported_media_type"
+          }
+        }
+      }
+    },
     "/v1/realms/{realm}/clients/{clientId}/secret": {
       "post": {
         "operationId": "rotateClientSecret",
@@ -1200,6 +1286,9 @@
           "firstParty": {
             "type": "boolean"
           },
+          "headless": {
+            "type": "boolean"
+          },
           "redirectUris": {
             "type": "array",
             "items": {
@@ -1232,6 +1321,7 @@
           "name",
           "type",
           "firstParty",
+          "headless",
           "redirectUris",
           "postLogoutRedirectUris",
           "grantTypes",
@@ -1326,6 +1416,9 @@
               "firstParty": {
                 "type": "boolean"
               },
+              "headless": {
+                "type": "boolean"
+              },
               "redirectUris": {
                 "type": "array",
                 "items": {
@@ -1358,6 +1451,7 @@
               "name",
               "type",
               "firstParty",
+              "headless",
               "redirectUris",
               "postLogoutRedirectUris",
               "grantTypes",
@@ -1372,6 +1466,18 @@
         "required": [
           "client"
         ]
+      },
+      "ClientHeadless": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enabled"
+        ],
+        "additionalProperties": false
       },
       "ClientPage": {
         "type": "object",
@@ -1395,6 +1501,9 @@
                   ]
                 },
                 "firstParty": {
+                  "type": "boolean"
+                },
+                "headless": {
                   "type": "boolean"
                 },
                 "redirectUris": {
@@ -1429,6 +1538,7 @@
                 "name",
                 "type",
                 "firstParty",
+                "headless",
                 "redirectUris",
                 "postLogoutRedirectUris",
                 "grantTypes",
