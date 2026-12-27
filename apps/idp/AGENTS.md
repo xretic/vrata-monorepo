@@ -138,11 +138,13 @@ integration/          sign-in on real PostgreSQL (`pnpm test:integration`)
   is 503 `rate_limited` with `Retry-After: 1` (SEC-AUTH-05, threat A15).
 - Not yet: ALTCHA (B1.12), so a flood from many addresses can still fill that queue; `select-account`.
 
-## Headless sign-in API (B1.29, B1.30, ADR-0022)
+## Headless sign-in API (B1.29–B1.31, ADR-0022)
 
 - Public listener, `/realms/{realm}/api/v1/*` (`src/headless/`), called by the backend of a site with HTTP
   Basic `client_id:secret`. Contracts: `@vrata/contracts/headless`. Endpoints: `sign-in`,
-  `sign-in/totp`, `sign-in/totp/enroll`.
+  `sign-in/totp`, `sign-in/totp/enroll` (`headless.controller.ts`); `register`, `verify-email`,
+  `password-reset/request`, `password-reset/complete` (`account.controller.ts`), which call the same services
+  as the login pages and give the same answers.
 - `HeadlessClientGuard` finds the client **inside the realm of the path** and checks its secret. Every
   failure is the same `401 invalid_client`: foreign realm, unknown client, wrong secret, flag off, public
   client, metadata that oidc-provider refuses, unknown or `system` realm (SEC-API-01/02). A row that
@@ -154,7 +156,8 @@ integration/          sign-in on real PostgreSQL (`pnpm test:integration`)
   tokens here (SEC-API-03). Tests pin this behaviour: read them when oidc-provider is upgraded.
 - `user_ip` is what the site says. With `site` set, `attempt-limits.ts` counts addresses per client, and all
   calls of a client together (100 per 10 seconds); the limit per account stays shared, so that guesses do
-  not multiply with the number of sites (SEC-API-05). Audit events carry `headless: true`.
+  not multiply with the number of sites (SEC-API-05). Audit events carry `client_id` and `headless: true`
+  (`RequestContext.headlessClientId` for those that `@vrata/db` writes).
 - A due second factor answers `403 insufficient_authorization` with an `auth_session` and no code
   (SEC-API-04, `auth-session.ts`). It is a `HeadlessSession` row in `oidc_payloads`: 10 minutes, bound to the
   client, the account, the scope and the PKCE challenge, consumed once, deleted with the user's sessions.

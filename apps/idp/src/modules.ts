@@ -6,6 +6,7 @@ import { Module, type DynamicModule } from '@nestjs/common';
 import type { HealthContributor } from '@vrata/extensions';
 import { HealthModule, type MetricsSource } from '@vrata/server';
 import { HeadlessClientGuard } from './headless/client.guard.js';
+import { HeadlessAccountController } from './headless/account.controller.js';
 import { HeadlessController } from './headless/headless.controller.js';
 import {
 	AccountController,
@@ -25,7 +26,7 @@ export class PublicModule {
 		if (interaction === undefined) return { module: PublicModule };
 		return {
 			module: PublicModule,
-			controllers: [InteractionController, HeadlessController],
+			controllers: [InteractionController, HeadlessController, HeadlessAccountController],
 			providers: [
 				{ provide: INTERACTION_DEPS, useValue: interaction },
 				JsonOriginGuard,

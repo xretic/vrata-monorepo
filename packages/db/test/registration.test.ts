@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { mintEmailToken } from '../src/repositories/email-tokens.js';
+import { requestPasswordReset } from '../src/repositories/password-reset.js';
 import { registerUser, verifyEmail } from '../src/repositories/registration.js';
 import { createTestDatabase, type TestDatabase } from './pglite.js';
 
@@ -66,6 +67,32 @@ describe('registerUser', () => {
 				[result.userId],
 			),
 		).toBe(true);
+	});
+
+	it('SEC-API-05: the audit events name the site that sent the address', async () => {
+		const site = { ip: '203.0.113.7', headlessClientId: 'shop' };
+		const input = { realmId: acme, email: 'site@example.test', passwordHash: HASH, ...site };
+		const { userId } = await idp(() => registerUser(t.db, input));
+		await idp(() => registerUser(t.db, input));
+		const token = await t.as('vrata_worker', () =>
+			mintEmailToken(t.db, acme, userId, 'verify_email'),
+		);
+		await idp(() => verifyEmail(t.db, acme, token, () => Promise.resolve(false), site));
+		await idp(() => verifyEmail(t.db, acme, token, knows, site));
+		await idp(() => requestPasswordReset(t.db, acme, 'site@example.test', site));
+		await idp(() => requestPasswordReset(t.db, acme, 'ghost@example.test', site));
+		const { rows } = await t.pg.query<{ details: unknown }>(
+			`select details from vrata.audit_events where ip = '203.0.113.7' order by id`,
+		);
+		const from = { client_id: 'shop', headless: true };
+		expect(rows.map((row) => row.details)).toEqual([
+			{ method: 'password', ...from },
+			{ reason: 'email_taken', ...from },
+			{ reason: 'wrong_password', ...from },
+			from,
+			from,
+			{ reason: 'unknown_account', ...from },
+		]);
 	});
 
 	it('SEC-AUTH-03: a taken e-mail (any case) only notifies its owner and changes nothing', async () => {

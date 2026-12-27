@@ -17,7 +17,6 @@ import {
 	headlessTotpEnrollRequest,
 	headlessTotpRequest,
 	type HeadlessError,
-	type HeadlessErrorCode,
 	type HeadlessSecondFactor,
 	type HeadlessSignedIn,
 } from '@vrata/contracts/headless';
@@ -26,6 +25,7 @@ import type { FastifyReply } from 'fastify';
 import { checkLimit, checkPassword, refusePassword } from '../authn/password-step.js';
 import { INTERACTION_DEPS, type InteractionDeps } from '../interaction/services.js';
 import { ACR, secondFactorDue } from '../oidc/mfa.js';
+import { fail, fromSite, requestOf } from './answers.js';
 import { closeAuthSession, findAuthSession, openAuthSession } from './auth-session.js';
 import { issueAuthorizationCode } from './authorization-code.js';
 import {
@@ -35,11 +35,6 @@ import {
 	type HeadlessSite,
 } from './client.guard.js';
 
-function fail(reply: FastifyReply, status: number, error: HeadlessErrorCode): HeadlessError {
-	void reply.status(status);
-	return { error };
-}
-
 /** What the authorization endpoint would grant: `scope` of the client, if set, is the limit. */
 function mayAsk(client: HeadlessSite['client'], scope: string): boolean {
 	const asked = scope.split(' ');
@@ -48,14 +43,6 @@ function mayAsk(client: HeadlessSite['client'], scope: string): boolean {
 	const allowed = client.scope?.split(' ');
 	return allowed === undefined || asked.every((item) => allowed.includes(item));
 }
-
-/** Who asks, for limits and the audit log. The User-Agent is the one of the site's server: not used. */
-const fromSite = ({ realm, client }: HeadlessSite, ip: string) => ({
-	realmId: realm.realmId,
-	clientId: client.clientId,
-	ip,
-	headless: true as const,
-});
 
 @Controller('realms/:realm/api/v1')
 @UseGuards(HeadlessClientGuard)
@@ -132,7 +119,7 @@ export class HeadlessController {
 			accountId,
 			typed,
 			signedInAt,
-			{ ip, headlessClientId: site.client.clientId },
+			requestOf(site, ip),
 		);
 		if (!result.ok) {
 			if (result.reason === 'rate_limited') return fail(reply, 429, 'rate_limited');

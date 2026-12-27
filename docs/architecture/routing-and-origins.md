@@ -42,7 +42,7 @@ only the host name.
 | `/broker/{providerAlias}/endpoint` | idp | Callback from upstream IdPs (social login) |
 | `/interaction/{uid}` | **login** | Login / consent / MFA pages |
 | `/interaction/{uid}/api/*` | idp | JSON API used by those pages |
-| `/api/v1/*` | idp | Headless sign-in API for the backends of sites ([ADR-0022](../adr/0022-headless-sign-in-api.md)): `sign-in`, `sign-in/totp`, `sign-in/totp/enroll`; registration and password reset are planned (B1.31) |
+| `/api/v1/*` | idp | Headless sign-in API for the backends of sites ([ADR-0022](../adr/0022-headless-sign-in-api.md)): `sign-in`, `sign-in/totp`, `sign-in/totp/enroll`, `register`, `verify-email`, `password-reset/request`, `password-reset/complete` |
 | `/account`, `/account/*` | **login** | Account self-service pages (BFF) |
 
 Everything else on the auth host (`/`, `/_next/*`, static assets, error pages) goes to `login`.

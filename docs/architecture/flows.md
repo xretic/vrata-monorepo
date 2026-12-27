@@ -186,7 +186,7 @@ Confidential clients only, authenticated with `private_key_jwt` (preferred) or
 `client_secret_basic`. Access tokens are JWTs with `aud` set through resource indicators
 (RFC 8707), TTL ≤ 10 minutes. No refresh tokens.
 
-## 9. Headless sign-in (B1.29, B1.30; registration planned, B1.31)
+## 9. Headless sign-in, registration and password reset (B1.29–B1.31)
 
 The site shows its own forms and its backend calls Vrata
 ([ADR-0022](../adr/0022-headless-sign-in-api.md)). The browser never talks to Vrata.
@@ -265,6 +265,22 @@ Content-Type: application/json
 | `429 rate_limited` | Five wrong codes in 15 minutes lock the factor for the rest of them |
 
 Keep `auth_session` in the site's own server-side session, next to `code_verifier`.
+
+**Accounts.** All bodies also carry `user_ip`. The account is always one of the realm of the client.
+
+| `POST …/api/v1/…` | Body | Success |
+|---|---|---|
+| `register` | `email`, `password` | `200 { "result": "check_inbox" }`, also when the address is taken: its owner gets another mail |
+| `verify-email` | `token`, `password` | `200 { "result": "email_verified" }` |
+| `password-reset/request` | `email` | `200 { "result": "check_inbox" }`, whether or not there is an account |
+| `password-reset/complete` | `token`, `password` | `200 { "result": "password_changed" }`; every session and token of the user ends |
+
+| Refusal | When |
+|---|---|
+| `400 weak_password` with `reason` | `too_short`, `too_long`, `blocklisted` or, for a reset, `same_as_previous`. The link stays usable |
+| `400 invalid_token` | The token of the link is unknown, used, expired or of another organization |
+| `401 invalid_credentials` | `verify-email`: the password is not the one chosen at registration (SEC-AUTH-12). Offer a password reset |
+| `404 not_found` | `register`: registration is closed in this realm |
 
 Every client (site) has a secret of its own. An administrator creates the client, turns the API on with
 `PUT /v1/realms/{realm}/clients/{clientId}/headless` and can rotate the secret or turn the API off,

@@ -8,7 +8,7 @@ import { passwordCredentials, users } from '../schema/index.js';
 import { appendAuditEvent, type Database } from './audit.js';
 import { redeemEmailToken } from './email-tokens.js';
 import { withEvents, type Change } from './outbox.js';
-import { context, type RequestContext } from './request-context.js';
+import { context, viaSite, type RequestContext } from './request-context.js';
 
 export interface RegistrationInput extends RequestContext {
 	readonly realmId: string;
@@ -49,7 +49,7 @@ export function registerUser(db: Database, input: RegistrationInput): Promise<Re
 					targetId: inserted.id,
 					outcome: 'success',
 					...context(input),
-					details: { method: 'password' },
+					details: { method: 'password', ...viaSite(input) },
 				},
 				events: [
 					{ type: 'user.created', payload: { userId: inserted.id } },
@@ -74,7 +74,7 @@ export function registerUser(db: Database, input: RegistrationInput): Promise<Re
 				targetId: existing.id,
 				outcome: 'failure',
 				...context(input),
-				details: { reason: 'email_taken' },
+				details: { reason: 'email_taken', ...viaSite(input) },
 			},
 			events: [{ type: 'user.registration_attempted', payload: { userId: existing.id } }],
 		};
@@ -147,6 +147,7 @@ export async function verifyEmail(
 					targetId: user.id,
 					outcome: 'success',
 					...context(request),
+					details: viaSite(request),
 				},
 				events: [{ type: 'user.email_verified', payload: { userId: user.id } }],
 			};
@@ -163,7 +164,7 @@ export async function verifyEmail(
 			targetId: error.userId,
 			outcome: 'failure',
 			...context(request),
-			details: { reason: 'wrong_password' },
+			details: { reason: 'wrong_password', ...viaSite(request) },
 		});
 		return { ok: false, reason: 'wrong_password' };
 	}

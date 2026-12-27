@@ -8,6 +8,7 @@ import { base32Encode, generateTotpSecret, hashPassword, randomToken } from '@vr
 import type { RequestContext } from '@vrata/db';
 import { createLogger } from '@vrata/logger';
 import type { AdapterPayload } from 'oidc-provider';
+import { createBlocklist } from '@vrata/domain';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createPasswordAuthenticator } from '../authn/password.js';
 import { BUSY } from '../authn/work-limiter.js';
@@ -21,6 +22,9 @@ import {
 	publicClient,
 	testRealmProvider,
 } from '../oidc/test-support.js';
+import { createPasswordReset } from '../registration/password-reset.js';
+import { createRegistration } from '../registration/registration.js';
+import { createEmailVerification } from '../registration/verify-email.js';
 import { createAttemptLimits, type AttemptLimits } from '../security/attempt-limits.js';
 
 // RFC 7636 appendix B example pair.
@@ -80,7 +84,11 @@ const CODE = '123456';
 let refusal: 'invalid_code' | 'rate_limited' | 'not_enrolled' | 'revoked' = 'invalid_code';
 let mayEnroll = true;
 
-const unused = () => Promise.reject(new Error('not part of this API'));
+/** What reached the storage of accounts: which organization, for whom, through which site. */
+const stored: Record<string, unknown>[] = [];
+const VERIFY_TOKEN = randomToken();
+const RESET_TOKEN = randomToken();
+const NEW_PASSWORD = `${randomToken()}-new`;
 
 beforeAll(async () => {
 	const factor = () => Promise.resolve(hasFactor);
@@ -183,9 +191,38 @@ beforeAll(async () => {
 					refusals.push(event);
 					return Promise.resolve();
 				},
-				registration: { register: unused },
-				emailVerification: { verify: unused },
-				passwordReset: { request: unused, complete: unused },
+				registration: createRegistration({
+					blocklist: createBlocklist([]),
+					register: ({ passwordHash, ...input }) => {
+						stored.push({ ...input, hashed: passwordHash.startsWith('$argon2id$') });
+						return Promise.resolve();
+					},
+				}),
+				emailVerification: await createEmailVerification({
+					verify: async (realmId, token, checkPassword, request) => {
+						stored.push({ realmId, ...request });
+						if (realmId !== 'acme-id' || token !== VERIFY_TOKEN)
+							return { ok: false, reason: 'invalid_token' };
+						return (await checkPassword(accounts.get(realmId)?.hash))
+							? { ok: true, userId: ACCOUNT.id }
+							: { ok: false, reason: 'wrong_password' };
+					},
+				}),
+				passwordReset: createPasswordReset({
+					blocklist: createBlocklist([]),
+					pause: () => Promise.resolve(),
+					request: (realmId, email, request) => {
+						stored.push({ realmId, email, ...request });
+						return Promise.resolve();
+					},
+					complete: async (realmId, token, choose, request) => {
+						stored.push({ realmId, ...request });
+						if (realmId !== 'acme-id' || token !== RESET_TOKEN)
+							return { ok: false, reason: 'invalid_token' };
+						const chosen = await choose(accounts.get(realmId)?.hash);
+						return chosen.ok ? { ok: true, userId: ACCOUNT.id } : chosen;
+					},
+				}),
 				totp: {
 					attempt: (realmId, userId, code, signedInAt, request) => {
 						attempts.push({ realmId, userId, signedInAt, request });
@@ -220,6 +257,7 @@ beforeEach(() => {
 	refusals.length = 0;
 	checks.length = 0;
 	attempts.length = 0;
+	stored.length = 0;
 	enrolments.length = 0;
 	refusal = 'invalid_code';
 	mayEnroll = true;
@@ -647,6 +685,145 @@ describe('SEC-API-04: the second step', () => {
 		expect(refusals[0]).toMatchObject({ limit: 'totp', clientId: 'shop', headless: true });
 		expect(attempts).toEqual([]);
 	});
+});
+
+describe('accounts (B1.31)', () => {
+	const email = 'new@example.test';
+	const BODIES = {
+		register: { email, password: NEW_PASSWORD },
+		'verify-email': { token: VERIFY_TOKEN, password: PASSWORD },
+		'password-reset/request': { email },
+		'password-reset/complete': { token: RESET_TOKEN, password: NEW_PASSWORD },
+	};
+	type Step = keyof typeof BODIES;
+	const STEPS = Object.keys(BODIES) as Step[];
+	const call = (
+		step: Step,
+		change: Record<string, unknown> = {},
+		headers: Record<string, string> = as('shop'),
+		realm = 'acme',
+	) =>
+		app.inject({
+			method: 'POST',
+			url: `/realms/${realm}/api/v1/${step}`,
+			headers: { 'content-type': 'application/json', ...headers },
+			payload: JSON.stringify({ ...BODIES[step], user_ip: '203.0.113.7', ...change }),
+		});
+	const from = { realmId: 'acme-id', ip: '203.0.113.7', headlessClientId: 'shop' };
+
+	it.each([
+		['register', { result: 'check_inbox' }, { email, hashed: true }],
+		['verify-email', { result: 'email_verified' }, {}],
+		['password-reset/request', { result: 'check_inbox' }, { email }],
+		['password-reset/complete', { result: 'password_changed' }, {}],
+	] as const)(
+		'SEC-API-01: %s works in the organization of the site',
+		async (step, answer, more) => {
+			const response = await call(
+				step,
+				{},
+				{ ...as('shop'), 'user-agent': 'site-backend/1' },
+			);
+			expect(response.statusCode).toBe(200);
+			expect(response.json()).toEqual(answer);
+			expect(response.headers['set-cookie']).toBeUndefined();
+			expect(stored).toEqual([{ ...from, ...more }]);
+		},
+	);
+
+	it.each(STEPS)(
+		'SEC-API-01: %s refuses a foreign site and an organization in the body',
+		async (step) => {
+			for (const [headers, realm] of [
+				[as('forum'), 'acme'],
+				[as('shop'), 'beta'],
+				[as('hosted'), 'acme'],
+				[as('console'), 'system'],
+				[{}, 'acme'],
+			] as const) {
+				const response = await call(step, {}, headers, realm);
+				expect(response.statusCode).toBe(401);
+				expect(response.json()).toEqual({ error: 'invalid_client' });
+			}
+			const named = await call(step, { realm: 'beta' });
+			expect(named.json()).toEqual({ error: 'invalid_request' });
+			const browser = await call(step, {}, { ...as('shop'), origin: PUBLIC_AUTH_URL });
+			expect(browser.statusCode).toBe(403);
+			expect(stored).toEqual([]);
+		},
+	);
+
+	it('SEC-API-01: a link of one organization is worthless at another', async () => {
+		for (const step of ['verify-email', 'password-reset/complete'] as const) {
+			const response = await call(step, {}, as('forum'), 'beta');
+			expect(response.statusCode).toBe(400);
+			expect(response.json()).toEqual({ error: 'invalid_token' });
+		}
+	});
+
+	it('nobody registers where registration is closed', async () => {
+		const response = await call('register', {}, as('forum'), 'beta');
+		expect(response.statusCode).toBe(404);
+		expect(response.json()).toEqual({ error: 'not_found' });
+		expect(stored).toEqual([]);
+	});
+
+	it('SEC-AUTH-02: a weak password is refused before anything is stored or redeemed', async () => {
+		for (const step of ['register', 'password-reset/complete'] as const) {
+			const response = await call(step, { password: 'short' });
+			expect(response.statusCode).toBe(400);
+			expect(response.json()).toEqual({ error: 'weak_password', reason: 'too_short' });
+		}
+		expect(stored).toEqual([]);
+		expect((await call('password-reset/complete', { password: PASSWORD })).json()).toEqual({
+			error: 'weak_password',
+			reason: 'same_as_previous',
+		});
+	});
+
+	it('SEC-AUTH-12: the link alone does not confirm an address', async () => {
+		const response = await call('verify-email', { password: NEW_PASSWORD });
+		expect(response.statusCode).toBe(401);
+		expect(response.json()).toEqual({ error: 'invalid_credentials' });
+	});
+
+	it.each([
+		['register', 'register', email],
+		['verify-email', 'link', VERIFY_TOKEN],
+		['password-reset/request', 'reset', email],
+		['password-reset/complete', 'link', RESET_TOKEN],
+	] as const)(
+		'SEC-API-05: %s asks the limits first, for this site',
+		async (step, action, subject) => {
+			const seen: unknown[] = [];
+			limits = {
+				...limits,
+				allow: (...asked) => {
+					seen.push(asked);
+					return Promise.resolve({ allowed: false, retryAfterSeconds: 9, report: true });
+				},
+			};
+			const response = await call(step);
+			expect(response.statusCode).toBe(429);
+			expect(response.json()).toEqual({ error: 'rate_limited' });
+			expect(response.headers['retry-after']).toBe('9');
+			const attempt = { realmId: 'acme-id', subject, address: '203.0.113.7', site: 'shop' };
+			expect(seen).toEqual([[action, attempt]]);
+			expect(refusals).toMatchObject([{ limit: action, clientId: 'shop', headless: true }]);
+			expect(stored).toEqual([]);
+		},
+	);
+
+	it.each(['register', 'verify-email', 'password-reset/complete'] as const)(
+		'SEC-AUTH-05: %s is turned away while the instance is saturated',
+		async (step) => {
+			saturated = true;
+			const response = await call(step);
+			expect(response.statusCode).toBe(503);
+			expect(response.headers['retry-after']).toBe('1');
+			expect(stored).toEqual([]);
+		},
+	);
 });
 
 describe('SEC-AUTH-03: the site learns no more than the login page', () => {

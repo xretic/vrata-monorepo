@@ -5,7 +5,15 @@
 // field is refused. Later versions may add fields to the answers (ADR-0016).
 
 import { z } from 'zod';
-import { clientAddress, passwordLoginRequest, totpRequest } from './interaction.js';
+import {
+	clientAddress,
+	passwordLoginRequest,
+	passwordResetComplete,
+	passwordResetRequest,
+	registerRequest,
+	totpRequest,
+	verifyEmailRequest,
+} from './interaction.js';
 
 /** What a site may ask for; `openid` always, so that it gets an ID token to check. */
 const SCOPES: ReadonlySet<string> = new Set(['openid', 'offline_access', 'profile', 'email']);
@@ -71,6 +79,20 @@ export const headlessTotpRequest = z.strictObject({ ...secondStep, ...totpReques
 /** POST …/sign-in/totp/enroll, answered with `totpEnrollment`. */
 export const headlessTotpEnrollRequest = z.strictObject(secondStep);
 
+/**
+ * Accounts (B1.31): the bodies of the login pages and the address of the user. The answers are theirs
+ * too: `registerAccepted`, `emailVerified`, `passwordChanged`, `weakPassword`.
+ */
+const userIp = { user_ip: clientAddress };
+/** POST …/register. */
+export const headlessRegisterRequest = registerRequest.extend(userIp);
+/** POST …/verify-email. */
+export const headlessVerifyEmailRequest = verifyEmailRequest.extend(userIp);
+/** POST …/password-reset/request. */
+export const headlessPasswordResetRequest = passwordResetRequest.extend(userIp);
+/** POST …/password-reset/complete. */
+export const headlessPasswordResetComplete = passwordResetComplete.extend(userIp);
+
 export const HEADLESS_ERRORS = [
 	'invalid_request',
 	/** Wrong client credentials for this realm, whatever is wrong about them (SEC-API-01). */
@@ -80,6 +102,10 @@ export const HEADLESS_ERRORS = [
 	'invalid_credentials',
 	/** Unknown, expired, used or revoked, or it belongs to another site: start again. */
 	'invalid_session',
+	/** The one-time token of a link is unknown, used, expired or of another organization. */
+	'invalid_token',
+	/** Registration is closed in this organization. */
+	'not_found',
 	'rate_limited',
 ] as const;
 export type HeadlessErrorCode = (typeof HEADLESS_ERRORS)[number];

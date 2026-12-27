@@ -1,6 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it } from 'vitest';
-import { headlessSignInRequest, headlessTotpRequest } from './headless.js';
+import {
+	headlessPasswordResetComplete,
+	headlessPasswordResetRequest,
+	headlessRegisterRequest,
+	headlessSignInRequest,
+	headlessTotpRequest,
+	headlessVerifyEmailRequest,
+} from './headless.js';
 
 const valid = {
 	email: 'ada@example.test',
@@ -11,6 +18,35 @@ const valid = {
 };
 const accepts = (change: Record<string, unknown>) =>
 	headlessSignInRequest.safeParse({ ...valid, ...change }).success;
+
+describe('SEC-API-01, SEC-API-06: accounts', () => {
+	const user_ip = '203.0.113.7';
+	const email = 'ada@example.test';
+	const password = 'typed by the user';
+	it.each([
+		['register', headlessRegisterRequest, { email, password }],
+		['verify-email', headlessVerifyEmailRequest, { token: 't', password }],
+		['password-reset/request', headlessPasswordResetRequest, { email }],
+		['password-reset/complete', headlessPasswordResetComplete, { token: 't', password }],
+	] as const)(
+		'%s takes neither an organization nor an address for links',
+		(_name, schema, body) => {
+			expect(schema.safeParse({ ...body, user_ip }).success).toBe(true);
+			expect(schema.safeParse(body).success).toBe(false);
+			for (const extra of [
+				'realm',
+				'realm_id',
+				'organization_id',
+				'client_id',
+				'verify_email_uri',
+				'redirect_uri',
+			])
+				expect(schema.safeParse({ ...body, user_ip, [extra]: 'x' }).success, extra).toBe(
+					false,
+				);
+		},
+	);
+});
 
 describe('headlessTotpRequest', () => {
 	const step = {
