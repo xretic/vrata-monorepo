@@ -19,14 +19,19 @@ export interface LoginEvent {
 	readonly clientId?: string;
 	readonly ip?: string;
 	readonly userAgent?: string;
+	/** Through the headless API: the site named the address, we did not see it (SEC-API-05). */
+	readonly headless?: true;
 }
 
 /** Somebody ran into a limit (SEC-AUTH-04). */
 export interface LimitEvent {
 	readonly realmId: string;
 	readonly limit: 'sign_in' | 'register' | 'reset' | 'link';
+	readonly clientId?: string;
 	readonly ip?: string;
 	readonly userAgent?: string;
+	/** As in `LoginEvent`. */
+	readonly headless?: true;
 }
 
 export interface InteractionServices {

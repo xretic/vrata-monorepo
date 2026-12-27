@@ -216,10 +216,15 @@ const CLAIMS = Object.freeze({
 	email: ['email', 'email_verified'],
 });
 
-/** First-party clients (oidc_clients.first_party) get an implicit grant: no consent screen. */
+/**
+ * Flags of `oidc_clients`. First-party clients get an implicit grant: no consent screen. Headless
+ * ones may call the sign-in API (ADR-0022).
+ */
+const CLIENT_FLAGS = ['first_party', 'headless'];
+
 export function validateExtraClientMetadata(_ctx: unknown, key: string, value: unknown): void {
-	if (key === 'first_party' && value !== undefined && typeof value !== 'boolean') {
-		throw new errors.InvalidClientMetadata('first_party must be a boolean');
+	if (CLIENT_FLAGS.includes(key) && value !== undefined && typeof value !== 'boolean') {
+		throw new errors.InvalidClientMetadata(`${key} must be a boolean`);
 	}
 }
 
@@ -465,7 +470,7 @@ export function buildProviderConfiguration(input: RealmProviderInput): Configura
 			email: [...CLAIMS.email],
 		},
 		extraClientMetadata: {
-			properties: ['first_party'],
+			properties: [...CLIENT_FLAGS],
 			validator: validateExtraClientMetadata,
 		},
 		loadExistingGrant,

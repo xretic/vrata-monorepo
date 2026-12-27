@@ -186,7 +186,7 @@ Confidential clients only, authenticated with `private_key_jwt` (preferred) or
 `client_secret_basic`. Access tokens are JWTs with `aud` set through resource indicators
 (RFC 8707), TTL ≤ 10 minutes. No refresh tokens.
 
-## 9. Headless sign-in (planned, B1.26–B1.32)
+## 9. Headless sign-in (password: B1.29; second step and registration planned, B1.30–B1.31)
 
 The site shows its own forms and its backend calls Vrata
 ([ADR-0022](../adr/0022-headless-sign-in-api.md)). The browser never talks to Vrata.
@@ -219,3 +219,35 @@ sequenceDiagram
 **Checks:** the realm is the one of the authenticated client (SEC-API-01); no code before the second
 factor (SEC-API-04); the code is bound to the client and to PKCE and only the token endpoint issues
 tokens (SEC-API-03); answers do not reveal whether an account exists (SEC-AUTH-03).
+
+The call, from the site's backend only:
+
+```http
+POST /realms/acme/api/v1/sign-in
+Authorization: Basic base64(client_id:client_secret)
+Content-Type: application/json
+
+{
+  "email": "ada@example.com",
+  "password": "…",
+  "user_ip": "203.0.113.7",
+  "scope": "openid email offline_access",
+  "code_challenge": "<base64url of SHA-256 of the verifier>",
+  "code_challenge_method": "S256"
+}
+```
+
+| Answer | When |
+|---|---|
+| `200 { "authorization_code" }` | Redeem it at the token endpoint within 60 seconds, with `code_verifier` and without `redirect_uri` |
+| `400 invalid_request` | A field is missing, wrong or unknown (a realm or organization in the body is unknown) |
+| `400 unauthorized_client` | The client is not registered for the authorization code grant |
+| `401 invalid_client` | No secret, a wrong one, or one of another organization; the API is off for the client; the realm is unknown or `system` |
+| `401 invalid_credentials` | Unknown e-mail, wrong password or disabled account |
+| `403 insufficient_authorization` | A second factor is due. Until B1.30 such a user can only sign in on our page |
+| `403 forbidden` | The request has an `Origin` header: it came from a browser |
+| `429`, `503 rate_limited` | A limit, or a busy server; `Retry-After` says when to come back |
+
+Every client (site) has a secret of its own. An administrator creates the client, turns the API on with
+`PUT /v1/realms/{realm}/clients/{clientId}/headless` and can rotate the secret or turn the API off,
+which works at once.

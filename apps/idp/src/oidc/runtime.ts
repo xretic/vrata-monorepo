@@ -111,6 +111,7 @@ export function loginAudit(event: LoginEvent) {
 			method: 'password',
 			...(event.clientId === undefined ? {} : { client_id: event.clientId }),
 			...(event.reason === undefined ? {} : { reason: event.reason }),
+			...(event.headless === undefined ? {} : { headless: event.headless }),
 		},
 	};
 }
@@ -124,7 +125,11 @@ export function limitAudit(event: LimitEvent) {
 		outcome: 'failure' as const,
 		...(event.ip === undefined ? {} : { ip: event.ip }),
 		...(event.userAgent === undefined ? {} : { userAgent: event.userAgent.slice(0, 512) }),
-		details: { limit: event.limit },
+		details: {
+			limit: event.limit,
+			...(event.clientId === undefined ? {} : { client_id: event.clientId }),
+			...(event.headless === undefined ? {} : { headless: event.headless }),
+		},
 	};
 }
 

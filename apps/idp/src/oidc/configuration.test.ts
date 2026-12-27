@@ -181,15 +181,18 @@ describe('renderError', () => {
 });
 
 describe('validateExtraClientMetadata', () => {
-	it('accepts a boolean first_party and refuses anything else', () => {
-		expect(() => {
-			validateExtraClientMetadata(undefined, 'first_party', true);
-		}).not.toThrow();
-		expect(() => {
-			validateExtraClientMetadata(undefined, 'first_party', undefined);
-		}).not.toThrow();
-		expect(() => {
-			validateExtraClientMetadata(undefined, 'first_party', 'yes');
-		}).toThrow(expect.objectContaining({ error_description: 'first_party must be a boolean' }));
-	});
+	it.each(['first_party', 'headless'])(
+		'accepts a boolean %s and refuses anything else',
+		(key) => {
+			expect(() => {
+				validateExtraClientMetadata(undefined, key, true);
+			}).not.toThrow();
+			expect(() => {
+				validateExtraClientMetadata(undefined, key, undefined);
+			}).not.toThrow();
+			expect(() => {
+				validateExtraClientMetadata(undefined, key, 'yes');
+			}).toThrow(expect.objectContaining({ error_description: `${key} must be a boolean` }));
+		},
+	);
 });

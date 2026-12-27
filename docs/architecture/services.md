@@ -29,6 +29,7 @@ src/
   main.ts                    two listeners: public :3000, internal :3010
   oidc/                      provider factory, adapter, config, findAccount, claims, keys
   interaction/               controllers for /interaction/:uid/api/*
+  headless/                  /api/v1/*: sign-in for the backends of sites (ADR-0022)
   authn/                     password, TOTP, WebAuthn, recovery codes, e-mail OTP verifiers
   broker/                    upstream IdP connectors (openid-client)
   registration/              sign-up, e-mail verification, password reset

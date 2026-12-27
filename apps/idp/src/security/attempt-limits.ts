@@ -25,6 +25,12 @@ const FIRST_PAUSE = 30;
 const LONGEST_PAUSE = 15 * MINUTE;
 
 const RULES = {
+	/**
+	 * SEC-API-05: everything one site sends to the headless API. A short window, so that a burst
+	 * cannot hold the places for argon2 work that all organizations share for long. Counted after
+	 * `burst`: what one visitor sends beyond that must not use up the limit of the whole site.
+	 */
+	site: { points: 100, duration: 10 },
 	/** Requests of any kind that can cost argon2 work, from one address. */
 	burst: { points: 60, duration: MINUTE },
 	addressFailures: { points: 100, duration: HOUR },
@@ -76,6 +82,11 @@ export interface Attempt {
 	readonly subject: string;
 	/** Unknown only when a proxy or the login app is set up wrongly: then the rest applies. */
 	readonly address: string | undefined;
+	/**
+	 * The client that named the address on the headless API; absent when we saw the address
+	 * ourselves. SEC-API-05: its addresses are counted apart, because they may be false.
+	 */
+	readonly site?: string;
 }
 
 export interface AttemptLimits {
@@ -88,12 +99,15 @@ function pauseSeconds(pauses: number): number {
 }
 
 /** The same key for an account however its e-mail is typed: the database ignores case too. */
-function keysOf({ realmId, subject, address }: Attempt) {
+function keysOf({ realmId, subject, address, site }: Attempt) {
 	const hash = (...parts: string[]) =>
 		Buffer.from(sha256(JSON.stringify(parts))).toString('base64url');
 	const account = subject.trim().toLowerCase();
-	const client = address === undefined ? undefined : clientKey(address);
+	const network = address === undefined ? undefined : clientKey(address);
+	const client =
+		network === undefined || site === undefined ? network : hash('site', site, network);
 	return {
+		site: site === undefined ? undefined : hash(site),
 		address: client,
 		account: hash(realmId, account),
 		pair: hash(realmId, account, client ?? ''),
@@ -139,7 +153,10 @@ export function createAttemptLimits(counter: CounterFactory = memoryCounter): At
 	return {
 		async signIn(attempt) {
 			const keys = keysOf(attempt);
-			const flood = await spendAll([['burst', keys.address]]);
+			const flood = await spendAll([
+				['burst', keys.address],
+				['site', keys.site],
+			]);
 			if (flood !== undefined) return flood;
 			const place = await spend('pairFailures', keys.pair);
 			if (typeof place !== 'number') return place;
@@ -180,6 +197,7 @@ export function createAttemptLimits(counter: CounterFactory = memoryCounter): At
 			const keys = keysOf(attempt);
 			const refused = await spendAll([
 				['burst', keys.address],
+				['site', keys.site],
 				[`${action}Pair`, keys.pair],
 				[`${action}Address`, keys.address],
 				[`${action}Account`, keys.account],

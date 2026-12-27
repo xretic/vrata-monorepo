@@ -17,6 +17,7 @@ src/modules.ts        module graph per listener (public / internal)
 src/http/             security headers, no-store, request logs, error filter, Nest logger
 src/oidc/             provider factory, adapter, config, findAccount, claims, keys
 src/interaction/      /realms/:realm/interaction/:uid/api/* controllers
+src/headless/         /realms/:realm/api/v1/*: sign-in for the backends of sites (ADR-0022)
 src/authn/            password, TOTP, WebAuthn, recovery code, e-mail OTP verifiers
 src/broker/           upstream IdP connectors (openid-client)
 src/registration/     sign-up, e-mail verification, password reset
@@ -136,6 +137,24 @@ integration/          sign-in on real PostgreSQL (`pnpm test:integration`)
   `WorkLimiter` (`src/authn/work-limiter.ts`: 4 at a time, 32 waiting); beyond that the answer
   is 503 `rate_limited` with `Retry-After: 1` (SEC-AUTH-05, threat A15).
 - Not yet: ALTCHA (B1.12), so a flood from many addresses can still fill that queue; `select-account`.
+
+## Headless sign-in API (B1.29, ADR-0022)
+
+- Public listener, `/realms/{realm}/api/v1/*` (`src/headless/`), called by the backend of a site with HTTP
+  Basic `client_id:secret`. Contracts: `@vrata/contracts/headless`. So far only `sign-in`.
+- `HeadlessClientGuard` finds the client **inside the realm of the path** and checks its secret. Every
+  failure is the same `401 invalid_client`: foreign realm, unknown client, wrong secret, flag off, public
+  client, metadata that oidc-provider refuses, unknown or `system` realm (SEC-API-01/02). A row that
+  cannot be read or decrypted is a fault of ours and stays a 500. Handlers take the realm and the client
+  from `@Site()` only, never from the path or the body. Requests with `Origin` are refused (SEC-API-07).
+- `checkPassword` (`src/authn/password-step.ts`) is the one password step, shared with the interaction API:
+  limits, argon2 under the work limiter, audit.
+- `issueAuthorizationCode` builds a grant and a code with oidc-provider's own models. We never issue
+  tokens here (SEC-API-03). Tests pin this behaviour: read them when oidc-provider is upgraded.
+- `user_ip` is what the site says. With `site` set, `attempt-limits.ts` counts addresses per client, and all
+  calls of a client together (100 per 10 seconds); the limit per account stays shared, so that guesses do
+  not multiply with the number of sites (SEC-API-05). Audit events carry `headless: true`.
+- A due second factor answers `403 insufficient_authorization` and no code; the second step is B1.30.
 
 ## Rate limits (B1.12, SEC-AUTH-04)
 

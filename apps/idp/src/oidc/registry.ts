@@ -12,8 +12,8 @@ import {
 	realmIssuer,
 	type RealmProviderInput,
 } from './configuration.js';
-
 import { fetchLogout } from './logout.js';
+import type { MfaPolicy } from './mfa.js';
 
 type RequestHandler = (req: IncomingMessage, res: ServerResponse) => Promise<void>;
 
@@ -24,6 +24,8 @@ export interface RealmProvider {
 	/** realms.settings, parsed (registration, password policy, MFA). */
 	readonly settings: RealmSettings;
 	readonly provider: Provider;
+	/** When a second factor is due (B1.16); absent where the realm has none. */
+	readonly mfa?: MfaPolicy;
 	readonly handle: RequestHandler;
 }
 
@@ -66,6 +68,7 @@ export function createRealmProvider(
 		realmId,
 		settings,
 		provider,
+		...(input.mfa === undefined ? {} : { mfa: input.mfa }),
 		handle: async (req, res) => {
 			await callback(req, res);
 		},

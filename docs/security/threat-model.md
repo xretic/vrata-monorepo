@@ -76,6 +76,11 @@ flowchart LR
 - A site that uses the headless API ([ADR-0022](../adr/0022-headless-sign-in-api.md)) sees the passwords
   typed into its forms, so a break-in there exposes them. It is off by default, an administrator
   accepts this per client, and the hosted pages stay available.
+- Guesses at one account share an hourly limit, whichever site or page they come through. A headless site
+  that sends false addresses can therefore use up that limit for users of its own organization, as a
+  botnet can; an address from which the user signed in before stays open.
+- A headless site may send up to 100 sign-ins at once and so fill the queue for argon2 work of an instance:
+  other organizations get a 503 with `Retry-After` until it is empty again.
 - A compromised login server can phish passwords typed into it until detected. Passkeys
   reduce the blast radius; Subresource Integrity is not applicable to dynamically rendered
   pages.
