@@ -309,6 +309,46 @@ describe('/v1/realms/{realm}/clients', () => {
 		expect((await put('shop', { enabled: true })).statusCode).toBe(403);
 	});
 
+	it('SEC-API-06: sets the pages for links in e-mails, for confidential clients only', async () => {
+		roles.set(ADMIN_ID, ['admin']);
+		const put = (clientId: string, body: unknown, bearer = token) =>
+			call('PUT', `realms/acme/clients/${clientId}/email-links`, { body, bearer });
+		const pages = {
+			verifyEmailUri: 'https://shop.example.test/verify',
+			resetPasswordUri: 'https://shop.example.test/reset',
+		};
+		const set = await put('shop', pages);
+		expect(set.statusCode).toBe(200);
+		expect(clientResponse.parse(set.json())).toMatchObject(pages);
+		expect((await put('spa', pages)).statusCode).toBe(409);
+		expect((await put('nope', pages)).statusCode).toBe(404);
+		for (const wrong of [
+			{},
+			{ verifyEmailUri: null },
+			{ ...pages, resetPasswordUri: 'http://shop.example.test/reset' },
+			{ ...pages, resetPasswordUri: 'https://shop.example.test/reset#x' },
+		])
+			expect((await put('shop', wrong)).statusCode).toBe(400);
+		// Not when saving a client either.
+		const { clientId, type, firstParty, ...spec } = shop as Record<string, unknown>;
+		expect([clientId, type, firstParty]).toHaveLength(3);
+		const saved = { ...spec, ...pages };
+		expect((await call('PUT', 'realms/acme/clients/shop', { body: saved })).statusCode).toBe(
+			400,
+		);
+		expect(
+			(await put('shop', { verifyEmailUri: null, resetPasswordUri: null })).json(),
+		).toMatchObject({
+			verifyEmailUri: null,
+			resetPasswordUri: null,
+		});
+
+		const noMfa = await key.sign({ acr: 'vrata:loa:1', amr: ['pwd'] });
+		expect((await put('shop', pages, noMfa)).statusCode).toBe(401);
+		roles.set(ADMIN_ID, ['viewer']);
+		expect((await put('shop', pages)).statusCode).toBe(403);
+	});
+
 	it('answers 404 for unknown realms and clients, 400 for malformed ids', async () => {
 		roles.set(ADMIN_ID, ['viewer']);
 		expect((await call('GET', 'realms/nowhere/clients')).statusCode).toBe(404);
@@ -392,6 +432,7 @@ describe('A20: the system realm belongs to owners', () => {
 			['PUT', 'realms/system/clients/console', { body: { name: 'Console' } }],
 			['POST', 'realms/system/clients/console/secret', {}],
 			['PUT', 'realms/system/clients/console/headless', { body: { enabled: true } }],
+			['PUT', 'realms/system/clients/console/email-links', { body: {} }],
 			['POST', `realms/system/users/${USER_ID}/disable`, {}],
 			['POST', `realms/SYSTEM/users/${USER_ID}/enable`, {}],
 			['POST', `realms/system/users/${USER_ID}/revoke-sessions`, {}],

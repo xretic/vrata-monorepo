@@ -7,7 +7,11 @@ import * as contract from '@vrata/contracts/admin';
 import { z } from 'zod';
 
 export const clientResponse = contract.clientResponse
-	.extend({ headless: z.boolean().default(false) })
+	.extend({
+		headless: z.boolean().default(false),
+		verifyEmailUri: z.string().nullable().default(null),
+		resetPasswordUri: z.string().nullable().default(null),
+	})
 	.strip();
 export const clientCreatedResponse = contract.clientCreatedResponse
 	.extend({ client: clientResponse })

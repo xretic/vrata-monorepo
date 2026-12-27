@@ -8,7 +8,7 @@ import { passwordCredentials, users } from '../schema/index.js';
 import { appendAuditEvent, type Database } from './audit.js';
 import { redeemEmailToken } from './email-tokens.js';
 import { withEvents, type Change } from './outbox.js';
-import { context, viaSite, type RequestContext } from './request-context.js';
+import { context, mailFor, viaSite, type RequestContext } from './request-context.js';
 
 export interface RegistrationInput extends RequestContext {
 	readonly realmId: string;
@@ -53,7 +53,7 @@ export function registerUser(db: Database, input: RegistrationInput): Promise<Re
 				},
 				events: [
 					{ type: 'user.created', payload: { userId: inserted.id } },
-					{ type: 'user.verification_requested', payload: { userId: inserted.id } },
+					{ type: 'user.verification_requested', payload: mailFor(inserted.id, input) },
 				],
 			};
 		}

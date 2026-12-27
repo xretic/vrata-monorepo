@@ -10,7 +10,6 @@ import { readFileSync } from 'node:fs';
 /** Remove a line when its rule gets a test. */
 const WITHOUT_TEST = {
 	'SEC-AUTH-04': 'not built yet: rate limits (B1.12)',
-	'SEC-API-06': 'not built yet: links to the pages of a site (B1.31)',
 	'SEC-WEB-01': 'frontend: login and console pages (F1)',
 	'SEC-WEB-04': 'frontend: login and console pages (F1)',
 	'SEC-WEB-05': 'frontend: login app (F1)',

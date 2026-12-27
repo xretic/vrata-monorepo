@@ -10,6 +10,8 @@ const client: ClientResponse = {
 	type: 'confidential',
 	firstParty: false,
 	headless: false,
+	verifyEmailUri: null,
+	resetPasswordUri: null,
 	redirectUris: ['https://a.example.com/cb', 'https://b.example.com/cb'],
 	postLogoutRedirectUris: [],
 	grantTypes: ['authorization_code'],

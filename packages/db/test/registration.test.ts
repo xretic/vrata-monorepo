@@ -84,6 +84,16 @@ describe('registerUser', () => {
 		const { rows } = await t.pg.query<{ details: unknown }>(
 			`select details from vrata.audit_events where ip = '203.0.113.7' order by id`,
 		);
+		// SEC-API-06: the mails with a link are for this site; the event says no more than its name.
+		const mails = await t.pg.query(
+			`select type, payload from vrata.domain_events
+       where payload->>'userId' = $1 and payload ? 'clientId' order by id`,
+			[userId],
+		);
+		expect(mails.rows).toEqual([
+			{ type: 'user.verification_requested', payload: { userId, clientId: 'shop' } },
+			{ type: 'user.password_reset_requested', payload: { userId, clientId: 'shop' } },
+		]);
 		const from = { client_id: 'shop', headless: true };
 		expect(rows.map((row) => row.details)).toEqual([
 			{ method: 'password', ...from },

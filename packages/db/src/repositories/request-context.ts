@@ -20,3 +20,8 @@ export function context(input: RequestContext): Pick<RequestContext, 'ip' | 'use
 export function viaSite({ headlessClientId }: RequestContext) {
 	return headlessClientId === undefined ? {} : { client_id: headlessClientId, headless: true };
 }
+
+/** For the event that asks for a mail with a link: which site it is for (SEC-API-06). */
+export function mailFor(userId: string, { headlessClientId }: RequestContext) {
+	return headlessClientId === undefined ? { userId } : { userId, clientId: headlessClientId };
+}

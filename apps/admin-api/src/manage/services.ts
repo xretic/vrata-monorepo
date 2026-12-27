@@ -15,6 +15,7 @@ import {
 	revokeUserSessions,
 	rotateClientSecret,
 	searchUsers,
+	setClientEmailLinks,
 	setClientHeadless,
 	setUserStatus,
 	updateClient,
@@ -25,12 +26,13 @@ import {
 	type ClientSummary,
 	type ClientType,
 	type CreateClientResult,
+	type EmailLinkPages,
+	type HeadlessChangeResult,
 	type CreateRealmResult,
 	type Database,
 	type NewRealm,
 	type RealmSummary,
 	type RotateSecretResult,
-	type SetHeadlessResult,
 	type UserCommandResult,
 	type UserDetails,
 	type UserSummary,
@@ -64,7 +66,13 @@ export interface AdminServices {
 		clientId: string,
 		enabled: boolean,
 		actor: AdminActor,
-	): Promise<SetHeadlessResult>;
+	): Promise<HeadlessChangeResult>;
+	setClientEmailLinks(
+		realmId: string,
+		clientId: string,
+		pages: EmailLinkPages,
+		actor: AdminActor,
+	): Promise<HeadlessChangeResult>;
 	rotateClientSecret(
 		realmId: string,
 		clientId: string,
@@ -101,6 +109,8 @@ export function createAdminServices(db: Database, keyring: Keyring): AdminServic
 			updateClient(db, realmId, clientId, spec, actor),
 		setClientHeadless: (realmId, clientId, enabled, actor) =>
 			setClientHeadless(db, realmId, clientId, enabled, actor),
+		setClientEmailLinks: (realmId, clientId, pages, actor) =>
+			setClientEmailLinks(db, realmId, clientId, pages, actor),
 		rotateClientSecret: (realmId, clientId, actor) =>
 			rotateClientSecret(db, keyring, realmId, clientId, actor),
 		searchUsers: (realmId, query) => searchUsers(db, realmId, query),

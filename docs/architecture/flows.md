@@ -282,6 +282,13 @@ Keep `auth_session` in the site's own server-side session, next to `code_verifie
 | `401 invalid_credentials` | `verify-email`: the password is not the one chosen at registration (SEC-AUTH-12). Offer a password reset |
 | `404 not_found` | `register`: registration is closed in this realm |
 
+**Links in e-mails.** An administrator registers the pages of the site with
+`PUT /v1/realms/{realm}/clients/{clientId}/email-links { verifyEmailUri, resetPasswordUri }`: exact `https`
+URLs or `null` (SEC-API-06). A mail that the site caused then links to `<page>#token=…`; without a page it
+links to ours. The fragment never reaches a server by itself: a script of the page reads it, removes it from
+the address bar and posts it with the password to the site's backend, which calls `verify-email` or
+`password-reset/complete`.
+
 Every client (site) has a secret of its own. An administrator creates the client, turns the API on with
 `PUT /v1/realms/{realm}/clients/{clientId}/headless` and can rotate the secret or turn the API off,
 which works at once.

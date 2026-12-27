@@ -70,9 +70,12 @@ flowchart LR
 | A25 | **Stolen client secret of a headless site.** | Reaches one realm only, with the same limits and uniform answers as everybody else (AUTH-03, AUTH-04, API-05) and no access to existing users without their credentials; the secret can be rotated at once. Registration in that realm is open to the thief until then. |
 | A26 | **Malicious or broken headless site** that sends false user addresses or floods the API, to lock out users of other organizations or use up argon2. | Address limits per client, a total limit per client (API-05), concurrency limit (AUTH-05). |
 | A27 | **User of one organization accepted by another site** (token confusion). | An issuer and signing keys per realm, codes bound to the client (API-03); the site checks `iss` and `aud`, which the integration guide and demo-rp show. |
+| A28 | **One-time token sent to a stranger's page**: somebody makes the links in e-mails lead elsewhere. | The page is an exact `https` URL that only an administrator with a second factor sets, audited with its address; no request and no event carries one; the worker reads it when it sends, within the realm and only while the API is on for the client (API-06). |
 
 ## Residual risks (accepted for now)
 
+- An administrator who registers a wrong or hostile page for a site gives it the reset links of the users
+  who open them. The audit log has the address (`client.email_links_changed`).
 - A site that uses the headless API ([ADR-0022](../adr/0022-headless-sign-in-api.md)) sees the passwords
   typed into its forms, so a break-in there exposes them. It is off by default, an administrator
   accepts this per client, and the hosted pages stay available.

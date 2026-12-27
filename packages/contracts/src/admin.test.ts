@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
 	auditQuery,
 	clientCreateRequest,
+	clientEmailLinksRequest,
 	clientUpdateRequest,
 	realmCreateRequest,
 	redirectUri,
@@ -89,8 +90,22 @@ describe('admin contracts', () => {
 		'https:/shop.example.test/cb',
 		'https:///shop.example.test/cb',
 		`https://shop.example.test/${'a'.repeat(2048)}`,
-	])('SEC-PROT-03: refuses the redirect URI %s', (uri) => {
+	])('SEC-PROT-03, SEC-API-06: refuses the URI %s', (uri) => {
 		expect(redirectUri.safeParse(uri).success).toBe(false);
+		for (const links of [
+			{ verifyEmailUri: uri, resetPasswordUri: null },
+			{ verifyEmailUri: null, resetPasswordUri: uri },
+		])
+			expect(clientEmailLinksRequest.safeParse(links).success).toBe(false);
+	});
+
+	it('SEC-API-06: takes both pages of a site, or says which one is missing', () => {
+		const links = {
+			verifyEmailUri: 'https://shop.example.test/verify',
+			resetPasswordUri: null,
+		};
+		expect(clientEmailLinksRequest.parse(links)).toEqual(links);
+		expect(clientEmailLinksRequest.safeParse({ resetPasswordUri: null }).success).toBe(false);
 	});
 
 	it('accepts exact https redirect URIs with path and query', () => {

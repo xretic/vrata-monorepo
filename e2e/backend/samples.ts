@@ -49,6 +49,8 @@ const client = (
 	type,
 	firstParty,
 	headless: false,
+	verifyEmailUri: null,
+	resetPasswordUri: null,
 	redirectUris,
 	postLogoutRedirectUris: [],
 	grantTypes,

@@ -9,6 +9,7 @@ import {
 	capabilitiesResponse,
 	clientCreatedResponse,
 	clientCreateRequest,
+	clientEmailLinksRequest,
 	clientHeadlessRequest,
 	clientIdParam,
 	clientResponse,
@@ -37,6 +38,7 @@ const SCHEMAS = {
 	Client: clientResponse,
 	ClientCreate: clientCreateRequest,
 	ClientCreated: clientCreatedResponse,
+	ClientEmailLinks: clientEmailLinksRequest,
 	ClientHeadless: clientHeadlessRequest,
 	ClientPage: pageOf(clientResponse),
 	ClientSecret: clientSecretResponse,
@@ -162,6 +164,19 @@ export const OPERATIONS: readonly Operation[] = [
 		status: 200,
 		answer: 'Client',
 		conflict: 'A public client, or a client of the realm `system`, cannot use it.',
+	},
+	{
+		id: 'setClientEmailLinks',
+		method: 'put',
+		path: `${CLIENTS}/{clientId}/email-links`,
+		permission: 'write',
+		summary:
+			'Sets the pages of a site that links in e-mails lead to when it uses the headless API; null means our own page. ' +
+			'The pages receive one-time tokens in the URL fragment.',
+		body: 'ClientEmailLinks',
+		status: 200,
+		answer: 'Client',
+		conflict: 'A public client, or a client of the realm `system`, cannot have them.',
 	},
 	{
 		id: 'rotateClientSecret',

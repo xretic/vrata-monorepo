@@ -108,7 +108,7 @@ codes used in parallel, two relays. A new lock or "exactly once" rule needs a te
   public JWKs only; the fixed roles `owner`/`admin`/`viewer` of active `system` realm users.
 - Management for admin-api (B1.20): `listClients`, `getClient`, `createClient` (secret generated
   and encrypted here, returned once), `updateClient`, `rotateClientSecret`, `setClientHeadless`
-  (SEC-API-02); `searchUsers`,
+  (SEC-API-02), `setClientEmailLinks` (SEC-API-06; the worker reads them with `findEmailLinkPages`); `searchUsers`,
   `getUser`, `setUserStatus` (disabling revokes), `revokeUserSessions` (through
   `vrata.revoke_user_grants`); `queryAuditEvents`. Every write goes through `withEvents` with
   an `admin` audit event, refusals included.

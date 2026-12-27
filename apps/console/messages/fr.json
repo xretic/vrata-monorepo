@@ -239,6 +239,7 @@
 			"client_created": "Application créée",
 			"client_updated": "Application modifiée",
 			"client_headless_changed": "Formulaire de connexion propre activé ou désactivé",
+			"client_email_links_changed": "Liens des e-mails modifiés",
 			"client_secret_rotated": "Secret client remplacé",
 			"token_reuse_detected": "Jeton d’actualisation réutilisé",
 			"user_login": "Connexion",

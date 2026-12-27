@@ -4,9 +4,9 @@
 // mail. A failed send throws; the relay retries it later, with a new token that replaces the old.
 
 import { parseDomainEvent, type EventType } from '@vrata/contracts/events';
-import { accountLink, type AccountLinkPage } from '@vrata/contracts/links';
+import { accountLink, siteLink, type AccountLinkPage } from '@vrata/contracts/links';
 import { realmSettings, type Locale } from '@vrata/contracts/realm-settings';
-import type { EmailTokenPurpose, MailRecipient } from '@vrata/db';
+import type { EmailLinkPages, EmailTokenPurpose, MailRecipient } from '@vrata/db';
 import type { DispatchedEvent, EventSubscriber } from '@vrata/extensions';
 import type { Logger } from '@vrata/logger';
 import type { MailLimiter } from './limit.js';
@@ -39,6 +39,11 @@ const RULES = {
 } as const satisfies Partial<Record<EventType, MailRule>>;
 type MailEvent = keyof typeof RULES;
 
+const SITE_PAGE = {
+	verify_email: 'verifyEmailUri',
+	reset_password: 'resetPasswordUri',
+} as const satisfies Record<EmailTokenPurpose, keyof EmailLinkPages>;
+
 const isMailEvent = (type: string): type is MailEvent => Object.hasOwn(RULES, type);
 
 /** After an outage this long nobody waits for the link they asked for. */
@@ -53,6 +58,8 @@ export interface EmailDeps {
 	readonly publicAuthUrl: string;
 	findRecipient(realmId: string, userId: string): Promise<MailRecipient | undefined>;
 	mintToken(realmId: string, userId: string, purpose: EmailTokenPurpose): Promise<string>;
+	/** Pages that an administrator registered for a site of the realm (SEC-API-06). */
+	findLinkPages(realmId: string, clientId: string): Promise<EmailLinkPages | undefined>;
 	readonly now?: () => Date;
 }
 
@@ -95,6 +102,7 @@ export function emailSubscriber(deps: EmailDeps): EventSubscriber {
 		rule: MailRule,
 		userId: string,
 		{ realm }: MailRecipient,
+		clientId: string | undefined,
 	): Promise<MailContent> {
 		const { locale } = realmSettings.parse(realm.settings);
 		const language = LANGUAGES[locale];
@@ -104,19 +112,24 @@ export function emailSubscriber(deps: EmailDeps): EventSubscriber {
 		});
 		const content = { ...message, language: locale };
 		if (rule.link === undefined || action === undefined) return content;
+		// SEC-API-06: the event only names the site; without a registered page the link is ours.
+		const pages =
+			clientId === undefined ? undefined : await deps.findLinkPages(realm.id, clientId);
+		const page = pages?.[SITE_PAGE[rule.link.purpose]] ?? undefined;
 		const token = await deps.mintToken(realm.id, userId, rule.link.purpose);
-		const url = accountLink(
-			`${deps.publicAuthUrl}/realms/${realm.slug}`,
-			rule.link.page,
-			token,
-		);
+		const url =
+			page === undefined
+				? accountLink(`${deps.publicAuthUrl}/realms/${realm.slug}`, rule.link.page, token)
+				: siteLink(page, token);
 		return { ...content, action: { label: action, url, fallback: language.fallback } };
 	}
 
 	async function deliver(event: DispatchedEvent, rule: MailRule, signal: AbortSignal) {
 		const parsed = parseDomainEvent(event.type, event.payload);
 		if (!parsed.ok) throw new Error(`event ${parsed.reason}`);
-		const { userId } = parsed.event.payload;
+		const { payload } = parsed.event;
+		const { userId } = payload;
+		const clientId = 'clientId' in payload ? payload.clientId : undefined;
 		const recipient = await deps.findRecipient(event.realmId, userId);
 		const skip = await reasonToSkip(event, rule, userId, recipient);
 		if (skip !== undefined || recipient === undefined) {
@@ -127,7 +140,7 @@ export function emailSubscriber(deps: EmailDeps): EventSubscriber {
 		// Out of time: the relay counted this attempt as failed and repeats it. Checked before a token is
 		// minted too, because that would void the link the repeated attempt has already sent.
 		signal.throwIfAborted();
-		const content = await compose(event, rule, userId, recipient);
+		const content = await compose(event, rule, userId, recipient, clientId);
 		signal.throwIfAborted();
 		await deps.transport.send({
 			eventId: event.id,

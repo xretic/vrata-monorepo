@@ -41,6 +41,19 @@ describe('domain event catalog', () => {
 		}
 	});
 
+	it('SEC-API-06: a mail with a link names the site, never an address for the link', () => {
+		for (const type of ['user.verification_requested', 'user.password_reset_requested']) {
+			expect(parseDomainEvent(type, { userId, clientId: 'shop' }).ok).toBe(true);
+			for (const extra of ['url', 'uri', 'verifyEmailUri', 'resetPasswordUri'])
+				expect(parseDomainEvent(type, { userId, [extra]: 'https://x.test' }).ok).toBe(
+					false,
+				);
+		}
+		expect(parseDomainEvent('user.password_changed', { userId, clientId: 'shop' }).ok).toBe(
+			false,
+		);
+	});
+
 	it('refuses unknown types and malformed payloads', () => {
 		expect(parseDomainEvent('user.deleted', { userId })).toEqual({
 			ok: false,

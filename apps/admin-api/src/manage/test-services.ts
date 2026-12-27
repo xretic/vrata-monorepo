@@ -76,6 +76,8 @@ export function fakeServices() {
 				type: input.type,
 				firstParty: input.firstParty,
 				headless: false,
+				verifyEmailUri: null,
+				resetPasswordUri: null,
 				redirectUris: input.redirectUris,
 				postLogoutRedirectUris: input.postLogoutRedirectUris,
 				grantTypes: input.grantTypes,
@@ -104,6 +106,16 @@ export function fakeServices() {
 			if (current.type === 'public')
 				return Promise.resolve({ ok: false, reason: 'public_client' });
 			const client = { ...current, headless: enabled };
+			clients.set(clientId, client);
+			return Promise.resolve({ ok: true, client });
+		},
+		setClientEmailLinks: (realmId, clientId, pages, actor) => {
+			record('setClientEmailLinks', [realmId, clientId, pages], actor);
+			const current = clients.get(clientId);
+			if (current === undefined) return Promise.resolve({ ok: false, reason: 'not_found' });
+			if (current.type === 'public')
+				return Promise.resolve({ ok: false, reason: 'public_client' });
+			const client = { ...current, ...pages };
 			clients.set(clientId, client);
 			return Promise.resolve({ ok: true, client });
 		},

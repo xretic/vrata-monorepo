@@ -41,6 +41,8 @@ function client(
 		type,
 		firstParty,
 		headless: false,
+		verifyEmailUri: null,
+		resetPasswordUri: null,
 		redirectUris,
 		postLogoutRedirectUris: [],
 		grantTypes,
@@ -234,7 +236,13 @@ const api: AdminApi = {
 				throw new AdminApiError('conflict');
 			}
 			const at = { createdAt: now(), updatedAt: now() };
-			const created: ClientResponse = { ...input, headless: false, ...at };
+			const created: ClientResponse = {
+				...input,
+				headless: false,
+				verifyEmailUri: null,
+				resetPasswordUri: null,
+				...at,
+			};
 			store.clients = [...store.clients, created].sort((a, b) =>
 				a.clientId < b.clientId ? -1 : 1,
 			);

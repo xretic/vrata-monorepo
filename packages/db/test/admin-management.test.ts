@@ -8,10 +8,13 @@ import {
 	getClient,
 	listClients,
 	rotateClientSecret,
+	setClientEmailLinks,
 	setClientHeadless,
+	type EmailLinkPages,
 	updateClient,
 } from '../src/repositories/client-admin.js';
 import { findClient } from '../src/repositories/clients.js';
+import { findEmailLinkPages } from '../src/repositories/mail-recipients.js';
 import { createOidcPayloadStore, oidcIdHash } from '../src/repositories/oidc-payloads.js';
 import {
 	getUser,
@@ -129,11 +132,60 @@ describe('SEC-API-02: the headless API is turned on per client', () => {
 		});
 	});
 
+	it('SEC-API-06: takes pages for links in e-mails, with their addresses in the audit log', async () => {
+		const pages = {
+			verifyEmailUri: 'https://site.example.test/verify',
+			resetPasswordUri: 'https://site.example.test/reset',
+		};
+		const none = { verifyEmailUri: null, resetPasswordUri: null };
+		const links = (realmId: string, clientId: string, value: EmailLinkPages) =>
+			admin(() => setClientEmailLinks(t.db, realmId, clientId, value, actor));
+		const forWorker = (realmId: string, clientId: string) =>
+			t.as('vrata_worker', () => findEmailLinkPages(t.db, realmId, clientId));
+		await create(gamma, 'links', 'confidential');
+		expect(await links(gamma, 'links', pages)).toMatchObject({ ok: true, client: pages });
+		expect(await lastAudit(gamma)).toMatchObject({
+			action: 'client.email_links_changed',
+			outcome: 'success',
+			target_id: 'links',
+			details: pages,
+		});
+		await admin(() => updateClient(t.db, gamma, 'links', { ...spec, name: 'L' }, actor));
+		expect(await admin(() => getClient(t.db, gamma, 'links'))).toMatchObject(pages);
+
+		// The worker gets them only while the site may use the API, and only in its own realm.
+		expect(await forWorker(gamma, 'links')).toBeUndefined();
+		await set(gamma, 'links', true);
+		expect(await forWorker(gamma, 'links')).toEqual(pages);
+		expect(await forWorker(acme, 'links')).toBeUndefined();
+		expect(await forWorker(gamma, 'nobody')).toBeUndefined();
+
+		await create(gamma, 'links-spa', 'public');
+		expect(await links(gamma, 'links-spa', pages)).toEqual({
+			ok: false,
+			reason: 'public_client',
+		});
+		expect(await links(acme, 'links', pages)).toEqual({ ok: false, reason: 'not_found' });
+		expect(await links(gamma, 'links', none)).toMatchObject({ ok: true, client: none });
+	});
+
 	it('is refused in the system realm', async () => {
 		const system = await t.scalar<string>(
 			`insert into vrata.realms (slug, display_name) values ('system', 'System') returning id as value`,
 		);
 		await create(system, 'site-admin', 'confidential');
+		const verifyEmailUri = 'https://site.example.test/verify';
+		expect(
+			await admin(() =>
+				setClientEmailLinks(
+					t.db,
+					system,
+					'site-admin',
+					{ verifyEmailUri, resetPasswordUri: null },
+					actor,
+				),
+			),
+		).toEqual({ ok: false, reason: 'system_realm' });
 		expect(await set(system, 'site-admin', true)).toEqual({
 			ok: false,
 			reason: 'system_realm',

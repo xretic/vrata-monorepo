@@ -55,6 +55,8 @@ export async function putClient(
 		firstParty: client.firstParty,
 		// Our own apps send people to the pages of the login app (SEC-API-02).
 		headless: false,
+		verifyEmailUri: null,
+		resetPasswordUri: null,
 	};
 	const [written] = await tx
 		.insert(oidcClients)
