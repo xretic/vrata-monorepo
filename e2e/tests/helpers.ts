@@ -40,6 +40,11 @@ export async function linkFor(email: string): Promise<string> {
 	return link;
 }
 
+/** The code the person's authenticator app shows now. */
+export async function codeFor(email: string): Promise<string> {
+	return codeFrom((await readInbox(email)).totp ?? '');
+}
+
 export const codeFrom = (secret: string) =>
 	new TOTP({ secret: Secret.fromBase32(secret) }).generate();
 
@@ -50,6 +55,9 @@ export async function checkAccessibility(page: Page) {
 		.analyze();
 	expect(violations.map(({ id, nodes }) => `${id}: ${nodes[0]?.html ?? ''}`)).toEqual([]);
 }
+
+export const uniqueEmail = (name: string) =>
+	`${name}-${crypto.randomUUID().slice(0, 8)}@example.test`;
 
 export const title = (page: Page, name: string) => page.getByRole('heading', { level: 1, name });
 
@@ -63,8 +71,7 @@ export async function enterPassword(page: Page, email: string, password = PASSWO
 export async function openConsole(page: Page, url: string, email = 'admin@example.test') {
 	await page.goto(url);
 	await enterPassword(page, email);
-	const { totp = '' } = await readInbox(email);
-	await page.getByLabel('6-digit code').fill(codeFrom(totp));
+	await page.getByLabel('6-digit code').fill(await codeFor(email));
 	await page.getByRole('button', { name: 'Confirm' }).click();
 	await page.getByRole('button', { name: 'Allow' }).click();
 }

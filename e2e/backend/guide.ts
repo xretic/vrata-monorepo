@@ -16,6 +16,7 @@ const ACCOUNTS = [
 	['nobody@example.test', 'Console: has no role'],
 	['first@example.test', 'Console: sets a password and an authenticator first, link below'],
 	['alice@example.test', 'Demo app'],
+	['dana@example.test', 'Demo app, with an authenticator app'],
 ] as const;
 
 export function guidePage(): string {

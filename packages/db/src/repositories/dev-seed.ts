@@ -73,6 +73,11 @@ export async function seedDevelopment(
 			url: input.demoUrl,
 			secret: input.demoSecret,
 			firstParty: false,
+			// It shows both ways to sign in (B1.32).
+			headless: {
+				verifyEmail: '/account/verify-email',
+				resetPassword: '/account/reset-password',
+			},
 		});
 
 		const seeded: SeededUser[] = [];

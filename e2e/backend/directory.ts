@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Sample people, mail and one-time links, in memory.
-import { accountLink, type AccountLinkPage } from '@vrata/contracts/links';
+import { accountLink, siteLink, type AccountLinkPage } from '@vrata/contracts/links';
 import { base64url } from 'jose';
 import { Secret, TOTP } from 'otpauth';
 import { SAMPLE_PEOPLE } from './samples.ts';
@@ -50,6 +50,8 @@ export const people: Person[] = [
 	person('default', 'alice@example.test', 'Alice Novak'),
 	person('default', 'bohdan@example.test', 'Bohdan Kovalenko'),
 	person('default', 'carol@example.test', 'Carol Marek'),
+	person('default', 'emil@example.test', 'Emil Dvorak'),
+	person('default', 'dana@example.test', 'Dana Horak', { totp: newSecret() }),
 	...SAMPLE_PEOPLE.map(({ email, name, ...extra }) => person('default', email, name, extra)),
 	person('system', 'admin@example.test', 'Olena Admin', { role: 'admin', totp: newSecret() }),
 	person('system', 'reader@example.test', 'Petr Reader', { role: 'reader', totp: newSecret() }),
@@ -86,12 +88,14 @@ interface Link {
 const links = new Map<string, Link>();
 export const mail: { readonly to: string; readonly link: string }[] = [];
 
-export function sendLink(one: Person, page: AccountLinkPage): void {
+export function sendLink(one: Person, page: AccountLinkPage, viaSite = false): void {
 	const token = base64url.encode(crypto.getRandomValues(new Uint8Array(32)));
 	links.set(token, { person: one, page });
 	mail.push({
 		to: one.email,
-		link: accountLink(`${ORIGINS.auth}/realms/${one.realm}`, page, token),
+		link: viaSite
+			? siteLink(`${ORIGINS.demo}/account/${page}`, token)
+			: accountLink(`${ORIGINS.auth}/realms/${one.realm}`, page, token),
 	});
 }
 

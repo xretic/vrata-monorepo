@@ -15,6 +15,8 @@ export interface ConfiguredClient {
 	readonly url: string;
 	readonly secret: string;
 	readonly firstParty: boolean;
+	/** Turns the headless API on (SEC-API-02): the paths of the app that links in e-mails lead to. */
+	readonly headless?: { readonly verifyEmail: string; readonly resetPassword: string };
 }
 
 export async function realmIdOf(tx: Database, slug: string): Promise<string> {
@@ -53,10 +55,10 @@ export async function putClient(
 			clientSecretAad(client.clientId),
 		),
 		firstParty: client.firstParty,
-		// Our own apps send people to the pages of the login app (SEC-API-02).
-		headless: false,
-		verifyEmailUri: null,
-		resetPasswordUri: null,
+		// Off unless asked for: the console sends people to the pages of the login app.
+		headless: client.headless !== undefined,
+		verifyEmailUri: client.headless ? `${client.url}${client.headless.verifyEmail}` : null,
+		resetPasswordUri: client.headless ? `${client.url}${client.headless.resetPassword}` : null,
 	};
 	const [written] = await tx
 		.insert(oidcClients)

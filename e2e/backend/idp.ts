@@ -3,28 +3,12 @@
 // cookies and API contracts, with people and tokens in memory. What it leaves out: rate limits,
 // password hashing, audit, and everything else that its own tests cover.
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
-import {
-	emptyRequest,
-	passwordLoginRequest,
-	passwordResetComplete,
-	passwordResetRequest,
-	registerRequest,
-	totpRequest,
-	verifyEmailRequest,
-	type InteractionErrorCode,
-} from '@vrata/contracts/interaction';
+import { emptyRequest, passwordLoginRequest, totpRequest } from '@vrata/contracts/interaction';
 import { exportJWK, generateKeyPair } from 'jose';
 import Provider, { errors, interactionPolicy, type KoaContextWithOIDC } from 'oidc-provider';
-import {
-	checkCode,
-	findPerson,
-	people,
-	register,
-	sendLink,
-	startEnrollment,
-	takeLink,
-	type Person,
-} from './directory.ts';
+import { accountAction, refuse, type Refusal, type Step } from './accounts.ts';
+import { checkCode, findPerson, people, startEnrollment, type Person } from './directory.ts';
+import { headlessStep } from './headless.ts';
 import { readJson, send } from './http.ts';
 import { fetchLogout } from './logout.ts';
 import { ORIGINS, readGenerated, REALMS, type Realm } from './settings.ts';
@@ -178,14 +162,6 @@ async function createProvider(realm: Realm): Promise<Provider> {
 	return provider;
 }
 
-type Step = { redirectTo: string } | { result: string } | { secret: string; uri: string };
-interface Refusal {
-	readonly status: number;
-	readonly error: InteractionErrorCode;
-	readonly reason?: string;
-}
-const refuse = (status: number, error: InteractionErrorCode): Refusal => ({ status, error });
-
 /** Authenticator keys that are shown but not confirmed yet, by interaction. */
 const enrolling = new Map<string, { person: Person; secret: string }>();
 
@@ -244,17 +220,8 @@ async function takeStep(
 			enrolling.delete(uid);
 			return finish({ login: { accountId: mfa.id, amr: ['pwd', 'otp'], acr: MFA } });
 		}
-		case 'register': {
-			const input = registerRequest.safeParse(body);
-			if (!input.success) return refuse(400, 'invalid_request');
-			if (realm === 'system') return refuse(404, 'not_found');
-			const weak = weakness(input.data.password);
-			if (weak !== undefined) return { ...refuse(400, 'weak_password'), reason: weak };
-			if (findPerson(realm, input.data.email) === undefined) {
-				sendLink(register(realm, input.data.email, input.data.password), 'verify-email');
-			}
-			return { result: 'check_inbox' };
-		}
+		case 'register':
+			return accountAction(realm, 'register', body);
 		case 'consent': {
 			if (details.prompt.name !== 'consent' || one === undefined) {
 				return refuse(400, 'invalid_request');
@@ -285,43 +252,6 @@ async function takeStep(
 				error: 'access_denied',
 				error_description: 'End-User aborted interaction',
 			});
-		default:
-			return refuse(404, 'not_found');
-	}
-}
-
-function weakness(candidate: string): string | undefined {
-	if (candidate.length < 15) return 'too_short';
-	return candidate.startsWith('password') ? 'blocklisted' : undefined;
-}
-
-function accountAction(realm: Realm, action: string, body: unknown): Step | Refusal {
-	switch (action) {
-		case 'verify-email': {
-			const { token, password } = verifyEmailRequest.parse(body);
-			const one = takeLink(realm, 'verify-email', token, false);
-			if (one === undefined) return refuse(400, 'invalid_token');
-			if (one.password !== password) return refuse(401, 'invalid_credentials');
-			takeLink(realm, 'verify-email', token, true);
-			one.verified = true;
-			return { result: 'email_verified' };
-		}
-		case 'password-reset/request': {
-			const one = findPerson(realm, passwordResetRequest.parse(body).email);
-			if (one !== undefined) sendLink(one, 'reset-password');
-			return { result: 'check_inbox' };
-		}
-		case 'password-reset/complete': {
-			const input = passwordResetComplete.parse(body);
-			const weak = weakness(input.password);
-			const one = takeLink(realm, 'reset-password', input.token, weak === undefined);
-			if (one === undefined) return refuse(400, 'invalid_token');
-			if (weak !== undefined) return { ...refuse(400, 'weak_password'), reason: weak };
-			one.password = input.password;
-			// The link proved the mailbox.
-			one.verified = true;
-			return { result: 'password_changed' };
-		}
 		default:
 			return refuse(404, 'not_found');
 	}
@@ -375,6 +305,11 @@ export async function createIdp(): Promise<Idp> {
 			if (step !== null) {
 				const [, uid = '', name = ''] = step;
 				answer(response, await takeStep(provider, realm, uid, name, request, response));
+				return;
+			}
+			const headless = /^\/api\/v1\/(.+)$/.exec(rest);
+			if (headless !== null) {
+				answer(response, await headlessStep(provider, realm, headless[1] ?? '', request));
 				return;
 			}
 			// Mounted like in Express: the provider builds its addresses from `originalUrl`.
