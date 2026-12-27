@@ -32,7 +32,7 @@ for (const [name, url] of Object.entries(pages)) {
 			expect(headers['cache-control']).toContain('no-store');
 			expect(headers).not.toHaveProperty('x-powered-by');
 			// Every script of the page carries the nonce of this response.
-			const scripts = (await response.text()).match(/<script\b[^>]*>/g) ?? [];
+			const scripts = (await response.text()).match(/<script\b[^>]*>/gi) ?? [];
 			expect(scripts.length).toBeGreaterThan(0);
 			for (const script of scripts) expect(script).toContain(`nonce="${nonce}"`);
 		}
