@@ -285,42 +285,56 @@ describe('/v1/realms/{realm}/clients', () => {
 		expect((await call('POST', 'realms/acme/clients/nope/secret')).statusCode).toBe(404);
 	});
 
+	/** A confidential and a public client of their own, so that each test also runs alone. */
+	async function newClients(name: string) {
+		const [site, open] = [`${name}-site`, `${name}-spa`];
+		const grantTypes = ['authorization_code'];
+		for (const body of [
+			{ ...shop, clientId: site },
+			{ ...shop, clientId: open, type: 'public', grantTypes },
+		])
+			expect((await call('POST', 'realms/acme/clients', { body })).statusCode).toBe(201);
+		return { site, open };
+	}
+
 	it('SEC-API-02: turns the headless API on for confidential clients only', async () => {
 		roles.set(ADMIN_ID, ['admin']);
+		const { site, open } = await newClients('api');
 		const put = (clientId: string, body: unknown, bearer = token) =>
 			call('PUT', `realms/acme/clients/${clientId}/headless`, { body, bearer });
 		expect(
-			clientResponse.parse((await call('GET', 'realms/acme/clients/shop')).json()),
+			clientResponse.parse((await call('GET', `realms/acme/clients/${site}`)).json()),
 		).toMatchObject({ headless: false });
-		const enabled = await put('shop', { enabled: true });
+		const enabled = await put(site, { enabled: true });
 		expect(enabled.statusCode).toBe(200);
 		expect(clientResponse.parse(enabled.json())).toMatchObject({ headless: true });
-		expect((await put('spa', { enabled: true })).statusCode).toBe(409);
+		expect((await put(open, { enabled: true })).statusCode).toBe(409);
 		expect((await put('nope', { enabled: true })).statusCode).toBe(404);
-		expect((await put('shop', {})).statusCode).toBe(400);
-		expect((await put('shop', { enabled: 'yes' })).statusCode).toBe(400);
+		expect((await put(site, {})).statusCode).toBe(400);
+		expect((await put(site, { enabled: 'yes' })).statusCode).toBe(400);
 		// There is one way to turn it on: not when creating or saving a client.
 		const created = { ...shop, clientId: 'shop-2', headless: true };
 		expect((await call('POST', 'realms/acme/clients', { body: created })).statusCode).toBe(400);
 
 		const noMfa = await key.sign({ acr: 'vrata:loa:1', amr: ['pwd'] });
-		expect((await put('shop', { enabled: true }, noMfa)).statusCode).toBe(401);
+		expect((await put(site, { enabled: true }, noMfa)).statusCode).toBe(401);
 		roles.set(ADMIN_ID, ['viewer']);
-		expect((await put('shop', { enabled: true })).statusCode).toBe(403);
+		expect((await put(site, { enabled: true })).statusCode).toBe(403);
 	});
 
 	it('SEC-API-06: sets the pages for links in e-mails, for confidential clients only', async () => {
 		roles.set(ADMIN_ID, ['admin']);
+		const { site, open } = await newClients('links');
 		const put = (clientId: string, body: unknown, bearer = token) =>
 			call('PUT', `realms/acme/clients/${clientId}/email-links`, { body, bearer });
 		const pages = {
 			verifyEmailUri: 'https://shop.example.test/verify',
 			resetPasswordUri: 'https://shop.example.test/reset',
 		};
-		const set = await put('shop', pages);
+		const set = await put(site, pages);
 		expect(set.statusCode).toBe(200);
 		expect(clientResponse.parse(set.json())).toMatchObject(pages);
-		expect((await put('spa', pages)).statusCode).toBe(409);
+		expect((await put(open, pages)).statusCode).toBe(409);
 		expect((await put('nope', pages)).statusCode).toBe(404);
 		for (const wrong of [
 			{},
@@ -328,25 +342,25 @@ describe('/v1/realms/{realm}/clients', () => {
 			{ ...pages, resetPasswordUri: 'http://shop.example.test/reset' },
 			{ ...pages, resetPasswordUri: 'https://shop.example.test/reset#x' },
 		])
-			expect((await put('shop', wrong)).statusCode).toBe(400);
+			expect((await put(site, wrong)).statusCode).toBe(400);
 		// Not when saving a client either.
 		const { clientId, type, firstParty, ...spec } = shop as Record<string, unknown>;
 		expect([clientId, type, firstParty]).toHaveLength(3);
 		const saved = { ...spec, ...pages };
-		expect((await call('PUT', 'realms/acme/clients/shop', { body: saved })).statusCode).toBe(
+		expect((await call('PUT', `realms/acme/clients/${site}`, { body: saved })).statusCode).toBe(
 			400,
 		);
 		expect(
-			(await put('shop', { verifyEmailUri: null, resetPasswordUri: null })).json(),
+			(await put(site, { verifyEmailUri: null, resetPasswordUri: null })).json(),
 		).toMatchObject({
 			verifyEmailUri: null,
 			resetPasswordUri: null,
 		});
 
 		const noMfa = await key.sign({ acr: 'vrata:loa:1', amr: ['pwd'] });
-		expect((await put('shop', pages, noMfa)).statusCode).toBe(401);
+		expect((await put(site, pages, noMfa)).statusCode).toBe(401);
 		roles.set(ADMIN_ID, ['viewer']);
-		expect((await put('shop', pages)).statusCode).toBe(403);
+		expect((await put(site, pages)).statusCode).toBe(403);
 	});
 
 	it('answers 404 for unknown realms and clients, 400 for malformed ids', async () => {
