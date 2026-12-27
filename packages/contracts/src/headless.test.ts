@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it } from 'vitest';
-import { headlessSignInRequest } from './headless.js';
+import { headlessSignInRequest, headlessTotpRequest } from './headless.js';
 
 const valid = {
 	email: 'ada@example.test',
@@ -11,6 +11,28 @@ const valid = {
 };
 const accepts = (change: Record<string, unknown>) =>
 	headlessSignInRequest.safeParse({ ...valid, ...change }).success;
+
+describe('headlessTotpRequest', () => {
+	const step = {
+		auth_session: 'E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM',
+		code: '123 456',
+		user_ip: '203.0.113.7',
+	};
+
+	it('takes the code as apps show it', () => {
+		expect(headlessTotpRequest.parse(step).code).toBe('123456');
+	});
+
+	it.each([
+		['no session', { auth_session: undefined }],
+		['a session that is none', { auth_session: 'x\u0000' }],
+		['no address', { user_ip: undefined }],
+		['a realm', { realm: 'beta' }],
+		['another account', { user_id: '1' }],
+	])('SEC-API-04: refuses %s', (_name, change) => {
+		expect(headlessTotpRequest.safeParse({ ...step, ...change }).success).toBe(false);
+	});
+});
 
 describe('headlessSignInRequest', () => {
 	it('asks for openid unless the site names scopes', () => {

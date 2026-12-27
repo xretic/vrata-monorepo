@@ -138,10 +138,11 @@ integration/          sign-in on real PostgreSQL (`pnpm test:integration`)
   is 503 `rate_limited` with `Retry-After: 1` (SEC-AUTH-05, threat A15).
 - Not yet: ALTCHA (B1.12), so a flood from many addresses can still fill that queue; `select-account`.
 
-## Headless sign-in API (B1.29, ADR-0022)
+## Headless sign-in API (B1.29, B1.30, ADR-0022)
 
 - Public listener, `/realms/{realm}/api/v1/*` (`src/headless/`), called by the backend of a site with HTTP
-  Basic `client_id:secret`. Contracts: `@vrata/contracts/headless`. So far only `sign-in`.
+  Basic `client_id:secret`. Contracts: `@vrata/contracts/headless`. Endpoints: `sign-in`,
+  `sign-in/totp`, `sign-in/totp/enroll`.
 - `HeadlessClientGuard` finds the client **inside the realm of the path** and checks its secret. Every
   failure is the same `401 invalid_client`: foreign realm, unknown client, wrong secret, flag off, public
   client, metadata that oidc-provider refuses, unknown or `system` realm (SEC-API-01/02). A row that
@@ -154,7 +155,11 @@ integration/          sign-in on real PostgreSQL (`pnpm test:integration`)
 - `user_ip` is what the site says. With `site` set, `attempt-limits.ts` counts addresses per client, and all
   calls of a client together (100 per 10 seconds); the limit per account stays shared, so that guesses do
   not multiply with the number of sites (SEC-API-05). Audit events carry `headless: true`.
-- A due second factor answers `403 insufficient_authorization` and no code; the second step is B1.30.
+- A due second factor answers `403 insufficient_authorization` with an `auth_session` and no code
+  (SEC-API-04, `auth-session.ts`). It is a `HeadlessSession` row in `oidc_payloads`: 10 minutes, bound to the
+  client, the account, the scope and the PKCE challenge, consumed once, deleted with the user's sessions.
+  Its `signedInAt` goes to `attemptTotp`, which refuses a revoked sign-in under a lock. `enroll` works only
+  when no factor existed at the password step.
 
 ## Rate limits (B1.12, SEC-AUTH-04)
 

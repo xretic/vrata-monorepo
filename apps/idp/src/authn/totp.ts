@@ -4,6 +4,7 @@
 // database layer under the per-user attempt limit and replay protection.
 
 import { base32Encode, generateTotpSecret, totpUri } from '@vrata/crypto';
+import type { RequestContext } from '@vrata/db';
 
 type AttemptResult =
 	| { readonly ok: true; readonly enrolled: boolean }
@@ -25,7 +26,7 @@ export interface TotpDeps {
 		userId: string,
 		code: string,
 		signedInAt: number,
-		request: { readonly ip?: string; readonly userAgent?: string },
+		request: RequestContext,
 	): Promise<AttemptResult>;
 	/** What the authenticator app shows next to the code: the user's e-mail. */
 	accountLabel(realmId: string, userId: string): Promise<string | undefined>;

@@ -39,6 +39,7 @@ import type { RequestContext } from '@vrata/db';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { errors, type InteractionResults } from 'oidc-provider';
 import {
+	checkLimit,
 	checkPassword,
 	PASSWORD_WORK_BUSY,
 	refusePassword,
@@ -47,9 +48,9 @@ import {
 import { BUSY } from '../authn/work-limiter.js';
 import { ACR, MFA_REASONS } from '../oidc/mfa.js';
 import type { RealmProvider } from '../oidc/registry.js';
-import type { LimitedAction, Refusal } from '../security/attempt-limits.js';
+import type { LimitedAction } from '../security/attempt-limits.js';
 import { JsonOriginGuard } from './json-origin.guard.js';
-import { INTERACTION_DEPS, type InteractionDeps, type LimitEvent } from './services.js';
+import { INTERACTION_DEPS, type InteractionDeps } from './services.js';
 
 type Details = Awaited<ReturnType<RealmProvider['provider']['interactionDetails']>>;
 interface Loaded {
@@ -84,18 +85,6 @@ function forwardedClient(request: FastifyRequest): RequestContext {
 	return { ...(address.success ? { ip: address.data } : {}), ...userAgentOf(request) };
 }
 
-/** SEC-AUTH-04: the same answer for every limit and account; says when to come back. */
-async function limited(
-	deps: InteractionDeps,
-	reply: FastifyReply,
-	refusal: Refusal,
-	event: LimitEvent,
-): Promise<InteractionError> {
-	if (refusal.report) await deps.limited(event);
-	void reply.header('retry-after', String(refusal.retryAfterSeconds));
-	return fail(reply, { status: 429, error: 'rate_limited' });
-}
-
 /** Undefined when the action may go on, otherwise the answer. */
 async function overLimit(
 	deps: InteractionDeps,
@@ -105,8 +94,8 @@ async function overLimit(
 	subject: string,
 	client: RequestContext,
 ): Promise<InteractionError | undefined> {
-	const result = await deps.limits.allow(limit, { realmId, subject, address: client.ip });
-	return result.allowed ? undefined : limited(deps, reply, result, { realmId, limit, ...client });
+	const refusal = await checkLimit(deps, limit, subject, { realmId, ...client });
+	return refusal === undefined ? undefined : refusePassword(reply, refusal);
 }
 
 /** A request parameter to show, dropped when it is longer than the contract allows. */

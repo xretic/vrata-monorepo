@@ -3,11 +3,12 @@
 
 import { Writable } from 'node:stream';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
-import { headlessSignedIn } from '@vrata/contracts/headless';
-import { hashPassword, randomToken } from '@vrata/crypto';
+import { headlessSecondFactor, headlessSignedIn } from '@vrata/contracts/headless';
+import { base32Encode, generateTotpSecret, hashPassword, randomToken } from '@vrata/crypto';
+import type { RequestContext } from '@vrata/db';
 import { createLogger } from '@vrata/logger';
 import type { AdapterPayload } from 'oidc-provider';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createPasswordAuthenticator } from '../authn/password.js';
 import { BUSY } from '../authn/work-limiter.js';
 import { createIdpApps, type IdpApps } from '../bootstrap.js';
@@ -65,6 +66,19 @@ let saturated = false;
 let sessionsRevokedAt: Date | null = null;
 /** How long ago the stored password was read when argon2 is done, in seconds. */
 let checkTook = 0;
+
+/** What the authenticator service was asked, and what it says to any code but `CODE`. */
+interface FactorCall {
+	readonly realmId: string;
+	readonly userId: string;
+	readonly signedInAt: number;
+	readonly request?: RequestContext;
+}
+const attempts: FactorCall[] = [];
+const enrolments: FactorCall[] = [];
+const CODE = '123456';
+let refusal: 'invalid_code' | 'rate_limited' | 'not_enrolled' | 'revoked' = 'invalid_code';
+let mayEnroll = true;
 
 const unused = () => Promise.reject(new Error('not part of this API'));
 
@@ -172,7 +186,25 @@ beforeAll(async () => {
 				registration: { register: unused },
 				emailVerification: { verify: unused },
 				passwordReset: { request: unused, complete: unused },
-				totp: { attempt: unused, enroll: unused },
+				totp: {
+					attempt: (realmId, userId, code, signedInAt, request) => {
+						attempts.push({ realmId, userId, signedInAt, request });
+						return Promise.resolve(
+							code === CODE
+								? { ok: true, enrolled: false }
+								: { ok: false, reason: refusal },
+						);
+					},
+					enroll: (realmId, _slug, userId, signedInAt) => {
+						enrolments.push({ realmId, userId, signedInAt });
+						const secret = base32Encode(generateTotpSecret());
+						return Promise.resolve(
+							mayEnroll
+								? { ok: true, secret, uri: `otpauth://totp/x?secret=${secret}` }
+								: { ok: false },
+						);
+					},
+				},
 			},
 		},
 	);
@@ -187,6 +219,10 @@ beforeEach(() => {
 	logins.length = 0;
 	refusals.length = 0;
 	checks.length = 0;
+	attempts.length = 0;
+	enrolments.length = 0;
+	refusal = 'invalid_code';
+	mayEnroll = true;
 	limits = createAttemptLimits();
 	hasFactor = false;
 	mfaRequired = false;
@@ -430,12 +466,15 @@ describe('no code before the second factor', () => {
 		setUp();
 		const response = await signIn(as('shop'));
 		expect(response.statusCode).toBe(403);
-		expect(response.json()).toEqual({ error: 'insufficient_authorization' });
+		const answer = headlessSecondFactor.parse(response.json());
+		expect(answer.second_factor).toBe(hasFactor ? 'verify' : 'enroll');
+		expect(answer.auth_session).toMatch(/^[\w-]{43}$/);
 	});
 
 	it('SEC-AUTH-08: answers the same when the client always asks for one', async () => {
-		expect((await signIn(as('strict'))).json()).toEqual({
+		expect((await signIn(as('strict'))).json()).toMatchObject({
 			error: 'insufficient_authorization',
+			second_factor: 'enroll',
 		});
 	});
 
@@ -443,6 +482,170 @@ describe('no code before the second factor', () => {
 		hasFactor = true;
 		const response = await signIn(as('shop'), { password: 'wrong-password-1' });
 		expect(response.json()).toEqual({ error: 'invalid_credentials' });
+	});
+});
+
+describe('SEC-API-04: the second step', () => {
+	afterEach(() => {
+		vi.useRealTimers();
+	});
+
+	const second = (
+		clientId: Site,
+		session: string,
+		change: Record<string, unknown> = {},
+		{ step = 'totp', realm = 'acme' } = {},
+	) =>
+		app.inject({
+			method: 'POST',
+			url: `/realms/${realm}/api/v1/sign-in/${step}`,
+			headers: { 'content-type': 'application/json', ...as(clientId) },
+			payload: JSON.stringify({
+				auth_session: session,
+				user_ip: '203.0.113.7',
+				...(step === 'totp' ? { code: CODE } : {}),
+				...change,
+			}),
+		});
+	const enroll = (clientId: Site, session: string) =>
+		second(clientId, session, {}, { step: 'totp/enroll' });
+	/** The right password of a user who has an authenticator app, unless told otherwise. */
+	async function sessionFor(clientId: Site, factor = true): Promise<string> {
+		hasFactor = factor;
+		mfaRequired = !factor;
+		return headlessSecondFactor.parse((await signIn(as(clientId))).json()).auth_session;
+	}
+	const refused = { error: 'invalid_session' };
+
+	it('a valid code gives a code for the same user and challenge, with both factors', async () => {
+		const response = await second('shop', await sessionFor('shop'));
+		expect(response.statusCode).toBe(200);
+		const { authorization_code: code } = headlessSignedIn.parse(response.json());
+		const tokens = await redeem('shop', code, VERIFIER);
+		expect(claimsOf(tokens.json<{ id_token: string }>().id_token)).toMatchObject({
+			sub: ACCOUNT.id,
+			aud: 'shop',
+			acr: 'vrata:loa:2',
+			amr: ['pwd', 'otp'],
+		});
+		// SEC-API-05: the audit event says who named the address.
+		expect(attempts).toEqual([
+			{
+				realmId: 'acme-id',
+				userId: ACCOUNT.id,
+				signedInAt: expect.any(Number) as number,
+				request: { ip: '203.0.113.7', headlessClientId: 'shop' },
+			},
+		]);
+	});
+
+	it('SEC-AUTH-07: counts from the password, not from the code', async () => {
+		checkTook = 10;
+		const before = Math.floor(Date.now() / 1000);
+		await second('shop', await sessionFor('shop'));
+		expect(attempts[0]?.signedInAt).toBeLessThanOrEqual(before - 9);
+	});
+
+	it('works for the site that began it only', async () => {
+		const session = await sessionFor('shop');
+		for (const response of [
+			await second('blog', session),
+			await second('forum', session, {}, { realm: 'beta' }),
+		]) {
+			expect(response.statusCode).toBe(400);
+			expect(response.json()).toEqual(refused);
+		}
+		expect(attempts).toEqual([]);
+		expect((await second('forum', session)).json()).toEqual({ error: 'invalid_client' });
+		expect((await second('shop', session)).statusCode).toBe(200);
+	});
+
+	it('works once, also for two requests at the same moment', async () => {
+		const session = await sessionFor('shop');
+		const both = await Promise.all([second('shop', session), second('shop', session)]);
+		expect(both.map((response) => response.statusCode).sort()).toEqual([200, 400]);
+		expect((await second('shop', session)).json()).toEqual(refused);
+	});
+
+	it('ends after ten minutes', async () => {
+		vi.useFakeTimers({ toFake: ['Date'] });
+		const session = await sessionFor('shop');
+		vi.setSystemTime(Date.now() + 599_000);
+		refusal = 'invalid_code';
+		expect((await second('shop', session, { code: '000000' })).statusCode).toBe(401);
+		vi.setSystemTime(Date.now() + 2_000);
+		expect((await second('shop', session)).json()).toEqual(refused);
+	});
+
+	it('a wrong code gives nothing and may be corrected', async () => {
+		const session = await sessionFor('shop');
+		const wrong = await second('shop', session, { code: '000000' });
+		expect(wrong.statusCode).toBe(401);
+		expect(wrong.json()).toEqual({ error: 'invalid_credentials' });
+		expect((await second('shop', session)).statusCode).toBe(200);
+	});
+
+	it.each([
+		['revoked', 400, 'invalid_session'],
+		['not_enrolled', 400, 'invalid_session'],
+		['rate_limited', 429, 'rate_limited'],
+	] as const)('no code when the factor is %s', async (reason, status, error) => {
+		const session = await sessionFor('shop');
+		refusal = reason;
+		const response = await second('shop', session, { code: '000000' });
+		expect(response.statusCode).toBe(status);
+		expect(response.json()).toEqual({ error });
+	});
+
+	it('an authorization code or a made-up value is no session', async () => {
+		for (const session of [await codeFor('shop'), randomToken()])
+			expect((await second('shop', session)).json()).toEqual(refused);
+		expect(attempts).toEqual([]);
+	});
+
+	it('sets up an app only for a user who has none', async () => {
+		const response = await enroll('shop', await sessionFor('shop', false));
+		expect(response.statusCode).toBe(200);
+		expect(response.json()).toEqual({
+			secret: expect.stringMatching(/^[A-Z2-7]{32}$/) as string,
+			uri: expect.stringContaining('otpauth://totp/') as string,
+		});
+		expect(response.headers['cache-control']).toBe('no-store');
+		expect(enrolments).toHaveLength(1);
+		// The password alone never replaces a factor.
+		expect((await enroll('shop', await sessionFor('shop'))).json()).toEqual(refused);
+		expect((await enroll('blog', await sessionFor('shop', false))).json()).toEqual(refused);
+		expect(enrolments).toHaveLength(1);
+		mayEnroll = false;
+		expect((await enroll('shop', await sessionFor('shop', false))).json()).toEqual(refused);
+	});
+
+	it('SEC-API-05: counts against the limit of the site', async () => {
+		const seen: unknown[] = [];
+		const session = await sessionFor('shop');
+		limits = {
+			...limits,
+			allow: (action, attempt) => {
+				seen.push([action, attempt]);
+				return Promise.resolve({ allowed: false, retryAfterSeconds: 7, report: true });
+			},
+		};
+		for (const response of [await second('shop', session), await enroll('shop', session)]) {
+			expect(response.statusCode).toBe(429);
+			expect(response.headers['retry-after']).toBe('7');
+		}
+		const attempt = {
+			realmId: 'acme-id',
+			subject: session,
+			address: '203.0.113.7',
+			site: 'shop',
+		};
+		expect(seen).toEqual([
+			['totp', attempt],
+			['totp', attempt],
+		]);
+		expect(refusals[0]).toMatchObject({ limit: 'totp', clientId: 'shop', headless: true });
+		expect(attempts).toEqual([]);
 	});
 });
 

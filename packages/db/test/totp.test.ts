@@ -295,6 +295,31 @@ describe('attemptTotp', () => {
 		).toEqual({ ok: false, reason: 'rate_limited' });
 	});
 
+	it('SEC-API-05: the audit event names the site that sent the address', async () => {
+		const id = await user('site@example.test');
+		await enrolled(id);
+		const request = { ip: '203.0.113.7', headlessClientId: 'shop' };
+		await idp(() =>
+			attemptTotp(t.db, keyring, acme, id, '000000', SIGNED_IN, { now, request }),
+		);
+		const { rows } = await t.pg.query(
+			`select host(ip) as ip, details from vrata.audit_events
+       where target_id = $1 and action = 'user.mfa_verified'`,
+			[id],
+		);
+		expect(rows).toEqual([
+			{
+				ip: '203.0.113.7',
+				details: {
+					method: 'totp',
+					client_id: 'shop',
+					headless: true,
+					reason: 'invalid_code',
+				},
+			},
+		]);
+	});
+
 	it('refuses users without a factor, of another realm, or disabled', async () => {
 		const id = await user('none@example.test');
 		expect(

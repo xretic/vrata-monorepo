@@ -186,7 +186,7 @@ Confidential clients only, authenticated with `private_key_jwt` (preferred) or
 `client_secret_basic`. Access tokens are JWTs with `aud` set through resource indicators
 (RFC 8707), TTL ≤ 10 minutes. No refresh tokens.
 
-## 9. Headless sign-in (password: B1.29; second step and registration planned, B1.30–B1.31)
+## 9. Headless sign-in (B1.29, B1.30; registration planned, B1.31)
 
 The site shows its own forms and its backend calls Vrata
 ([ADR-0022](../adr/0022-headless-sign-in-api.md)). The browser never talks to Vrata.
@@ -204,7 +204,7 @@ sequenceDiagram
     I->>I: client belongs to realm r? secret right? headless on? otherwise 401 invalid_client
     I->>I: limits, argon2id verify (constant work if user missing)
     alt second factor due
-        I-->>S: 403 insufficient_authorization {auth_session}
+        I-->>S: 403 insufficient_authorization {auth_session, second_factor}
         S->>B: ask for the code
         B->>S: code
         S->>I: POST …/sign-in/totp (client credentials) {auth_session, code, user_ip}
@@ -244,9 +244,27 @@ Content-Type: application/json
 | `400 unauthorized_client` | The client is not registered for the authorization code grant |
 | `401 invalid_client` | No secret, a wrong one, or one of another organization; the API is off for the client; the realm is unknown or `system` |
 | `401 invalid_credentials` | Unknown e-mail, wrong password or disabled account |
-| `403 insufficient_authorization` | A second factor is due. Until B1.30 such a user can only sign in on our page |
+| `403 insufficient_authorization` | The password was right and a second factor is due, see below |
 | `403 forbidden` | The request has an `Origin` header: it came from a browser |
 | `429`, `503 rate_limited` | A limit, or a busy server; `Retry-After` says when to come back |
+
+**Second factor.** The `403` carries `auth_session`, which stands for this sign-in for ten minutes, and
+`second_factor`:
+
+- `verify`: ask the user for the code of the authenticator app and send
+  `POST …/sign-in/totp { auth_session, code, user_ip }`.
+- `enroll`: the user has none yet, and the realm or the client requires one.
+  `POST …/sign-in/totp/enroll { auth_session, user_ip }` answers `{ secret, uri }`: show `uri` as a QR code
+  and `secret` as text, once. The first valid code at `sign-in/totp` confirms the app.
+
+| Answer of `sign-in/totp` | When |
+|---|---|
+| `200 { "authorization_code" }` | As above, bound to the `code_challenge` sent with the password |
+| `401 invalid_credentials` | Wrong or already used code; the user may try the next one with the same `auth_session` |
+| `400 invalid_session` | The `auth_session` is unknown, expired, used, revoked or of another site: start again with the password |
+| `429 rate_limited` | Five wrong codes in 15 minutes lock the factor for the rest of them |
+
+Keep `auth_session` in the site's own server-side session, next to `code_verifier`.
 
 Every client (site) has a secret of its own. An administrator creates the client, turns the API on with
 `PUT /v1/realms/{realm}/clients/{clientId}/headless` and can rotate the secret or turn the API off,

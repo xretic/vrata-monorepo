@@ -17,7 +17,7 @@ import { mfaFailures, totpCredentials, users } from '../schema/index.js';
 import { signInRevoked } from './accounts.js';
 import type { AuditEventInput, Database } from './audit.js';
 import { withEvents, type Change } from './outbox.js';
-import type { RequestContext } from './request-context.js';
+import { context, viaSite, type RequestContext } from './request-context.js';
 
 export const totpSecretAad = (id: string) => ({
 	table: 'totp_credentials',
@@ -148,11 +148,8 @@ export function attemptTotp(
 		targetType: 'user',
 		targetId: userId,
 		outcome,
-		...(options.request?.ip === undefined ? {} : { ip: options.request.ip }),
-		...(options.request?.userAgent === undefined
-			? {}
-			: { userAgent: options.request.userAgent.slice(0, 512) }),
-		details: { method: 'totp', ...details },
+		...context(options.request ?? {}),
+		details: { method: 'totp', ...viaSite(options.request ?? {}), ...details },
 	});
 	const refuse = (
 		reason: 'invalid_code' | 'rate_limited' | 'not_enrolled' | 'revoked',

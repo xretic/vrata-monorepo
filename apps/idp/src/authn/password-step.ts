@@ -3,7 +3,8 @@
 // the headless API (ADR-0022) both go through it, so the rules cannot drift apart.
 
 import type { FastifyReply } from 'fastify';
-import type { InteractionServices, LoginEvent } from '../interaction/services.js';
+import type { InteractionServices, LimitEvent, LoginEvent } from '../interaction/services.js';
+import type { LimitedAction, Refusal } from '../security/attempt-limits.js';
 import { BUSY } from './work-limiter.js';
 
 export interface PasswordRefusal {
@@ -31,28 +32,50 @@ export function withPasswordWork<T>(
 	return deps.passwordWork === undefined ? task() : deps.passwordWork.run(task);
 }
 
+/** SEC-AUTH-04: the same answer for every limit and account; says when to come back. */
+async function overLimit(
+	deps: Pick<InteractionServices, 'limited'>,
+	{ report, retryAfterSeconds }: Refusal,
+	event: LimitEvent,
+): Promise<PasswordRefusal> {
+	if (report) await deps.limited(event);
+	return { ok: false, status: 429, error: 'rate_limited', retryAfterSeconds };
+}
+
+/** SEC-API-05: what a site says about addresses counts for that site only. */
+const siteOf = ({ headless, clientId }: Pick<LimitEvent, 'headless' | 'clientId'>) =>
+	headless === true && clientId !== undefined ? { site: clientId } : {};
+
+/** Undefined when the action may go on. */
+export async function checkLimit(
+	deps: Pick<InteractionServices, 'limits' | 'limited'>,
+	limit: LimitedAction,
+	subject: string,
+	from: Omit<LimitEvent, 'limit'>,
+): Promise<PasswordRefusal | undefined> {
+	const result = await deps.limits.allow(limit, {
+		realmId: from.realmId,
+		subject,
+		address: from.ip,
+		...siteOf(from),
+	});
+	return result.allowed ? undefined : overLimit(deps, result, { ...from, limit });
+}
+
 export async function checkPassword(
 	deps: Pick<InteractionServices, 'limits' | 'limited' | 'login' | 'passwords' | 'passwordWork'>,
 	typed: { readonly email: string; readonly password: string },
 	/** Where it comes from, as the audit log records it. */
 	from: Omit<LoginEvent, 'outcome' | 'reason' | 'userId'> & { readonly clientId: string },
 ): Promise<PasswordStepResult> {
-	const { realmId, clientId, headless } = from;
+	const { realmId } = from;
 	const attempt = await deps.limits.signIn({
 		realmId,
 		subject: typed.email,
 		address: from.ip,
-		...(headless === true ? { site: clientId } : {}),
+		...siteOf(from),
 	});
-	if (!attempt.allowed) {
-		if (attempt.report) await deps.limited({ ...from, limit: 'sign_in' });
-		return {
-			ok: false,
-			status: 429,
-			error: 'rate_limited',
-			retryAfterSeconds: attempt.retryAfterSeconds,
-		};
-	}
+	if (!attempt.allowed) return overLimit(deps, attempt, { ...from, limit: 'sign_in' });
 	const result = await withPasswordWork(deps, () =>
 		deps.passwords.authenticate(realmId, typed.email, typed.password),
 	);

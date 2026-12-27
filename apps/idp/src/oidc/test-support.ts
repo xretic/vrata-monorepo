@@ -4,6 +4,7 @@
 
 import { realmSettings } from '@vrata/contracts/realm-settings';
 import { generateSigningKey, randomToken } from '@vrata/crypto';
+import { AlreadyConsumedError } from '@vrata/db';
 import type { Adapter, AdapterPayload } from 'oidc-provider';
 import { accountFinder, clientAdapter, type AccountView } from './accounts.js';
 import type { ProviderEvents } from './configuration.js';
@@ -60,6 +61,9 @@ export function memoryAdapter(): Adapter {
 		},
 		consume: (id) => {
 			const payload = store.get(id);
+			// As the real store: only one of two parallel requests wins.
+			if (payload?.consumed !== undefined)
+				return Promise.reject(new AlreadyConsumedError('test'));
 			if (payload !== undefined) store.set(id, { ...payload, consumed: Date.now() });
 			return Promise.resolve();
 		},

@@ -6,7 +6,8 @@
 
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { realmSettings, type RealmSettings } from '@vrata/contracts/realm-settings';
-import Provider from 'oidc-provider';
+import Provider, { type Adapter } from 'oidc-provider';
+import { AUTH_SESSION_MODEL } from './adapter.js';
 import {
 	buildProviderConfiguration,
 	realmIssuer,
@@ -26,6 +27,8 @@ export interface RealmProvider {
 	readonly provider: Provider;
 	/** When a second factor is due (B1.16); absent where the realm has none. */
 	readonly mfa?: MfaPolicy;
+	/** Headless sign-ins of this realm that wait for their second factor (SEC-API-04). */
+	readonly authSessions: Pick<Adapter, 'find' | 'upsert' | 'consume'>;
 	readonly handle: RequestHandler;
 }
 
@@ -68,6 +71,7 @@ export function createRealmProvider(
 		realmId,
 		settings,
 		provider,
+		authSessions: input.adapter(AUTH_SESSION_MODEL),
 		...(input.mfa === undefined ? {} : { mfa: input.mfa }),
 		handle: async (req, res) => {
 			await callback(req, res);

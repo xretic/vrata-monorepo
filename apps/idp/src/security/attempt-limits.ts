@@ -73,8 +73,11 @@ export interface SignInAttempt {
 	cancelled(): Promise<void>;
 }
 
-/** What else is limited: `link` is a password sent with a token from an e-mail. */
-export type LimitedAction = 'register' | 'reset' | 'link';
+/**
+ * What else is limited: `link` is a password sent with a token from an e-mail. `totp` counts only
+ * against the totals: wrong codes are counted per user, in the database (SEC-AUTH-08).
+ */
+export type LimitedAction = 'register' | 'reset' | 'link' | 'totp';
 
 export interface Attempt {
 	readonly realmId: string;
@@ -198,9 +201,13 @@ export function createAttemptLimits(counter: CounterFactory = memoryCounter): At
 			const refused = await spendAll([
 				['burst', keys.address],
 				['site', keys.site],
-				[`${action}Pair`, keys.pair],
-				[`${action}Address`, keys.address],
-				[`${action}Account`, keys.account],
+				...(action === 'totp'
+					? []
+					: ([
+							[`${action}Pair`, keys.pair],
+							[`${action}Address`, keys.address],
+							[`${action}Account`, keys.account],
+						] as const)),
 			]);
 			return refused ?? { allowed: true };
 		},

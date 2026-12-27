@@ -38,6 +38,20 @@ async function fail(attempt: Attempt = ada, times = 1) {
 	}
 }
 
+it('SEC-API-05: second factors count against the totals of the visitor and of the site', async () => {
+	const step = { ...ada, site: 'shop' };
+	const results: boolean[] = [];
+	for (let index = 0; index < 61; index += 1)
+		results.push((await limits.allow('totp', step)).allowed);
+	expect(results.indexOf(false)).toBe(60);
+	for (let index = 0; index < 40; index += 1)
+		expect((await limits.allow('totp', { ...step, address: somewhere(index) })).allowed).toBe(
+			true,
+		);
+	expect((await limits.allow('totp', { ...step, address: '192.0.2.1' })).allowed).toBe(false);
+	expect((await limits.allow('totp', { ...step, site: 'blog' })).allowed).toBe(true);
+});
+
 describe('sign-in', () => {
 	it('SEC-AUTH-04: pauses after five failures, twice as long each time, 15 minutes at most', async () => {
 		for (const seconds of [30, 60, 120, 240, 480, 900, 900]) {

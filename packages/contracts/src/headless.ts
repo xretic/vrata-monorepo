@@ -5,7 +5,7 @@
 // field is refused. Later versions may add fields to the answers (ADR-0016).
 
 import { z } from 'zod';
-import { clientAddress, passwordLoginRequest } from './interaction.js';
+import { clientAddress, passwordLoginRequest, totpRequest } from './interaction.js';
 
 /** What a site may ask for; `openid` always, so that it gets an ID token to check. */
 const SCOPES: ReadonlySet<string> = new Set(['openid', 'offline_access', 'profile', 'email']);
@@ -37,6 +37,40 @@ export type HeadlessSignInRequest = z.infer<typeof headlessSignInRequest>;
 export const headlessSignedIn = z.strictObject({ authorization_code: z.string().max(255) });
 export type HeadlessSignedIn = z.infer<typeof headlessSignedIn>;
 
+/**
+ * The password was right, but this sign-in needs a second factor. `auth_session` stands for it for ten
+ * minutes: 256 random bits, worth nothing without the secret of the same site (SEC-API-04).
+ */
+export const headlessSecondFactor = z.strictObject({
+	error: z.literal('insufficient_authorization'),
+	auth_session: z.string().max(255),
+	/** `enroll`: the user has no authenticator app yet and must set one up first. */
+	second_factor: z.enum(['verify', 'enroll']),
+});
+export type HeadlessSecondFactor = z.infer<typeof headlessSecondFactor>;
+
+/** What the idp stores behind an `auth_session`; never sent to anybody. */
+export const headlessPendingSignIn = z.object({
+	/** This name: the storage deletes rows by it. */
+	accountId: z.string(),
+	clientId: z.string(),
+	signedInAt: z.number(),
+	scope: z.string(),
+	codeChallenge: z.string(),
+	secondFactor: z.enum(['verify', 'enroll']),
+	/** When it ends, in seconds. */
+	exp: z.number(),
+});
+export type HeadlessPendingSignIn = z.infer<typeof headlessPendingSignIn>;
+
+const secondStep = { auth_session: z.string().regex(/^[\w-]{43}$/), user_ip: clientAddress };
+
+/** POST …/sign-in/totp: the code from the authenticator app. */
+export const headlessTotpRequest = z.strictObject({ ...secondStep, ...totpRequest.shape });
+
+/** POST …/sign-in/totp/enroll, answered with `totpEnrollment`. */
+export const headlessTotpEnrollRequest = z.strictObject(secondStep);
+
 export const HEADLESS_ERRORS = [
 	'invalid_request',
 	/** Wrong client credentials for this realm, whatever is wrong about them (SEC-API-01). */
@@ -44,8 +78,8 @@ export const HEADLESS_ERRORS = [
 	/** The client is not registered for the authorization code grant. */
 	'unauthorized_client',
 	'invalid_credentials',
-	/** The password was right and a second factor is due. */
-	'insufficient_authorization',
+	/** Unknown, expired, used or revoked, or it belongs to another site: start again. */
+	'invalid_session',
 	'rate_limited',
 ] as const;
 export type HeadlessErrorCode = (typeof HEADLESS_ERRORS)[number];

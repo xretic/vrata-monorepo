@@ -3,8 +3,24 @@
 // with a site of its own and an account for the same e-mail address.
 
 import { idpConfig, loadConfigOrExit } from '@vrata/config';
-import { hashPassword, loadKeyringFile, randomToken } from '@vrata/crypto';
-import { createClient, createDatabase, registerUser, schema, setClientHeadless } from '@vrata/db';
+import {
+	hashPassword,
+	generateTotpSecret,
+	loadKeyringFile,
+	randomToken,
+	totpCode,
+	totpStep,
+} from '@vrata/crypto';
+import {
+	attemptTotp,
+	createClient,
+	createDatabase,
+	registerUser,
+	revokeUserSessions,
+	schema,
+	setClientHeadless,
+	startTotpEnrollment,
+} from '@vrata/db';
 import { createLogger } from '@vrata/logger';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createIdpApps, type IdpApps } from '../src/bootstrap.js';
@@ -154,6 +170,45 @@ describe('headless sign-in on real storage', () => {
 		});
 		expect(refreshed.statusCode).toBe(200);
 		expect((await token(acme, acme, exchange)).statusCode).toBe(400);
+	});
+
+	it('SEC-API-04: the second step ends with the sign-ins of the user, and works once', async () => {
+		const secret = generateTotpSecret();
+		const step = totpStep(new Date());
+		const keyring = loadKeyringFile(config.kekFile);
+		const now = Math.floor(Date.now() / 1000);
+		const { realmId, userId } = acme;
+		await startTotpEnrollment(idp.db, keyring, realmId, userId, secret, now);
+		const code = (offset: number) => totpCode(secret, step + offset);
+		expect(await attemptTotp(idp.db, keyring, realmId, userId, code(-1), now)).toMatchObject({
+			ok: true,
+		});
+		const password = async () => {
+			const response = await signIn(acme, acme, acme.password);
+			expect(response.statusCode).toBe(403);
+			return response.json<{ auth_session: string }>().auth_session;
+		};
+		const second = (session: string, typed: string, site = acme) =>
+			apps.publicApp.inject({
+				method: 'POST',
+				url: `/realms/${site.slug}/api/v1/sign-in/totp`,
+				headers: { 'content-type': 'application/json', authorization: basic(site) },
+				payload: JSON.stringify({
+					auth_session: session,
+					code: typed,
+					user_ip: '203.0.113.7',
+				}),
+			});
+		const refused = { error: 'invalid_session' };
+		const session = await password();
+		expect((await second(session, code(0), beta)).json()).toEqual(refused);
+		const revoked = await password();
+		// The code of this step and the next one, both valid: still only one sign-in.
+		const both = await Promise.all([second(session, code(0)), second(session, code(1))]);
+		expect(both.filter((response) => response.statusCode === 200)).toHaveLength(1);
+		expect((await second(session, code(1))).json()).toEqual(refused);
+		await revokeUserSessions(admin.db, realmId, userId, { adminId: 'integration' });
+		expect((await second(revoked, code(1))).json()).toEqual(refused);
 	});
 
 	it('SEC-API-02: turning the API off works at once', async () => {

@@ -6,6 +6,13 @@
 import { AlreadyConsumedError, type OidcAdapter } from '@vrata/db';
 import { errors, type Adapter } from 'oidc-provider';
 
+/**
+ * The model of a headless sign-in that waits for its second factor (SEC-API-04). It is ours, not
+ * oidc-provider's, but lives in the same table: hashed ID, encrypted payload, deleted with the
+ * sessions and tokens of its account.
+ */
+export const AUTH_SESSION_MODEL = 'HeadlessSession';
+
 const NUL = String.fromCharCode(0);
 
 function hasNul(value: unknown): boolean {

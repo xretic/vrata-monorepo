@@ -7,7 +7,7 @@ import type { WorkLimiter } from '../authn/work-limiter.js';
 import type { PasswordReset } from '../registration/password-reset.js';
 import type { Registration } from '../registration/registration.js';
 import type { ProviderRegistry } from '../oidc/registry.js';
-import type { AttemptLimits } from '../security/attempt-limits.js';
+import type { AttemptLimits, LimitedAction } from '../security/attempt-limits.js';
 import type { EmailVerification } from '../registration/verify-email.js';
 
 export interface LoginEvent {
@@ -26,7 +26,7 @@ export interface LoginEvent {
 /** Somebody ran into a limit (SEC-AUTH-04). */
 export interface LimitEvent {
 	readonly realmId: string;
-	readonly limit: 'sign_in' | 'register' | 'reset' | 'link';
+	readonly limit: 'sign_in' | LimitedAction;
 	readonly clientId?: string;
 	readonly ip?: string;
 	readonly userAgent?: string;
