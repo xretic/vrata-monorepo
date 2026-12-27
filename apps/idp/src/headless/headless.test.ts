@@ -80,6 +80,8 @@ interface FactorCall {
 }
 const attempts: FactorCall[] = [];
 const enrolments: FactorCall[] = [];
+/** Lets a test hold the answers until several requests are past the look at the session. */
+let beforeAttempt: () => Promise<void> = () => Promise.resolve();
 const CODE = '123456';
 let refusal: 'invalid_code' | 'rate_limited' | 'not_enrolled' | 'revoked' = 'invalid_code';
 let mayEnroll = true;
@@ -224,13 +226,12 @@ beforeAll(async () => {
 					},
 				}),
 				totp: {
-					attempt: (realmId, userId, code, signedInAt, request) => {
+					attempt: async (realmId, userId, code, signedInAt, request) => {
 						attempts.push({ realmId, userId, signedInAt, request });
-						return Promise.resolve(
-							code === CODE
-								? { ok: true, enrolled: false }
-								: { ok: false, reason: refusal },
-						);
+						await beforeAttempt();
+						return code === CODE
+							? { ok: true, enrolled: false }
+							: { ok: false, reason: refusal };
 					},
 					enroll: (realmId, _slug, userId, signedInAt) => {
 						enrolments.push({ realmId, userId, signedInAt });
@@ -526,6 +527,7 @@ describe('no code before the second factor', () => {
 describe('SEC-API-04: the second step', () => {
 	afterEach(() => {
 		vi.useRealTimers();
+		beforeAttempt = () => Promise.resolve();
 	});
 
 	const second = (
@@ -600,9 +602,12 @@ describe('SEC-API-04: the second step', () => {
 
 	it('works once, also for two requests at the same moment', async () => {
 		const session = await sessionFor('shop');
+		beforeAttempt = () => vi.waitUntil(() => attempts.length === 2).then(() => undefined);
 		const both = await Promise.all([second('shop', session), second('shop', session)]);
 		expect(both.map((response) => response.statusCode).sort()).toEqual([200, 400]);
+		// A used one does not even reach the codes.
 		expect((await second('shop', session)).json()).toEqual(refused);
+		expect(attempts).toHaveLength(2);
 	});
 
 	it('ends after ten minutes', async () => {
