@@ -155,7 +155,8 @@ integration/          sign-in on real PostgreSQL (`pnpm test:integration`)
 - `issueAuthorizationCode` builds a grant and a code with oidc-provider's own models. We never issue
   tokens here (SEC-API-03). Tests pin this behaviour: read them when oidc-provider is upgraded.
 - `user_ip` is what the site says. With `site` set, `attempt-limits.ts` counts addresses per client, and all
-  calls of a client together (100 per 10 seconds); the limit per account stays shared, so that guesses do
+  calls of a client together (100 per 10 seconds; known users and steps without argon2 have totals of their own, so
+  that a flood of the public form does not lock them out); the limit per account stays shared, so that guesses do
   not multiply with the number of sites (SEC-API-05). Audit events carry `client_id` and `headless: true`
   (`RequestContext.headlessClientId` for those that `@vrata/db` writes).
 - A due second factor answers `403 insufficient_authorization` with an `auth_session` and no code

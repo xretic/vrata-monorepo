@@ -670,11 +670,11 @@
         },
         "oidc_clients_verify_email_uri_https": {
           "name": "oidc_clients_verify_email_uri_https",
-          "value": "verify_email_uri ~ '^https://[^/#][^#]*$'"
+          "value": "verify_email_uri ~ '^https://[^/?#@[:space:]]+([/?][^#[:space:]]*)?$'"
         },
         "oidc_clients_reset_password_uri_https": {
           "name": "oidc_clients_reset_password_uri_https",
-          "value": "reset_password_uri ~ '^https://[^/#][^#]*$'"
+          "value": "reset_password_uri ~ '^https://[^/?#@[:space:]]+([/?][^#[:space:]]*)?$'"
         }
       },
       "isRLSEnabled": false

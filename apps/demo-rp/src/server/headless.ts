@@ -23,11 +23,12 @@ const secondFactor = z.object({
 });
 const refused = z.object({ error: refusal });
 
-/** The address our own proxy saw, for Vrata's limits. Anything before the last entry can be forged. */
+/**
+ * The address our own proxy saw, for Vrata's limits: the last entry, because the browser can write the ones
+ * before it. Without a proxy it can write them all, so let nobody reach this server around the proxy.
+ */
 async function userIp(): Promise<string> {
-	const nearest = (await headers()).get('x-forwarded-for')?.split(',').at(-1)?.trim();
-	if (nearest === undefined) throw new Error('no address of the user: is the proxy missing?');
-	return nearest;
+	return (await headers()).get('x-forwarded-for')?.split(',').at(-1)?.trim() ?? '';
 }
 
 /** No organization in the request: Vrata knows it from the credentials. */

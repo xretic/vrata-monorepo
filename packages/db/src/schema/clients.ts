@@ -33,11 +33,11 @@ export const oidcClients = vrata.table(
 		// admin-api checks more; this keeps a token away from http and from a fragment of somebody else.
 		check(
 			'oidc_clients_verify_email_uri_https',
-			sql`verify_email_uri ~ '^https://[^/#][^#]*$'`,
+			sql`verify_email_uri ~ '^https://[^/?#@[:space:]]+([/?][^#[:space:]]*)?$'`,
 		),
 		check(
 			'oidc_clients_reset_password_uri_https',
-			sql`reset_password_uri ~ '^https://[^/#][^#]*$'`,
+			sql`reset_password_uri ~ '^https://[^/?#@[:space:]]+([/?][^#[:space:]]*)?$'`,
 		),
 	],
 );

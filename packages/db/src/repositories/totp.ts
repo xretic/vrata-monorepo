@@ -108,10 +108,8 @@ export function startTotpEnrollment(
 
 export type TotpAttempt =
 	| { readonly ok: true; readonly enrolled: boolean }
-	| {
-			readonly ok: false;
-			readonly reason: 'invalid_code' | 'rate_limited' | 'not_enrolled' | 'revoked';
-	  };
+	| { readonly ok: false; readonly reason: 'invalid_code' | 'not_enrolled' | 'revoked' }
+	| { readonly ok: false; readonly reason: 'rate_limited'; readonly retryAfterSeconds: number };
 
 export interface TotpAttemptOptions {
 	readonly now?: Date;
@@ -151,13 +149,13 @@ export function attemptTotp(
 		...context(options.request ?? {}),
 		details: { method: 'totp', ...viaSite(options.request ?? {}), ...details },
 	});
-	const refuse = (
-		reason: 'invalid_code' | 'rate_limited' | 'not_enrolled' | 'revoked',
-	): Change<TotpAttempt> => ({
-		result: { ok: false, reason },
-		audit: audit('failure', 'user.mfa_verified', { reason }),
+	const refused = (result: Extract<TotpAttempt, { ok: false }>): Change<TotpAttempt> => ({
+		result,
+		audit: audit('failure', 'user.mfa_verified', { reason: result.reason }),
 		events: [],
 	});
+	const refuse = (reason: 'invalid_code' | 'not_enrolled' | 'revoked') =>
+		refused({ ok: false, reason });
 
 	return withEvents(db, async (tx): Promise<Change<TotpAttempt>> => {
 		const signIn = await lockSignIn(tx, realmId, userId, signedInAt);
@@ -183,7 +181,11 @@ export function attemptTotp(
 		}
 		if (locked === undefined) throw new Error('mfa_failures: could not lock the failure row');
 		const failures = locked.failures === 0 ? undefined : locked;
-		if (!mfaAttemptAllowed(failures, now, policy).allowed) return refuse('rate_limited');
+		const throttle = mfaAttemptAllowed(failures, now, policy);
+		if (!throttle.allowed) {
+			const seconds = Math.ceil((throttle.retryAt.getTime() - now.getTime()) / 1_000);
+			return refused({ ok: false, reason: 'rate_limited', retryAfterSeconds: seconds });
+		}
 
 		// Confirmed first, then the newest pending one.
 		const [factor] = await tx

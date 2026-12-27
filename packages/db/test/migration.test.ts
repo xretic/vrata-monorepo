@@ -416,6 +416,8 @@ describe('SEC-DATA-02: least-privilege grants', () => {
 			for (const uri of [
 				'http://site.example.test/',
 				'https:///x',
+				'https://site.example.test@evil.example/',
+				'https://site.example.test/a\nb',
 				'https://site.example.test/#x',
 				'/x',
 				'',

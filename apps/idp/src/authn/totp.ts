@@ -8,10 +8,8 @@ import type { RequestContext } from '@vrata/db';
 
 type AttemptResult =
 	| { readonly ok: true; readonly enrolled: boolean }
-	| {
-			readonly ok: false;
-			readonly reason: 'invalid_code' | 'rate_limited' | 'not_enrolled' | 'revoked';
-	  };
+	| { readonly ok: false; readonly reason: 'invalid_code' | 'not_enrolled' | 'revoked' }
+	| { readonly ok: false; readonly reason: 'rate_limited'; readonly retryAfterSeconds: number };
 
 export interface TotpDeps {
 	/** `signedInAt`: `loginTs` of the session; a revoked sign-in binds no factor (SEC-AUTH-07). */

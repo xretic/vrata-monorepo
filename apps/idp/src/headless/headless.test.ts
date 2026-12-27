@@ -229,8 +229,9 @@ beforeAll(async () => {
 					attempt: async (realmId, userId, code, signedInAt, request) => {
 						attempts.push({ realmId, userId, signedInAt, request });
 						await beforeAttempt();
-						return code === CODE
-							? { ok: true, enrolled: false }
+						if (code === CODE) return { ok: true, enrolled: false };
+						return refusal === 'rate_limited'
+							? { ok: false, reason: refusal, retryAfterSeconds: 840 }
 							: { ok: false, reason: refusal };
 					},
 					enroll: (realmId, _slug, userId, signedInAt) => {
@@ -638,6 +639,7 @@ describe('SEC-API-04: the second step', () => {
 		const response = await second('shop', session, { code: '000000' });
 		expect(response.statusCode).toBe(status);
 		expect(response.json()).toEqual({ error });
+		expect(response.headers['retry-after']).toBe(status === 429 ? '840' : undefined);
 	});
 
 	it('an authorization code or a made-up value is no session', async () => {

@@ -174,6 +174,36 @@ describe('sign-in', () => {
 		expect((await limits.allow('register', visitor)).allowed).toBe(true);
 	});
 
+	it('SEC-API-05: a flood of the public form does not lock out the users of the site', async () => {
+		const shop = { ...ada, site: 'shop' };
+		await open(await limits.signIn(shop)).succeeded();
+		const stranger = (index: number) => ({
+			...shop,
+			subject: `user${String(index)}@example.test`,
+			address: somewhere(index),
+		});
+		for (let index = 0; index < 200; index += 1) await limits.signIn(stranger(index));
+		expect((await limits.signIn(stranger(200))).allowed).toBe(false);
+		expect((await limits.allow('register', stranger(200))).allowed).toBe(false);
+
+		expect((await limits.signIn(shop)).allowed).toBe(true);
+		expect((await limits.allow('totp', shop)).allowed).toBe(true);
+		expect((await limits.allow('reset', shop)).allowed).toBe(true);
+	});
+
+	it('SEC-API-05: sign-ins from known addresses have a total limit too', async () => {
+		const one = (index: number) => ({ ...ada, site: 'shop', address: somewhere(index) });
+		for (let index = 0; index < 101; index += 1) {
+			await open(await limits.signIn(one(index))).succeeded();
+			vi.advanceTimersByTime(1_000);
+		}
+		vi.advanceTimersByTime(10_000);
+		const results: boolean[] = [];
+		for (let index = 0; index < 101; index += 1)
+			results.push((await limits.signIn(one(index))).allowed);
+		expect(results.indexOf(false)).toBe(100);
+	});
+
 	it('SEC-API-05: guesses at one account through many sites still share its limit', async () => {
 		for (let index = 0; index < 100; index += 1)
 			await fail({ ...ada, site: `site${String(index % 5)}`, address: somewhere(index) });

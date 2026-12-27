@@ -42,6 +42,7 @@ import {
 	checkLimit,
 	checkPassword,
 	PASSWORD_WORK_BUSY,
+	factorLocked,
 	refusePassword,
 	withPasswordWork,
 } from '../authn/password-step.js';
@@ -235,7 +236,7 @@ export class InteractionController {
 			if (result.reason === 'revoked')
 				return fail(reply, { status: 400, error: 'interaction_expired' });
 			if (result.reason === 'rate_limited')
-				return fail(reply, { status: 429, error: 'rate_limited' });
+				return refusePassword(reply, factorLocked(result.retryAfterSeconds));
 			if (result.reason === 'not_enrolled')
 				return fail(reply, { status: 400, error: 'invalid_request' });
 			return fail(reply, { status: 401, error: 'invalid_credentials' });

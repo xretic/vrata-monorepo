@@ -22,7 +22,7 @@ import {
 } from '@vrata/contracts/headless';
 import type { TotpEnrollment } from '@vrata/contracts/interaction';
 import type { FastifyReply } from 'fastify';
-import { checkLimit, checkPassword, refusePassword } from '../authn/password-step.js';
+import { checkLimit, checkPassword, factorLocked, refusePassword } from '../authn/password-step.js';
 import { INTERACTION_DEPS, type InteractionDeps } from '../interaction/services.js';
 import { ACR, secondFactorDue } from '../oidc/mfa.js';
 import { fail, fromSite, requestOf } from './answers.js';
@@ -122,7 +122,8 @@ export class HeadlessController {
 			requestOf(site, ip),
 		);
 		if (!result.ok) {
-			if (result.reason === 'rate_limited') return fail(reply, 429, 'rate_limited');
+			if (result.reason === 'rate_limited')
+				return refusePassword(reply, factorLocked(result.retryAfterSeconds));
 			// The session stays: the user types the next code.
 			if (result.reason === 'invalid_code') return fail(reply, 401, 'invalid_credentials');
 			return fail(reply, 400, 'invalid_session');

@@ -24,6 +24,14 @@ export const PASSWORD_WORK_BUSY: PasswordRefusal = Object.freeze({
 	retryAfterSeconds: 1,
 });
 
+/** SEC-AUTH-08: too many wrong codes; the factor is locked for the rest of the window. */
+export const factorLocked = (retryAfterSeconds: number): PasswordRefusal => ({
+	ok: false,
+	status: 429,
+	error: 'rate_limited',
+	retryAfterSeconds,
+});
+
 /** Runs argon2 work under the limiter; BUSY when the instance is saturated (A15). */
 export function withPasswordWork<T>(
 	deps: Pick<InteractionServices, 'passwordWork'>,

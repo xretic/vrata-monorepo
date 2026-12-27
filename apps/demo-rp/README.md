@@ -102,7 +102,7 @@ Never write the bodies of these requests to a log: they have passwords and one-t
 1. Make a new PKCE verifier for every attempt and keep it on the server.
 2. `POST {issuer}/api/v1/sign-in` with HTTP Basic `client_id:client_secret`. `user_ip` is the address of the person,
    from **your** proxy. Take the entry your proxy added, not one the browser can write: the limits against password
-   guessing count it.
+   guessing count it. Your server must be reachable only through that proxy.
 3. On `403 insufficient_authorization` ask for the code of the authenticator app and send it with the
    `auth_session` to `sign-in/totp`. Keep `auth_session` in the session on your server.
 4. Redeem the `authorization_code` within 60 seconds (`redeemCode()`), without `redirect_uri`.
@@ -116,12 +116,20 @@ Never write the bodies of these requests to a log: they have passwords and one-t
 Show the answers as they are. `check_inbox` comes whether or not the address has an account; don't add a hint that
 tells the difference.
 
+**An address counts only when it is confirmed.** People can sign in before they confirm it, and then the ID token says
+`"email_verified": false`. Check that before you use `email` for anything, and never look up an existing account by an
+unconfirmed address: somebody could have typed yours.
+
 The links in e-mails end in `#token=…`. A browser doesn't send that part to any server, so a script of your page reads
 it, removes it from the address bar and posts it with the password
 ([`account-form.tsx`](src/app/account/[form]/account-form.tsx)). Load no scripts of others on these pages. Confirming an
 address needs the password too: this way nobody can confirm an account that a stranger registered with their address.
 
 ### 6. Limits
+
+Your application may send 100 requests in 10 seconds of each kind: sign-ins of people who used the same address before;
+other sign-ins, registrations and links; codes and reset requests. Each person has limits of their own on top. If
+strangers flood your public form, others are refused with them, so slow down floods in front of it.
 
 On `429` and `503` wait as long as `Retry-After` says. Don't retry a wrong password by yourself: it counts as another
 attempt.

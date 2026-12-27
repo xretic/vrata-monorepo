@@ -247,6 +247,8 @@ describe('attemptTotp', () => {
 		).toEqual({
 			ok: false,
 			reason: 'rate_limited',
+			// The window began with the first wrong code, a minute ago.
+			retryAfterSeconds: 14 * 60,
 		});
 		const after = later(15 * 60_000);
 		expect(
@@ -292,7 +294,7 @@ describe('attemptTotp', () => {
 			await idp(() =>
 				attemptTotp(t.db, keyring, acme, id, '000000', SIGNED_IN, { now: later(10) }),
 			),
-		).toEqual({ ok: false, reason: 'rate_limited' });
+		).toMatchObject({ ok: false, reason: 'rate_limited' });
 	});
 
 	it('SEC-API-05: the audit event names the site that sent the address', async () => {

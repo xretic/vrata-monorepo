@@ -67,7 +67,7 @@ flowchart LR
 | A22 | **Host header / cache poisoning** of discovery documents. | Fixed issuer (PROT-09); `no-store` on dynamic responses; Caddy rejects unknown hosts. |
 | A23 | **Account prepared on somebody else's address** (registered by a stranger, confirmed by the owner of the mailbox, then shared by both). | Confirming needs the password of the account; a reset of an unconfirmed account removes the stranger's password and factors (AUTH-12). |
 | A24 | **Acting for another organization**: a site or a script sends a foreign organization identifier to the headless API, to create users there or sign them in. | The client's credentials decide the realm, identifiers do not; one answer for every failure (API-01). |
-| A25 | **Stolen client secret of a headless site.** | Reaches one realm only, with the same limits and uniform answers as everybody else (AUTH-03, AUTH-04, API-05) and no access to existing users without their credentials; the secret can be rotated at once. Registration in that realm is open to the thief until then. |
+| A25 | **Stolen client secret of a headless site.** | Reaches one realm only, with uniform answers (AUTH-03), the limits per account (AUTH-04) and the total of the client (API-05), and no access to existing users without their credentials. The limits per address do not hold: the thief names the addresses. The secret can be rotated at once; see the residual risks for the time until then. |
 | A26 | **Malicious or broken headless site** that sends false user addresses or floods the API, to lock out users of other organizations or use up argon2. | Address limits per client, a total limit per client (API-05), concurrency limit (AUTH-05). |
 | A27 | **User of one organization accepted by another site** (token confusion). | An issuer and signing keys per realm, codes bound to the client (API-03); the site checks `iss` and `aud`, which the integration guide and demo-rp show. |
 | A28 | **One-time token sent to a stranger's page**: somebody makes the links in e-mails lead elsewhere. | The page is an exact `https` URL that only an administrator with a second factor sets, audited with its address; no request and no event carries one; the worker reads it when it sends, within the realm and only while the API is on for the client (API-06). |
@@ -79,10 +79,19 @@ flowchart LR
 - A site that uses the headless API ([ADR-0022](../adr/0022-headless-sign-in-api.md)) sees the passwords
   typed into its forms, so a break-in there exposes them. It is off by default, an administrator
   accepts this per client, and the hosted pages stay available.
+- Until a stolen client secret is rotated, the thief can try passwords across the accounts of that realm, 100 in
+  10 seconds and 100 failures an hour per account, and can register addresses (where registration is open) and
+  request resets, each of which sends a mail. The audit log names the client in all of them. Refused client
+  credentials are in the request log only (`401`), as at the token endpoint: nobody was authenticated.
+- About ten addresses are enough to use up the total of a headless site through its public form. Sign-ins from
+  where the user signed in before, codes and reset requests have totals of their own; new visitors are refused
+  until the flood ends.
+- One site of a realm can have reset links sent to every user of the realm, also to those who never used it, and
+  they open its page. The realm is the trust boundary: put sites that do not trust each other in different ones.
 - Guesses at one account share an hourly limit, whichever site or page they come through. A headless site
   that sends false addresses can therefore use up that limit for users of its own organization, as a
   botnet can; an address from which the user signed in before stays open.
-- A headless site may send up to 100 sign-ins at once and so fill the queue for argon2 work of an instance:
+- A headless site may send up to 200 sign-ins at once and so fill the queue for argon2 work of an instance:
   other organizations get a 503 with `Retry-After` until it is empty again.
 - A compromised login server can phish passwords typed into it until detected. Passkeys
   reduce the blast radius; Subresource Integrity is not applicable to dynamically rendered

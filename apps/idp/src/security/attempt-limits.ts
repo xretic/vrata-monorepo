@@ -31,6 +31,12 @@ const RULES = {
 	 * `burst`: what one visitor sends beyond that must not use up the limit of the whole site.
 	 */
 	site: { points: 100, duration: 10 },
+	/**
+	 * The same for sign-ins from where the account has signed in before, and for steps without argon2 work.
+	 * Apart, so that strangers who flood the public form of a site do not lock out the users it has.
+	 */
+	siteKnown: { points: 100, duration: 10 },
+	siteLight: { points: 100, duration: 10 },
 	/** Requests of any kind that can cost argon2 work, from one address. */
 	burst: { points: 60, duration: MINUTE },
 	addressFailures: { points: 100, duration: HOUR },
@@ -156,18 +162,18 @@ export function createAttemptLimits(counter: CounterFactory = memoryCounter): At
 	return {
 		async signIn(attempt) {
 			const keys = keysOf(attempt);
+			// No lockout: guesses from everywhere stop at the limits of the account and of the site, but its
+			// owner still signs in from an address that has done so before.
+			const known = (await rule('known').get(keys.pair)) !== null;
 			const flood = await spendAll([
 				['burst', keys.address],
-				['site', keys.site],
+				[known ? 'siteKnown' : 'site', keys.site],
 			]);
 			if (flood !== undefined) return flood;
 			const place = await spend('pairFailures', keys.pair);
 			if (typeof place !== 'number') return place;
 			const spray = await spendAll([['addressFailures', keys.address]]);
 			if (spray !== undefined) return spray;
-			// No lockout: guesses from everywhere stop at the limit of the account, but its owner still
-			// signs in from an address that has done so before.
-			const known = (await rule('known').get(keys.pair)) !== null;
 			if (!known) {
 				const full = await spend('accountFailures', keys.account);
 				if (typeof full !== 'number') return full;
@@ -200,7 +206,7 @@ export function createAttemptLimits(counter: CounterFactory = memoryCounter): At
 			const keys = keysOf(attempt);
 			const refused = await spendAll([
 				['burst', keys.address],
-				['site', keys.site],
+				[action === 'totp' || action === 'reset' ? 'siteLight' : 'site', keys.site],
 				...(action === 'totp'
 					? []
 					: ([
