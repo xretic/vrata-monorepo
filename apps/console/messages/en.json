@@ -32,7 +32,9 @@
 		},
 		"signOut": "Sign out",
 		"breadcrumb": "Breadcrumb",
-		"organization": "Organization"
+		"organization": "Organization",
+		"backToConsole": "Back to the console",
+		"accountMenu": "Account menu"
 	},
 	"nav": {
 		"applications": "Applications",
@@ -291,5 +293,26 @@
 		"defaultColor": "Use Vrata’s colour",
 		"save": "Save the look",
 		"saved": "The look is saved"
+	},
+	"settings": {
+		"profile": "Profile",
+		"role": "Role",
+		"interface": "Interface",
+		"session": "Session",
+		"sessionText": "Signs you out of the console in this browser."
+	},
+	"roles": {
+		"owner": {
+			"name": "Owner",
+			"text": "Can change everything, including administrators and the console itself."
+		},
+		"admin": {
+			"name": "Administrator",
+			"text": "Can change organizations, their applications and users. Can’t change other administrators."
+		},
+		"viewer": {
+			"name": "Viewer",
+			"text": "Can look at everything and change nothing."
+		}
 	}
 }

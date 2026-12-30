@@ -2,16 +2,7 @@
 'use client';
 
 import type { InteractionRedirect } from '@vrata/contracts/interaction';
-import {
-	Button,
-	ClockIcon,
-	IconTile,
-	IdentityIcon,
-	KeyIcon,
-	MailIcon,
-	ProfileIcon,
-	type IconTileProps,
-} from '@vrata/ui';
+import { Button, DoneIcon } from '@vrata/ui';
 import { useTranslations } from 'use-intl';
 import type { ApiFailure, ApiResult } from '../../shared/api/result';
 import { useAction } from '../../shared/lib/use-action';
@@ -25,14 +16,6 @@ export interface ConsentFormProps {
 	readonly onDenied: (redirectTo: string) => void;
 	readonly onFailure: (failure: ApiFailure) => void;
 }
-
-const PICTURES: ReadonlyMap<string, IconTileProps> = new Map([
-	['openid', { icon: IdentityIcon, tone: 'green' }],
-	['profile', { icon: ProfileIcon, tone: 'violet' }],
-	['email', { icon: MailIcon, tone: 'blue' }],
-	['offline_access', { icon: ClockIcon, tone: 'amber' }],
-]);
-const UNKNOWN: IconTileProps = { icon: KeyIcon, tone: 'neutral' };
 
 export function ConsentForm({
 	scopes,
@@ -59,10 +42,10 @@ export function ConsentForm({
 	};
 	return (
 		<>
-			<ul className="flex flex-col gap-4 rounded-xl border border-border bg-surface p-4 font-medium">
+			<ul className="flex flex-col gap-3 rounded-xl border border-border bg-surface p-4 font-medium">
 				{scopes.map((scope) => (
-					<li key={scope} className="flex items-center gap-3.5">
-						<IconTile {...(PICTURES.get(scope) ?? UNKNOWN)} />
+					<li key={scope} className="flex items-start gap-3">
+						<DoneIcon className="mt-0.5 size-5 flex-none text-muted-foreground" />
 						<span className="min-w-0 wrap-anywhere">{describe(scope)}</span>
 					</li>
 				))}

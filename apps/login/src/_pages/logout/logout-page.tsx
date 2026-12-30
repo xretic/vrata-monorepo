@@ -2,7 +2,6 @@
 'use client';
 
 import type { LogoutPageParameters } from '@vrata/contracts/links';
-import { ExpiredIcon, SignOutIcon } from '@vrata/ui';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslations } from 'use-intl';
 import { SignOutForm } from '../../features/sign-out';
@@ -29,15 +28,7 @@ export function LogoutPage({ request, api, leave }: LogoutPageProps) {
 
 function Expired({ announce = false }: { readonly announce?: boolean }) {
 	const t = useTranslations('signOut');
-	return (
-		<Screen
-			icon={ExpiredIcon}
-			tone="amber"
-			announce={announce}
-			title={t('expiredTitle')}
-			text={t('expiredText')}
-		/>
-	);
+	return <Screen announce={announce} title={t('expiredTitle')} text={t('expiredText')} />;
 }
 
 interface SignOutProps extends Omit<LogoutPageProps, 'request'> {
@@ -70,10 +61,10 @@ function SignOut({ request, api, leave }: SignOutProps) {
 	if (action.failure?.error === 'interaction_expired') return <Expired announce />;
 	// If it did not work by itself, the buttons are the way to try again.
 	if (leaving || (!confirm && action.failure === undefined)) {
-		return <Screen icon={SignOutIcon} tone="blue" title={t('busy')} />;
+		return <Screen title={t('busy')} />;
 	}
 	return (
-		<Screen icon={SignOutIcon} tone="blue" title={t('title')} text={t('text')}>
+		<Screen title={t('title')} text={t('text')}>
 			<SignOutForm busy={action.busy} failure={action.failure} onAnswer={finish} />
 		</Screen>
 	);

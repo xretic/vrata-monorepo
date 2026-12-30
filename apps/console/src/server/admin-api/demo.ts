@@ -249,7 +249,7 @@ function changeHeadless(
 }
 
 const api: AdminApi = {
-	me: () => answer(() => ({ subject: ADMIN_ID, canWrite: true })),
+	me: () => answer(() => ({ subject: ADMIN_ID, canWrite: true, role: 'owner' as const })),
 	listRealms: () => answer(() => ({ items: REALMS, next: null })),
 	getBranding: (realm) =>
 		answer(() => open(realm).branding ?? { logo: null, primaryColor: null }),

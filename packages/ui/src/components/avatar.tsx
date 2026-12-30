@@ -1,8 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
 import { cn } from '../lib/cn.js';
-import { TONES, type Tone } from './tone.js';
-
-const COLOURS: readonly Tone[] = ['green', 'blue', 'amber', 'violet', 'rose'];
 
 /** One or two letters: "Alice Novak" is AN, "alice@example.test" is A. */
 export function initialsOf(name: string): string {
@@ -11,23 +8,26 @@ export function initialsOf(name: string): string {
 	return ends.map((word) => /^./u.exec(word ?? '')?.[0].toUpperCase() ?? '').join('');
 }
 
+const SIZES = { sm: 'size-8 text-xs', default: 'size-10 text-sm', lg: 'size-14 text-xl' } as const;
+
 export interface AvatarProps {
 	readonly name: string;
-	/** Decides the colour, so a person keeps it when the name changes. */
-	readonly id: string;
-	readonly size?: 'default' | 'lg' | undefined;
+	readonly size?: keyof typeof SIZES | undefined;
+	/** "primary" is the person who is signed in. */
+	readonly tone?: 'neutral' | 'primary' | undefined;
 }
 
 /** A person's initials. No picture is loaded from anywhere. */
-export function Avatar({ name, id, size = 'default' }: AvatarProps) {
-	const sum = Array.from(id).reduce((total, letter) => total + (letter.codePointAt(0) ?? 0), 0);
+export function Avatar({ name, size = 'default', tone = 'neutral' }: AvatarProps) {
 	return (
 		<span
 			aria-hidden="true"
 			className={cn(
 				'inline-flex flex-none items-center justify-center rounded-full font-semibold',
-				size === 'lg' ? 'size-14 text-xl' : 'size-10 text-sm',
-				TONES[COLOURS[sum % COLOURS.length] ?? 'green'],
+				SIZES[size],
+				tone === 'primary'
+					? 'bg-primary text-primary-foreground'
+					: 'bg-muted text-muted-foreground',
 			)}
 		>
 			{initialsOf(name)}

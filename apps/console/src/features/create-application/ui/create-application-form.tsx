@@ -100,7 +100,7 @@ export function CreateApplicationForm({ realm, onCreated, children }: CreateAppl
 								value={value}
 								label={t(value)}
 								description={t(text)}
-								{...CLIENT_PICTURES[value]}
+								icon={CLIENT_PICTURES[value]}
 								{...form.register('kind')}
 							/>
 						))}

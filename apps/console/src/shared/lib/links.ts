@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Addresses of the console's pages.
 
+/** Of the person who is signed in, not of an organization. */
+export const SETTINGS_HREF = '/settings';
+
 export type Section = 'applications' | 'users' | 'audit' | 'appearance';
 
 export function sectionHref(realm: string, section: Section): string {

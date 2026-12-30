@@ -13,7 +13,12 @@ const api = httpAdminApi({
 const answer = (status: number, body: unknown) => {
 	upstream.mockResolvedValue(Response.json(body, { status }));
 };
-const me = { sub: 'admin-1', roles: ['realm-admin'], permissions: ['read', 'write'], mfa: true };
+const me = {
+	sub: 'admin-1',
+	roles: ['viewer', 'admin'],
+	permissions: ['read', 'write'],
+	mfa: true,
+};
 
 beforeEach(() => {
 	vi.resetAllMocks();
@@ -57,7 +62,16 @@ describe('httpAdminApi', () => {
 		[{ ...me, mfa: false }, false],
 	])('offers changes only with the permission and a second factor', async (body, canWrite) => {
 		answer(200, body);
-		await expect(api.me()).resolves.toEqual({ subject: 'admin-1', canWrite });
+		await expect(api.me()).resolves.toEqual({
+			subject: 'admin-1',
+			canWrite,
+			role: 'admin',
+		});
+	});
+
+	it('names no role that it does not know', async () => {
+		answer(200, { ...me, roles: ['auditor'] });
+		await expect(api.me()).resolves.toMatchObject({ role: null });
 	});
 
 	it.each([

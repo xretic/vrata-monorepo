@@ -24,7 +24,7 @@ export function UserPage({ realm, user, events, canWrite }: UserPageProps) {
 		<>
 			<Trail realm={realm} section="users" page={user.displayName ?? user.email} />
 			<div className="flex items-center gap-4">
-				<Avatar id={user.id} name={user.displayName ?? user.email} size="lg" />
+				<Avatar name={user.displayName ?? user.email} size="lg" />
 				<div className="min-w-0">
 					<h1>{user.displayName ?? common('noName')}</h1>
 					<p className="mt-1 wrap-anywhere text-muted-foreground">

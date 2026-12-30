@@ -1,21 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 'use client';
 
-import {
-	BackIcon,
-	Button,
-	ExpiredIcon,
-	FieldError,
-	IdentityIcon,
-	KeyIcon,
-	NewUserIcon,
-	PasswordIcon,
-	PublicAppIcon,
-	SecureIcon,
-	SignInIcon,
-	WelcomeIcon,
-	type GateOpening,
-} from '@vrata/ui';
+import { BackIcon, Button, FieldError, type GateOpening } from '@vrata/ui';
 import { useState } from 'react';
 import { useTranslations } from 'use-intl';
 import { CodeForm } from '../../features/confirm-code';
@@ -114,11 +100,7 @@ export function InteractionPage({
 		switch (step.name) {
 			case 'sign-in':
 				return (
-					<Screen
-						icon={SignInIcon}
-						announce={moved}
-						title={t('signIn.title', { app: appName })}
-					>
+					<Screen announce={moved} title={t('signIn.title', { app: appName })}>
 						<SignInForm
 							signIn={(input) => api.signIn(input)}
 							loginHint={loginHint}
@@ -150,8 +132,6 @@ export function InteractionPage({
 			case 'sign-up':
 				return (
 					<Screen
-						icon={NewUserIcon}
-						tone="blue"
 						announce={moved}
 						trail={trail(t('signUp.title'))}
 						title={t('signUp.title')}
@@ -191,8 +171,6 @@ export function InteractionPage({
 			case 'forgot':
 				return (
 					<Screen
-						icon={KeyIcon}
-						tone="amber"
 						announce={moved}
 						trail={trail(t('forgot.title'))}
 						title={t('forgot.title')}
@@ -219,13 +197,7 @@ export function InteractionPage({
 				);
 			case 'code':
 				return (
-					<Screen
-						icon={SecureIcon}
-						tone="violet"
-						announce={moved}
-						title={t('code.title')}
-						text={t('code.text')}
-					>
+					<Screen announce={moved} title={t('code.title')} text={t('code.text')}>
 						<CodeForm
 							confirmCode={(code) => api.confirmCode(code)}
 							onDone={follow}
@@ -235,19 +207,11 @@ export function InteractionPage({
 				);
 			case 'locked':
 				return (
-					<Screen
-						icon={PasswordIcon}
-						tone="rose"
-						announce
-						title={t('code.lockedTitle')}
-						text={t('code.lockedText')}
-					/>
+					<Screen announce title={t('code.lockedTitle')} text={t('code.lockedText')} />
 				);
 			case 'authenticator':
 				return (
 					<Screen
-						icon={PublicAppIcon}
-						tone="violet"
 						announce={moved}
 						title={t('authenticator.title')}
 						text={t('authenticator.text')}
@@ -264,8 +228,6 @@ export function InteractionPage({
 			case 'consent':
 				return (
 					<Screen
-						icon={IdentityIcon}
-						tone="blue"
 						announce={moved}
 						title={t('consent.title', { app: appName })}
 						text={t('consent.text')}
@@ -286,7 +248,6 @@ export function InteractionPage({
 			case 'return':
 				return (
 					<Screen
-						icon={WelcomeIcon}
 						announce
 						title={t('return.title')}
 						text={t('return.text', { app: appName })}
@@ -294,13 +255,7 @@ export function InteractionPage({
 				);
 			case 'expired':
 				return (
-					<Screen
-						icon={ExpiredIcon}
-						tone="amber"
-						announce={moved}
-						title={t('expired.title')}
-						text={t('expired.text')}
-					/>
+					<Screen announce={moved} title={t('expired.title')} text={t('expired.text')} />
 				);
 		}
 	};

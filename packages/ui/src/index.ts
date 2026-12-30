@@ -23,9 +23,7 @@ export {
 } from './components/field.js';
 export { BrandLogo, type BrandLogoProps } from './components/brand-logo.js';
 export { GateLeaf, type GateLeafProps, type GateOpening } from './components/gate-leaf.js';
-export { IconTile, type IconTileProps } from './components/icon-tile.js';
 export { Logo } from './components/logo.js';
-export type { Tone } from './components/tone.js';
 export * from './icons.js';
 export { Input, type InputProps } from './components/input.js';
 export { NativeSelect, type NativeSelectProps } from './components/native-select.js';

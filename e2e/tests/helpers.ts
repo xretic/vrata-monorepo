@@ -66,20 +66,20 @@ export async function enterPassword(page: Page, email: string, password = PASSWO
 	await page.getByRole('button', { name: 'Sign in' }).click();
 }
 
-/** Signs an administrator in to the console, from the page they asked for back to it. */
 /**
- * Waits until React has taken over the page of the console: before that a click or a typed value is lost,
+ * Waits until React has taken over the page of an app: before that a click or a typed value is lost,
  * and Playwright is faster than any person.
  */
-export async function started(page: Page) {
+export async function started(page: Page, origin: string = ORIGINS.console) {
 	// Not `waitForFunction`: the CSP forbids the `eval` it uses.
 	await expect(async () => {
-		expect(new URL(page.url()).origin).toBe(ORIGINS.console);
+		expect(new URL(page.url()).origin).toBe(origin);
 		const keys = await page.locator('main').evaluate((main) => Object.keys(main));
 		expect(keys.join()).toContain('__react');
 	}).toPass({ intervals: [50], timeout: 10_000 });
 }
 
+/** Signs an administrator in to the console, from the page they asked for back to it. */
 export async function openConsole(page: Page, url: string, email = 'admin@example.test') {
 	await page.goto(url);
 	await enterPassword(page, email);

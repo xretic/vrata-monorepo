@@ -32,7 +32,9 @@
 		},
 		"signOut": "Odhlásit se",
 		"breadcrumb": "Drobečková navigace",
-		"organization": "Organizace"
+		"organization": "Organizace",
+		"backToConsole": "Zpět do konzole",
+		"accountMenu": "Nabídka účtu"
 	},
 	"nav": {
 		"applications": "Aplikace",
@@ -291,5 +293,26 @@
 		"defaultColor": "Použít barvu Vrat",
 		"save": "Uložit vzhled",
 		"saved": "Vzhled je uložen"
+	},
+	"settings": {
+		"profile": "Profil",
+		"role": "Role",
+		"interface": "Vzhled",
+		"session": "Relace",
+		"sessionText": "Odhlásí vás z konzole v tomto prohlížeči."
+	},
+	"roles": {
+		"owner": {
+			"name": "Vlastník",
+			"text": "Může měnit všechno včetně správců a samotné konzole."
+		},
+		"admin": {
+			"name": "Správce",
+			"text": "Může měnit organizace, jejich aplikace a uživatele. Nemůže měnit jiné správce."
+		},
+		"viewer": {
+			"name": "Čtenář",
+			"text": "Může si vše prohlížet, ale nic měnit."
+		}
 	}
 }

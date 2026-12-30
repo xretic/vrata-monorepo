@@ -32,7 +32,9 @@
 		},
 		"signOut": "Abmelden",
 		"breadcrumb": "Brotkrümelnavigation",
-		"organization": "Organisation"
+		"organization": "Organisation",
+		"backToConsole": "Zurück zur Konsole",
+		"accountMenu": "Kontomenü"
 	},
 	"nav": {
 		"applications": "Anwendungen",
@@ -291,5 +293,26 @@
 		"defaultColor": "Farbe von Vrata verwenden",
 		"save": "Aussehen speichern",
 		"saved": "Aussehen gespeichert"
+	},
+	"settings": {
+		"profile": "Profil",
+		"role": "Rolle",
+		"interface": "Oberfläche",
+		"session": "Sitzung",
+		"sessionText": "Meldet Sie in diesem Browser von der Konsole ab."
+	},
+	"roles": {
+		"owner": {
+			"name": "Inhaber",
+			"text": "Kann alles ändern, auch Administratoren und die Konsole selbst."
+		},
+		"admin": {
+			"name": "Administrator",
+			"text": "Kann Organisationen, ihre Anwendungen und Benutzer ändern, aber keine anderen Administratoren."
+		},
+		"viewer": {
+			"name": "Betrachter",
+			"text": "Kann alles ansehen und nichts ändern."
+		}
 	}
 }

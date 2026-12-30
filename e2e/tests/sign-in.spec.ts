@@ -6,6 +6,7 @@ import {
 	linkFor,
 	ORIGINS,
 	PASSWORD,
+	started,
 	test,
 	title,
 	uniqueEmail,
@@ -65,6 +66,7 @@ test('stays signed in when the user changes their mind', async ({ page }) => {
 	await page.goto(`${ORIGINS.demo}/auth/login`);
 	await enterPassword(page, 'alice@example.test');
 	await page.getByRole('button', { name: 'Allow' }).click();
+	await started(page, ORIGINS.demo);
 	await page.getByRole('button', { name: 'Sign out' }).click();
 	await page.getByRole('button', { name: 'Stay signed in' }).click();
 	await expect(page).toHaveURL(`${ORIGINS.demo}/`);

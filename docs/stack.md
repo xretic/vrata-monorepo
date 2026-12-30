@@ -55,7 +55,7 @@ lockfile; Renovate keeps them current. "Why" links to the ADR where the choice w
 | Shared UI state (console client components) | Zustand | never tokens, secrets or server data, [ADR-0021](adr/0021-frontend-structure-and-state.md) (proposed) |
 | i18n | use-intl (the core of next-intl, same author and API) | `en`, `de`, `fr`, `cs`, `uk` from Phase 1. next-intl 4.17 adds a native compiler and a package with an install script, which `strictDepBuilds` refuses; the login pages need only server-side translation (F0.4) |
 | WebAuthn (browser) | `@simplewebauthn/browser` | |
-| Icons | lucide-react | |
+| Icons | @phosphor-icons/react | MIT, no install script; only the icons we name are bundled |
 
 ## Testing and quality
 
