@@ -56,6 +56,8 @@ export interface OidcRuntime {
 
 /** How long a realm's provider is reused before it is built again from the database. */
 const REALM_CACHE_MAX_AGE_MS = 60_000;
+/** However many messages come that it changed, a realm is not built again more often than this. */
+const REALM_CACHE_MIN_AGE_MS = 1_000;
 
 /** The configuration the OIDC layer reads. */
 export type OidcRuntimeConfig = Pick<
@@ -123,6 +125,7 @@ export function limitAudit(event: LimitEvent) {
 		...(event.userAgent === undefined ? {} : { userAgent: event.userAgent.slice(0, 512) }),
 		details: {
 			limit: event.limit,
+			...(event.challenged === undefined ? {} : { challenged: event.challenged }),
 			...(event.clientId === undefined ? {} : { client_id: event.clientId }),
 			...(event.headless === undefined ? {} : { headless: event.headless }),
 		},
@@ -165,6 +168,7 @@ export async function createOidcRuntime(
 		invalidations,
 		// The bound for when no message comes: Valkey or the worker is away.
 		maxAgeMs: REALM_CACHE_MAX_AGE_MS,
+		minAgeMs: REALM_CACHE_MIN_AGE_MS,
 		load: createRealmLoader({
 			publicAuthUrl: config.publicAuthUrl,
 			cookieKeys: config.cookieKeys.map((key) => key.reveal()),

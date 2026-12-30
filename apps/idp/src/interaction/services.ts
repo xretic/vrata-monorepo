@@ -33,6 +33,8 @@ export interface LimitEvent {
 	readonly userAgent?: string;
 	/** As in `LoginEvent`. */
 	readonly headless?: true;
+	/** Not refused for good: the browser was asked for a proof of work. */
+	readonly challenged?: true;
 }
 
 export interface InteractionServices {

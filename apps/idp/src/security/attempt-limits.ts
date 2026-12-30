@@ -61,6 +61,8 @@ const RULES = {
 	linkAddress: { points: 30, duration: HOUR },
 	linkAccount: { points: 20, duration: HOUR },
 	linkPair: { points: 10, duration: HOUR },
+	/** Which totals have been reported to the audit log. */
+	reports: { points: 1, duration: HOUR },
 } satisfies Record<string, { points: number; duration: number }>;
 type Rule = keyof typeof RULES;
 
@@ -70,20 +72,30 @@ export const memoryCounter: CounterFactory = (options) => new RateLimiterMemory(
 
 export interface Refusal {
 	readonly allowed: false;
+	readonly reason: 'limit';
 	readonly retryAfterSeconds: number;
 	/** Only about once per window: a flood must not fill the audit log too. */
 	readonly report: boolean;
 }
 
+/** So many tries before this one that it needs a proof of work. Never on the headless API. */
+export interface ProofNeeded {
+	readonly allowed: false;
+	readonly reason: 'proof';
+	readonly report: boolean;
+}
+
+/** Whether the request came with a valid proof of work. Asked once at most: a proof is good for one try. */
+export type ProofCheck = () => Promise<boolean>;
+const noProof: ProofCheck = () => Promise.resolve(false);
+
 export interface Allowed {
 	readonly allowed: true;
-	/** So many tries before this one that it needs a proof of work. Never on the headless API. */
-	readonly suspicious: boolean;
-	/** Nothing was done: the server was busy or asked for a proof first. */
-	cancelled(): Promise<void>;
 }
 
 export interface SignInAttempt extends Allowed {
+	/** Nothing was checked: the server was busy. */
+	cancelled(): Promise<void>;
 	/** The password was right. */
 	succeeded(): Promise<void>;
 	/** The password was wrong, or the account may not sign in. */
@@ -110,8 +122,22 @@ export interface Attempt {
 }
 
 export interface AttemptLimits {
-	signIn(attempt: Attempt): Promise<SignInAttempt | Refusal>;
-	allow(action: LimitedAction, attempt: Attempt): Promise<Allowed | Refusal>;
+	signIn(attempt: Attempt, proven?: ProofCheck): Promise<SignInAttempt | Refusal | ProofNeeded>;
+	allow(
+		action: LimitedAction,
+		attempt: Attempt,
+		proven?: ProofCheck,
+	): Promise<Allowed | Refusal | ProofNeeded>;
+}
+
+/** A total of failures or tries. One that is not enforced only decides about the proof of work. */
+interface Total {
+	readonly rule:
+		| 'addressFailures'
+		| 'accountFailures'
+		| `${'register' | 'reset' | 'link'}${'Pair' | 'Address' | 'Account'}`;
+	readonly key: string;
+	readonly enforced: boolean;
 }
 
 function pauseSeconds(pauses: number): number {
@@ -152,6 +178,7 @@ export function createAttemptLimits(counter: CounterFactory = memoryCounter): At
 			if (!(error instanceof RateLimiterRes)) throw error;
 			return {
 				allowed: false,
+				reason: 'limit',
 				retryAfterSeconds: Math.max(1, Math.ceil(error.msBeforeNext / 1000)),
 				// A pause sets the counter to one above the limit, hence two.
 				report: error.consumedPoints <= RULES[name].points + 2,
@@ -159,27 +186,75 @@ export function createAttemptLimits(counter: CounterFactory = memoryCounter): At
 		}
 	}
 
-	/**
-	 * Counts against each rule in turn, up to the first that is used up. Otherwise answers with the
-	 * highest count of them.
-	 */
+	/** Counts against each rule in turn, up to the first that is used up. */
 	async function spendAll(
 		limits: readonly (readonly [Rule, string | undefined])[],
-	): Promise<number | Refusal> {
-		let highest = 0;
+	): Promise<Refusal | undefined> {
 		for (const [name, key] of limits) {
 			const spent = key === undefined ? 0 : await spend(name, key);
 			if (typeof spent !== 'number') return spent;
-			highest = Math.max(highest, spent);
 		}
-		return highest;
+		return undefined;
 	}
-	async function giveBack(limits: readonly (readonly [Rule, string | undefined])[]) {
-		for (const [name, key] of limits) if (key !== undefined) await rule(name).reward(key);
+	async function giveBack(totals: readonly Total[]) {
+		for (const { rule: name, key } of totals) await rule(name).reward(key);
+	}
+	/** True once per window of an hour. */
+	async function firstReport(what: string, { rule: name, key }: Total): Promise<boolean> {
+		const { consumedPoints } = await rule('reports').penalty(`${what}:${name}:${key}`);
+		return consumedPoints === 1;
+	}
+
+	/**
+	 * Counts a try against all totals, or against none of them when it is refused or needs a proof
+	 * first. Otherwise tries that cost nothing would bring the owner of an account closer to its limit.
+	 */
+	async function spendTotals(
+		totals: readonly Total[],
+		asks: boolean,
+		proven: ProofCheck,
+	): Promise<Refusal | ProofNeeded | undefined> {
+		let shown = !asks;
+		if (asks) {
+			let many: Total | undefined;
+			let full = false;
+			for (const total of totals) {
+				const count = (await rule(total.rule).get(total.key))?.consumedPoints ?? 0;
+				if (count >= CHALLENGE_AFTER) many ??= total;
+				if (total.enforced && count >= RULES[total.rule].points) full = true;
+			}
+			// With a limit used up a proof would not help.
+			if (many !== undefined && !full) {
+				shown = await proven();
+				if (!shown)
+					return {
+						allowed: false,
+						reason: 'proof',
+						report: await firstReport('proof', many),
+					};
+			}
+		}
+		const spent: Total[] = [];
+		let many: Total | undefined;
+		for (const total of totals) {
+			spent.push(total);
+			const answer = total.enforced
+				? await spend(total.rule, total.key)
+				: (await rule(total.rule).penalty(total.key)).consumedPoints;
+			if (typeof answer !== 'number') {
+				await giveBack(spent);
+				return { ...answer, report: await firstReport('limit', total) };
+			}
+			if (answer > CHALLENGE_AFTER) many ??= total;
+		}
+		// Parallel tries can all have read the count before the others were added to it.
+		if (many === undefined || shown || (await proven())) return undefined;
+		await giveBack(spent);
+		return { allowed: false, reason: 'proof', report: await firstReport('proof', many) };
 	}
 
 	return {
-		async signIn(attempt) {
+		async signIn(attempt, proven = noProof) {
 			const keys = keysOf(attempt);
 			// No lockout: guesses from everywhere stop at the limits of the account and of the site, but its
 			// owner still signs in from an address that has done so before.
@@ -188,18 +263,24 @@ export function createAttemptLimits(counter: CounterFactory = memoryCounter): At
 				['burst', keys.address],
 				[known ? 'siteKnown' : 'site', keys.site],
 			]);
-			if (typeof flood !== 'number') return flood;
+			if (flood !== undefined) return flood;
 			const place = await spend('pairFailures', keys.pair);
 			if (typeof place !== 'number') return place;
-			const totals = [
-				['addressFailures', keys.address],
-				['accountFailures', known ? undefined : keys.account],
-			] as const;
-			const failures = await spendAll(totals);
-			if (typeof failures !== 'number') return failures;
+			const totals: readonly Total[] = [
+				...(keys.address === undefined
+					? []
+					: [{ rule: 'addressFailures', key: keys.address, enforced: true } as const]),
+				// SEC-AUTH-03: counted from a known address too. Otherwise whoever shares it could tell by the
+				// request for a proof that the account exists.
+				{ rule: 'accountFailures', key: keys.account, enforced: !known },
+			];
+			const refused = await spendTotals(totals, attempt.site === undefined, proven);
+			if (refused !== undefined) {
+				await rule('pairFailures').reward(keys.pair);
+				return refused;
+			}
 			return {
 				allowed: true,
-				suspicious: attempt.site === undefined && failures > CHALLENGE_AFTER,
 				async succeeded() {
 					await giveBack(totals);
 					await rule('pairFailures').delete(keys.pair);
@@ -213,34 +294,29 @@ export function createAttemptLimits(counter: CounterFactory = memoryCounter): At
 					await rule('pairFailures').block(keys.pair, pauseSeconds(consumedPoints));
 				},
 				async cancelled() {
-					await giveBack([...totals, ['pairFailures', keys.pair]]);
+					await giveBack(totals);
+					await rule('pairFailures').reward(keys.pair);
 				},
 			};
 		},
-		async allow(action, attempt) {
+		async allow(action, attempt, proven = noProof) {
 			const keys = keysOf(attempt);
 			const flood = await spendAll([
 				['burst', keys.address],
 				[action === 'totp' || action === 'reset' ? 'siteLight' : 'site', keys.site],
 			]);
-			if (typeof flood !== 'number') return flood;
-			const own =
-				action === 'totp'
+			if (flood !== undefined) return flood;
+			if (action === 'totp') return { allowed: true };
+			const totals: readonly Total[] = [
+				{ rule: `${action}Pair`, key: keys.pair, enforced: true },
+				...(keys.address === undefined
 					? []
-					: ([
-							[`${action}Pair`, keys.pair],
-							[`${action}Address`, keys.address],
-							[`${action}Account`, keys.account],
-						] as const);
-			const tries = await spendAll(own);
-			if (typeof tries !== 'number') return tries;
-			return {
-				allowed: true,
-				// A link from an e-mail is proof enough that somebody is there.
-				suspicious:
-					attempt.site === undefined && action !== 'link' && tries > CHALLENGE_AFTER,
-				cancelled: () => giveBack(own),
-			};
+					: [{ rule: `${action}Address`, key: keys.address, enforced: true } as const]),
+				{ rule: `${action}Account`, key: keys.account, enforced: true },
+			];
+			// A link from an e-mail is proof enough that somebody is there.
+			const asks = attempt.site === undefined && action !== 'link';
+			return (await spendTotals(totals, asks, proven)) ?? { allowed: true };
 		},
 	};
 }

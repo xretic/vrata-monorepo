@@ -182,8 +182,8 @@ beforeAll(async () => {
 						saturated ? Promise.resolve(BUSY) : task(),
 				},
 				limits: {
-					signIn: (attempt) => limits.signIn(attempt),
-					allow: (action, attempt) => limits.allow(action, attempt),
+					signIn: (...args) => limits.signIn(...args),
+					allow: (...args) => limits.allow(...args),
 				},
 				login: (event) => {
 					logins.push(event);
@@ -678,7 +678,12 @@ describe('SEC-API-04: the second step', () => {
 			...limits,
 			allow: (action, attempt) => {
 				seen.push([action, attempt]);
-				return Promise.resolve({ allowed: false, retryAfterSeconds: 7, report: true });
+				return Promise.resolve({
+					allowed: false,
+					reason: 'limit' as const,
+					retryAfterSeconds: 7,
+					report: true,
+				});
 			},
 		};
 		for (const response of [await second('shop', session), await enroll('shop', session)]) {
@@ -813,7 +818,12 @@ describe('accounts (B1.31)', () => {
 				...limits,
 				allow: (...asked) => {
 					seen.push(asked);
-					return Promise.resolve({ allowed: false, retryAfterSeconds: 9, report: true });
+					return Promise.resolve({
+						allowed: false,
+						reason: 'limit' as const,
+						retryAfterSeconds: 9,
+						report: true,
+					});
 				},
 			};
 			const response = await call(step);

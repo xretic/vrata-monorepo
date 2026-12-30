@@ -173,8 +173,8 @@ beforeAll(async () => {
 					},
 				}),
 				limits: {
-					signIn: (attempt) => limits.signIn(attempt),
-					allow: (action, attempt) => limits.allow(action, attempt),
+					signIn: (...args) => limits.signIn(...args),
+					allow: (...args) => limits.allow(...args),
 				},
 				challenges: createChallenges([randomToken()]),
 				limited: (event) => {
@@ -771,6 +771,10 @@ describe('SEC-AUTH-04: rate limits (B1.12)', () => {
 			const asked = await post(uid, 'password', right, cookie);
 			expect(asked.statusCode).toBe(403);
 			expect(events).toEqual([]);
+			// SEC-DATA-05: what stops at the challenge is in the audit log too.
+			expect(limitEvents.splice(0)).toMatchObject([
+				{ realmId: 'acme-id', limit: 'sign_in', challenged: true },
+			]);
 			// The password is checked only with a proof, and one proof is good for one try.
 			const proof = proofFor(asked.body);
 			const wrong = { ...right, password: 'not the password', proof };

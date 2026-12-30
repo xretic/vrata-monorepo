@@ -64,7 +64,9 @@ integration/          sign-in on real PostgreSQL (`pnpm test:integration`)
   unknown realms and failed loads are not cached; `invalidate(realm?)` and an
   `InvalidationSource` for cross-instance invalidation. In production `src/oidc/invalidations.ts` listens
   on the Valkey channel `vrata:realm-changed`, where the worker passes on `realm.changed` from the outbox:
-  a saved logo or a revoked key applies within seconds. Whoever changes a realm must write that event.
+  a saved logo or a revoked key applies within seconds. Whoever changes a realm must write that event
+  (scheduled key rotation does not: a new key is published long before it signs). A message marks a provider as
+  outdated and never drops it; it is built again at most once a second (`minAgeMs`).
   Without Valkey or the worker each provider is still rebuilt after 60 s (`maxAgeMs`). A failed rebuild keeps serving the old provider, to concurrent requests
   too, and retries on the next request.
 - `src/oidc/mount.ts`: an `onRequest` hook (before body parsing) hands
@@ -139,7 +141,8 @@ integration/          sign-in on real PostgreSQL (`pnpm test:integration`)
   is 503 `rate_limited` with `Retry-After: 1` (SEC-AUTH-05, threat A15).
 - After ten failures of an account or an address in an hour (also registrations and resets) a browser gets
   `403 challenge_required` with a proof of work to do (`src/security/challenge.ts`, SEC-AUTH-04). The answer is
-  the same for unknown accounts, a try without a proof is not counted, and a proof works once, for that
+  the same for unknown accounts and for known addresses, a try without a proof is not counted, the first
+  request for one in an hour is in the audit log (`challenged`), and a proof works once, for that
   action and e-mail. Links from e-mails, second factors and the headless API are never asked.
 - `src/interaction/load.test.ts` floods the sign-in with the production numbers: 503 and flat memory (B1.12).
 - `GET /realms/{realm}/branding` (internal listener): name, logo and colour for the login app (F1.2).

@@ -5,7 +5,7 @@
 import type { ChallengeRequired, WorkChallenge, WorkProof } from '@vrata/contracts/interaction';
 import type { FastifyReply } from 'fastify';
 import type { InteractionServices, LimitEvent, LoginEvent } from '../interaction/services.js';
-import type { Allowed, LimitedAction, Refusal } from '../security/attempt-limits.js';
+import type { LimitedAction, ProofNeeded, Refusal } from '../security/attempt-limits.js';
 import { BUSY } from './work-limiter.js';
 
 export interface PasswordRefusal {
@@ -54,32 +54,40 @@ export function withPasswordWork<T>(
 /** SEC-AUTH-04: the same answer for every limit and account; says when to come back. */
 async function overLimit(
 	deps: Pick<InteractionServices, 'limited'>,
-	{ report, retryAfterSeconds }: Refusal,
+	refusal: Refusal,
 	event: LimitEvent,
 ): Promise<PasswordRefusal> {
-	if (report) await deps.limited(event);
-	return { ok: false, status: 429, error: 'rate_limited', retryAfterSeconds };
+	if (refusal.report) await deps.limited(event);
+	return {
+		ok: false,
+		status: 429,
+		error: 'rate_limited',
+		retryAfterSeconds: refusal.retryAfterSeconds,
+	};
 }
 
 /** SEC-API-05: what a site says about addresses counts for that site only. */
 const siteOf = ({ headless, clientId }: Pick<LimitEvent, 'headless' | 'clientId'>) =>
 	headless === true && clientId !== undefined ? { site: clientId } : {};
 
-/**
- * SEC-AUTH-04: asks for a proof of work when there were many tries before this one. A try without a
- * proof is not counted, so it does not bring the owner of the account closer to the limits.
- */
-async function challenge(
-	deps: Pick<InteractionServices, 'challenges'>,
-	attempt: Allowed,
-	action: LimitEvent['limit'],
-	{ realmId, subject }: { readonly realmId: string; readonly subject: string },
-	proof: WorkProof | undefined,
-): Promise<ChallengeRefusal | undefined> {
-	if (!attempt.suspicious) return undefined;
-	const what = { action, realmId, subject };
-	if (await deps.challenges.accept(what, proof)) return undefined;
-	await attempt.cancelled();
+const attemptOf = (subject: string, from: Omit<LimitEvent, 'limit'>) => ({
+	realmId: from.realmId,
+	subject,
+	address: from.ip,
+	...siteOf(from),
+});
+
+const NO_WAY_TO_ASK = { reason: 'limit', retryAfterSeconds: 60 } as const;
+
+/** SEC-AUTH-04: the answer to a browser, which may be a proof of work to do. */
+async function refuse(
+	deps: Pick<InteractionServices, 'limited' | 'challenges'>,
+	refusal: Refusal | ProofNeeded,
+	what: Parameters<InteractionServices['challenges']['create']>[0],
+	event: LimitEvent,
+): Promise<PasswordRefusal | ChallengeRefusal> {
+	if (refusal.reason === 'limit') return overLimit(deps, refusal, event);
+	if (refusal.report) await deps.limited({ ...event, challenged: true });
 	return {
 		ok: false,
 		status: 403,
@@ -95,8 +103,11 @@ export async function checkLimit(
 	subject: string,
 	from: Omit<LimitEvent, 'limit'>,
 ): Promise<PasswordRefusal | undefined> {
-	const result = await askLimits(deps, limit, subject, from);
-	return result.allowed ? undefined : overLimit(deps, result, { ...from, limit });
+	const result = await deps.limits.allow(limit, attemptOf(subject, from));
+	if (result.allowed) return undefined;
+	// Links and the headless API are never asked for a proof; if they were, it would be a refusal.
+	const refusal = result.reason === 'limit' ? result : { ...result, ...NO_WAY_TO_ASK };
+	return overLimit(deps, refusal, { ...from, limit });
 }
 
 /** For the forms that a browser sends: may ask it for a proof of work. */
@@ -107,23 +118,11 @@ export async function checkBrowser(
 	from: Omit<LimitEvent, 'limit'>,
 	proof: WorkProof | undefined,
 ): Promise<PasswordRefusal | ChallengeRefusal | undefined> {
-	const result = await askLimits(deps, limit, subject, from);
-	if (!result.allowed) return overLimit(deps, result, { ...from, limit });
-	return challenge(deps, result, limit, { realmId: from.realmId, subject }, proof);
-}
-
-function askLimits(
-	deps: Pick<InteractionServices, 'limits'>,
-	limit: LimitedAction,
-	subject: string,
-	from: Omit<LimitEvent, 'limit'>,
-): Promise<Allowed | Refusal> {
-	return deps.limits.allow(limit, {
-		realmId: from.realmId,
-		subject,
-		address: from.ip,
-		...siteOf(from),
-	});
+	const what = { action: limit, realmId: from.realmId, subject };
+	const result = await deps.limits.allow(limit, attemptOf(subject, from), () =>
+		deps.challenges.accept(what, proof),
+	);
+	return result.allowed ? undefined : refuse(deps, result, what, { ...from, limit });
 }
 
 export async function checkPassword(
@@ -140,21 +139,11 @@ export async function checkPassword(
 	from: Omit<LoginEvent, 'outcome' | 'reason' | 'userId'> & { readonly clientId: string },
 ): Promise<SignedIn | PasswordRefusal | ChallengeRefusal> {
 	const { realmId } = from;
-	const attempt = await deps.limits.signIn({
-		realmId,
-		subject: typed.email,
-		address: from.ip,
-		...siteOf(from),
-	});
-	if (!attempt.allowed) return overLimit(deps, attempt, { ...from, limit: 'sign_in' });
-	const asked = await challenge(
-		deps,
-		attempt,
-		'sign_in',
-		{ realmId, subject: typed.email },
-		typed.proof,
+	const what = { action: 'sign_in', realmId, subject: typed.email };
+	const attempt = await deps.limits.signIn(attemptOf(typed.email, from), () =>
+		deps.challenges.accept(what, typed.proof),
 	);
-	if (asked !== undefined) return asked;
+	if (!attempt.allowed) return refuse(deps, attempt, what, { ...from, limit: 'sign_in' });
 	const result = await withPasswordWork(deps, () =>
 		deps.passwords.authenticate(realmId, typed.email, typed.password),
 	);

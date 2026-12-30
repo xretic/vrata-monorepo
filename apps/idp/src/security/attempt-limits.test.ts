@@ -10,6 +10,7 @@ import {
 	memoryCounter,
 	type Attempt,
 	type AttemptLimits,
+	type ProofNeeded,
 	type Refusal,
 	type SignInAttempt,
 } from './attempt-limits.js';
@@ -21,16 +22,24 @@ const ada = { realmId: 'r1', subject: 'ada@example.test', address: '203.0.113.7'
 const somewhere = (index: number) => `198.51.${String(index >> 8)}.${String(index & 255)}`;
 
 let limits: AttemptLimits;
+/** Every try shows a proof of work unless the test says otherwise. */
+function withProof(inner: AttemptLimits): AttemptLimits {
+	const yes = () => Promise.resolve(true);
+	return {
+		signIn: (attempt, proven = yes) => inner.signIn(attempt, proven),
+		allow: (action, attempt, proven = yes) => inner.allow(action, attempt, proven),
+	};
+}
 beforeEach(() => {
 	vi.useFakeTimers();
-	limits = createAttemptLimits();
+	limits = withProof(createAttemptLimits());
 });
 afterEach(() => {
 	vi.useRealTimers();
 });
 
-function open(attempt: SignInAttempt | Refusal): SignInAttempt {
-	if (!attempt.allowed) throw new Error(`refused for ${String(attempt.retryAfterSeconds)} s`);
+function open(attempt: SignInAttempt | Refusal | ProofNeeded): SignInAttempt {
+	if (!attempt.allowed) throw new Error(`refused: ${attempt.reason}`);
 	return attempt;
 }
 async function fail(attempt: Attempt = ada, times = 1) {
@@ -54,75 +63,120 @@ it('SEC-API-05: second factors count against the totals of the visitor and of th
 });
 
 describe('SEC-AUTH-04: when a try needs a proof of work', () => {
-	const suspicious = async (attempt: Attempt) => open(await limits.signIn(attempt)).suspicious;
+	const none = () => Promise.resolve(false);
+	/** Whether it would be asked for a proof; a try that is not asked counts nothing here either. */
+	const asked = async (attempt: Attempt): Promise<boolean> => {
+		const answer = await limits.signIn(attempt, none);
+		if (answer.allowed) await answer.cancelled();
+		else if (answer.reason !== 'proof') throw new Error('refused');
+		return !answer.allowed;
+	};
+	const failElsewhere = async (times: number, attempt: Attempt = ada) => {
+		for (let index = 0; index < times; index += 1)
+			await fail({ ...attempt, address: somewhere(index) });
+	};
 
 	it('after ten failures of one account from anywhere, alike for every account', async () => {
 		for (const subject of ['ada@example.test', 'ghost@example.test']) {
-			const from = (index: number) => ({ ...ada, subject, address: somewhere(index) });
-			for (let index = 0; index < CHALLENGE_AFTER; index += 1) {
-				const attempt = open(await limits.signIn(from(index)));
-				expect(attempt.suspicious).toBe(false);
-				await attempt.failed();
-			}
-			expect(await suspicious(from(200))).toBe(true);
+			const from = { ...ada, subject, address: somewhere(200) };
+			await failElsewhere(CHALLENGE_AFTER - 1, from);
+			expect(await asked(from)).toBe(false);
+			await fail({ ...from, address: somewhere(100) });
+			expect(await asked(from)).toBe(true);
 		}
-		expect(await suspicious({ ...ada, subject: 'eve@example.test' })).toBe(false);
+		expect(await asked({ ...ada, subject: 'eve@example.test' })).toBe(false);
 	});
 
-	it('not where the account has signed in before', async () => {
+	it('SEC-AUTH-03: also where the account has signed in, or it would tell who has one here', async () => {
 		const home = { ...ada, address: '192.0.2.1' };
+		const ghost = { ...home, subject: 'ghost@example.test' };
 		await open(await limits.signIn(home)).succeeded();
-		for (let index = 0; index < CHALLENGE_AFTER; index += 1)
-			await fail({ ...ada, address: somewhere(index) });
-		expect(await suspicious(home)).toBe(false);
-		expect(await suspicious({ ...ada, address: somewhere(200) })).toBe(true);
+		for (const account of [home, ghost]) {
+			// Failures from the shared address count alike as well.
+			await fail(account, 2);
+			await failElsewhere(CHALLENGE_AFTER - 3, account);
+			expect(await asked(account)).toBe(false);
+			await fail({ ...account, address: somewhere(100) });
+			expect(await asked(account)).toBe(true);
+		}
+		// With a proof the owner gets in, however many failures there were.
+		for (let index = 0; index < 120; index += 1)
+			await limits.signIn({ ...ada, address: somewhere(index + 200) });
+		await open(await limits.signIn(home)).succeeded();
 	});
 
 	it('after ten failures from one address, whatever the account', async () => {
 		const guess = (index: number) => ({ ...ada, subject: `u${String(index)}@example.test` });
 		for (let index = 0; index < CHALLENGE_AFTER; index += 1) await fail(guess(index));
-		expect(await suspicious(guess(50))).toBe(true);
-		expect(await suspicious({ ...guess(51), address: somewhere(1) })).toBe(false);
+		expect(await asked(guess(50))).toBe(true);
+		expect(await asked({ ...guess(51), address: somewhere(1) })).toBe(false);
 	});
 
-	it('a try that was only asked for one is not counted', async () => {
-		for (let index = 0; index < CHALLENGE_AFTER; index += 1)
-			await fail({ ...ada, address: somewhere(index) });
-		for (let index = 0; index < 300; index += 1) {
-			const attempt = open(await limits.signIn({ ...ada, address: somewhere(index + 300) }));
-			expect(attempt.suspicious).toBe(true);
-			await attempt.cancelled();
-		}
-		expect((await limits.signIn({ ...ada, address: somewhere(700) })).allowed).toBe(true);
+	it.each([0, CHALLENGE_AFTER])(
+		'tries without a proof do not bring the account closer to its limit, %s failures before',
+		async (failures) => {
+			await failElsewhere(failures);
+			const flood = await Promise.all(
+				Array.from({ length: 400 }, (_, index) =>
+					limits.signIn({ ...ada, address: somewhere(index + 300) }, none),
+				),
+			);
+			// All of them read a count of 0 at the same time: still only ten get to try a password.
+			const tried = flood.filter((answer) => answer.allowed);
+			expect(tried).toHaveLength(CHALLENGE_AFTER - failures);
+			expect((await limits.signIn({ ...ada, address: somewhere(900) })).allowed).toBe(true);
+		},
+	);
+
+	it('checks a proof once at most, and not when the limit is used up', async () => {
+		const proven = vi.fn(() => Promise.resolve(true));
+		await limits.signIn(ada, proven);
+		expect(proven).not.toHaveBeenCalled();
+		await failElsewhere(CHALLENGE_AFTER);
+		expect((await limits.signIn(ada, proven)).allowed).toBe(true);
+		expect(proven).toHaveBeenCalledOnce();
+		for (let index = 0; index < 100; index += 1)
+			await limits.signIn({ ...ada, address: somewhere(index + 300) });
+		expect(await limits.signIn(ada, proven)).toMatchObject({ reason: 'limit' });
+		expect(proven).toHaveBeenCalledOnce();
+	});
+
+	it('SEC-DATA-05: reports the first request for a proof and the first refusal in an hour', async () => {
+		await failElsewhere(CHALLENGE_AFTER);
+		const reported = async (index: number, proven = none) => {
+			const answer = await limits.signIn({ ...ada, address: somewhere(index) }, proven);
+			return !answer.allowed && answer.report;
+		};
+		expect([await reported(300), await reported(301)]).toEqual([true, false]);
+		await failElsewhere(100 - CHALLENGE_AFTER);
+		expect([await reported(302), await reported(303)]).toEqual([true, false]);
+		vi.advanceTimersByTime(3_600_000);
+		await failElsewhere(CHALLENGE_AFTER);
+		expect(await reported(304)).toBe(true);
 	});
 
 	it.each(['register', 'reset'] as const)('%s: after ten from one address', async (action) => {
 		const one = (index: number) => ({ ...ada, subject: `u${String(index)}@example.test` });
-		const ask = async (attempt: Attempt) => {
-			const answer = await limits.allow(action, attempt);
-			if (!answer.allowed) throw new Error('refused');
-			return answer;
-		};
 		for (let index = 0; index < CHALLENGE_AFTER; index += 1)
-			expect((await ask(one(index))).suspicious).toBe(false);
+			expect((await limits.allow(action, one(index), none)).allowed).toBe(true);
 		for (let index = 0; index < 50; index += 1) {
-			const asked = await ask(one(100 + index));
-			expect(asked.suspicious).toBe(true);
-			await asked.cancelled();
+			const answer = await limits.allow(action, one(100 + index), none);
+			expect(answer).toMatchObject({ allowed: false, reason: 'proof' });
 			vi.advanceTimersByTime(2_000);
 		}
-		expect((await ask({ ...one(200), address: somewhere(1) })).suspicious).toBe(false);
+		const elsewhere = { ...one(200), address: somewhere(1) };
+		expect((await limits.allow(action, elsewhere, none)).allowed).toBe(true);
 	});
 
 	it('never for a link from an e-mail, a second factor or a site with its own forms', async () => {
 		for (let index = 0; index < 20; index += 1) {
 			const one = { ...ada, subject: `token-${String(index)}` };
-			expect(await limits.allow('link', one)).toMatchObject({ suspicious: false });
-			expect(await limits.allow('totp', one)).toMatchObject({ suspicious: false });
+			expect((await limits.allow('link', one, none)).allowed).toBe(true);
+			expect((await limits.allow('totp', one, none)).allowed).toBe(true);
 			const shop = { ...one, site: 'shop', address: '192.0.2.9' };
-			expect(await limits.allow('register', shop)).toMatchObject({ suspicious: false });
-			const attempt = open(await limits.signIn(shop));
-			expect(attempt.suspicious).toBe(false);
+			expect((await limits.allow('register', shop, none)).allowed).toBe(true);
+			const attempt = await limits.signIn(shop, none);
+			if (!attempt.allowed) throw new Error('refused');
 			await attempt.failed();
 		}
 	});
@@ -384,7 +438,7 @@ describe('counters', () => {
 			{ url: 'redis://127.0.0.1:1', user: 'vrata', password: new Secret(password) },
 			{ warn } as unknown as Logger,
 		);
-		limits = createAttemptLimits(counters.counter);
+		limits = withProof(createAttemptLimits(counters.counter));
 		await fail(ada, FREE_FAILURES);
 		expect(await limits.signIn(ada)).toMatchObject({ allowed: false, retryAfterSeconds: 30 });
 		const bob = { ...ada, subject: 'bob@example.test' };
