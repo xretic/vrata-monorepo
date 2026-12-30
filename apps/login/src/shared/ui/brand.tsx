@@ -4,7 +4,7 @@
 import { BrandLogo } from '@vrata/ui';
 import { createContext, use, type ReactNode } from 'react';
 
-export interface Brand {
+interface Brand {
 	readonly name: string;
 	/** A `data:` URL that the contract has checked (SEC-WEB-04). */
 	readonly logo?: string | undefined;

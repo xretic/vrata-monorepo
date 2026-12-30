@@ -13,7 +13,7 @@ import {
 import { RateLimiterRes } from 'rate-limiter-flexible';
 import { memoryCounter, type CounterFactory } from './attempt-limits.js';
 
-export interface ChallengeFor {
+interface ChallengeFor {
 	readonly action: string;
 	readonly realmId: string;
 	/** The typed e-mail. */
