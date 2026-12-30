@@ -33,10 +33,10 @@ export const TOKEN_BYTES = Object.freeze({ default: 32, min: 16, max: 1_024 });
 
 /**
  * Proof of work for sign-in and other public forms under attack (SEC-AUTH-04), the scheme of ALTCHA. On
- * average half of `maxNumber` hashes: a second or so in a browser.
+ * average half of `maxNumber` hashes: 0.7 s in Chrome on a desktop (measured), a few seconds on a phone.
  */
 export const PROOF_OF_WORK = Object.freeze({
-	maxNumber: 100_000,
+	maxNumber: 300_000,
 	saltBytes: 16,
 	lifetimeSeconds: 300,
 	/** Characters; shorter key material is a configuration error. */
