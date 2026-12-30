@@ -6,10 +6,12 @@ import {
 	buildDatabase,
 	buildRuntime,
 	buildValkey,
+	consoleRegistrationField,
 	databaseFields,
 	publicAuthUrlField,
 	runtimeFields,
 	valkeyFields,
+	type ConsoleRegistration,
 	type DatabaseConfig,
 	type RuntimeConfig,
 	type ValkeyConfig,
@@ -17,6 +19,7 @@ import {
 
 export interface AdminApiConfig extends RuntimeConfig {
 	readonly vrataEnv: VrataEnv;
+	readonly consoleRegistration: ConsoleRegistration;
 	readonly port: number;
 	readonly database: DatabaseConfig;
 	/** Provider cache invalidation (pub/sub) and rate limits share Valkey with the idp. */
@@ -35,6 +38,7 @@ export const adminApiConfig = defineConfig({
 	fields: {
 		...runtimeFields,
 		...publicAuthUrlField,
+		...consoleRegistrationField,
 		PORT: withDefault(port(), '3001'),
 		...databaseFields,
 		...valkeyFields,
@@ -57,6 +61,7 @@ export const adminApiConfig = defineConfig({
 	build: (values, { vrataEnv }): AdminApiConfig => ({
 		vrataEnv,
 		...buildRuntime(values),
+		consoleRegistration: values.VRATA_CONSOLE_REGISTRATION,
 		port: values.PORT,
 		database: buildDatabase(values),
 		valkey: buildValkey(values),

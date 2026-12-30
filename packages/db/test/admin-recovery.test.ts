@@ -141,6 +141,19 @@ describe('SEC-AUTH-11: recoverAdmin', () => {
 		}
 		await t.pg.query(`update vrata.users set status = 'disabled' where id = $1`, [owner]);
 		expect(await recover('root@example.test')).toEqual({ ok: false });
+		// ADR-0024: whoever works in an organization, and what a thief sent in their name.
+		await t.pg.query(
+			`with person as (select id from vrata.users where email = 'no-role@example.test'),
+            member as (insert into vrata.realm_members (realm_id, user_id, role)
+                       select $1, id, 'owner' from person)
+       insert into vrata.realm_invitations (realm_id, email, role, invited_by, expires_at)
+       select $1, 'thief@example.test', 'owner', id, now() + interval '1 day' from person`,
+			[other],
+		);
+		expect(await recover('no-role@example.test')).toMatchObject({ ok: true });
+		expect(await t.scalar(`select status as value from vrata.realm_invitations`)).toBe(
+			'withdrawn',
+		);
 		await t.pg.query(`update vrata.users set status = 'active' where id = $1`, [owner]);
 	});
 

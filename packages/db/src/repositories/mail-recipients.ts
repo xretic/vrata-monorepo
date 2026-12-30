@@ -12,6 +12,8 @@ export interface MailRecipient {
 	readonly emailVerified: boolean;
 	readonly active: boolean;
 	readonly realm: RealmRef;
+	/** Somebody made this organization for themselves (ADR-0024), so nobody has vouched for it. */
+	readonly selfService: boolean;
 }
 
 /** Undefined when the realm has no such user (any more). */
@@ -25,6 +27,7 @@ export async function findMailRecipient(
 			email: users.email,
 			emailVerifiedAt: users.emailVerifiedAt,
 			status: users.status,
+			createdBy: realms.createdBy,
 			realm: {
 				id: realms.id,
 				slug: realms.slug,
@@ -42,6 +45,7 @@ export async function findMailRecipient(
 		emailVerified: row.emailVerifiedAt !== null,
 		active: row.status === 'active',
 		realm: row.realm,
+		selfService: row.createdBy !== null,
 	};
 }
 

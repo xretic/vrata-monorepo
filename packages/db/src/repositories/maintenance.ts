@@ -5,7 +5,7 @@
 // simply not found the second time).
 
 import { and, inArray, isNotNull, lt, sql } from 'drizzle-orm';
-import { domainEvents, emailTokens, oidcPayloads } from '../schema/index.js';
+import { domainEvents, emailTokens, oidcPayloads, realmInvitations } from '../schema/index.js';
 import type { Database } from './audit.js';
 
 export interface PurgeOptions {
@@ -20,6 +20,7 @@ export interface PurgeResult {
 	readonly oidcPayloads: number;
 	readonly emailTokens: number;
 	readonly domainEvents: number;
+	readonly invitations: number;
 }
 
 export const PURGE_DEFAULTS = Object.freeze({
@@ -27,6 +28,9 @@ export const PURGE_DEFAULTS = Object.freeze({
 	maxBatches: 50,
 	dispatchedRetentionMs: 7 * 24 * 60 * 60 * 1000,
 });
+
+/** An expired invitation holds an address that nobody needs any more; a while for questions about it. */
+const INVITATION_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
 
 async function inBatches(
 	deleteBatch: () => Promise<number>,
@@ -118,5 +122,31 @@ export async function purgeExpired(db: Database, options: PurgeOptions = {}): Pr
 		maxBatches,
 	);
 
-	return { oidcPayloads: payloads, emailTokens: tokens, domainEvents: events };
+	const invitations = await inBatches(
+		async () =>
+			(
+				await db
+					.delete(realmInvitations)
+					.where(
+						inArray(
+							realmInvitations.id,
+							db
+								.select({ id: realmInvitations.id })
+								.from(realmInvitations)
+								.where(
+									lt(
+										realmInvitations.expiresAt,
+										new Date(now.getTime() - INVITATION_RETENTION_MS),
+									),
+								)
+								.limit(batchSize),
+						),
+					)
+					.returning({ id: realmInvitations.id })
+			).length,
+		batchSize,
+		maxBatches,
+	);
+
+	return { oidcPayloads: payloads, emailTokens: tokens, domainEvents: events, invitations };
 }

@@ -28,6 +28,8 @@ export const EVENT_CATALOG = {
 	'user.password_changed': { version: 1, payload: userOnly },
 	/** A second factor was confirmed (B1.16): the worker sends the "MFA changed" notice. */
 	'user.mfa_enrolled': { version: 1, payload: userOnly },
+	/** ADR-0024: the worker tells the person, whose address is in the invitation and not here. */
+	'member.invited': { version: 1, payload: z.strictObject({ invitationId: id }) },
 	/** Something that the idp keeps in memory: its instances read the realm again (B1.7). */
 	'realm.changed': { version: 1, payload: z.strictObject({ slug: z.string().max(63) }) },
 	'session.revoked': {

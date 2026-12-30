@@ -65,8 +65,31 @@ export {
 	listRealms,
 	type CreateRealmResult,
 	type NewRealm,
+	type RealmListItem,
 	type RealmSummary,
 } from './repositories/realm-admin.js';
+export {
+	listMembers,
+	removeMember,
+	setMemberRole,
+	type MemberResult,
+	type RealmMember,
+} from './repositories/members.js';
+export {
+	answerInvitation,
+	createInvitation,
+	findInvitationMail,
+	INVITATION_LIMITS,
+	isInvited,
+	listInvitations,
+	listInvitationsFor,
+	withdrawInvitation,
+	type AnswerResult,
+	type InvitationMail,
+	type InviteResult,
+	type PendingInvitation,
+	type ReceivedInvitation,
+} from './repositories/invitations.js';
 export {
 	completePasswordReset,
 	requestPasswordReset,
@@ -104,7 +127,12 @@ export {
 	type RevocationResult,
 } from './repositories/key-revocation.js';
 export * as schema from './schema/index.js';
-export { ADMIN_ROLES, findAdminRoles, type AdminRole } from './repositories/admins.js';
+export {
+	ADMIN_ROLES,
+	findAccess,
+	type AdminAccess,
+	type AdminRole,
+} from './repositories/admins.js';
 export {
 	createClient,
 	getClient,

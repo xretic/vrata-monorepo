@@ -8,10 +8,14 @@ import { testKeyring } from './keyring.js';
 import { createTestDatabase, type TestDatabase } from './pglite.js';
 
 let t: TestDatabase;
+const ACTOR = '0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b';
 
 beforeAll(async () => {
 	t = await createTestDatabase();
-	await t.pg.query(`insert into vrata.realms (slug, display_name) values ('acme', 'Acme')`);
+	await t.pg
+		.exec(`insert into vrata.realms (slug, display_name) values ('acme', 'Acme'), ('system', 'System');
+    insert into vrata.users (id, realm_id, email)
+    select '${ACTOR}', id, 'operator@example.test' from vrata.realms where slug = 'system'`);
 }, 60_000);
 
 afterAll(async () => {
@@ -31,7 +35,7 @@ describe('findRealmBySlug', () => {
 });
 
 describe('organizations (B1.27), as vrata_admin', () => {
-	const actor = { adminId: '0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b', requestId: 'req-1' };
+	const actor = { adminId: ACTOR, requestId: 'req-1' };
 	const input = { displayName: 'Beta', locale: 'ru', registrationEnabled: true } as const;
 	const create = (slug: string) =>
 		t.as('vrata_admin', () => createRealm(t.db, { ...input, slug }, actor));
@@ -66,11 +70,12 @@ describe('organizations (B1.27), as vrata_admin', () => {
 		]);
 	});
 
-	it('refuses a taken slug, changes nothing and audits the attempt', async () => {
+	it('refuses a taken slug, changes nothing and audits the attempt outside of that realm', async () => {
 		const before = await t.as('vrata_idp', () => findRealmBySlug(t.db, 'acme'));
 		expect(await create('acme')).toEqual({ ok: false, reason: 'slug_taken' });
 		expect(await t.as('vrata_idp', () => findRealmBySlug(t.db, 'acme'))).toEqual(before);
-		expect(await audits('acme')).toMatchObject([
+		expect(await audits('acme')).toEqual([]);
+		expect(await audits('system')).toMatchObject([
 			{ action: 'realm.created', outcome: 'failure', details: { reason: 'slug_taken' } },
 		]);
 	});
@@ -93,11 +98,18 @@ describe('organizations (B1.27), as vrata_admin', () => {
 
 	it('lists realms by slug, in pages', async () => {
 		const list = (page: { limit: number; after?: string }) =>
-			t.as('vrata_admin', () => listRealms(t.db, page));
-		expect((await list({ limit: 10 })).map((realm) => realm.slug)).toEqual(['acme', 'beta']);
+			t.as('vrata_admin', () =>
+				listRealms(t.db, { ...page, memberId: ACTOR, onlyTheirs: false }),
+			);
+		expect((await list({ limit: 10 })).map((realm) => realm.slug)).toEqual([
+			'acme',
+			'beta',
+			'system',
+		]);
 		expect((await list({ limit: 1 })).map((realm) => realm.slug)).toEqual(['acme']);
 		expect((await list({ limit: 10, after: 'acme' })).map((realm) => realm.slug)).toEqual([
 			'beta',
+			'system',
 		]);
 	});
 

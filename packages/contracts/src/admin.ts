@@ -73,19 +73,41 @@ const RESERVED_SLUGS: readonly string[] = ['system', 'master', 'admin', 'vrata']
  */
 const VISIBLE = /[^\p{C}\p{Z}\p{M}\p{Default_Ignorable_Code_Point}\u2800]/u;
 
+/**
+ * The name stands in the subject of e-mails that a site sends to strangers. So it is no address, which mail
+ * programs turn into a link, and not our own name. "Vrata Novák" is fine, the word means a gate in Czech. This
+ * stops the easy tricks and not every one: the last line of each mail says which site it is from.
+ */
+const ADDRESS = /[/\\@]|[\p{L}\p{N}-][.\u3002]\p{L}{2,}|\d+\.\d+\.\d+\.\d+/u;
+const OUR_NAME =
+	/^vrata(accounts?|admin|administration|administrator|console|idp|login|mail|security|service|support|team)*$/;
+/** Letters of two alphabets in one word look like one of them: "Vrаta" with a Cyrillic "а". */
+const MIXED =
+	/\p{Script=Latin}[\p{L}\p{M}]*[\p{Script=Cyrillic}\p{Script=Greek}]|[\p{Script=Cyrillic}\p{Script=Greek}][\p{L}\p{M}]*\p{Script=Latin}/u;
+const isMisleading = (name: string): boolean => {
+	const plain = name.normalize('NFKC');
+	const letters = plain.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+	return ADDRESS.test(plain) || MIXED.test(plain) || OUR_NAME.test(letters);
+};
+const isReservedSlug = (slug: string): boolean =>
+	RESERVED_SLUGS.includes(slug) || slug.startsWith('vrata-');
+
 /** The slug is part of the issuer and of every token, so it never changes. */
 export const realmCreateRequest = z.strictObject({
 	slug: z
 		.string()
 		.regex(/^[a-z0-9][a-z0-9-]{0,30}[a-z0-9]$/)
-		.refine((slug) => !RESERVED_SLUGS.includes(slug), { error: 'reserved slug' })
+		.refine((slug) => !isReservedSlug(slug), { error: 'reserved slug' })
 		.meta({
-			description: `Permanent. Reserved: ${RESERVED_SLUGS.map((slug) => `\`${slug}\``).join(', ')}.`,
+			description: `Permanent. Reserved: ${RESERVED_SLUGS.map((slug) => `\`${slug}\``).join(', ')}, and whatever starts with \`vrata-\`.`,
 		}),
 	/** Shown in e-mails, and cannot be changed yet: it needs a character that people can see. */
-	displayName: storable(z.string().trim().min(1).max(100)).refine((name) => VISIBLE.test(name), {
-		error: 'must contain a visible character',
-	}),
+	displayName: storable(z.string().trim().min(1).max(100))
+		.refine((name) => VISIBLE.test(name), {
+			error: 'must contain a visible character',
+		})
+		.refine((name) => !isMisleading(name), { error: 'an address, or a reserved name' })
+		.meta({ description: 'Shown in e-mails. No web or e-mail address, and not Vrata itself.' }),
 	/** Language of the e-mails. */
 	locale: z.enum(LOCALES).default('en'),
 	/**
@@ -101,11 +123,63 @@ export const realmCreateRequest = z.strictObject({
 });
 export type RealmCreateRequest = z.infer<typeof realmCreateRequest>;
 
+/** Roles of people in an organization (ADR-0024). */
+export const MEMBER_ROLES = ['owner', 'admin', 'viewer'] as const;
+export const memberRole = z.enum(MEMBER_ROLES);
+export type MemberRole = z.infer<typeof memberRole>;
+
 export const realmResponse = z.strictObject({
 	slug: z.string(),
 	displayName: z.string(),
 	createdAt: z.iso.datetime(),
+	/** The caller's role as a member; null for an operator of Vrata who is not one. */
+	role: memberRole.nullable(),
+	/** What the caller may do in this realm. May grow. */
+	permissions: z.array(z.string()),
 });
+export type RealmResponse = z.infer<typeof realmResponse>;
+
+export const memberResponse = z.strictObject({
+	userId: z.uuid(),
+	email: z.string(),
+	displayName: z.string().nullable(),
+	role: memberRole,
+	joinedAt: z.iso.datetime(),
+});
+export type MemberResponse = z.infer<typeof memberResponse>;
+
+export const memberPageQuery = z.strictObject({ limit, after: z.uuid().optional() });
+export const memberUpdateRequest = z.strictObject({ role: memberRole });
+export const memberChangedResponse = z.strictObject({ result: z.literal('done') });
+
+export const invitationIdParam = z.uuid();
+export const invitationCreateRequest = z.strictObject({
+	email: storable(z.string().trim().max(254)).pipe(z.email()),
+	role: memberRole,
+});
+export type InvitationCreateRequest = z.infer<typeof invitationCreateRequest>;
+
+/** An open invitation, as the owners of the organization see it. */
+export const invitationResponse = z.strictObject({
+	id: z.uuid(),
+	email: z.string(),
+	role: memberRole,
+	createdAt: z.iso.datetime(),
+	expiresAt: z.iso.datetime(),
+});
+export type InvitationResponse = z.infer<typeof invitationResponse>;
+
+/** The same, as the invited person sees it. */
+export const receivedInvitationResponse = z.strictObject({
+	id: z.uuid(),
+	realm: z.strictObject({ slug: z.string(), displayName: z.string() }),
+	role: memberRole,
+	/** E-mail address of who sent it; null when that account is gone. */
+	invitedBy: z.string().nullable(),
+	expiresAt: z.iso.datetime(),
+});
+export type ReceivedInvitationResponse = z.infer<typeof receivedInvitationResponse>;
+export const invitationAnsweredResponse = z.strictObject({ realm: z.string() });
 
 export const realmPageQuery = z.strictObject({ limit, after: realmSlug.optional() });
 
@@ -176,10 +250,12 @@ export const meResponse = z.strictObject({
 	sub: z.string(),
 	/** May grow. */
 	roles: z.array(z.string()),
-	/** May grow. */
+	/** As an operator, in every realm; and `create_realms`, for whoever may do that. May grow. */
 	permissions: z.array(z.string()),
 	/** Whether the token shows a second factor, which writes need. */
 	mfa: z.boolean(),
+	/** The caller's own account; members may not read the users of the `system` realm. */
+	account: userDetailsResponse.nullable(),
 });
 export type MeResponse = z.infer<typeof meResponse>;
 

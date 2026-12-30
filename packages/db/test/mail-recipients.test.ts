@@ -35,7 +35,10 @@ describe('findMailRecipient (B1.17)', () => {
 			emailVerified: false,
 			active: true,
 			realm: { id: acme, slug: 'acme', displayName: 'Realm acme', settings: {} },
+			selfService: false,
 		});
+		await t.pg.exec(`update vrata.realms set created_by = '${user}' where id = '${acme}'`);
+		expect(await find(acme, user)).toMatchObject({ selfService: true });
 		await t.pg.exec(
 			`update vrata.users set status = 'disabled', email_verified_at = now() where id = '${user}'`,
 		);

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Gives an administrator who lost the authenticator app or the password a new start
+// Gives an administrator, or somebody who works in an organization (ADR-0024), who lost the authenticator app or the password a new start
 // (docs/architecture/deployment.md#locked-out-administrator). Everything goes at once: password,
 // factors, sessions and older links. Removing only the factor would let whoever knows the password
 // enrol a phone of their own before the owner does.
@@ -7,12 +7,14 @@
 // Runs as vrata_owner, in a one-off job: no service role may take over an existing administrator.
 
 import { randomToken, sha256 } from '@vrata/crypto';
-import { and, eq, exists, inArray, sql } from 'drizzle-orm';
+import { and, eq, exists, inArray, or, sql } from 'drizzle-orm';
 import {
 	emailTokens,
 	mfaFailures,
 	oidcPayloads,
 	passwordCredentials,
+	realmInvitations,
+	realmMembers,
 	roles,
 	totpCredentials,
 	userRoles,
@@ -21,6 +23,7 @@ import {
 import { ADMIN_ROLES } from './admins.js';
 import type { AuditEventInput, Database } from './audit.js';
 import { SYSTEM_REALM } from './bootstrap.js';
+import { withdrawInvitations } from './members.js';
 import { withEvents } from './outbox.js';
 import { findRealmBySlug } from './realms.js';
 
@@ -30,7 +33,7 @@ export type AdminRecovery =
 			/** Raw token for the link; only its hash is stored. Print it, never log it. */
 			readonly token: string;
 	  }
-	/** No active user of the `system` realm with this address has an administrator role. */
+	/** No active user of the `system` realm with this address is an operator or a member of an organization. */
 	| { readonly ok: false };
 
 /** Like the first owner's link (SEC-AUTH-11). */
@@ -68,6 +71,10 @@ export async function recoverAdmin(db: Database, email: string): Promise<AdminRe
 					inArray(roles.name, [...ADMIN_ROLES]),
 				),
 			);
+		const works = tx
+			.select({ id: realmMembers.realmId })
+			.from(realmMembers)
+			.where(eq(realmMembers.userId, users.id));
 		// The lock makes a second factor that is being confirmed right now wait, and then fail.
 		const [user] = await tx
 			.select({ id: users.id })
@@ -77,7 +84,7 @@ export async function recoverAdmin(db: Database, email: string): Promise<AdminRe
 					eq(users.realmId, realmId),
 					eq(users.email, email),
 					eq(users.status, 'active'),
-					exists(assigned),
+					or(exists(assigned), exists(works)),
 				),
 			)
 			.for('update');
@@ -117,6 +124,8 @@ export async function recoverAdmin(db: Database, email: string): Promise<AdminRe
 			.delete(oidcPayloads)
 			.where(and(eq(oidcPayloads.realmId, realmId), eq(oidcPayloads.accountId, userId)))
 			.returning({ type: oidcPayloads.type });
+		// SEC-ORG-02: whoever knew the password may have invited themselves.
+		const closed = await withdrawInvitations(tx, eq(realmInvitations.invitedBy, userId));
 		const token = randomToken();
 		await tx.insert(emailTokens).values({
 			realmId,
@@ -133,6 +142,7 @@ export async function recoverAdmin(db: Database, email: string): Promise<AdminRe
 					password_removed: passwords.length > 0,
 					factors_removed: factors.length,
 					revoked: sessions.length,
+					...closed,
 				},
 				userId,
 			),

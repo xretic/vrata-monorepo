@@ -7,10 +7,12 @@ import {
 	buildDatabase,
 	buildRuntime,
 	buildValkey,
+	consoleRegistrationField,
 	databaseFields,
 	publicAuthUrlField,
 	runtimeFields,
 	valkeyFields,
+	type ConsoleRegistration,
 	type DatabaseConfig,
 	type RuntimeConfig,
 	type ValkeyConfig,
@@ -21,6 +23,7 @@ const MIN_COOKIE_KEY_LENGTH = 32;
 
 export interface IdpConfig extends RuntimeConfig {
 	readonly vrataEnv: VrataEnv;
+	readonly consoleRegistration: ConsoleRegistration;
 	readonly publicAuthUrl: string;
 	/** Public listener (OIDC endpoints) and internal listener (health, interaction details). */
 	readonly listeners: { readonly public: number; readonly internal: number };
@@ -39,6 +42,7 @@ export const idpConfig = defineConfig({
 	fields: {
 		...runtimeFields,
 		...publicAuthUrlField,
+		...consoleRegistrationField,
 		PORT: withDefault(port(), '3000'),
 		INTERNAL_PORT: withDefault(port(), '3010'),
 		...databaseFields,
@@ -60,6 +64,7 @@ export const idpConfig = defineConfig({
 	build: (values, { vrataEnv }): IdpConfig => ({
 		vrataEnv,
 		...buildRuntime(values),
+		consoleRegistration: values.VRATA_CONSOLE_REGISTRATION,
 		publicAuthUrl: values.VRATA_PUBLIC_AUTH_URL,
 		listeners: { public: values.PORT, internal: values.INTERNAL_PORT },
 		database: buildDatabase(values),

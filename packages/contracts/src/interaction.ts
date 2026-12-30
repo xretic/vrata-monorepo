@@ -87,6 +87,8 @@ export const interactionDetails = z.strictObject({
 		clientName: z.string().max(255).optional(),
 	}),
 	params: z.strictObject({ loginHint: z.string().max(254).optional() }),
+	/** Who may create an account: anybody, or people with an invitation (ADR-0024). */
+	signUp: z.enum(['open', 'invited']),
 });
 
 /**

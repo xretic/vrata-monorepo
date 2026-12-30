@@ -33,6 +33,15 @@ export const publicAuthUrlField = {
 	VRATA_PUBLIC_AUTH_URL: publicOrigin(),
 };
 
+export const consoleRegistrationField = {
+	/**
+	 * Who may open an account for the console (ADR-0024): people whom an organization invited, or anybody. With
+	 * `open` everybody who has an account may also create organizations.
+	 */
+	VRATA_CONSOLE_REGISTRATION: withDefault(oneOf(['invited', 'open']), 'invited'),
+};
+export type ConsoleRegistration = 'invited' | 'open';
+
 export const databaseFields = {
 	VRATA_DATABASE_HOST: host(),
 	VRATA_DATABASE_PORT: withDefault(port(), '5432'),
