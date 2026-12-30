@@ -24,11 +24,14 @@ sequenceDiagram
     B->>C: GET /realms/r/interaction/{uid}
     C->>L: forward
     L->>I: GET internal /interaction/{uid} details (forwards cookie)
-    I-->>L: prompt=login, client display info, realm branding
+    I-->>L: prompt=login, client display info
+    L->>I: GET internal /branding
+    I-->>L: organization name, logo, main colour
     L-->>B: login page (CSP nonce, no-store)
     B->>C: POST /realms/r/interaction/{uid}/api/password (JSON)
     C->>I: forward
     I->>I: Origin check, rate limits, argon2id verify (constant work if user missing)
+    Note over B,I: after ten failures of the account or address: 403 challenge_required,<br/>the page does the proof of work and sends the same again (SEC-AUTH-04)
     I->>I: MFA required? → prompt=mfa, else finish login
     I-->>B: 200 {redirectTo: /realms/r/protocol/openid-connect/auth/{uid}}
     B->>C: GET resume URL

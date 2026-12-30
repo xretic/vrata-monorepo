@@ -44,8 +44,10 @@ Names follow shadcn/ui. `leaf` tokens are ours.
 Five soft pairs, `green`, `blue`, `amber`, `violet` and `rose`, each with a `-soft` background and a
 `-strong` text that has AA contrast on it, colour icon tiles, avatars and badges.
 
-Realm branding (F1.2) may replace `primary` and the `leaf` colours. Its contrast must be checked
-when it is saved, not in the browser.
+An organization can have its own logo and main colour (F1.2). The colour replaces `primary`, `ring` and the
+`leaf` colours. Its contrast is checked when it is saved (`packages/contracts/src/branding.ts`: at least
+4.5:1 against `muted` of the light theme). For the dark theme `apps/login/src/server/brand-css.ts` makes it
+lighter until it is as easy to read there. The colour pairs of icon tiles stay as they are.
 
 ## Type and size
 

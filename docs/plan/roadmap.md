@@ -49,7 +49,8 @@ users. A site can also keep its own forms and call Vrata from its backend
 ([ADR-0022](../adr/0022-headless-sign-in-api.md)).
 
 **Out of scope:** social login, passkeys, theming beyond logo/colors, editing realm settings in the
-console (realms can be created through the admin API, B1.27).
+console, except the logo and colour of the sign-in pages (realms can be created through the admin API,
+B1.27).
 
 **Gate 1**
 - [ ] Every `SEC-*` rule marked [P1] has a passing test (`pnpm test -t SEC-`).

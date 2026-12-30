@@ -43,7 +43,7 @@ erDiagram
 
 | Table | Key columns | Notes |
 |---|---|---|
-| `realms` | `id`, `slug` (unique, `[a-z0-9-]{2,32}`), `display_name`, `settings jsonb`, `branding jsonb` | `settings` validated by a Zod schema in `contracts` (language of e-mails, password policy, MFA policy, registration enabled). |
+| `realms` | `id`, `slug` (unique, `[a-z0-9-]{2,32}`), `display_name`, `settings jsonb`, `branding jsonb` | `settings` validated by a Zod schema in `contracts` (language of e-mails, password policy, MFA policy, registration enabled), `branding` by `realmBranding` there: logo as a `data:` URL, main colour. |
 | `users` | `id`, `realm_id`, `email`, `email_verified_at`, `display_name`, `status` (`active`/`disabled`), `created_at`, `last_login_at`, `sessions_revoked_at` | No password here. Sign-ins up to `sessions_revoked_at` no longer count (SEC-AUTH-07): set by a password reset, "sign out everywhere" and disabling a user. |
 | `password_credentials` | `user_id` (PK), `realm_id`, `hash` (PHC string), `updated_at`, `must_change` | PHC string records algorithm and parameters, enabling rehash on login. |
 | `totp_credentials` | `id`, `realm_id`, `user_id`, `secret_enc`, `last_used_step bigint`, `label`, `created_at`, `last_used_at`, `confirmed_at` | `last_used_step` prevents code replay. `confirmed_at` is null while enrollment waits for the first valid code (B1.16). |
@@ -80,7 +80,7 @@ its prefix explicitly:
 | Queues | BullMQ (`Queue`, `Worker`, `FlowProducer`) | `prefix: 'vrata:bull'` (default `bull`) |
 | Rate limits | `rate-limiter-flexible` (`RateLimiterRedis`) | `keyPrefix: 'vrata:rl:<rule>'` (default `rlflx`); the rest of the key is a SHA-256, never an address or e-mail |
 | BFF sessions | our own session store | keys `vrata:session:<app>:<id>` |
-| Provider cache invalidation | pub/sub | channels `vrata:*` by convention (the ACL allows all channels) |
+| Provider cache invalidation | pub/sub | channel `vrata:realm-changed`, message: the slug. The worker sends it for the event `realm.changed`; the idp reads the realm again (B1.7). Channels are `vrata:*` by convention (the ACL allows all) |
 
 Build the prefixes in one place (a constant exported next to the Valkey connection factory) and
 never hard-code them in callers. Integration tests (`pnpm test:integration`) start Valkey with
