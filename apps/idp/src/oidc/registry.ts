@@ -92,6 +92,7 @@ export interface InvalidationSource {
 export interface ProviderRegistry {
 	/** The realm's provider, or `undefined` for an unknown realm (never cached). */
 	get(realm: string): Promise<RealmProvider | undefined>;
+	/** The next request builds the provider again; the old one is kept in case that fails. */
 	invalidate(realm?: string): void;
 	/** Stops listening to invalidations. */
 	close(): void;
@@ -102,6 +103,8 @@ export interface ProviderRegistryOptions {
 	readonly invalidations?: InvalidationSource;
 	/** A cached provider is rebuilt after this long; no limit when absent. */
 	readonly maxAgeMs?: number;
+	/** An invalidated provider is still used until it is this old; 0 when absent. */
+	readonly minAgeMs?: number;
 	/** Milliseconds since the epoch; injected in tests. */
 	readonly now?: () => number;
 }
@@ -109,15 +112,18 @@ export interface ProviderRegistryOptions {
 export function createProviderRegistry(options: ProviderRegistryOptions): ProviderRegistry {
 	const cache = new Map<string, Promise<RealmProvider | undefined>>();
 	const loadedAt = new WeakMap<Promise<RealmProvider | undefined>, number>();
+	/** Also a load under way when the change came: it may have read what was there before. */
+	const outdated = new WeakSet<Promise<RealmProvider | undefined>>();
 	const now = options.now ?? Date.now;
 	const stale = (entry: Promise<RealmProvider | undefined>): boolean => {
-		const at = loadedAt.get(entry);
-		return options.maxAgeMs !== undefined && at !== undefined && now() - at >= options.maxAgeMs;
+		const age = now() - (loadedAt.get(entry) ?? 0);
+		if (outdated.has(entry) && age >= (options.minAgeMs ?? 0)) return true;
+		return options.maxAgeMs !== undefined && age >= options.maxAgeMs;
 	};
 
 	const invalidate = (realm?: string): void => {
-		if (realm === undefined) cache.clear();
-		else cache.delete(realm);
+		for (const [slug, entry] of cache)
+			if (realm === undefined || slug === realm) outdated.add(entry);
 	};
 	const unsubscribe = options.invalidations?.subscribe(invalidate);
 

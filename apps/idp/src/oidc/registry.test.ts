@@ -116,6 +116,39 @@ describe('createProviderRegistry', () => {
 		expect(unsubscribe).toHaveBeenCalledOnce();
 	});
 
+	it('B1.7: serves the old provider when it cannot be built again after a change', async () => {
+		const load = vi
+			.fn<(realm: string) => Promise<RealmProvider | undefined>>()
+			.mockImplementationOnce((realm) => Promise.resolve(fake(realm)))
+			.mockRejectedValueOnce(new Error('database down'))
+			.mockImplementation((realm) => Promise.resolve(fake(realm)));
+		const registry = createProviderRegistry({ load });
+		const old = await registry.get('acme');
+		registry.invalidate();
+		expect(await registry.get('acme')).toBe(old);
+		// It is still outdated: the next request tries again.
+		expect(await registry.get('acme')).not.toBe(old);
+		expect(load).toHaveBeenCalledTimes(3);
+		await registry.get('acme');
+		expect(load).toHaveBeenCalledTimes(3);
+	});
+
+	it('B1.7: a flood of messages does not build a provider again each time, and loses no change', async () => {
+		let clock = 5_000;
+		const load = vi.fn((realm: string) => Promise.resolve(fake(realm)));
+		const registry = createProviderRegistry({ load, minAgeMs: 1_000, now: () => clock });
+		await registry.get('acme');
+		for (let index = 0; index < 50; index += 1) {
+			registry.invalidate('acme');
+			await registry.get('acme');
+		}
+		expect(load).toHaveBeenCalledOnce();
+		clock += 1_000;
+		await registry.get('acme');
+		await registry.get('acme');
+		expect(load).toHaveBeenCalledTimes(2);
+	});
+
 	it('a stale load does not evict a newer entry', async () => {
 		let resolveFirst: (value: RealmProvider | undefined) => void = () => undefined;
 		const load = vi
