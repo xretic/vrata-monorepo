@@ -27,4 +27,6 @@ one. Template: [template.md](template.md). Create one with the `/adr` skill in C
 | [0019](0019-argon2-from-node-crypto.md) | Hash passwords with Node.js' built-in argon2id, not the `argon2` package | Not in effect: `packages/crypto` uses `argon2` |
 | [0020](0020-email-through-resend.md) | Send e-mails through the HTTP API of Resend | **Proposed** |
 | [0021](0021-frontend-structure-and-state.md) | Structure the frontend with Feature-Sliced Design and keep three kinds of state apart | **Proposed** |
-| [0022](0022-headless-sign-in-api.md) | Offer a headless sign-in API that only the site's own backend can call | Accepted |
+| [0022](0022-headless-sign-in-api.md) | Offer a headless sign-in API that only the site's own backend can call | Accepted (off by default and hosted pages for sites: replaced by 0023) |
+| [0023](0023-sites-use-the-api-only.md) | Let sites use Vrata only through the API of their own backend | **Proposed** |
+| [0024](0024-self-service-organizations.md) | Let people create organizations and invite others in the console | **Proposed** |

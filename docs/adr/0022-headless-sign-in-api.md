@@ -1,6 +1,6 @@
 # ADR-0022: Offer a headless sign-in API that only the site's own backend can call
 
-- **Status:** Accepted
+- **Status:** Accepted; decision 4 (off by default, hosted pages for sites) superseded by [ADR-0023](0023-sites-use-the-api-only.md)
 - **Date:** 2026-12-26
 - **Deciders:** maintainers
 
