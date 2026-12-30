@@ -92,6 +92,7 @@ See [team-workflow.md](team-workflow.md) for zones.
 | B1.30 🔴 | Second step: `auth_session`, `sign-in/totp`, `sign-in/totp/enroll` | M | No code without the second factor; `auth_session` of another client, expired, used or revoked is refused | SEC-API-04 |
 | B1.31 🔴 | `register`, `verify-email`, `password-reset/*`; registered link pages per client, used by the worker. Split into B1.31a (endpoints) and B1.31b (links) | M+C | The user lands in the client's realm; uniform answers; a link never leads to an unregistered URL | SEC-API-01, 06, SEC-AUTH-03 |
 | B1.32 | demo-rp shows the headless way next to the redirect; integration guide with CSRF, `iss`/`aud` checks and secret handling | C | e2e: register → verify → sign in → refresh → sign out without visiting a Vrata page | — |
+| B1.33 🔴 | Sites use the API only ([ADR-0023](../adr/0023-sites-use-the-api-only.md)): no browser-facing endpoint outside `system`, no flag, no public clients, no consent, no branding; a client is a name, a secret and two pages | M+C | Every closed endpoint answers 404 in an organization; stored metadata cannot widen a client; the console still signs in | SEC-API-02, SEC-PROT-02, 03, SEC-WEB-04 |
 
 ### Epic 1.6 — Quality gate
 
@@ -129,7 +130,7 @@ See [team-workflow.md](team-workflow.md) for zones.
 | B3.1 | Realm CRUD + settings schema (password/MFA policy, TTLs, registration on/off, allowed social providers) | M+C | provider cache invalidation on change |
 | B3.2 🔴 | PostgreSQL row-level security on `realm_id` for `vrata_admin`; `SET LOCAL` per transaction | M | cross-realm leakage test suite |
 | B3.3 | RBAC: realm roles, client roles, groups; claim mappers (roles → token claims, user attributes → claims) | M+C | |
-| B3.4 🔴 | Branding: logo upload (size/type limits, re-encoded by `sharp` to strip metadata, served same-origin), colors, custom CSS sanitised with an allow-list parser | M+C | no external URLs in CSS; SVG uploads rejected |
+| B3.4 | Dropped: branding of hosted pages ([ADR-0023](../adr/0023-sites-use-the-api-only.md)) | — | |
 | B3.5 | Per-realm e-mail templates (texts editable, structure fixed) | C | |
 | B3.6 🔴 | Webhooks: subscriptions, HMAC-SHA256 signatures with timestamp, retries/backoff, dead-letter, delivery log, egress guard | M+C | SSRF test suite |
 | B3.7 | Audit query API with filters, export to OTLP/syslog/HTTP | C | |

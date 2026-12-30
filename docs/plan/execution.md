@@ -130,7 +130,8 @@ flowchart TD
     B116 & B129 --> B130[B1.30 headless second step 🔴]
     B115 & B117 & B129 --> B131[B1.31 headless registration and reset 🔴]
     B127 & B130 & B131 --> B132[B1.32 headless demo and guide]
-    B120 & B121 & B115 & B117 & B132 --> B122[B1.22 security suite complete]
+    B132 --> B133[B1.33 sites use the API only 🔴]
+    B120 & B121 & B115 & B117 & B133 --> B122[B1.22 security suite complete]
     B122 --> B123[B1.23 ZAP + Trivy] --> B124[B1.24 threat model, v0.1.0-alpha]
     B124 --> G1{{Gate 1}}
 ```
@@ -141,8 +142,7 @@ dependency:
 
 | Frontend step | Needs merged |
 |---|---|
-| F1.1 interaction shell, F1.3 sign-in, F1.6 consent | B1.11 |
-| F1.2 realm branding v1 | B1.2, B1.3 |
+| F1.1 interaction shell, F1.3 sign-in | B1.11 |
 | F1.4 sign-up, F1.5 verification and reset pages | B1.14, B1.15 |
 | F1.7 TOTP enrollment | B1.16 |
 | F1.8 logout pages | B1.7 |

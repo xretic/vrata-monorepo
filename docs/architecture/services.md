@@ -12,8 +12,9 @@ and what the service must **not** do. Why five and not one or fifteen:
 
 - Hosts one `oidc-provider` instance per realm (created lazily, cached, rebuilt when realm
   config or keys change).
-- Interaction API used by the login UI: identify user, verify password, MFA challenges,
-  consent, abort, select account.
+- API for the backends of sites, the only way into a realm other than `system`
+  ([ADR-0023](../adr/0023-sites-use-the-api-only.md)).
+- Interaction API used by the login UI of the `system` realm: verify password, MFA challenges.
 - Registration, e-mail verification, password reset (token issue and redemption).
 - Social login broker: redirects to upstream IdPs and handles callbacks (Phase 2).
 - Account API on the internal listener: profile, sessions, MFA devices, linked accounts
@@ -50,8 +51,9 @@ except through the egress guard; log secrets, tokens, codes or passwords.
 
 ## `apps/login` — hosted login and account UI (public)
 
-**Responsibility.** Presentation only. Renders login, registration, consent, MFA, password
-reset, error and logout pages, and the account self-service pages. Applies realm branding.
+**Responsibility.** Presentation only, for the `system` realm: the people who use the console. Renders sign-in, MFA,
+password reset, error and logout pages. Sites build their own
+([ADR-0023](../adr/0023-sites-use-the-api-only.md)).
 
 **Talks to.** The browser calls `idp`'s interaction API directly (same origin). The Next.js
 server calls `idp`'s internal listener to fetch interaction details for server rendering and
