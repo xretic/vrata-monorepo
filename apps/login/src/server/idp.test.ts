@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { POST as requestReset } from '../app/realms/[realm]/account/api/password-reset/request/route';
 import { POST as completeReset } from '../app/realms/[realm]/account/api/password-reset/complete/route';
-import { readInteraction } from './idp';
+import { readInteraction, readLook } from './idp';
 
 const jar = vi.hoisted(() => new Map<string, string>());
 vi.mock('next/headers', () => ({
@@ -74,6 +74,29 @@ describe('readInteraction', () => {
 		await expect(readInteraction('nope', 'abc')).resolves.toEqual({ state: 'unknown-realm' });
 		answer(200, { ...details, accountId: 'leak' });
 		await expect(readInteraction('default', 'abc')).rejects.toThrow();
+	});
+});
+
+describe('readLook', () => {
+	it('gives what the contract allows', async () => {
+		answer(200, { displayName: 'Shop', primaryColor: '#1f4b8f' });
+		await expect(readLook('default')).resolves.toEqual({
+			displayName: 'Shop',
+			primaryColor: '#1f4b8f',
+		});
+		expect(upstream.mock.lastCall?.[0]).toBe(
+			'http://idp.internal:3010/realms/default/branding',
+		);
+	});
+
+	it('SEC-WEB-04: shows the page without a look rather than with a wrong one', async () => {
+		vi.spyOn(console, 'error').mockImplementation(() => undefined);
+		answer(200, { displayName: 'Shop', logo: 'https://evil.example/logo.png' });
+		await expect(readLook('default')).resolves.toBeUndefined();
+		answer(404, { error: 'not_found' });
+		await expect(readLook('nope')).resolves.toBeUndefined();
+		upstream.mockRejectedValue(new TypeError('fetch failed'));
+		await expect(readLook('default')).resolves.toBeUndefined();
 	});
 });
 

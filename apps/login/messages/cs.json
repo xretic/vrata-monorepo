@@ -24,6 +24,12 @@
 		"title": "Tato stránka neexistuje",
 		"text": "Zkontrolujte adresu, nebo se vraťte do aplikace a přihlaste se znovu."
 	},
+	"failedPage": {
+		"title": "Něco se nepovedlo",
+		"text": "Chyba je na naší straně, ne na vaší. Zkuste to za chvíli znovu.",
+		"retry": "Zkusit znovu",
+		"reference": "Pokud se to opakuje, sdělte podpoře toto číslo:"
+	},
 	"signIn": {
 		"title": "Přihlášení do {app}",
 		"submit": "Přihlásit se",

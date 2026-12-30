@@ -24,6 +24,12 @@
 		"title": "Diese Seite gibt es nicht",
 		"text": "Prüfen Sie die Adresse oder gehen Sie zurück zu Ihrer App und melden Sie sich neu an."
 	},
+	"failedPage": {
+		"title": "Etwas ist schiefgegangen",
+		"text": "Der Fehler liegt bei uns, nicht bei Ihnen. Versuchen Sie es in einer Minute noch einmal.",
+		"retry": "Noch einmal versuchen",
+		"reference": "Wenn das öfter passiert, nennen Sie dem Support diese Nummer:"
+	},
 	"signIn": {
 		"title": "Bei {app} anmelden",
 		"submit": "Anmelden",
