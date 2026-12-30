@@ -70,7 +70,12 @@ export class HeadlessController {
 
 		const { scope, code_challenge: codeChallenge, user_ip: ip } = input.data;
 		const result = await checkPassword(this.#deps, input.data, fromSite(site, ip));
-		if (!result.ok) return refusePassword(reply, result);
+		// The limits never ask a site for a proof of work, so this is unreachable; if it ever is, the
+		// answer is a refusal.
+		if (!result.ok)
+			return result.status === 403
+				? fail(reply, 429, 'rate_limited')
+				: refusePassword(reply, result);
 		const { userId: accountId, signedInAt } = result;
 		const signedIn = { accountId, signedInAt, scope, codeChallenge };
 		const secondFactor =

@@ -2,9 +2,10 @@
 // The password step of a sign-in: limits, argon2 under the work limiter, audit. The login page and
 // the headless API (ADR-0022) both go through it, so the rules cannot drift apart.
 
+import type { ChallengeRequired, WorkChallenge, WorkProof } from '@vrata/contracts/interaction';
 import type { FastifyReply } from 'fastify';
 import type { InteractionServices, LimitEvent, LoginEvent } from '../interaction/services.js';
-import type { LimitedAction, Refusal } from '../security/attempt-limits.js';
+import type { Allowed, LimitedAction, Refusal } from '../security/attempt-limits.js';
 import { BUSY } from './work-limiter.js';
 
 export interface PasswordRefusal {
@@ -13,8 +14,18 @@ export interface PasswordRefusal {
 	readonly error: 'invalid_credentials' | 'rate_limited';
 	readonly retryAfterSeconds?: number;
 }
-type PasswordStepResult =
-	{ readonly ok: true; readonly userId: string; readonly signedInAt: number } | PasswordRefusal;
+/** Only for browsers: the headless API has nobody to ask (ADR-0022). */
+export interface ChallengeRefusal {
+	readonly ok: false;
+	readonly status: 403;
+	readonly error: 'challenge_required';
+	readonly challenge: WorkChallenge;
+}
+interface SignedIn {
+	readonly ok: true;
+	readonly userId: string;
+	readonly signedInAt: number;
+}
 
 /** SEC-AUTH-05: 503, not 429. The server is busy; this client did nothing wrong. */
 export const PASSWORD_WORK_BUSY: PasswordRefusal = Object.freeze({
@@ -54,28 +65,80 @@ async function overLimit(
 const siteOf = ({ headless, clientId }: Pick<LimitEvent, 'headless' | 'clientId'>) =>
 	headless === true && clientId !== undefined ? { site: clientId } : {};
 
-/** Undefined when the action may go on. */
+/**
+ * SEC-AUTH-04: asks for a proof of work when there were many tries before this one. A try without a
+ * proof is not counted, so it does not bring the owner of the account closer to the limits.
+ */
+async function challenge(
+	deps: Pick<InteractionServices, 'challenges'>,
+	attempt: Allowed,
+	action: LimitEvent['limit'],
+	{ realmId, subject }: { readonly realmId: string; readonly subject: string },
+	proof: WorkProof | undefined,
+): Promise<ChallengeRefusal | undefined> {
+	if (!attempt.suspicious) return undefined;
+	const what = { action, realmId, subject };
+	if (await deps.challenges.accept(what, proof)) return undefined;
+	await attempt.cancelled();
+	return {
+		ok: false,
+		status: 403,
+		error: 'challenge_required',
+		challenge: deps.challenges.create(what),
+	};
+}
+
+/** For the headless API and for links. Undefined when the action may go on. */
 export async function checkLimit(
 	deps: Pick<InteractionServices, 'limits' | 'limited'>,
 	limit: LimitedAction,
 	subject: string,
 	from: Omit<LimitEvent, 'limit'>,
 ): Promise<PasswordRefusal | undefined> {
-	const result = await deps.limits.allow(limit, {
+	const result = await askLimits(deps, limit, subject, from);
+	return result.allowed ? undefined : overLimit(deps, result, { ...from, limit });
+}
+
+/** For the forms that a browser sends: may ask it for a proof of work. */
+export async function checkBrowser(
+	deps: Pick<InteractionServices, 'limits' | 'limited' | 'challenges'>,
+	limit: LimitedAction,
+	subject: string,
+	from: Omit<LimitEvent, 'limit'>,
+	proof: WorkProof | undefined,
+): Promise<PasswordRefusal | ChallengeRefusal | undefined> {
+	const result = await askLimits(deps, limit, subject, from);
+	if (!result.allowed) return overLimit(deps, result, { ...from, limit });
+	return challenge(deps, result, limit, { realmId: from.realmId, subject }, proof);
+}
+
+function askLimits(
+	deps: Pick<InteractionServices, 'limits'>,
+	limit: LimitedAction,
+	subject: string,
+	from: Omit<LimitEvent, 'limit'>,
+): Promise<Allowed | Refusal> {
+	return deps.limits.allow(limit, {
 		realmId: from.realmId,
 		subject,
 		address: from.ip,
 		...siteOf(from),
 	});
-	return result.allowed ? undefined : overLimit(deps, result, { ...from, limit });
 }
 
 export async function checkPassword(
-	deps: Pick<InteractionServices, 'limits' | 'limited' | 'login' | 'passwords' | 'passwordWork'>,
-	typed: { readonly email: string; readonly password: string },
+	deps: Pick<
+		InteractionServices,
+		'limits' | 'limited' | 'login' | 'passwords' | 'passwordWork' | 'challenges'
+	>,
+	typed: {
+		readonly email: string;
+		readonly password: string;
+		readonly proof?: WorkProof | undefined;
+	},
 	/** Where it comes from, as the audit log records it. */
 	from: Omit<LoginEvent, 'outcome' | 'reason' | 'userId'> & { readonly clientId: string },
-): Promise<PasswordStepResult> {
+): Promise<SignedIn | PasswordRefusal | ChallengeRefusal> {
 	const { realmId } = from;
 	const attempt = await deps.limits.signIn({
 		realmId,
@@ -84,6 +147,14 @@ export async function checkPassword(
 		...siteOf(from),
 	});
 	if (!attempt.allowed) return overLimit(deps, attempt, { ...from, limit: 'sign_in' });
+	const asked = await challenge(
+		deps,
+		attempt,
+		'sign_in',
+		{ realmId, subject: typed.email },
+		typed.proof,
+	);
+	if (asked !== undefined) return asked;
 	const result = await withPasswordWork(deps, () =>
 		deps.passwords.authenticate(realmId, typed.email, typed.password),
 	);
@@ -105,6 +176,15 @@ export async function checkPassword(
 	await attempt.succeeded();
 	await deps.login({ ...from, outcome: 'success', userId: result.userId });
 	return { ok: true, userId: result.userId, signedInAt: result.signedInAt };
+}
+
+/** The answer that asks a browser for a proof of work. */
+export function askForProof(
+	reply: FastifyReply,
+	{ status, error, challenge: work }: ChallengeRefusal,
+): ChallengeRequired {
+	void reply.status(status);
+	return { error, challenge: work };
 }
 
 /** The answer to a refused password. */

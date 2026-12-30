@@ -23,7 +23,7 @@ src/broker/           upstream IdP connectors (openid-client)
 src/registration/     sign-up, e-mail verification, password reset
 data/                 common and leaked passwords, shipped with the image
 src/account/          account API (internal listener only)
-src/security/         origin guard, rate limits, ALTCHA, egress client
+src/security/         origin guard, rate limits, proof of work, egress client
 src/audit/            audit writer usage
 src/health/           health, readiness, metrics (internal listener only)
 integration/          sign-in on real PostgreSQL (`pnpm test:integration`)
@@ -57,13 +57,15 @@ integration/          sign-in on real PostgreSQL (`pnpm test:integration`)
   absolute, its refresh tokens too (counted from `authTime`, the sign-in). A TTL is at least one
   second and is renewed on use, so it cannot enforce the absolute limit alone: past it the login
   prompt's `session_expired` check asks for a new sign-in and refreshing answers
-  `invalid_grant`. A second factor keeps the time of the sign-in (`login.ts`). Not yet per realm:
-  realm settings have no session fields (SEC-SESS-05 asks for that; open).
+  `invalid_grant`. A second factor keeps the time of the sign-in (`login.ts`). Per realm:
+  `settings.session` (`realmSession`), set when an organization is created; it also ends refresh tokens. In
+  `system` it can only make the limits stricter.
 - `src/oidc/registry.ts`: one provider per realm, cached; concurrent requests share one load;
   unknown realms and failed loads are not cached; `invalidate(realm?)` and an
-  `InvalidationSource` for cross-instance invalidation. Until that source exists, production
-  rebuilds each realm's provider after 60 s (`maxAgeMs`), so edited settings and revoked keys
-  apply within a minute. A failed rebuild keeps serving the old provider, to concurrent requests
+  `InvalidationSource` for cross-instance invalidation. In production `src/oidc/invalidations.ts` listens
+  on the Valkey channel `vrata:realm-changed`, where the worker passes on `realm.changed` from the outbox:
+  a saved logo or a revoked key applies within seconds. Whoever changes a realm must write that event.
+  Without Valkey or the worker each provider is still rebuilt after 60 s (`maxAgeMs`). A failed rebuild keeps serving the old provider, to concurrent requests
   too, and retries on the next request.
 - `src/oidc/mount.ts`: an `onRequest` hook (before body parsing) hands
   `/realms/{realm}/.well-known/*` and `/realms/{realm}/protocol/openid-connect/*` to the realm's
@@ -103,9 +105,8 @@ integration/          sign-in on real PostgreSQL (`pnpm test:integration`)
   tokens rotate on every use. A reused refresh token or authorization code revokes the whole
   grant (`revokeGrantPolicy`) after an audit event `token.reuse_detected`; an audit failure is
   logged and never stops the revocation.
-- Open: the Valkey implementation of `InvalidationSource` needs a Valkey client dependency
-  (decision pending); until then each instance picks up realm changes within the 60 s above. Provider
-  pages that need scripts or cross-origin form posts (`form_post` response mode) are limited by
+- Error pages of the provider name the request (`Request: …`), the ID that is in the log (F1.8).
+- Open: provider pages that need scripts or cross-origin form posts (`form_post` response mode) are limited by
   the shared CSP `default-src 'none'; form-action 'self'`; relaxing it for those responses needs
   a reviewed decision.
 - Sign-out (`src/oidc/logout.ts`, a `provider.use` middleware): oidc-provider's sign-out forms
@@ -136,7 +137,13 @@ integration/          sign-in on real PostgreSQL (`pnpm test:integration`)
 - argon2 work (sign-in, registration, reset completion) runs through a per-instance
   `WorkLimiter` (`src/authn/work-limiter.ts`: 4 at a time, 32 waiting); beyond that the answer
   is 503 `rate_limited` with `Retry-After: 1` (SEC-AUTH-05, threat A15).
-- Not yet: ALTCHA (B1.12), so a flood from many addresses can still fill that queue; `select-account`.
+- After ten failures of an account or an address in an hour (also registrations and resets) a browser gets
+  `403 challenge_required` with a proof of work to do (`src/security/challenge.ts`, SEC-AUTH-04). The answer is
+  the same for unknown accounts, a try without a proof is not counted, and a proof works once, for that
+  action and e-mail. Links from e-mails, second factors and the headless API are never asked.
+- `src/interaction/load.test.ts` floods the sign-in with the production numbers: 503 and flat memory (B1.12).
+- `GET /realms/{realm}/branding` (internal listener): name, logo and colour for the login app (F1.2).
+- Not yet: `select-account`.
 
 ## Headless sign-in API (B1.29–B1.31, ADR-0022)
 

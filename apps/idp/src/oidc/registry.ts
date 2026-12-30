@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 // One oidc-provider instance per realm, built on first use and cached (B1.7). A realm change
 // (signing keys rotated, settings edited) invalidates the entry; every idp instance hears about
-// it through an InvalidationSource (Valkey pub/sub in production). Until that source exists,
-// `maxAgeMs` bounds how long a change (an edited setting, a revoked signing key) goes unseen.
+// it through an InvalidationSource (Valkey pub/sub in production, invalidations.ts). `maxAgeMs` bounds how
+// long a change (an edited setting, a revoked signing key) goes unseen when no message comes.
 
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import type { RealmLook } from '@vrata/contracts/branding';
 import { realmSettings, type RealmSettings } from '@vrata/contracts/realm-settings';
 import Provider, { type Adapter } from 'oidc-provider';
 import { AUTH_SESSION_MODEL } from './adapter.js';
@@ -24,6 +25,8 @@ export interface RealmProvider {
 	readonly realmId: string;
 	/** realms.settings, parsed (registration, password policy, MFA). */
 	readonly settings: RealmSettings;
+	/** Name, logo and colour for the sign-in pages (F1.2). */
+	readonly look: RealmLook;
 	readonly provider: Provider;
 	/** When a second factor is due (B1.16); absent where the realm has none. */
 	readonly mfa?: MfaPolicy;
@@ -44,6 +47,7 @@ export function createRealmProvider(
 	input: RealmProviderInput,
 	realmId: string,
 	settings: RealmSettings = realmSettings.parse({}),
+	look: RealmLook = { displayName: input.realm },
 ): RealmProvider {
 	const provider = new Provider(
 		realmIssuer(input.publicAuthUrl, input.realm),
@@ -70,6 +74,7 @@ export function createRealmProvider(
 		realm: input.realm,
 		realmId,
 		settings,
+		look,
 		provider,
 		authSessions: input.adapter(AUTH_SESSION_MODEL),
 		...(input.mfa === undefined ? {} : { mfa: input.mfa }),

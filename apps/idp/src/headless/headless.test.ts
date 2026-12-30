@@ -189,6 +189,12 @@ beforeAll(async () => {
 					logins.push(event);
 					return Promise.resolve();
 				},
+				challenges: {
+					create: () => {
+						throw new Error('a site cannot be asked for a proof of work');
+					},
+					accept: () => Promise.resolve(false),
+				},
 				limited: (event) => {
 					refusals.push(event);
 					return Promise.resolve();

@@ -24,6 +24,12 @@ export const FREE_FAILURES = 5;
 const FIRST_PAUSE = 30;
 const LONGEST_PAUSE = 15 * MINUTE;
 
+/**
+ * Failures of one account or address in an hour, or registrations and resets, after which a browser must
+ * show some work for each further try (challenge.ts). The limits below still apply.
+ */
+export const CHALLENGE_AFTER = 10;
+
 const RULES = {
 	/**
 	 * SEC-API-05: everything one site sends to the headless API. A short window, so that a burst
@@ -69,14 +75,19 @@ export interface Refusal {
 	readonly report: boolean;
 }
 
-export interface SignInAttempt {
+export interface Allowed {
 	readonly allowed: true;
+	/** So many tries before this one that it needs a proof of work. Never on the headless API. */
+	readonly suspicious: boolean;
+	/** Nothing was done: the server was busy or asked for a proof first. */
+	cancelled(): Promise<void>;
+}
+
+export interface SignInAttempt extends Allowed {
 	/** The password was right. */
 	succeeded(): Promise<void>;
 	/** The password was wrong, or the account may not sign in. */
 	failed(): Promise<void>;
-	/** Nothing was checked, because the server was busy. */
-	cancelled(): Promise<void>;
 }
 
 /**
@@ -100,7 +111,7 @@ export interface Attempt {
 
 export interface AttemptLimits {
 	signIn(attempt: Attempt): Promise<SignInAttempt | Refusal>;
-	allow(action: LimitedAction, attempt: Attempt): Promise<{ readonly allowed: true } | Refusal>;
+	allow(action: LimitedAction, attempt: Attempt): Promise<Allowed | Refusal>;
 }
 
 function pauseSeconds(pauses: number): number {
@@ -148,15 +159,23 @@ export function createAttemptLimits(counter: CounterFactory = memoryCounter): At
 		}
 	}
 
-	/** Counts against each rule in turn, up to the first that is used up. */
+	/**
+	 * Counts against each rule in turn, up to the first that is used up. Otherwise answers with the
+	 * highest count of them.
+	 */
 	async function spendAll(
 		limits: readonly (readonly [Rule, string | undefined])[],
-	): Promise<Refusal | undefined> {
+	): Promise<number | Refusal> {
+		let highest = 0;
 		for (const [name, key] of limits) {
 			const spent = key === undefined ? 0 : await spend(name, key);
 			if (typeof spent !== 'number') return spent;
+			highest = Math.max(highest, spent);
 		}
-		return undefined;
+		return highest;
+	}
+	async function giveBack(limits: readonly (readonly [Rule, string | undefined])[]) {
+		for (const [name, key] of limits) if (key !== undefined) await rule(name).reward(key);
 	}
 
 	return {
@@ -169,23 +188,20 @@ export function createAttemptLimits(counter: CounterFactory = memoryCounter): At
 				['burst', keys.address],
 				[known ? 'siteKnown' : 'site', keys.site],
 			]);
-			if (flood !== undefined) return flood;
+			if (typeof flood !== 'number') return flood;
 			const place = await spend('pairFailures', keys.pair);
 			if (typeof place !== 'number') return place;
-			const spray = await spendAll([['addressFailures', keys.address]]);
-			if (spray !== undefined) return spray;
-			if (!known) {
-				const full = await spend('accountFailures', keys.account);
-				if (typeof full !== 'number') return full;
-			}
-			const giveBack = async () => {
-				if (keys.address !== undefined) await rule('addressFailures').reward(keys.address);
-				if (!known) await rule('accountFailures').reward(keys.account);
-			};
+			const totals = [
+				['addressFailures', keys.address],
+				['accountFailures', known ? undefined : keys.account],
+			] as const;
+			const failures = await spendAll(totals);
+			if (typeof failures !== 'number') return failures;
 			return {
 				allowed: true,
+				suspicious: attempt.site === undefined && failures > CHALLENGE_AFTER,
 				async succeeded() {
-					await giveBack();
+					await giveBack(totals);
 					await rule('pairFailures').delete(keys.pair);
 					await rule('pauses').delete(keys.pair);
 					await rule('known').set(keys.pair, 1, RULES.known.duration);
@@ -197,25 +213,34 @@ export function createAttemptLimits(counter: CounterFactory = memoryCounter): At
 					await rule('pairFailures').block(keys.pair, pauseSeconds(consumedPoints));
 				},
 				async cancelled() {
-					await giveBack();
-					await rule('pairFailures').reward(keys.pair);
+					await giveBack([...totals, ['pairFailures', keys.pair]]);
 				},
 			};
 		},
 		async allow(action, attempt) {
 			const keys = keysOf(attempt);
-			const refused = await spendAll([
+			const flood = await spendAll([
 				['burst', keys.address],
 				[action === 'totp' || action === 'reset' ? 'siteLight' : 'site', keys.site],
-				...(action === 'totp'
+			]);
+			if (typeof flood !== 'number') return flood;
+			const own =
+				action === 'totp'
 					? []
 					: ([
 							[`${action}Pair`, keys.pair],
 							[`${action}Address`, keys.address],
 							[`${action}Account`, keys.account],
-						] as const)),
-			]);
-			return refused ?? { allowed: true };
+						] as const);
+			const tries = await spendAll(own);
+			if (typeof tries !== 'number') return tries;
+			return {
+				allowed: true,
+				// A link from an e-mail is proof enough that somebody is there.
+				suspicious:
+					attempt.site === undefined && action !== 'link' && tries > CHALLENGE_AFTER,
+				cancelled: () => giveBack(own),
+			};
 		},
 	};
 }

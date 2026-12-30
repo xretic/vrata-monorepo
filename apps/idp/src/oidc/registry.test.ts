@@ -155,7 +155,16 @@ describe('createRealmLoader', () => {
 			findRealm: (slug) =>
 				Promise.resolve(
 					slug === 'acme' || slug === 'system'
-						? { id: slug === 'acme' ? 'realm-1' : 'realm-0', slug, settings: {} }
+						? {
+								id: slug === 'acme' ? 'realm-1' : 'realm-0',
+								slug,
+								displayName: slug,
+								settings: {},
+								branding:
+									slug === 'acme'
+										? { primaryColor: '#1f4b8f' }
+										: { logo: 'https://evil.example/x.png' },
+							}
 						: undefined,
 				),
 			ensureKeys,
@@ -173,6 +182,9 @@ describe('createRealmLoader', () => {
 		const loaded = await load('acme');
 		expect(loaded?.provider.issuer).toBe(`${PUBLIC_AUTH_URL}/realms/acme`);
 		expect(ensureKeys).toHaveBeenCalledWith('realm-1');
+		// SEC-WEB-04: a look outside the contract is dropped, and people still sign in.
+		expect(loaded?.look).toEqual({ displayName: 'acme', primaryColor: '#1f4b8f' });
+		expect((await load('system'))?.look).toEqual({ displayName: 'system' });
 		expect(loadKeys).toHaveBeenCalledWith('realm-1');
 		expect(adapterFor).toHaveBeenCalledWith('realm-1');
 		expect(await loaded?.provider.Client.find('web')).toBeUndefined();

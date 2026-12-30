@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Secret } from '@vrata/config';
 import { randomToken } from '@vrata/crypto';
 import {
+	CHALLENGE_AFTER,
 	createAttemptLimits,
 	FREE_FAILURES,
 	memoryCounter,
@@ -50,6 +51,81 @@ it('SEC-API-05: second factors count against the totals of the visitor and of th
 		);
 	expect((await limits.allow('totp', { ...step, address: '192.0.2.1' })).allowed).toBe(false);
 	expect((await limits.allow('totp', { ...step, site: 'blog' })).allowed).toBe(true);
+});
+
+describe('SEC-AUTH-04: when a try needs a proof of work', () => {
+	const suspicious = async (attempt: Attempt) => open(await limits.signIn(attempt)).suspicious;
+
+	it('after ten failures of one account from anywhere, alike for every account', async () => {
+		for (const subject of ['ada@example.test', 'ghost@example.test']) {
+			const from = (index: number) => ({ ...ada, subject, address: somewhere(index) });
+			for (let index = 0; index < CHALLENGE_AFTER; index += 1) {
+				const attempt = open(await limits.signIn(from(index)));
+				expect(attempt.suspicious).toBe(false);
+				await attempt.failed();
+			}
+			expect(await suspicious(from(200))).toBe(true);
+		}
+		expect(await suspicious({ ...ada, subject: 'eve@example.test' })).toBe(false);
+	});
+
+	it('not where the account has signed in before', async () => {
+		const home = { ...ada, address: '192.0.2.1' };
+		await open(await limits.signIn(home)).succeeded();
+		for (let index = 0; index < CHALLENGE_AFTER; index += 1)
+			await fail({ ...ada, address: somewhere(index) });
+		expect(await suspicious(home)).toBe(false);
+		expect(await suspicious({ ...ada, address: somewhere(200) })).toBe(true);
+	});
+
+	it('after ten failures from one address, whatever the account', async () => {
+		const guess = (index: number) => ({ ...ada, subject: `u${String(index)}@example.test` });
+		for (let index = 0; index < CHALLENGE_AFTER; index += 1) await fail(guess(index));
+		expect(await suspicious(guess(50))).toBe(true);
+		expect(await suspicious({ ...guess(51), address: somewhere(1) })).toBe(false);
+	});
+
+	it('a try that was only asked for one is not counted', async () => {
+		for (let index = 0; index < CHALLENGE_AFTER; index += 1)
+			await fail({ ...ada, address: somewhere(index) });
+		for (let index = 0; index < 300; index += 1) {
+			const attempt = open(await limits.signIn({ ...ada, address: somewhere(index + 300) }));
+			expect(attempt.suspicious).toBe(true);
+			await attempt.cancelled();
+		}
+		expect((await limits.signIn({ ...ada, address: somewhere(700) })).allowed).toBe(true);
+	});
+
+	it.each(['register', 'reset'] as const)('%s: after ten from one address', async (action) => {
+		const one = (index: number) => ({ ...ada, subject: `u${String(index)}@example.test` });
+		const ask = async (attempt: Attempt) => {
+			const answer = await limits.allow(action, attempt);
+			if (!answer.allowed) throw new Error('refused');
+			return answer;
+		};
+		for (let index = 0; index < CHALLENGE_AFTER; index += 1)
+			expect((await ask(one(index))).suspicious).toBe(false);
+		for (let index = 0; index < 50; index += 1) {
+			const asked = await ask(one(100 + index));
+			expect(asked.suspicious).toBe(true);
+			await asked.cancelled();
+			vi.advanceTimersByTime(2_000);
+		}
+		expect((await ask({ ...one(200), address: somewhere(1) })).suspicious).toBe(false);
+	});
+
+	it('never for a link from an e-mail, a second factor or a site with its own forms', async () => {
+		for (let index = 0; index < 20; index += 1) {
+			const one = { ...ada, subject: `token-${String(index)}` };
+			expect(await limits.allow('link', one)).toMatchObject({ suspicious: false });
+			expect(await limits.allow('totp', one)).toMatchObject({ suspicious: false });
+			const shop = { ...one, site: 'shop', address: '192.0.2.9' };
+			expect(await limits.allow('register', shop)).toMatchObject({ suspicious: false });
+			const attempt = open(await limits.signIn(shop));
+			expect(attempt.suspicious).toBe(false);
+			await attempt.failed();
+		}
+	});
 });
 
 describe('sign-in', () => {

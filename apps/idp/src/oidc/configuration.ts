@@ -4,6 +4,7 @@
 // Options pinned by apps/idp/AGENTS.md (response types, PKCE, dev interactions, registration,
 // algorithms, issuer, cookie names) change only with an ADR.
 
+import type { RealmSettings } from '@vrata/contracts/realm-settings';
 import { errors } from 'oidc-provider';
 import { ACR, interactionPolicyWith, type MfaPolicy } from './mfa.js';
 import type {
@@ -102,6 +103,24 @@ export function remainingSeconds(limits: SessionLimits, ageSeconds: number): num
 	return Math.max(1, Math.floor(Math.min(limits.idleSeconds, limits.absoluteSeconds - age)));
 }
 
+/**
+ * The limits an organization has set. For administrators they can only be stricter than ADMIN_SESSION.
+ * `undefined` when it has set none.
+ */
+export function realmSession(
+	realm: string,
+	session: RealmSettings['session'],
+): SessionLimits | undefined {
+	if (session === undefined) return undefined;
+	const idleSeconds = session.idleMinutes * MINUTE;
+	const absoluteSeconds = session.absoluteMinutes * MINUTE;
+	if (realm !== 'system') return { idleSeconds, absoluteSeconds };
+	return {
+		idleSeconds: Math.min(idleSeconds, ADMIN_SESSION.idleSeconds),
+		absoluteSeconds: Math.min(absoluteSeconds, ADMIN_SESSION.absoluteSeconds),
+	};
+}
+
 const epochSeconds = () => Math.floor(Date.now() / 1000);
 
 /** Cookie names (routing-and-origins.md#cookies). The session cookie is pinned to the host. */
@@ -145,6 +164,15 @@ ${body}
 </html>`;
 }
 
+/** Where mount.ts puts our own ID of the request, the one in the log and in the audit trail. */
+export const REQUEST_ID = Symbol('vrata.request-id');
+
+/** Lets support find the request in the log (F1.8). Never an ID that the client sent. */
+function reference(request: object): string {
+	const id: unknown = Reflect.get(request, REQUEST_ID);
+	return typeof id === 'string' ? `\n<p>Request: <code>${escapeHtml(id)}</code></p>` : '';
+}
+
 /**
  * Error page for browser-facing endpoints: no external resources, no scripts, no description
  * (it may echo request parameters), the error code only when it is a plain OAuth code.
@@ -156,7 +184,7 @@ export function renderError(ctx: KoaContextWithOIDC, out: ErrorOut): void {
 	ctx.body = page(
 		'Sign-in error',
 		`<p>The request could not be completed. Return to the application and try again.</p>
-<p>Error code: <code>${escapeHtml(code)}</code></p>`,
+<p>Error code: <code>${escapeHtml(code)}</code></p>${reference(ctx.req)}`,
 	);
 }
 
@@ -354,8 +382,8 @@ export interface RealmProviderInput {
 	/** Overrides per realm (SEC-SESS-05); defaults to DEFAULT_TTL. */
 	readonly ttl?: Partial<Record<keyof typeof DEFAULT_TTL, number>>;
 	/**
-	 * Idle and absolute limits of sessions (SEC-SESS-05); END_USER_SESSION by default and
-	 * ADMIN_SESSION, which also limits refresh tokens, for the `system` realm.
+	 * Idle and absolute limits of a sign-in (SEC-SESS-05), refresh tokens included. By default
+	 * ADMIN_SESSION for the `system` realm; elsewhere END_USER_SESSION, for sessions only.
 	 */
 	readonly session?: SessionLimits;
 	/** Resource indicator → server; defaults to resourceServersFor(realm). */
@@ -445,6 +473,7 @@ export function buildProviderConfiguration(input: RealmProviderInput): Configura
 	const ttl = { ...DEFAULT_TTL, ...input.ttl };
 	const admin = input.realm === 'system';
 	const session = input.session ?? (admin ? ADMIN_SESSION : END_USER_SESSION);
+	const limitsRefresh = admin || input.session !== undefined;
 	const resourceServers = input.resourceServers ?? resourceServersFor(input.realm);
 	const algorithms = [...SIGNING_ALG_ALLOW_LIST];
 	const cookieOptions = { httpOnly: true, secure: true, sameSite: 'lax' as const };
@@ -489,8 +518,8 @@ export function buildProviderConfiguration(input: RealmProviderInput): Configura
 						session,
 						typeof current.loginTs === 'number' ? epochSeconds() - current.loginTs : 0,
 					)),
-			// Administrators: every refresh restarts the idle period, never the absolute one.
-			...(admin
+			// Every refresh restarts the idle period, never the absolute one.
+			...(limitsRefresh
 				? {
 						// Counted from the sign-in (authTime), so a new code exchange restarts nothing.
 						RefreshToken: (_ctx, token) => {
