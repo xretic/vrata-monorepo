@@ -31,12 +31,14 @@
 			"signed_out": "Votre session a pris fin. Reconnexion en cours…"
 		},
 		"signOut": "Se déconnecter",
-		"breadcrumb": "Fil d’Ariane"
+		"breadcrumb": "Fil d’Ariane",
+		"organization": "Organisation"
 	},
 	"nav": {
 		"applications": "Applications",
 		"users": "Utilisateurs",
-		"audit": "Journal"
+		"audit": "Journal",
+		"appearance": "Apparence"
 	},
 	"notFound": {
 		"title": "Cette page n’existe pas",
@@ -126,6 +128,24 @@
 		"new": "Nouveau secret client",
 		"saveNow": "Enregistrez-le maintenant. Vous ne le reverrez pas.",
 		"done": "J’ai enregistré le secret"
+	},
+	"ownForm": {
+		"title": "Formulaire de connexion propre",
+		"text": "Votre site affiche ses propres formulaires et son serveur transmet les saisies à Vrata. Le serveur s’identifie à chaque requête avec le Client ID et le secret : chacun arrive donc toujours dans cette organisation.",
+		"on": "Activé : le serveur de cette application peut connecter les utilisateurs.",
+		"off": "Désactivé : la connexion se fait sur la page de Vrata.",
+		"turnOn": "Activer",
+		"turnOff": "Désactiver",
+		"askOnTitle": "Autoriser {app} à utiliser son propre formulaire ?",
+		"askOnText": "Son serveur verra les mots de passe saisis. Ne l’activez que pour un site auquel vous faites autant confiance qu’à Vrata.",
+		"askOffTitle": "Désactiver le formulaire de connexion de {app} ?",
+		"askOffText": "Le formulaire cesse aussitôt de fonctionner. La connexion reste possible sur la page de Vrata.",
+		"linksTitle": "Pages pour les liens des e-mails",
+		"linksText": "Laissez un champ vide pour utiliser la page de Vrata. Qui contrôle ces adresses reçoit les liens à usage unique : n’indiquez que les vôtres.",
+		"verifyEmailUri": "Page de confirmation de l’adresse e-mail",
+		"resetPasswordUri": "Page de choix du nouveau mot de passe",
+		"saveLinks": "Enregistrer les pages",
+		"linksSaved": "Pages enregistrées"
 	},
 	"newApplication": {
 		"title": "Nouvelle application",
@@ -251,7 +271,25 @@
 			"user_password_reset": "Mot de passe réinitialisé",
 			"user_disabled": "Utilisateur désactivé",
 			"user_enabled": "Utilisateur activé",
-			"user_sessions_revoked": "Sessions fermées"
+			"user_sessions_revoked": "Sessions fermées",
+			"realm_branding_changed": "Apparence des pages de connexion modifiée"
 		}
+	},
+	"appearance": {
+		"title": "Apparence des pages de connexion",
+		"text": "Lors de la connexion à cette organisation sur les pages de Vrata, chacun voit votre nom, votre logo et votre couleur. Les changements y apparaissent en moins d’une minute.",
+		"noLogo": "Pas de logo : les pages n’affichent que le nom.",
+		"logoAlt": "Logo actuel",
+		"logo": "Logo",
+		"logoHint": "PNG, JPEG ou WebP, 32 Ko au maximum.",
+		"logoTooLarge": "Ce fichier est trop volumineux. Utilisez 32 Ko au maximum.",
+		"logoNotPicture": "Ce n’est pas une image PNG, JPEG ou WebP.",
+		"removeLogo": "Retirer le logo",
+		"color": "Couleur principale",
+		"colorHint": "Pour les boutons, les liens et le portail. Le thème sombre reçoit une teinte plus claire.",
+		"colorTooLight": "Cette couleur est trop claire pour être lue. Choisissez-en une plus foncée.",
+		"defaultColor": "Utiliser la couleur de Vrata",
+		"save": "Enregistrer l’apparence",
+		"saved": "Apparence enregistrée"
 	}
 }

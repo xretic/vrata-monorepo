@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Addresses of the console's pages.
 
-export type Section = 'applications' | 'users' | 'audit';
+export type Section = 'applications' | 'users' | 'audit' | 'appearance';
 
 export function sectionHref(realm: string, section: Section): string {
 	return `/realms/${encodeURIComponent(realm)}/${section}`;

@@ -9,6 +9,7 @@ import type {
 	userDetailsResponse,
 	userResponse,
 } from '@vrata/contracts/admin';
+import type { RealmBrandingRequest } from '@vrata/contracts/branding';
 import type { z } from 'zod';
 import { AdminApiError, type AdminApi, type Page } from './admin-api';
 
@@ -19,6 +20,7 @@ interface Store {
 	clients: ClientResponse[];
 	users: User[];
 	audit: AuditEvent[];
+	branding?: RealmBrandingRequest;
 }
 
 const ADMIN_ID = '0192e0aa-31c7-7e55-8d11-0c9a7be21f01';
@@ -212,6 +214,10 @@ const stores = (holder.vrataDemo ??= new Map([
 	['default', seed()],
 	['system', { clients: [], users: [], audit: [] }],
 ]));
+const REALMS = [
+	{ slug: 'default', displayName: 'Example Shop', createdAt: '2026-10-01T08:00:00.000Z' },
+	{ slug: 'system', displayName: 'Vrata administration', createdAt: '2026-10-01T08:00:00.000Z' },
+];
 const open = (realm: string): Store => found(stores.get(realm));
 
 const SAMPLE_SECRET = 'example-secret-shown-once';
@@ -224,8 +230,36 @@ const answer = <T>(work: () => T): Promise<T> =>
 		resolve(work());
 	});
 
+/** Like admin-api: only an application with a secret, never in the `system` realm. */
+function changeHeadless(
+	realm: string,
+	clientId: string,
+	action: string,
+	change: Partial<ClientResponse>,
+): Promise<ClientResponse> {
+	return answer(() => {
+		const store = open(realm);
+		const before = found(store.clients.find((item) => item.clientId === clientId));
+		if (before.type === 'public' || realm === 'system') throw new AdminApiError('conflict');
+		const after: ClientResponse = { ...before, ...change, updatedAt: now() };
+		store.clients = store.clients.map((item) => (item === before ? after : item));
+		record(store, now(), action, ADMIN_ID, clientId);
+		return after;
+	});
+}
+
 const api: AdminApi = {
 	me: () => answer(() => ({ subject: ADMIN_ID, canWrite: true })),
+	listRealms: () => answer(() => ({ items: REALMS, next: null })),
+	getBranding: (realm) =>
+		answer(() => open(realm).branding ?? { logo: null, primaryColor: null }),
+	setBranding: (realm, branding) =>
+		answer(() => {
+			const store = open(realm);
+			store.branding = branding;
+			record(store, now(), 'realm.branding_changed', ADMIN_ID, realm);
+			return branding;
+		}),
 	listClients: (realm) => answer(() => ({ items: open(realm).clients, next: null })),
 	getClient: (realm, clientId) =>
 		answer(() => found(open(realm).clients.find((item) => item.clientId === clientId))),
@@ -261,6 +295,10 @@ const api: AdminApi = {
 			record(store, now(), 'client.updated', ADMIN_ID, clientId);
 			return after;
 		}),
+	setClientHeadless: (realm, clientId, headless) =>
+		changeHeadless(realm, clientId, 'client.headless_changed', { headless }),
+	setClientEmailLinks: (realm, clientId, pages) =>
+		changeHeadless(realm, clientId, 'client.email_links_changed', pages),
 	rotateSecret: (realm, clientId) =>
 		answer(() => {
 			const store = open(realm);
