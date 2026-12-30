@@ -140,6 +140,17 @@ interface Total {
 	readonly enforced: boolean;
 }
 
+/** One try that was counted, and until when it counts. */
+interface Spent {
+	readonly rule: Rule;
+	readonly key: string;
+	readonly count: number;
+	readonly until: number;
+	readonly refusal?: Refusal;
+}
+/** Longer than a call to Valkey takes. */
+const REFUND_MARGIN_MS = 5_000;
+
 function pauseSeconds(pauses: number): number {
 	return Math.min(FIRST_PAUSE * 2 ** (pauses - 1), LONGEST_PAUSE);
 }
@@ -150,8 +161,13 @@ function keysOf({ realmId, subject, address, site }: Attempt) {
 		Buffer.from(sha256(JSON.stringify(parts))).toString('base64url');
 	const account = subject.trim().toLowerCase();
 	const network = address === undefined ? undefined : clientKey(address);
+	// SEC-DATA-03: hashed as well, so that the address itself is not in Valkey.
 	const client =
-		network === undefined || site === undefined ? network : hash('site', site, network);
+		network === undefined
+			? undefined
+			: site === undefined
+				? hash('address', network)
+				: hash('site', site, network);
 	return {
 		site: site === undefined ? undefined : hash(site),
 		address: client,
@@ -170,18 +186,30 @@ export function createAttemptLimits(counter: CounterFactory = memoryCounter): At
 		return created;
 	};
 
-	/** Counts one attempt against a rule; answers which one it is in the current window. */
-	async function spend(name: Rule, key: string): Promise<number | Refusal> {
+	/** Counts one attempt against a rule. Unless the rule is enforced it never refuses. */
+	async function spend(name: Rule, key: string, enforced = true): Promise<Spent> {
+		// Taken before the call, so `until` is never later than the real end of the window.
+		const start = Date.now();
+		const spent = ({ consumedPoints, msBeforeNext }: RateLimiterRes) => ({
+			rule: name,
+			key,
+			count: consumedPoints,
+			until: start + msBeforeNext,
+		});
+		if (!enforced) return spent(await rule(name).penalty(key));
 		try {
-			return (await rule(name).consume(key)).consumedPoints;
+			return spent(await rule(name).consume(key));
 		} catch (error) {
 			if (!(error instanceof RateLimiterRes)) throw error;
 			return {
-				allowed: false,
-				reason: 'limit',
-				retryAfterSeconds: Math.max(1, Math.ceil(error.msBeforeNext / 1000)),
-				// A pause sets the counter to one above the limit, hence two.
-				report: error.consumedPoints <= RULES[name].points + 2,
+				...spent(error),
+				refusal: {
+					allowed: false,
+					reason: 'limit',
+					retryAfterSeconds: Math.max(1, Math.ceil(error.msBeforeNext / 1000)),
+					// A pause sets the counter to one above the limit, hence two.
+					report: error.consumedPoints <= RULES[name].points + 2,
+				},
 			};
 		}
 	}
@@ -191,13 +219,19 @@ export function createAttemptLimits(counter: CounterFactory = memoryCounter): At
 		limits: readonly (readonly [Rule, string | undefined])[],
 	): Promise<Refusal | undefined> {
 		for (const [name, key] of limits) {
-			const spent = key === undefined ? 0 : await spend(name, key);
-			if (typeof spent !== 'number') return spent;
+			const refusal = key === undefined ? undefined : (await spend(name, key)).refusal;
+			if (refusal !== undefined) return refusal;
 		}
 		return undefined;
 	}
-	async function giveBack(totals: readonly Total[]) {
-		for (const { rule: name, key } of totals) await rule(name).reward(key);
+
+	/**
+	 * Not at the end of a window: the counter starts again from 0 by itself, and a refund after that
+	 * would start it below 0, which is one more guess for the next window.
+	 */
+	async function giveBack(all: readonly Spent[]) {
+		for (const { rule: name, key, until } of all)
+			if (Date.now() + REFUND_MARGIN_MS < until) await rule(name).reward(key);
 	}
 	/** True once per window of an hour. */
 	async function firstReport(what: string, { rule: name, key }: Total): Promise<boolean> {
@@ -213,7 +247,7 @@ export function createAttemptLimits(counter: CounterFactory = memoryCounter): At
 		totals: readonly Total[],
 		asks: boolean,
 		proven: ProofCheck,
-	): Promise<Refusal | ProofNeeded | undefined> {
+	): Promise<Refusal | ProofNeeded | readonly Spent[]> {
 		let shown = !asks;
 		if (asks) {
 			let many: Total | undefined;
@@ -234,21 +268,19 @@ export function createAttemptLimits(counter: CounterFactory = memoryCounter): At
 					};
 			}
 		}
-		const spent: Total[] = [];
+		const spent: Spent[] = [];
 		let many: Total | undefined;
 		for (const total of totals) {
-			spent.push(total);
-			const answer = total.enforced
-				? await spend(total.rule, total.key)
-				: (await rule(total.rule).penalty(total.key)).consumedPoints;
-			if (typeof answer !== 'number') {
+			const one = await spend(total.rule, total.key, total.enforced);
+			spent.push(one);
+			if (one.refusal !== undefined) {
 				await giveBack(spent);
-				return { ...answer, report: await firstReport('limit', total) };
+				return { ...one.refusal, report: await firstReport('limit', total) };
 			}
-			if (answer > CHALLENGE_AFTER) many ??= total;
+			if (one.count > CHALLENGE_AFTER) many ??= total;
 		}
 		// Parallel tries can all have read the count before the others were added to it.
-		if (many === undefined || shown || (await proven())) return undefined;
+		if (many === undefined || shown || (await proven())) return spent;
 		await giveBack(spent);
 		return { allowed: false, reason: 'proof', report: await firstReport('proof', many) };
 	}
@@ -265,7 +297,7 @@ export function createAttemptLimits(counter: CounterFactory = memoryCounter): At
 			]);
 			if (flood !== undefined) return flood;
 			const place = await spend('pairFailures', keys.pair);
-			if (typeof place !== 'number') return place;
+			if (place.refusal !== undefined) return place.refusal;
 			const totals: readonly Total[] = [
 				...(keys.address === undefined
 					? []
@@ -274,28 +306,27 @@ export function createAttemptLimits(counter: CounterFactory = memoryCounter): At
 				// request for a proof that the account exists.
 				{ rule: 'accountFailures', key: keys.account, enforced: !known },
 			];
-			const refused = await spendTotals(totals, attempt.site === undefined, proven);
-			if (refused !== undefined) {
-				await rule('pairFailures').reward(keys.pair);
-				return refused;
+			const spent = await spendTotals(totals, attempt.site === undefined, proven);
+			if ('allowed' in spent) {
+				await giveBack([place]);
+				return spent;
 			}
 			return {
 				allowed: true,
 				async succeeded() {
-					await giveBack(totals);
+					await giveBack(spent);
 					await rule('pairFailures').delete(keys.pair);
 					await rule('pauses').delete(keys.pair);
 					await rule('known').set(keys.pair, 1, RULES.known.duration);
 				},
 				async failed() {
 					// Only the last of several parallel attempts, so that they cause one pause.
-					if (place < FREE_FAILURES) return;
+					if (place.count < FREE_FAILURES) return;
 					const { consumedPoints } = await rule('pauses').penalty(keys.pair);
 					await rule('pairFailures').block(keys.pair, pauseSeconds(consumedPoints));
 				},
 				async cancelled() {
-					await giveBack(totals);
-					await rule('pairFailures').reward(keys.pair);
+					await giveBack([...spent, place]);
 				},
 			};
 		},
@@ -316,7 +347,8 @@ export function createAttemptLimits(counter: CounterFactory = memoryCounter): At
 			];
 			// A link from an e-mail is proof enough that somebody is there.
 			const asks = attempt.site === undefined && action !== 'link';
-			return (await spendTotals(totals, asks, proven)) ?? { allowed: true };
+			const spent = await spendTotals(totals, asks, proven);
+			return 'allowed' in spent ? spent : { allowed: true };
 		},
 	};
 }

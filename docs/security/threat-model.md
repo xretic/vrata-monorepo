@@ -106,8 +106,11 @@ flowchart LR
   finds the number many times faster than a browser. The user can still sign in from networks where they
   signed in within the last 20 days.
 - That exception shows something at the limit of 100 failures: whoever shares a network with a user and has
-  caused that many failures sees whether the account signed in from there. It costs about 90 proofs of work
-  each hour; the alternative is that strangers lock users out.
+  caused that many failures sees whether the account signed in from there. The page asks for about 90 proofs
+  of work for that; a site with its own form in the same organization, or a burst of parallel requests for a moment,
+  gets there without them. The alternative is that strangers lock users out.
+- A right password clears the failures of its account and network. Whoever shares the network and has just
+  made mistakes for that account can notice that somebody signed in meanwhile.
 - The headless API never asks for a proof of work, because a site has nobody to ask ([ADR-0022](../adr/0022-headless-sign-in-api.md)).
   Its limits per site, per account and per address apply. A bot that attacks a form of a site is that site's to stop.
 - An administrator of an organization can make its sign-in pages look like those of somebody else. The address

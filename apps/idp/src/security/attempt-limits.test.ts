@@ -128,6 +128,17 @@ describe('SEC-AUTH-04: when a try needs a proof of work', () => {
 		},
 	);
 
+	it('a refund after the end of the window gives no more guesses in the next one', async () => {
+		await fail({ ...ada, address: somewhere(0) });
+		const pending = [];
+		for (let index = 1; index < 8; index += 1)
+			pending.push(open(await limits.signIn({ ...ada, address: somewhere(index) })));
+		vi.advanceTimersByTime(3_600_000);
+		for (const attempt of pending) await attempt.cancelled();
+		await failElsewhere(CHALLENGE_AFTER);
+		expect(await asked({ ...ada, address: somewhere(200) })).toBe(true);
+	});
+
 	it('checks a proof once at most, and not when the limit is used up', async () => {
 		const proven = vi.fn(() => Promise.resolve(true));
 		await limits.signIn(ada, proven);
@@ -410,7 +421,7 @@ describe('registration, reset requests and links', () => {
 });
 
 describe('counters', () => {
-	it('SEC-DATA-03: keys carry neither the e-mail nor the token', async () => {
+	it('SEC-DATA-03: keys carry neither the e-mail nor the token nor the address', async () => {
 		const keys: string[] = [];
 		const spied = createAttemptLimits((options) => {
 			const counter = memoryCounter(options);
@@ -423,8 +434,10 @@ describe('counters', () => {
 		});
 		await spied.signIn(ada);
 		await spied.allow('link', { ...ada, subject: 'secret-token' });
+		await spied.signIn({ ...ada, site: 'shop' });
 		expect(keys.length).toBeGreaterThan(4);
 		expect(keys.join()).not.toMatch(/ada|example|secret/i);
+		expect(keys.join()).not.toContain(ada.address);
 		// The ACL of the Valkey user allows this prefix only.
 		for (const key of keys) expect(key).toMatch(/^vrata:rl:/);
 	});
