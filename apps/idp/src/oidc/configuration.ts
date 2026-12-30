@@ -29,13 +29,12 @@ export const SIGNING_ALG_ALLOW_LIST: readonly SigningAlgorithm[] = Object.freeze
 
 /**
  * Client authentication without shared-secret JWTs: `client_secret_jwt` would need HS256,
- * which SEC-PROT-08 excludes. `none` is for public clients, which must use PKCE (SEC-PROT-02).
+ * which SEC-PROT-08 excludes. Without `none` there are no public clients (ADR-0023).
  */
 const CLIENT_AUTH_METHODS: readonly ClientAuthMethod[] = Object.freeze([
 	'client_secret_basic',
 	'client_secret_post',
 	'private_key_jwt',
-	'none',
 ]);
 
 /** Keycloak-compatible paths under the issuer (docs/architecture/routing-and-origins.md). */
@@ -205,31 +204,6 @@ function postLogoutSuccessSource(ctx: KoaContextWithOIDC): void {
 	ctx.body = page('Done', '<p>Your choice was saved. You can close this page.</p>');
 }
 
-/**
- * CORS for browser-based clients (token, userinfo, revocation…): only the exact origins of the
- * client's registered redirect URIs. No wildcard, no prefix match (SEC-PROT-03).
- */
-export function clientBasedCORS(
-	_ctx: KoaContextWithOIDC,
-	origin: string,
-	client: { readonly redirectUris?: readonly string[] | undefined },
-): boolean {
-	for (const uri of client.redirectUris ?? []) {
-		let url: URL;
-		try {
-			url = new URL(uri);
-		} catch {
-			// A redirect URI that is not a URL can never match an origin.
-			continue;
-		}
-		// Custom-scheme URIs (native apps) have the opaque origin "null", which sandboxed frames and
-		// file: pages also send: only web origins can be allowed.
-		if ((url.protocol === 'https:' || url.protocol === 'http:') && url.origin === origin)
-			return true;
-	}
-	return false;
-}
-
 /** Standard claims by scope (OIDC Core §5.4); the provider releases only granted ones. */
 const CLAIMS = Object.freeze({
 	acr: null,
@@ -245,10 +219,10 @@ const CLAIMS = Object.freeze({
 });
 
 /**
- * Flags of `oidc_clients`. First-party clients get an implicit grant: no consent screen. Headless
- * ones may call the sign-in API (ADR-0022).
+ * Columns of `oidc_clients`. The first-party client (the console) gets an implicit grant: no consent screen.
+ * `link_pages`: the site has pages for the links in e-mails (SEC-API-06).
  */
-const CLIENT_FLAGS = ['first_party', 'headless'];
+const CLIENT_FLAGS = ['first_party', 'link_pages'];
 
 export function validateExtraClientMetadata(_ctx: unknown, key: string, value: unknown): void {
 	if (CLIENT_FLAGS.includes(key) && value !== undefined && typeof value !== 'boolean') {
@@ -371,6 +345,11 @@ export interface ProviderEvents {
 export interface RealmProviderInput {
 	/** Realm slug; it is part of the issuer, the routes and the cookie names. */
 	readonly realm: string;
+	/**
+	 * Whether people sign in to this realm in a browser, on the pages of the login app. Only administrators do
+	 * (ADR-0023): realm-loader.ts sets it for `system` and for no other realm.
+	 */
+	readonly signInPages: boolean;
 	/** VRATA_PUBLIC_AUTH_URL (origin, no trailing slash). The issuer never comes from headers. */
 	readonly publicAuthUrl: string;
 	/** Cookie signing keys, newest first. */
@@ -552,7 +531,8 @@ export function buildProviderConfiguration(input: RealmProviderInput): Configura
 			dPoPSigningAlgValues: ['ES256', 'EdDSA'],
 			attestSigningAlgValues: ['ES256', 'EdDSA'],
 		},
-		clientBasedCORS,
+		// No browser calls these endpoints: sites and the console use them from their servers (SEC-API-07).
+		clientBasedCORS: () => false,
 		renderError,
 		// B1.16: `amr`/`acr` come from the interaction result and reach the ID token unchanged.
 		acrValues: [ACR.singleFactor, ACR.mfa],
@@ -567,13 +547,12 @@ export function buildProviderConfiguration(input: RealmProviderInput): Configura
 			registration: { enabled: false },
 			registrationManagement: { enabled: false },
 			// SEC-PROT-11: both require client authentication (oidc-provider's default policy).
-			introspection: {
-				enabled: true,
-				// A public client only names itself. By default it could introspect its own tokens.
-				allowedPolicy: (_ctx, client) => client.clientAuthMethod !== 'none',
-			},
+			introspection: { enabled: true },
 			revocation: { enabled: true },
-			rpInitiatedLogout: { enabled: true, logoutSource, postLogoutSuccessSource },
+			rpInitiatedLogout: input.signInPages
+				? { enabled: true, logoutSource, postLogoutSuccessSource }
+				: { enabled: false },
+			pushedAuthorizationRequests: { enabled: input.signInPages },
 			userinfo: { enabled: true },
 			// SEC-PROT-06: access tokens for a resource server are JWTs with its `aud`, 5 minutes.
 			// Without a resource, the access token is opaque and only good for userinfo.

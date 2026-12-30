@@ -55,7 +55,7 @@ describe('getAdminApi', () => {
 			code: 'not_found',
 		});
 		await expect(api.listClients('missing')).rejects.toMatchObject({ code: 'not_found' });
-		await expect(api.rotateSecret('default', 'mobile')).rejects.toMatchObject({
+		await expect(api.rotateSecret('system', 'console')).rejects.toMatchObject({
 			code: 'conflict',
 		});
 

@@ -29,6 +29,10 @@ export const PORTS = {
 
 export const REALMS = ['default', 'system'] as const;
 export type Realm = (typeof REALMS)[number];
+export const REALM_NAMES: Readonly<Record<Realm, string>> = {
+	default: 'Example Shop',
+	system: 'Vrata administration',
+};
 
 const generated = z.object({
 	consoleClientSecret: z.string(),

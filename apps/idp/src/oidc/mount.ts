@@ -21,6 +21,25 @@ const LOGGED_PATHS: ReadonlySet<string> = new Set([
 	'/.well-known/oauth-authorization-server',
 ]);
 
+/**
+ * What only servers call: the backends of sites and of the console. In a realm without sign-in pages these are
+ * the only paths (SEC-API-02): exactly these and nothing that starts with them or is spelled differently.
+ */
+const API_REALM_PATHS: ReadonlySet<string> = new Set([
+	ROUTES.token,
+	ROUTES.userinfo,
+	ROUTES.jwks,
+	ROUTES.revocation,
+	ROUTES.introspection,
+	'/.well-known/openid-configuration',
+	'/.well-known/oauth-authorization-server',
+]);
+
+const SERVER_PATHS: ReadonlySet<string> = new Set([
+	...API_REALM_PATHS,
+	ROUTES.pushed_authorization_request,
+]);
+
 /** The template for the request log: only known paths, never an ID or anything a client made up. */
 function routeTemplate(rest: string): string | undefined {
 	const path = rest.split('?', 1)[0] ?? '';
@@ -49,6 +68,18 @@ export function mountRealmProviders(fastify: FastifyInstance, options: MountOpti
 		const realmProvider = await options.registry.get(realm);
 		// Unknown realm: fall through to Nest, which answers a bare 404.
 		if (realmProvider === undefined) return;
+		const path = rest.split('?', 1)[0] ?? '';
+		// The same for a page of a realm that has none.
+		if (!realmProvider.signInPages && !API_REALM_PATHS.has(path)) return;
+		// SEC-API-07: refused here, because oidc-provider answers preflights, and echoes any origin, before it
+		// knows the client and asks `clientBasedCORS`.
+		if (SERVER_PATHS.has(path)) {
+			if (request.method === 'OPTIONS') return;
+			if (request.headers.origin !== undefined) {
+				await reply.status(403).send({ error: 'forbidden' });
+				return;
+			}
+		}
 
 		const template = routeTemplate(rest);
 		if (template !== undefined) nameRoute(request, template);

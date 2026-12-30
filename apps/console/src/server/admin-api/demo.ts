@@ -9,7 +9,6 @@ import type {
 	userDetailsResponse,
 	userResponse,
 } from '@vrata/contracts/admin';
-import type { RealmBrandingRequest } from '@vrata/contracts/branding';
 import type { z } from 'zod';
 import { AdminApiError, type AdminApi, type Page } from './admin-api';
 
@@ -20,34 +19,19 @@ interface Store {
 	clients: ClientResponse[];
 	users: User[];
 	audit: AuditEvent[];
-	branding?: RealmBrandingRequest;
 }
 
 const ADMIN_ID = '0192e0aa-31c7-7e55-8d11-0c9a7be21f01';
 const ALICE_ID = '0193a1c4-7b2e-7c10-9f3a-5d2e8b6a4c01';
 const BOHDAN_ID = '0192f0aa-31c7-7e55-8d11-0c9a7be21f42';
-const WEB = ['authorization_code', 'refresh_token'];
 
-function client(
-	clientId: string,
-	name: string,
-	type: ClientResponse['type'],
-	firstParty: boolean,
-	redirectUris: string[],
-	grantTypes = WEB,
-): ClientResponse {
+function client(clientId: string, name: string, site: string): ClientResponse {
 	const at = '2026-12-02T09:00:00.000Z';
 	return {
 		clientId,
 		name,
-		type,
-		firstParty,
-		headless: false,
-		verifyEmailUri: null,
-		resetPasswordUri: null,
-		redirectUris,
-		postLogoutRedirectUris: [],
-		grantTypes,
+		verifyEmailUri: `${site}/account/verify-email`,
+		resetPasswordUri: `${site}/account/reset-password`,
 		createdAt: at,
 		updatedAt: at,
 	};
@@ -90,8 +74,8 @@ const EVENTS: readonly EventSeed[] = [
 	['2026-12-02T14:21:00Z', 'user.email_verified', ALICE_ID, ALICE_ID],
 	['2026-12-11T09:12:00Z', 'user.password_reset', ALICE_ID, ALICE_ID],
 	['2026-12-01T10:02:00Z', 'user.disabled', ADMIN_ID, BOHDAN_ID],
-	['2026-12-18T15:30:00Z', 'client.created', ADMIN_ID, 'billing-sync'],
-	['2026-12-18T15:47:00Z', 'client.secret_rotated', ADMIN_ID, 'billing-sync'],
+	['2026-12-18T15:30:00Z', 'client.created', ADMIN_ID, 'warehouse'],
+	['2026-12-18T15:47:00Z', 'client.secret_rotated', ADMIN_ID, 'warehouse'],
 	['2026-12-19T18:03:00Z', 'user.login', null, ALICE_ID, 'failure', { reason: 'wrong_password' }],
 	['2026-12-19T18:04:00Z', 'user.login', ALICE_ID, ALICE_ID],
 	[
@@ -108,25 +92,10 @@ const EVENTS: readonly EventSeed[] = [
 function seed(): Store {
 	const store: Store = {
 		clients: [
-			client(
-				'billing-sync',
-				'Invoice export',
-				'confidential',
-				true,
-				[],
-				['client_credentials'],
-			),
-			client('customer-portal', 'Customer portal', 'public', true, [
-				'https://my.example.com/callback',
-			]),
-			client('demo-rp', 'Demo app', 'confidential', true, [
-				'https://demo.example.com/auth/callback',
-			]),
-			client('mobile', 'Mobile app', 'public', true, ['https://app.example.com/signed-in']),
-			client('partner-reports', 'Partner reports', 'confidential', false, [
-				'https://reports.example.org/oidc/callback',
-				'https://staging.reports.example.org/oidc/callback',
-			]),
+			client('customer-portal', 'Customer portal', 'https://my.example.com'),
+			client('demo-rp', 'Demo app', 'https://demo.example.com'),
+			client('partner-reports', 'Partner reports', 'https://reports.example.org'),
+			client('warehouse', 'Warehouse', 'https://warehouse.example.com'),
 		],
 		users: [
 			user(
@@ -212,7 +181,20 @@ function found<T>(item: T | undefined): T {
 const holder = globalThis as typeof globalThis & { vrataDemo?: Map<string, Store> };
 const stores = (holder.vrataDemo ??= new Map([
 	['default', seed()],
-	['system', { clients: [], users: [], audit: [] }],
+	[
+		'system',
+		{
+			clients: [
+				{
+					...client('console', 'Vrata Console', ''),
+					verifyEmailUri: null,
+					resetPasswordUri: null,
+				},
+			],
+			users: [],
+			audit: [],
+		},
+	],
 ]));
 const REALMS = [
 	{ slug: 'default', displayName: 'Example Shop', createdAt: '2026-10-01T08:00:00.000Z' },
@@ -230,80 +212,44 @@ const answer = <T>(work: () => T): Promise<T> =>
 		resolve(work());
 	});
 
-/** Like admin-api: only an application with a secret, never in the `system` realm. */
-function changeHeadless(
-	realm: string,
-	clientId: string,
-	action: string,
-	change: Partial<ClientResponse>,
-): Promise<ClientResponse> {
-	return answer(() => {
-		const store = open(realm);
-		const before = found(store.clients.find((item) => item.clientId === clientId));
-		if (before.type === 'public' || realm === 'system') throw new AdminApiError('conflict');
-		const after: ClientResponse = { ...before, ...change, updatedAt: now() };
-		store.clients = store.clients.map((item) => (item === before ? after : item));
-		record(store, now(), action, ADMIN_ID, clientId);
-		return after;
-	});
+/** Like admin-api: the `system` realm has no application but the console, which nobody changes here. */
+function site(realm: string): Store {
+	if (realm === 'system') throw new AdminApiError('conflict');
+	return open(realm);
 }
 
 const api: AdminApi = {
 	me: () => answer(() => ({ subject: ADMIN_ID, canWrite: true, role: 'owner' as const })),
 	listRealms: () => answer(() => ({ items: REALMS, next: null })),
-	getBranding: (realm) =>
-		answer(() => open(realm).branding ?? { logo: null, primaryColor: null }),
-	setBranding: (realm, branding) =>
-		answer(() => {
-			const store = open(realm);
-			store.branding = branding;
-			record(store, now(), 'realm.branding_changed', ADMIN_ID, realm);
-			return branding;
-		}),
 	listClients: (realm) => answer(() => ({ items: open(realm).clients, next: null })),
 	getClient: (realm, clientId) =>
 		answer(() => found(open(realm).clients.find((item) => item.clientId === clientId))),
 	createClient: (realm, input) =>
 		answer(() => {
-			const store = open(realm);
+			const store = site(realm);
 			if (store.clients.some((item) => item.clientId === input.clientId)) {
 				throw new AdminApiError('conflict');
 			}
-			const at = { createdAt: now(), updatedAt: now() };
-			const created: ClientResponse = {
-				...input,
-				headless: false,
-				verifyEmailUri: null,
-				resetPasswordUri: null,
-				...at,
-			};
+			const created: ClientResponse = { ...input, createdAt: now(), updatedAt: now() };
 			store.clients = [...store.clients, created].sort((a, b) =>
 				a.clientId < b.clientId ? -1 : 1,
 			);
 			record(store, now(), 'client.created', ADMIN_ID, input.clientId);
-			return {
-				client: created,
-				...(input.type === 'confidential' ? { clientSecret: SAMPLE_SECRET } : {}),
-			};
+			return { client: created, clientSecret: SAMPLE_SECRET };
 		}),
 	updateClient: (realm, clientId, input) =>
 		answer(() => {
-			const store = open(realm);
+			const store = site(realm);
 			const before = found(store.clients.find((item) => item.clientId === clientId));
 			const after: ClientResponse = { ...before, ...input, updatedAt: now() };
 			store.clients = store.clients.map((item) => (item === before ? after : item));
 			record(store, now(), 'client.updated', ADMIN_ID, clientId);
 			return after;
 		}),
-	setClientHeadless: (realm, clientId, headless) =>
-		changeHeadless(realm, clientId, 'client.headless_changed', { headless }),
-	setClientEmailLinks: (realm, clientId, pages) =>
-		changeHeadless(realm, clientId, 'client.email_links_changed', pages),
 	rotateSecret: (realm, clientId) =>
 		answer(() => {
-			const store = open(realm);
-			const target = found(store.clients.find((item) => item.clientId === clientId));
-			if (target.type === 'public') throw new AdminApiError('conflict');
+			const store = site(realm);
+			found(store.clients.find((item) => item.clientId === clientId));
 			record(store, now(), 'client.secret_rotated', ADMIN_ID, clientId);
 			return { clientSecret: SAMPLE_SECRET };
 		}),

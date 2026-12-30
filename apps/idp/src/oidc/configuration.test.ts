@@ -8,7 +8,6 @@ import {
 	realmSession,
 	remainingSeconds,
 	buildProviderConfiguration,
-	clientBasedCORS,
 	cookieNames,
 	realmIssuer,
 	REQUEST_ID,
@@ -20,6 +19,7 @@ import { memoryAdapter } from './test-support.js';
 
 const input: RealmProviderInput = {
 	realm: 'acme',
+	signInPages: true,
 	publicAuthUrl: 'https://auth.example.test',
 	cookieKeys: ['test-cookie-key-generated-at-runtime-0123456789'],
 	jwks: [{ kty: 'EC', crv: 'P-256', x: 'x', y: 'y', d: 'd', kid: 'k', alg: 'ES256' }],
@@ -39,6 +39,7 @@ describe('buildProviderConfiguration', () => {
 		expect(config.responseTypes).toEqual(['code']);
 		expect(config.features?.devInteractions?.enabled).toBe(false);
 		expect(config.features?.registration?.enabled).toBe(false);
+		expect(config.clientAuthMethods).not.toContain('none');
 		expect(config.allowOmittingSingleRegisteredRedirectUri).toBe(false);
 		expect(config.ttl).toMatchObject({ AccessToken: 300, AuthorizationCode: 60 });
 		expect(config.cookies?.names).toEqual(cookieNames('acme'));
@@ -166,19 +167,21 @@ describe('buildProviderConfiguration', () => {
 	});
 });
 
-describe('clientBasedCORS', () => {
-	const ctx = {} as Parameters<typeof clientBasedCORS>[0];
-	const client = {
-		redirectUris: ['https://app.example.test/callback', 'not a url', 'com.example.app:/cb'],
-	};
+describe('buildProviderConfiguration for browsers', () => {
+	it('SEC-API-07: no origin may call the token endpoints, not even one of the console', () => {
+		const { clientBasedCORS } = buildProviderConfiguration(input);
+		const client = { redirectUris: ['https://app.example.test/callback'] };
+		type Arguments = Parameters<NonNullable<typeof clientBasedCORS>>;
+		const ask = (origin: string) =>
+			clientBasedCORS?.({} as Arguments[0], origin, client as unknown as Arguments[2]);
+		for (const origin of ['https://app.example.test', 'https://auth.example.test', 'null'])
+			expect(ask(origin)).toBe(false);
+	});
 
-	it('allows exactly the origins of registered redirect URIs', () => {
-		expect(clientBasedCORS(ctx, 'https://app.example.test', client)).toBe(true);
-		expect(clientBasedCORS(ctx, 'https://app.example.test.evil.example', client)).toBe(false);
-		expect(clientBasedCORS(ctx, 'http://app.example.test', client)).toBe(false);
-		expect(clientBasedCORS(ctx, 'https://evil.example', client)).toBe(false);
-		expect(clientBasedCORS(ctx, 'null', client)).toBe(false);
-		expect(clientBasedCORS(ctx, 'https://app.example.test', {})).toBe(false);
+	it('SEC-API-02: a realm without sign-in pages has no sign-out and no pushed requests', () => {
+		const { features } = buildProviderConfiguration({ ...input, signInPages: false });
+		expect(features?.rpInitiatedLogout?.enabled).toBe(false);
+		expect(features?.pushedAuthorizationRequests?.enabled).toBe(false);
 	});
 });
 
@@ -216,7 +219,7 @@ describe('renderError', () => {
 });
 
 describe('validateExtraClientMetadata', () => {
-	it.each(['first_party', 'headless'])(
+	it.each(['first_party', 'link_pages'])(
 		'accepts a boolean %s and refuses anything else',
 		(key) => {
 			expect(() => {

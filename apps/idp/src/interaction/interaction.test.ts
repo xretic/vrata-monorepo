@@ -24,7 +24,13 @@ import {
 	type ProviderRegistry,
 	type RealmProvider,
 } from '../oidc/registry.js';
-import { ACCOUNT, PUBLIC_AUTH_URL, REDIRECT_URI, testRealmProvider } from '../oidc/test-support.js';
+import {
+	ACCOUNT,
+	FORM_SECRETS,
+	PUBLIC_AUTH_URL,
+	REDIRECT_URI,
+	testRealmProvider,
+} from '../oidc/test-support.js';
 import { createEmailVerification } from '../registration/verify-email.js';
 import { createAttemptLimits, type AttemptLimits } from '../security/attempt-limits.js';
 import { createChallenges } from '../security/challenge.js';
@@ -429,10 +435,7 @@ describe('POST password', () => {
 		expect((await post(uid, 'password', { email: ACCOUNT.email }, cookie)).json()).toEqual({
 			error: 'invalid_request',
 		});
-		expect((await post(uid, 'consent', {}, cookie)).json()).toEqual({
-			error: 'invalid_request',
-		});
-		expect((await post(uid, 'abort', { extra: 1 }, cookie)).json()).toEqual({
+		expect((await post(uid, 'totp', { code: '123456' }, cookie)).json()).toEqual({
 			error: 'invalid_request',
 		});
 	});
@@ -463,8 +466,8 @@ describe('POST password', () => {
 	});
 });
 
-describe('POST consent and abort', () => {
-	it('a third-party client asks for consent; consenting grants what was missing and yields a code', async () => {
+describe('consent', () => {
+	it('nobody can consent: a client that would need it gets no code (ADR-0023)', async () => {
 		const { uid, cookie } = await start('demo', 'openid email');
 		const login = await post(
 			uid,
@@ -472,45 +475,17 @@ describe('POST consent and abort', () => {
 			{ email: ACCOUNT.email, password: PASSWORD },
 			cookie,
 		);
-		const toConsent = await resume(login.json<{ redirectTo: string }>().redirectTo, cookie);
-		const consentUid =
-			/\/interaction\/([\w-]+)$/.exec(toConsent.headers.location ?? '')?.[1] ?? '';
+		const next = await resume(login.json<{ redirectTo: string }>().redirectTo, cookie);
+		const at = /\/interaction\/([\w-]+)$/.exec(next.headers.location ?? '')?.[1] ?? '';
 		// Like a browser: newer cookies replace older ones of the same name.
-		const consentCookie = mergeCookies(cookie, cookieHeader(toConsent.headers['set-cookie']));
-
+		const jar = mergeCookies(cookie, cookieHeader(next.headers['set-cookie']));
 		const details = await internal.inject({
 			method: 'GET',
-			url: `/realms/acme/interaction/${consentUid}`,
-			headers: { cookie: consentCookie },
+			url: `/realms/acme/interaction/${at}`,
+			headers: { cookie: jar },
 		});
-		expect(details.json()).toEqual({
-			uid: consentUid,
-			prompt: {
-				name: 'consent',
-				reasons: expect.any(Array) as unknown,
-				missingScopes: ['openid', 'email'],
-				missingClaims: [],
-			},
-			client: { clientId: 'demo' },
-			params: { scope: 'openid email' },
-		});
-
-		const consent = await post(consentUid, 'consent', {}, consentCookie);
-		expect(consent.statusCode).toBe(200);
-		const done = await resume(consent.json<{ redirectTo: string }>().redirectTo, consentCookie);
-		expect(new URL(done.headers.location ?? '').searchParams.get('code')).toEqual(
-			expect.any(String),
-		);
-	});
-
-	it('abort returns access_denied to the client', async () => {
-		const { uid, cookie } = await start();
-		const aborted = await post(uid, 'abort', {}, cookie);
-		expect(aborted.statusCode).toBe(200);
-		const done = await resume(aborted.json<{ redirectTo: string }>().redirectTo, cookie);
-		const params = new URL(done.headers.location ?? '').searchParams;
-		expect(params.get('error')).toBe('access_denied');
-		expect(params.has('code')).toBe(false);
+		expect(details.json()).toMatchObject({ prompt: { name: 'consent' } });
+		expect((await post(at, 'consent', {}, jar)).statusCode).toBe(404);
 	});
 });
 
@@ -920,6 +895,7 @@ describe('TOTP second factor in the system realm (B1.16)', () => {
 				code,
 				redirect_uri: REDIRECT_URI,
 				client_id: 'web',
+				client_secret: FORM_SECRETS['web'] ?? '',
 				code_verifier: 'dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk',
 			}).toString(),
 		});
@@ -941,7 +917,7 @@ describe('TOTP second factor in the system realm (B1.16)', () => {
 			(await send(uid, 'password', { email: ACCOUNT.email, password: PASSWORD }, cookie))
 				.statusCode,
 		).toBe(400);
-		expect((await send(uid, 'consent', {}, cookie)).statusCode).toBe(400);
+		expect((await send(uid, 'consent', {}, cookie)).statusCode).toBe(404);
 
 		const enrollment = await send(uid, 'totp/enroll', {}, cookie);
 		expect(enrollment.statusCode).toBe(200);

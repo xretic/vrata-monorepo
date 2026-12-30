@@ -11,7 +11,6 @@ export {
 	type BreadcrumbProps,
 } from './components/breadcrumb.js';
 export { Button, buttonClasses, type ButtonProps } from './components/button.js';
-export { Choice, type ChoiceProps } from './components/choice.js';
 export { ConfirmDialog, type ConfirmDialogProps } from './components/confirm-dialog.js';
 export { StyleNonce } from './lib/style-nonce.js';
 export {
@@ -21,7 +20,6 @@ export {
 	type FieldErrorProps,
 	type FieldProps,
 } from './components/field.js';
-export { BrandLogo, type BrandLogoProps } from './components/brand-logo.js';
 export { GateLeaf, type GateLeafProps, type GateOpening } from './components/gate-leaf.js';
 export { Logo } from './components/logo.js';
 export * from './icons.js';

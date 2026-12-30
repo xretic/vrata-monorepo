@@ -5,9 +5,9 @@
 import { z } from 'zod';
 import { LOCALES, sessionLimits } from './realm-settings.js';
 import { storable } from './text.js';
-import { redirectUri } from './uri.js';
+import { pageUri } from './uri.js';
 
-export { redirectUri };
+export { pageUri };
 
 const MAX_PAGE = 100;
 
@@ -20,115 +20,39 @@ const MAX_BIGINT = '9223372036854775807';
 
 const limit = z.coerce.number().int().min(1).max(MAX_PAGE).default(50);
 
-const uriList = z
-	.array(redirectUri)
-	.max(20)
-	.refine((list) => new Set(list).size === list.length, { error: 'duplicate URI' });
-
-/** May grow. */
-export const CLIENT_GRANT_TYPES = [
-	'authorization_code',
-	'refresh_token',
-	'client_credentials',
-] as const;
-
-const clientSpecFields = {
+const siteFields = {
 	name: storable(z.string().trim().min(1).max(100)),
-	redirectUris: uriList,
-	postLogoutRedirectUris: uriList.default([]),
-	grantTypes: z
-		.array(z.enum(CLIENT_GRANT_TYPES))
-		.min(1)
-		.refine((list) => new Set(list).size === list.length, { error: 'duplicate grant type' })
-		.meta({
-			description:
-				'`authorization_code` needs a redirect URI; `refresh_token` needs `authorization_code`. ' +
-				'`client_credentials` is refused until the server offers it.',
-		}),
+	/**
+	 * SEC-API-06: the pages of the site that links in e-mails lead to. Whoever has such a page gets the one-time
+	 * tokens of the users who open it.
+	 */
+	verifyEmailUri: pageUri,
+	resetPasswordUri: pageUri,
 };
 
-interface SpecShape {
-	redirectUris: readonly string[];
-	grantTypes: readonly (typeof CLIENT_GRANT_TYPES)[number][];
-}
-
-function specIssues(spec: SpecShape): string | undefined {
-	const code = spec.grantTypes.includes('authorization_code');
-	if (code && spec.redirectUris.length === 0) return 'authorization_code needs a redirect URI';
-	if (spec.grantTypes.includes('refresh_token') && !code) {
-		return 'refresh_token needs authorization_code';
-	}
-	return undefined;
-}
-
-export const clientUpdateRequest = z.strictObject(clientSpecFields).superRefine((spec, ctx) => {
-	const issue = specIssues(spec);
-	if (issue !== undefined) ctx.addIssue({ code: 'custom', message: issue, path: ['grantTypes'] });
-});
+/** PUT …/clients/{clientId}: every field always, so that nothing changes by leaving it out. */
+export const clientUpdateRequest = z.strictObject(siteFields);
 export type ClientUpdateRequest = z.infer<typeof clientUpdateRequest>;
 
-export const clientCreateRequest = z
-	.strictObject({
-		...clientSpecFields,
-		clientId: clientIdParam,
-		/** `confidential` clients get a secret, shown once; `public` clients use PKCE only. */
-		type: z.enum(['confidential', 'public']),
-		/** First-party clients skip the consent screen. */
-		firstParty: z.boolean().default(false),
-	})
-	.superRefine((spec, ctx) => {
-		const issue = specIssues(spec);
-		if (issue !== undefined)
-			ctx.addIssue({ code: 'custom', message: issue, path: ['grantTypes'] });
-		if (spec.type === 'public' && spec.grantTypes.includes('client_credentials')) {
-			ctx.addIssue({
-				code: 'custom',
-				message: 'client_credentials needs a confidential client',
-				path: ['grantTypes'],
-			});
-		}
-	});
+export const clientCreateRequest = z.strictObject({ clientId: clientIdParam, ...siteFields });
 export type ClientCreateRequest = z.infer<typeof clientCreateRequest>;
 
+/** An application: the backend of a site, which signs users in through the API (ADR-0023). */
 export const clientResponse = z.strictObject({
 	clientId: z.string(),
 	name: z.string(),
-	type: z.enum(['confidential', 'public']),
-	firstParty: z.boolean(),
-	/** May call the headless sign-in API (ADR-0022). */
-	headless: z.boolean(),
-	/** Pages of the site that links in e-mails lead to; null: our own page (SEC-API-06). */
+	/** Null for the client of the console, which has pages of its own for this. */
 	verifyEmailUri: z.string().nullable(),
 	resetPasswordUri: z.string().nullable(),
-	redirectUris: z.array(z.string()),
-	postLogoutRedirectUris: z.array(z.string()),
-	grantTypes: z.array(z.string()),
 	createdAt: z.iso.datetime(),
 	updatedAt: z.iso.datetime(),
 });
 export type ClientResponse = z.infer<typeof clientResponse>;
 
-/**
- * PUT …/clients/{clientId}/headless (SEC-API-02). A call of its own, so that saving a client never
- * changes it by accident.
- */
-export const clientHeadlessRequest = z.strictObject({ enabled: z.boolean() });
-
-/**
- * PUT …/clients/{clientId}/email-links (SEC-API-06): where the links go in the mails that the headless
- * API causes. Whoever has such a page gets the one-time tokens of the users who open it, so only an
- * administrator sets it. Both fields always, so that nothing is removed by leaving it out.
- */
-export const clientEmailLinksRequest = z.strictObject({
-	verifyEmailUri: redirectUri.nullable(),
-	resetPasswordUri: redirectUri.nullable(),
-});
-export type ClientEmailLinksRequest = z.infer<typeof clientEmailLinksRequest>;
-
 /** The only responses that ever carry a client secret; it cannot be read again. */
 export const clientCreatedResponse = z.strictObject({
 	client: clientResponse,
-	clientSecret: z.string().optional(),
+	clientSecret: z.string(),
 });
 export const clientSecretResponse = z.strictObject({ clientSecret: z.string() });
 

@@ -184,104 +184,6 @@
         }
       }
     },
-    "/v1/realms/{realm}/branding": {
-      "get": {
-        "operationId": "getRealmBranding",
-        "summary": "Logo and main colour of the sign-in pages of a realm; null means the look of Vrata.",
-        "x-vrata-permission": "read",
-        "parameters": [
-          {
-            "name": "realm",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "pattern": "^[a-z0-9][a-z0-9-]{0,62}$"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Logo and main colour of the sign-in pages of a realm; null means the look of Vrata.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RealmBranding"
-                }
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/invalid_request"
-          },
-          "401": {
-            "$ref": "#/components/responses/unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/forbidden"
-          },
-          "404": {
-            "$ref": "#/components/responses/not_found"
-          }
-        }
-      },
-      "put": {
-        "operationId": "setRealmBranding",
-        "summary": "Replaces logo and main colour. The sign-in pages follow within a minute.",
-        "x-vrata-permission": "write",
-        "parameters": [
-          {
-            "name": "realm",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "pattern": "^[a-z0-9][a-z0-9-]{0,62}$"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/RealmBrandingUpdate"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Replaces logo and main colour. The sign-in pages follow within a minute.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RealmBranding"
-                }
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/invalid_request"
-          },
-          "401": {
-            "$ref": "#/components/responses/unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/forbidden"
-          },
-          "404": {
-            "$ref": "#/components/responses/not_found"
-          },
-          "413": {
-            "$ref": "#/components/responses/request_too_large"
-          },
-          "415": {
-            "$ref": "#/components/responses/unsupported_media_type"
-          }
-        }
-      }
-    },
     "/v1/realms/{realm}/clients": {
       "get": {
         "operationId": "listClients",
@@ -345,7 +247,7 @@
       },
       "post": {
         "operationId": "createClient",
-        "summary": "Creates a client. The secret of a confidential client is shown only in this answer.",
+        "summary": "Creates an application: the backend of a site. Its secret is shown only in this answer.",
         "x-vrata-permission": "write",
         "parameters": [
           {
@@ -370,7 +272,7 @@
         },
         "responses": {
           "201": {
-            "description": "Creates a client. The secret of a confidential client is shown only in this answer.",
+            "description": "Creates an application: the backend of a site. Its secret is shown only in this answer.",
             "content": {
               "application/json": {
                 "schema": {
@@ -392,7 +294,7 @@
             "$ref": "#/components/responses/not_found"
           },
           "409": {
-            "description": "The client ID is taken (client IDs are unique across realms).",
+            "description": "The client ID is taken (client IDs are unique across realms), or the realm is `system`.",
             "content": {
               "application/json": {
                 "schema": {
@@ -471,7 +373,7 @@
       },
       "put": {
         "operationId": "updateClient",
-        "summary": "Replaces name, redirect URIs and grant types. Type and secret stay.",
+        "summary": "Replaces the name and the pages of the site that links in e-mails lead to. They get one-time tokens in the URL fragment.",
         "x-vrata-permission": "write",
         "parameters": [
           {
@@ -505,74 +407,7 @@
         },
         "responses": {
           "200": {
-            "description": "Replaces name, redirect URIs and grant types. Type and secret stay.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Client"
-                }
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/invalid_request"
-          },
-          "401": {
-            "$ref": "#/components/responses/unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/forbidden"
-          },
-          "404": {
-            "$ref": "#/components/responses/not_found"
-          },
-          "413": {
-            "$ref": "#/components/responses/request_too_large"
-          },
-          "415": {
-            "$ref": "#/components/responses/unsupported_media_type"
-          }
-        }
-      }
-    },
-    "/v1/realms/{realm}/clients/{clientId}/headless": {
-      "put": {
-        "operationId": "setClientHeadless",
-        "summary": "Turns the headless sign-in API on or off for a client: the site's backend sends its users' passwords.",
-        "x-vrata-permission": "write",
-        "parameters": [
-          {
-            "name": "realm",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "pattern": "^[a-z0-9][a-z0-9-]{0,62}$"
-            }
-          },
-          {
-            "name": "clientId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{2,63}$"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ClientHeadless"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Turns the headless sign-in API on or off for a client: the site's backend sends its users' passwords.",
+            "description": "Replaces the name and the pages of the site that links in e-mails lead to. They get one-time tokens in the URL fragment.",
             "content": {
               "application/json": {
                 "schema": {
@@ -594,93 +429,7 @@
             "$ref": "#/components/responses/not_found"
           },
           "409": {
-            "description": "A public client, or a client of the realm `system`, cannot use it.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string",
-                      "const": "conflict"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ]
-                }
-              }
-            }
-          },
-          "413": {
-            "$ref": "#/components/responses/request_too_large"
-          },
-          "415": {
-            "$ref": "#/components/responses/unsupported_media_type"
-          }
-        }
-      }
-    },
-    "/v1/realms/{realm}/clients/{clientId}/email-links": {
-      "put": {
-        "operationId": "setClientEmailLinks",
-        "summary": "Sets the pages of a site that links in e-mails lead to when it uses the headless API; null means our own page. The pages receive one-time tokens in the URL fragment.",
-        "x-vrata-permission": "write",
-        "parameters": [
-          {
-            "name": "realm",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "pattern": "^[a-z0-9][a-z0-9-]{0,62}$"
-            }
-          },
-          {
-            "name": "clientId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{2,63}$"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ClientEmailLinks"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Sets the pages of a site that links in e-mails lead to when it uses the headless API; null means our own page. The pages receive one-time tokens in the URL fragment.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Client"
-                }
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/invalid_request"
-          },
-          "401": {
-            "$ref": "#/components/responses/unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/forbidden"
-          },
-          "404": {
-            "$ref": "#/components/responses/not_found"
-          },
-          "409": {
-            "description": "A public client, or a client of the realm `system`, cannot have them.",
+            "description": "The client of the console comes from the configuration of the installation.",
             "content": {
               "application/json": {
                 "schema": {
@@ -756,7 +505,7 @@
             "$ref": "#/components/responses/not_found"
           },
           "409": {
-            "description": "A public client has no secret.",
+            "description": "The client of the console comes from the configuration of the installation.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1460,19 +1209,6 @@
           "name": {
             "type": "string"
           },
-          "type": {
-            "type": "string",
-            "enum": [
-              "confidential",
-              "public"
-            ]
-          },
-          "firstParty": {
-            "type": "boolean"
-          },
-          "headless": {
-            "type": "boolean"
-          },
           "verifyEmailUri": {
             "type": [
               "string",
@@ -1484,24 +1220,6 @@
               "string",
               "null"
             ]
-          },
-          "redirectUris": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "postLogoutRedirectUris": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "grantTypes": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
           },
           "createdAt": {
             "type": "string",
@@ -1515,14 +1233,8 @@
         "required": [
           "clientId",
           "name",
-          "type",
-          "firstParty",
-          "headless",
           "verifyEmailUri",
           "resetPasswordUri",
-          "redirectUris",
-          "postLogoutRedirectUris",
-          "grantTypes",
           "createdAt",
           "updatedAt"
         ]
@@ -1530,65 +1242,31 @@
       "ClientCreate": {
         "type": "object",
         "properties": {
+          "clientId": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{2,63}$"
+          },
           "name": {
             "type": "string",
             "minLength": 1,
             "maxLength": 100
           },
-          "redirectUris": {
-            "maxItems": 20,
-            "type": "array",
-            "items": {
-              "type": "string",
-              "maxLength": 2048,
-              "description": "Absolute https URL without fragment, credentials or wildcard."
-            }
-          },
-          "postLogoutRedirectUris": {
-            "default": [],
-            "maxItems": 20,
-            "type": "array",
-            "items": {
-              "type": "string",
-              "maxLength": 2048,
-              "description": "Absolute https URL without fragment, credentials or wildcard."
-            }
-          },
-          "grantTypes": {
-            "minItems": 1,
-            "type": "array",
-            "items": {
-              "type": "string",
-              "enum": [
-                "authorization_code",
-                "refresh_token",
-                "client_credentials"
-              ]
-            },
-            "description": "`authorization_code` needs a redirect URI; `refresh_token` needs `authorization_code`. `client_credentials` is refused until the server offers it."
-          },
-          "clientId": {
+          "verifyEmailUri": {
             "type": "string",
-            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{2,63}$"
+            "maxLength": 2048,
+            "description": "Absolute https URL without fragment, credentials or wildcard."
           },
-          "type": {
+          "resetPasswordUri": {
             "type": "string",
-            "enum": [
-              "confidential",
-              "public"
-            ]
-          },
-          "firstParty": {
-            "default": false,
-            "type": "boolean"
+            "maxLength": 2048,
+            "description": "Absolute https URL without fragment, credentials or wildcard."
           }
         },
         "required": [
-          "name",
-          "redirectUris",
-          "grantTypes",
           "clientId",
-          "type"
+          "name",
+          "verifyEmailUri",
+          "resetPasswordUri"
         ],
         "additionalProperties": false
       },
@@ -1604,19 +1282,6 @@
               "name": {
                 "type": "string"
               },
-              "type": {
-                "type": "string",
-                "enum": [
-                  "confidential",
-                  "public"
-                ]
-              },
-              "firstParty": {
-                "type": "boolean"
-              },
-              "headless": {
-                "type": "boolean"
-              },
               "verifyEmailUri": {
                 "type": [
                   "string",
@@ -1628,24 +1293,6 @@
                   "string",
                   "null"
                 ]
-              },
-              "redirectUris": {
-                "type": "array",
-                "items": {
-                  "type": "string"
-                }
-              },
-              "postLogoutRedirectUris": {
-                "type": "array",
-                "items": {
-                  "type": "string"
-                }
-              },
-              "grantTypes": {
-                "type": "array",
-                "items": {
-                  "type": "string"
-                }
               },
               "createdAt": {
                 "type": "string",
@@ -1659,14 +1306,8 @@
             "required": [
               "clientId",
               "name",
-              "type",
-              "firstParty",
-              "headless",
               "verifyEmailUri",
               "resetPasswordUri",
-              "redirectUris",
-              "postLogoutRedirectUris",
-              "grantTypes",
               "createdAt",
               "updatedAt"
             ]
@@ -1676,54 +1317,9 @@
           }
         },
         "required": [
-          "client"
+          "client",
+          "clientSecret"
         ]
-      },
-      "ClientEmailLinks": {
-        "type": "object",
-        "properties": {
-          "verifyEmailUri": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 2048,
-                "description": "Absolute https URL without fragment, credentials or wildcard."
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "resetPasswordUri": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 2048,
-                "description": "Absolute https URL without fragment, credentials or wildcard."
-              },
-              {
-                "type": "null"
-              }
-            ]
-          }
-        },
-        "required": [
-          "verifyEmailUri",
-          "resetPasswordUri"
-        ],
-        "additionalProperties": false
-      },
-      "ClientHeadless": {
-        "type": "object",
-        "properties": {
-          "enabled": {
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "enabled"
-        ],
-        "additionalProperties": false
       },
       "ClientPage": {
         "type": "object",
@@ -1739,19 +1335,6 @@
                 "name": {
                   "type": "string"
                 },
-                "type": {
-                  "type": "string",
-                  "enum": [
-                    "confidential",
-                    "public"
-                  ]
-                },
-                "firstParty": {
-                  "type": "boolean"
-                },
-                "headless": {
-                  "type": "boolean"
-                },
                 "verifyEmailUri": {
                   "type": [
                     "string",
@@ -1763,24 +1346,6 @@
                     "string",
                     "null"
                   ]
-                },
-                "redirectUris": {
-                  "type": "array",
-                  "items": {
-                    "type": "string"
-                  }
-                },
-                "postLogoutRedirectUris": {
-                  "type": "array",
-                  "items": {
-                    "type": "string"
-                  }
-                },
-                "grantTypes": {
-                  "type": "array",
-                  "items": {
-                    "type": "string"
-                  }
                 },
                 "createdAt": {
                   "type": "string",
@@ -1794,14 +1359,8 @@
               "required": [
                 "clientId",
                 "name",
-                "type",
-                "firstParty",
-                "headless",
                 "verifyEmailUri",
                 "resetPasswordUri",
-                "redirectUris",
-                "postLogoutRedirectUris",
-                "grantTypes",
                 "createdAt",
                 "updatedAt"
               ]
@@ -1838,43 +1397,21 @@
             "minLength": 1,
             "maxLength": 100
           },
-          "redirectUris": {
-            "maxItems": 20,
-            "type": "array",
-            "items": {
-              "type": "string",
-              "maxLength": 2048,
-              "description": "Absolute https URL without fragment, credentials or wildcard."
-            }
+          "verifyEmailUri": {
+            "type": "string",
+            "maxLength": 2048,
+            "description": "Absolute https URL without fragment, credentials or wildcard."
           },
-          "postLogoutRedirectUris": {
-            "default": [],
-            "maxItems": 20,
-            "type": "array",
-            "items": {
-              "type": "string",
-              "maxLength": 2048,
-              "description": "Absolute https URL without fragment, credentials or wildcard."
-            }
-          },
-          "grantTypes": {
-            "minItems": 1,
-            "type": "array",
-            "items": {
-              "type": "string",
-              "enum": [
-                "authorization_code",
-                "refresh_token",
-                "client_credentials"
-              ]
-            },
-            "description": "`authorization_code` needs a redirect URI; `refresh_token` needs `authorization_code`. `client_credentials` is refused until the server offers it."
+          "resetPasswordUri": {
+            "type": "string",
+            "maxLength": 2048,
+            "description": "Absolute https URL without fragment, credentials or wildcard."
           }
         },
         "required": [
           "name",
-          "redirectUris",
-          "grantTypes"
+          "verifyEmailUri",
+          "resetPasswordUri"
         ],
         "additionalProperties": false
       },
@@ -1926,61 +1463,6 @@
           "displayName",
           "createdAt"
         ]
-      },
-      "RealmBranding": {
-        "type": "object",
-        "properties": {
-          "logo": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "primaryColor": {
-            "type": [
-              "string",
-              "null"
-            ]
-          }
-        },
-        "required": [
-          "logo",
-          "primaryColor"
-        ]
-      },
-      "RealmBrandingUpdate": {
-        "type": "object",
-        "properties": {
-          "logo": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 44000,
-                "description": "PNG, JPEG or WebP of up to 32 KB as a `data:` URL."
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "primaryColor": {
-            "anyOf": [
-              {
-                "type": "string",
-                "pattern": "^#[0-9a-f]{6}$",
-                "description": "Like `#1f4b8f`, lower case, dark enough for white text on it."
-              },
-              {
-                "type": "null"
-              }
-            ]
-          }
-        },
-        "required": [
-          "logo",
-          "primaryColor"
-        ],
-        "additionalProperties": false
       },
       "RealmCreate": {
         "type": "object",

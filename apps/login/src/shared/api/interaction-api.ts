@@ -19,8 +19,6 @@ export interface InteractionApi {
 	register(input: RegisterRequest): Promise<ApiResult<RegisterAccepted>>;
 	confirmCode(code: string): Promise<ApiResult<InteractionRedirect>>;
 	startAuthenticator(): Promise<ApiResult<TotpEnrollment>>;
-	consent(): Promise<ApiResult<InteractionRedirect>>;
-	abort(): Promise<ApiResult<InteractionRedirect>>;
 }
 
 export function httpInteractionApi(realm: string, uid: string): InteractionApi {
@@ -31,7 +29,5 @@ export function httpInteractionApi(realm: string, uid: string): InteractionApi {
 		register: (input) => postJson(`${base}/register`, input, registerAccepted),
 		confirmCode: (code) => postJson(`${base}/totp`, { code }, interactionRedirect),
 		startAuthenticator: () => postJson(`${base}/totp/enroll`, {}, totpEnrollment),
-		consent: () => postJson(`${base}/consent`, {}, interactionRedirect),
-		abort: () => postJson(`${base}/abort`, {}, interactionRedirect),
 	};
 }

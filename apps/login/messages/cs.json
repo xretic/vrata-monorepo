@@ -58,17 +58,6 @@
 		"copied": "Zkopírováno",
 		"then": "Potom zadejte kód, který aplikace ukáže."
 	},
-	"consent": {
-		"title": "{app} žádá o přístup",
-		"text": "Pokud to povolíte, tato aplikace bude moci:",
-		"email": "vidět vaši e-mailovou adresu",
-		"profile": "vidět vaše jméno",
-		"offline": "mít přístup, i když ji nepoužíváte",
-		"openid": "vědět, že jste to vy",
-		"other": "používat „{scope}“",
-		"allow": "Povolit",
-		"deny": "Odmítnout"
-	},
 	"return": {
 		"title": "Jste přihlášeni",
 		"text": "Vracíme vás do {app}."

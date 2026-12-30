@@ -86,7 +86,7 @@ codes used in parallel, two relays. A new lock or "exactly once" rule needs a te
   private material).
 - `findRealmBySlug` (B1.7), `findClient` / `insertClient` (B1.9: secret envelope-encrypted with
   AAD oidc_clients/secret_enc/client_id, metadata may not carry `client_id`, `client_secret` or
-  `first_party`), `findAccount` (B1.9: active users of the realm only, non-UUID subs refused).
+  `first_party`; for the client of the console and tests), `findAccount` (B1.9: active users of the realm only, non-UUID subs refused).
 - `findPasswordLogin`, `updatePasswordHash` (compare-and-swap on the checked hash, so a reset
   that committed meanwhile wins), `currentPasswordHash` (`FOR SHARE`: waits for a password change
   being committed, SEC-AUTH-07), `recordLogin` (B1.11).
@@ -106,9 +106,9 @@ codes used in parallel, two relays. A new lock or "exactly once" rule needs a te
   audits the outcome.
 - `loadPublicSigningKeys(db, realmSlug)`, `findAdminRoles(db, userId)` (B1.19, admin-api):
   public JWKs only; the fixed roles `owner`/`admin`/`viewer` of active `system` realm users.
-- Management for admin-api (B1.20): `listClients`, `getClient`, `createClient` (secret generated
-  and encrypted here, returned once), `updateClient`, `rotateClientSecret`, `setClientHeadless`
-  (SEC-API-02), `setClientEmailLinks` (SEC-API-06; the worker reads them with `findEmailLinkPages`); `searchUsers`,
+- Management for admin-api (B1.20, B1.33): `listClients`, `getClient`, `createClient` (secret generated
+  and encrypted here, returned once), `updateClient`, `rotateClientSecret`; the three writes refuse the `system`
+  realm (SEC-API-02), and the worker reads the pages with `findEmailLinkPages` (SEC-API-06); `searchUsers`,
   `getUser`, `setUserStatus` (disabling revokes), `revokeUserSessions` (through
   `vrata.revoke_user_grants`); `queryAuditEvents`. Every write goes through `withEvents` with
   an `admin` audit event, refusals included.

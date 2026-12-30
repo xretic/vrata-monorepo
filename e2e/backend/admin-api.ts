@@ -5,20 +5,16 @@ import { createServer, type Server } from 'node:http';
 import {
 	auditQuery,
 	clientCreateRequest,
-	clientEmailLinksRequest,
-	clientHeadlessRequest,
 	clientUpdateRequest,
 	pageQuery,
 	userSearchQuery,
 	type ClientResponse,
 } from '@vrata/contracts/admin';
-import { realmBrandingRequest } from '@vrata/contracts/branding';
 import { base64url, createRemoteJWKSet, jwtVerify } from 'jose';
-import { branding, REALM_NAMES } from './branding.ts';
 import { people, type Person } from './directory.ts';
 import { readJson, send } from './http.ts';
-import { SAMPLE_CLIENTS, SAMPLE_EVENTS, SAMPLE_PEOPLE } from './samples.ts';
-import { ORIGINS, PORTS, REALMS } from './settings.ts';
+import { CONSOLE_CLIENT, SAMPLE_CLIENTS, SAMPLE_EVENTS, SAMPLE_PEOPLE } from './samples.ts';
+import { ORIGINS, PORTS, REALM_NAMES, REALMS } from './settings.ts';
 
 const ISSUER = `${ORIGINS.auth}/realms/system`;
 const keys = createRemoteJWKSet(
@@ -43,6 +39,7 @@ const clients = new Map<string, Map<string, ClientResponse>>(
 	REALMS.map((realm) => [realm, new Map<string, ClientResponse>()]),
 );
 for (const client of SAMPLE_CLIENTS) clients.get('default')?.set(client.clientId, client);
+clients.get('system')?.set(CONSOLE_CLIENT.clientId, CONSOLE_CLIENT);
 
 const audit: { realm: string; event: Record<string, unknown> & { id: string; action: string } }[] =
 	[];
@@ -151,56 +148,32 @@ async function handle(
 	if (method !== 'GET' && (admin.role !== 'admin' || !mfa)) throw new Refused(403, 'forbidden');
 	const query = Object.fromEntries(url.searchParams);
 
-	if (kind === 'branding') {
-		if (method === 'PUT') {
-			branding.set(realm, realmBrandingRequest.parse(body));
-			record(realm, admin, 'realm.branding_changed', 'realm', realm);
-		}
-		return branding.get(realm) ?? {};
-	}
 	if (kind === 'clients') {
+		if (method !== 'GET' && realm === 'system') throw new Refused(409, 'conflict');
 		if (id === undefined) {
 			if (method === 'GET') {
 				const { limit, after } = pageQuery.parse(query);
 				return pageOf([...list.values()], limit, after, ({ clientId }) => clientId);
 			}
-			const { clientId, type, ...spec } = clientCreateRequest.parse(body);
+			const input = clientCreateRequest.parse(body);
+			const { clientId } = input;
 			if (list.has(clientId)) throw new Refused(409, 'conflict');
-			const at = { createdAt: now(), updatedAt: now() };
-			const links = { verifyEmailUri: null, resetPasswordUri: null };
-			const client = { clientId, type, ...spec, headless: false, ...links, ...at };
+			const client = { ...input, createdAt: now(), updatedAt: now() };
 			list.set(clientId, client);
 			record(realm, admin, 'client.created', 'client', clientId);
-			return { client, ...(type === 'confidential' ? { clientSecret: newSecret() } : {}) };
+			return { client, clientSecret: newSecret() };
 		}
 		const client = list.get(id);
 		if (client === undefined) throw new Refused(404, 'not_found');
 		if (action === 'secret' && method === 'POST') {
-			if (client.type === 'public') throw new Refused(409, 'conflict');
 			record(realm, admin, 'client.secret_rotated', 'client', id);
 			return { clientSecret: newSecret() };
 		}
 		if (method === 'GET') return client;
-		const changes = {
-			headless: () => ({ headless: clientHeadlessRequest.parse(body).enabled }),
-			'email-links': () => clientEmailLinksRequest.parse(body),
-		};
-		const change = action === 'headless' || action === 'email-links' ? action : undefined;
-		if (change !== undefined && (client.type === 'public' || realm === 'system')) {
-			throw new Refused(409, 'conflict');
-		}
-		const updated = {
-			...client,
-			...(change === undefined ? clientUpdateRequest.parse(body) : changes[change]()),
-			updatedAt: now(),
-		};
+		if (action !== undefined) throw new Refused(404, 'not_found');
+		const updated = { ...client, ...clientUpdateRequest.parse(body), updatedAt: now() };
 		list.set(id, updated);
-		const names = {
-			headless: 'client.headless_changed',
-			'email-links': 'client.email_links_changed',
-		};
-		const name = change === undefined ? 'client.updated' : names[change];
-		record(realm, admin, name, 'client', id);
+		record(realm, admin, 'client.updated', 'client', id);
 		return updated;
 	}
 	if (kind === 'users') {

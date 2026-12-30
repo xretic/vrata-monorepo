@@ -17,7 +17,7 @@ src/modules.ts        module graph per listener (public / internal)
 src/http/             security headers, no-store, request logs, error filter, Nest logger
 src/oidc/             provider factory, adapter, config, findAccount, claims, keys
 src/interaction/      /realms/:realm/interaction/:uid/api/* controllers
-src/headless/         /realms/:realm/api/v1/*: sign-in for the backends of sites (ADR-0022)
+src/headless/         /realms/:realm/api/v1/*: sign-in for the backends of sites (ADR-0022, ADR-0023)
 src/authn/            password, TOTP, WebAuthn, recovery code, e-mail OTP verifiers
 src/broker/           upstream IdP connectors (openid-client)
 src/registration/     sign-up, e-mail verification, password reset
@@ -49,8 +49,7 @@ integration/          sign-in on real PostgreSQL (`pnpm test:integration`)
 ## OIDC layer (B1.7)
 
 - `src/oidc/configuration.ts`: `buildProviderConfiguration` (the pinned options above, Keycloak
-  routes, TTLs, cookie names, algorithm allow-list, `clientBasedCORS` with exact web origins of
-  registered redirect URIs, a script-free `renderError` that shows the error code only).
+  routes, TTLs, cookie names, algorithm allow-list, no CORS for anybody (`mount.ts` refuses preflights and `Origin` at the endpoints for servers), a script-free `renderError` that shows the error code only).
   SEC-SESS-05: `ttl.Session` is a function of `SessionLimits` (oidc-provider re-saves the
   session on every use, so its TTL is the idle timeout; the absolute limit counts from
   `loginTs`): end users 14 days absolute, the `system` realm 30 minutes idle and 12 hours
@@ -82,12 +81,16 @@ integration/          sign-in on real PostgreSQL (`pnpm test:integration`)
   NUL characters (`state=%00`), which PostgreSQL cannot store, with a 4xx instead of a 500.
 - `src/oidc/accounts.ts` (B1.9): `accountFinder` (claims `sub`, `email`, `email_verified`,
   `name`; the provider releases them by scope: `openid`, `email`, `profile`) and the read-only
-  `Client` adapter. First-party clients (`oidc_clients.first_party`) get an implicit grant of
-  exactly the requested scopes in `loadExistingGrant`, so they skip consent, also when a later
-  request asks for more scopes, the old grant was revoked or they send `prompt=consent` (needed
+  `Client` adapter. The console (`oidc_clients.first_party`) gets an implicit grant of
+  exactly the requested scopes in `loadExistingGrant`, so nobody is asked for consent, also when a later
+  request asks for more scopes, the old grant was revoked or it sends `prompt=consent` (needed
   for `offline_access`, so for a refresh token; `interactionPolicyWith` in `mfa.ts`). Signing out
-  of the `system` realm revokes such grants too (`registry.ts`). Third-party
-  clients always go to the consent prompt.
+  of the `system` realm revokes such grants too (`registry.ts`).
+- **Realms without pages (B1.33, ADR-0023, SEC-API-02).** `realm-loader.ts` alone decides `signInPages`: true for
+  `system`. Every other realm answers 404 at the authorization, pushed request and end-session endpoints
+  (`API_REALM_PATHS` in `mount.ts` is an exact allow-list), at the interaction API and at the internal account and
+  interaction routes. `siteClients` in `accounts.ts` builds the metadata of its clients from the ID, name and secret;
+  what is stored in the row cannot widen it. In `system` only the client `console` exists for the idp. Tests: `src/oidc/api-realm.test.ts`.
 - Revocation (SEC-AUTH-07): `users.sessions_revoked_at` marks the last "sign out everywhere"
   (password reset, admin revocation, disabling). `accountFinder` finds no account for a session
   (`loginTs`), authorization code or refresh token (`authTime`) of a sign-in up to that second: the
@@ -121,8 +124,10 @@ integration/          sign-in on real PostgreSQL (`pnpm test:integration`)
 
 ## Interaction API (B1.11)
 
+For the `system` realm only (B1.33); any other realm gets 404.
+
 - Public listener, `/realms/{realm}/interaction/{uid}/api/*` (`src/interaction/`): `password`,
-  `consent`, `abort`. `JsonOriginGuard` requires `Origin` = `VRATA_PUBLIC_AUTH_URL` and
+  `totp/enroll`, `totp`, `register`. `JsonOriginGuard` requires `Origin` = `VRATA_PUBLIC_AUTH_URL` and
   `application/json` (SEC-SESS-03); the interaction cookie must name the `uid` in the path.
   Bodies and answers are the Zod contracts in `@vrata/contracts/interaction`: `{ redirectTo }` or
   `{ error }` with a fixed code.
@@ -132,8 +137,6 @@ integration/          sign-in on real PostgreSQL (`pnpm test:integration`)
   (SEC-AUTH-01); passwords over 128 characters are refused before hashing (SEC-AUTH-05). Every
   attempt writes `user.login` (reason, client, address, never the typed e-mail); a success
   also sets `last_login_at`, in the same transaction.
-- `consent` grants exactly what the prompt lists as missing; `abort` ends with
-  `access_denied`.
 - Internal listener: `GET /realms/{realm}/interaction/{uid}` returns the step to render
   (`InteractionDetails`), with the browser's interaction cookie forwarded by the login app.
 - argon2 work (sign-in, registration, reset completion) runs through a per-instance
@@ -145,10 +148,8 @@ integration/          sign-in on real PostgreSQL (`pnpm test:integration`)
   request for one in an hour is in the audit log (`challenged`), and a proof works once, for that
   action and e-mail. Links from e-mails, second factors and the headless API are never asked.
 - `src/interaction/load.test.ts` floods the sign-in with the production numbers: 503 and flat memory (B1.12).
-- `GET /realms/{realm}/branding` (internal listener): name, logo and colour for the login app (F1.2).
-- Not yet: `select-account`.
 
-## Headless sign-in API (B1.29–B1.31, ADR-0022)
+## Headless sign-in API (B1.29–B1.31, B1.33, ADR-0022, ADR-0023)
 
 - Public listener, `/realms/{realm}/api/v1/*` (`src/headless/`), called by the backend of a site with HTTP
   Basic `client_id:secret`. Contracts: `@vrata/contracts/headless`. Endpoints: `sign-in`,
@@ -156,8 +157,8 @@ integration/          sign-in on real PostgreSQL (`pnpm test:integration`)
   `password-reset/request`, `password-reset/complete` (`account.controller.ts`), which call the same services
   as the login pages and give the same answers.
 - `HeadlessClientGuard` finds the client **inside the realm of the path** and checks its secret. Every
-  failure is the same `401 invalid_client`: foreign realm, unknown client, wrong secret, flag off, public
-  client, metadata that oidc-provider refuses, unknown or `system` realm (SEC-API-01/02). A row that
+  failure is the same `401 invalid_client`: foreign realm, unknown client, wrong secret, client without a
+  secret, unknown or `system` realm (SEC-API-01/02). A row that
   cannot be read or decrypted is a fault of ours and stays a 500. Handlers take the realm and the client
   from `@Site()` only, never from the path or the body. Requests with `Origin` are refused (SEC-API-07).
 - `checkPassword` (`src/authn/password-step.ts`) is the one password step, shared with the interaction API:

@@ -29,17 +29,14 @@ afterEach(() => {
 	vi.unstubAllGlobals();
 });
 
+const PAGES = {
+	verifyEmailUri: 'https://shop.example.test/verify',
+	resetPasswordUri: 'https://shop.example.test/reset',
+};
 const shop = (clientId: string) => ({
 	clientId,
 	name: 'Shop',
-	type: 'public',
-	firstParty: false,
-	headless: false,
-	verifyEmailUri: null,
-	resetPasswordUri: null,
-	redirectUris: [],
-	postLogoutRedirectUris: [],
-	grantTypes: ['authorization_code'],
+	...PAGES,
 	createdAt: '2027-01-01T00:00:00.000Z',
 	updatedAt: '2027-01-01T00:00:00.000Z',
 });
@@ -97,30 +94,18 @@ describe('httpAdminApi', () => {
 		expect(JSON.stringify(log.mock.calls)).not.toContain('internal');
 	});
 
-	it('reads the answers of a newer and of an older admin-api (ADR-0016)', async () => {
-		const { headless, ...older } = shop('a');
-		expect(headless).toBe(false);
+	it('reads the answers of a newer admin-api (ADR-0016)', async () => {
 		answer(201, {
-			client: { ...older, headless: true, addedLater: 'x' },
+			client: { ...shop('a'), addedLater: 'x' },
 			clientSecret: 'shown-once',
 			alsoNew: 1,
 		});
-		const input = {
-			clientId: 'a',
-			name: 'Shop',
-			type: 'confidential' as const,
-			firstParty: false,
-			redirectUris: ['https://shop.example.test/cb'],
-			postLogoutRedirectUris: [],
-			grantTypes: ['authorization_code' as const],
-		};
 		// Refusing it would lose the secret, which admin-api shows only once.
+		const input = { clientId: 'a', name: 'Shop', ...PAGES };
 		expect(await api.createClient('default', input)).toEqual({
-			client: { ...older, headless: true },
+			client: shop('a'),
 			clientSecret: 'shown-once',
 		});
-		answer(200, older);
-		expect(await api.getClient('default', 'a')).toEqual({ ...older, headless: false });
 	});
 
 	it('reads all pages of the applications, as large as admin-api allows', async () => {
@@ -135,31 +120,6 @@ describe('httpAdminApi', () => {
 			),
 		);
 		expect(queries).toEqual([{ limit: 100 }, { limit: 100, after: 'a' }]);
-	});
-
-	it('sends the switch and the pages of an own sign-in form to their own addresses', async () => {
-		const sent = () => {
-			const [url, init] = upstream.mock.lastCall ?? [];
-			const { pathname } = new URL(url instanceof URL ? url : '');
-			return [init?.method, pathname, init?.body];
-		};
-		answer(200, { ...shop('a'), headless: true });
-		await expect(api.setClientHeadless('default', 'a', true)).resolves.toMatchObject({
-			headless: true,
-		});
-		expect(sent()).toEqual([
-			'PUT',
-			'/v1/realms/default/clients/a/headless',
-			'{"enabled":true}',
-		]);
-		answer(200, shop('a'));
-		const pages = { verifyEmailUri: null, resetPasswordUri: 'https://shop.example.test/reset' };
-		await api.setClientEmailLinks('default', 'a', pages);
-		expect(sent()).toEqual([
-			'PUT',
-			'/v1/realms/default/clients/a/email-links',
-			JSON.stringify(pages),
-		]);
 	});
 
 	it('reads all organizations', async () => {

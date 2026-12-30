@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
-// Four journeys through the running containers (scripts/system-test.mjs), through Caddy and TLS: the
-// first administrator from the bootstrap link to managing Vrata, the way the console does it, a
-// seeded user signing in to the demo app, a new user from registration to a new password, with the links
-// from the e-mails, and a new user of a site that has its own forms.
+// Two journeys through the running containers (scripts/system-test.mjs), through Caddy and TLS: the first
+// administrator from the bootstrap link to managing Vrata, the way the console does it, and the users of a site,
+// whose backend calls the API: a seeded one, and a new one from registration to a new password, with the links
+// from the e-mails.
 //
 // Runs inside the admin-api image (`node integration/journey.ts <bootstrap link> <password>`), so it
 // has that service's configuration, networks and packages. No test runner: the image has none.
@@ -216,26 +216,33 @@ async function journey(link: string): Promise<void> {
 	await step('the owner manages clients and reads the audit log', async () => {
 		const client = {
 			clientId: 'shop',
-			type: 'public',
 			name: 'Shop',
-			redirectUris: ['https://shop.example.test/cb'],
-			grantTypes: ['authorization_code'],
+			verifyEmailUri: 'https://shop.example.test/verify',
+			resetPasswordUri: 'https://shop.example.test/reset',
 		};
-		const path = '/realms/system/clients';
+		const path = '/realms/default/clients';
 		await json(await api(path, tokens.access_token, client), 201);
 		equal((await api(path, tokens.access_token, client)).status, 409);
+		// SEC-API-02: the console's realm takes no sites.
+		equal((await api('/realms/system/clients', tokens.access_token, client)).status, 409);
 		const list = await json<{ items: { clientId: string }[]; next: null }>(
 			await api(`${path}?limit=2`, tokens.access_token),
 		);
 		deepEqual(
 			[list.items.map((item) => item.clientId), list.next],
-			[['console', 'shop'], null],
+			[['demo-rp', 'shop'], null],
 		);
 
-		const audit = await json<{
-			items: { action: string; outcome: string; ip: string | null }[];
-		}>(await api('/realms/system/audit', tokens.access_token));
-		const actions = new Set(audit.items.map((event) => `${event.action}:${event.outcome}`));
+		interface Audit {
+			readonly items: { action: string; outcome: string; ip: string | null }[];
+		}
+		const auditOf = async (realm: string) =>
+			json<Audit>(await api(`/realms/${realm}/audit`, tokens.access_token));
+		const audit = await auditOf('system');
+		const { items: changes } = await auditOf('default');
+		const actions = new Set(
+			[...audit.items, ...changes].map((event) => `${event.action}:${event.outcome}`),
+		);
 		for (const expected of [
 			'admin.bootstrap:success',
 			'user.password_reset:success',
@@ -274,67 +281,19 @@ async function journey(link: string): Promise<void> {
 		ok(revoked > 0);
 		match(location(await authorize()), /\/interaction\/[\w-]+$/);
 	});
+
+	await step('the link for a forgotten password of an administrator leads to Vrata', async () => {
+		const asked = await fetch(`${IDP_INTERNAL}/realms/system/account/password-reset/request`, {
+			method: 'POST',
+			headers: { 'content-type': 'application/json' },
+			body: JSON.stringify({ email }),
+		});
+		deepEqual(await json(asked), { result: 'check_inbox' });
+		linkIn(await mailTo(email, /^Reset your password/), `${ISSUER}/account/reset-password`);
+	});
 }
 
 const DEFAULT_REALM = `${ORIGIN}/realms/default`;
-const DEMO_REDIRECT = 'https://demo.localhost/auth/callback';
-
-/** The demo app sends the browser to sign in. */
-const startAtDemo = () =>
-	browser(
-		`${DEFAULT_REALM}/protocol/openid-connect/auth?${new URLSearchParams({
-			client_id: 'demo-rp',
-			redirect_uri: DEMO_REDIRECT,
-			response_type: 'code',
-			scope: 'openid email',
-			code_challenge: CHALLENGE,
-			code_challenge_method: 'S256',
-		}).toString()}`,
-	);
-
-/** Alice of the `default` realm signs in to the demo app, a third-party client. */
-async function visit(password: string): Promise<void> {
-	const issuer = DEFAULT_REALM;
-	const redirectUri = DEMO_REDIRECT;
-
-	const callback = await step(
-		'a user signs in to the demo app and is asked to consent',
-		async () => {
-			const start = await startAtDemo();
-			const credentials = { email: 'Alice@example.test', password };
-			const login = await interact(location(start), 'password', credentials);
-			const { redirectTo } = await json<{ redirectTo: string }>(login);
-			const consent = location(await browser(redirectTo));
-			match(consent, /\/realms\/default\/interaction\/[\w-]+$/);
-			const granted = await json<{ redirectTo: string }>(
-				await interact(consent, 'consent', {}),
-			);
-			return new URL(location(await browser(granted.redirectTo)));
-		},
-	);
-
-	await step('the demo app learns who it is', async () => {
-		equal(`${callback.origin}${callback.pathname}`, redirectUri, callback.href);
-		const response = await fetch(`${issuer}/protocol/openid-connect/token`, {
-			method: 'POST',
-			headers: { authorization: basic('demo-rp', clientSecret('demo_client_secret')) },
-			body: new URLSearchParams({
-				grant_type: 'authorization_code',
-				code: callback.searchParams.get('code') ?? '',
-				redirect_uri: redirectUri,
-				code_verifier: VERIFIER,
-			}),
-		});
-		const { access_token: token } = await json<{ access_token: string }>(response);
-		const userinfo = await fetch(`${issuer}/protocol/openid-connect/userinfo`, {
-			headers: { authorization: `Bearer ${token}` },
-		});
-		const claims = await json<Record<string, unknown>>(userinfo);
-		deepEqual([claims['email'], claims['email_verified']], ['alice@example.test', true]);
-		// Not an administrator: admin-api accepts tokens of the `system` realm only.
-		equal((await api('/me', token)).status, 401);
-	});
-}
 
 /** Waits for a mail with this subject; the worker looks for new events every 5 seconds. */
 async function mailTo(address: string, subject: RegExp): Promise<string> {
@@ -355,67 +314,19 @@ async function mailTo(address: string, subject: RegExp): Promise<string> {
 	throw new Error(`no mail with the subject ${String(subject)}`);
 }
 
-/** What the login app does with a link of an e-mail: the token travels in the fragment. */
-async function follow(text: string, page: string, action: string, extra = {}): Promise<Response> {
+/** The one-time token of the link in a mail; it travels in the fragment. */
+function linkIn(text: string, page: string): string {
 	const link = new URL(/https:\S+/.exec(text)?.[0] ?? '');
-	equal(`${link.origin}${link.pathname}`, `${DEFAULT_REALM}/account/${page}`);
-	const token = new URLSearchParams(link.hash.slice(1)).get('token');
-	return fetch(`${IDP_INTERNAL}/realms/default/account/${action}`, {
-		method: 'POST',
-		headers: { 'content-type': 'application/json' },
-		body: JSON.stringify({ token, ...extra }),
-	});
+	equal(`${link.origin}${link.pathname}`, page);
+	return new URLSearchParams(link.hash.slice(1)).get('token') ?? '';
 }
 
-/** Somebody new registers, confirms the address and later forgets the password. */
-async function join(): Promise<void> {
-	const email = 'carol@example.test';
-	const credentials = { email, password: randomToken() };
-
-	await step('a new user gets a link that verifies the address, once', async () => {
-		const register = async () =>
-			json(await interact(location(await startAtDemo()), 'register', credentials));
-		deepEqual(await register(), { result: 'check_inbox' });
-		const text = await mailTo(email, /^Confirm your e-mail address/);
-		const verify = (password = credentials.password) =>
-			follow(text, 'verify-email', 'verify-email', { password });
-		// SEC-AUTH-12: the link alone is not enough, and a wrong password does not use it up.
-		equal((await verify(randomToken())).status, 401);
-		deepEqual(await json(await verify()), { result: 'email_verified' });
-		equal((await verify()).status, 400);
-		// SEC-AUTH-03: the browser learns nothing about a taken address, its owner gets a mail.
-		deepEqual(await register(), { result: 'check_inbox' });
-		await mailTo(email, /^You already have an account/);
-	});
-
-	await step(
-		'a forgotten password is replaced through the mail, and the owner is told',
-		async () => {
-			const asked = await fetch(
-				`${IDP_INTERNAL}/realms/default/account/password-reset/request`,
-				{
-					method: 'POST',
-					headers: { 'content-type': 'application/json' },
-					body: JSON.stringify({ email }),
-				},
-			);
-			ok(asked.ok, `reset request: ${String(asked.status)}`);
-			const password = randomToken();
-			const text = await mailTo(email, /^Reset your password/);
-			const done = await follow(text, 'reset-password', 'password-reset/complete', {
-				password,
-			});
-			deepEqual(await json(done), { result: 'password_changed' });
-			await mailTo(email, /^Your password .* was changed$/);
-		},
-	);
-}
-
-/** The backend of the demo app, whose own forms people use (ADR-0022): no page of Vrata, no cookie. */
-async function ownForms(): Promise<void> {
+/** The backend of the demo app, whose own forms people use (ADR-0023): no page of Vrata, no cookie. */
+async function site(alicePassword: string): Promise<void> {
 	const email = 'erin@example.test';
-	const password = randomToken();
+	let password = randomToken();
 	const demo = basic('demo-rp', clientSecret('demo_client_secret'));
+	const PAGES = 'https://demo.localhost/account';
 	const headless = (action: string, body: object, authorization = demo, extra = {}) =>
 		fetch(`${DEFAULT_REALM}/api/v1/${action}`, {
 			method: 'POST',
@@ -428,6 +339,45 @@ async function ownForms(): Promise<void> {
 			headers: { authorization: demo },
 			body: new URLSearchParams(form),
 		});
+	const signIn = async (credentials: { email: string; password: string }) => {
+		const signedIn = await headless('sign-in', {
+			...credentials,
+			scope: 'openid email offline_access',
+			code_challenge: CHALLENGE,
+			code_challenge_method: 'S256',
+		});
+		const { authorization_code: code } = await json<{ authorization_code: string }>(signedIn);
+		return json<Tokens>(
+			await token({ grant_type: 'authorization_code', code, code_verifier: VERIFIER }),
+		);
+	};
+
+	await step('SEC-API-02: an organization has no page of ours', async () => {
+		for (const path of ['auth', 'logout', 'ext/par/request']) {
+			const url = `${DEFAULT_REALM}/protocol/openid-connect/${path}`;
+			equal((await browser(url)).status, 404, path);
+		}
+		const inside = await fetch(
+			`${IDP_INTERNAL}/realms/default/account/password-reset/request`,
+			{
+				method: 'POST',
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify({ email }),
+			},
+		);
+		equal(inside.status, 404);
+	});
+
+	await step('a site signs a user in and learns who it is', async () => {
+		const tokens = await signIn({ email: 'Alice@example.test', password: alicePassword });
+		const userinfo = await fetch(`${DEFAULT_REALM}/protocol/openid-connect/userinfo`, {
+			headers: { authorization: `Bearer ${tokens.access_token}` },
+		});
+		const claims = await json<Record<string, unknown>>(userinfo);
+		deepEqual([claims['email'], claims['email_verified']], ['alice@example.test', true]);
+		// Not an administrator: admin-api accepts tokens of the `system` realm only.
+		equal((await api('/me', tokens.access_token)).status, 401);
+	});
 
 	await step('only the site itself can use the headless API of its organization', async () => {
 		const stranger = basic('console', clientSecret('console_client_secret'));
@@ -442,25 +392,40 @@ async function ownForms(): Promise<void> {
 		const accepted = await headless('register', { email, password });
 		deepEqual(await json(accepted), { result: 'check_inbox' });
 		const text = await mailTo(email, /^Confirm your e-mail address/);
-		const link = new URL(/https:\S+/.exec(text)?.[0] ?? '');
-		equal(`${link.origin}${link.pathname}`, 'https://demo.localhost/account/verify-email');
-		const oneTime = new URLSearchParams(link.hash.slice(1)).get('token');
-		const verified = await headless('verify-email', { token: oneTime, password });
-		deepEqual(await json(verified), { result: 'email_verified' });
+		const verify = (typed: string) =>
+			headless('verify-email', {
+				token: linkIn(text, `${PAGES}/verify-email`),
+				password: typed,
+			});
+		// SEC-AUTH-12: the link alone is not enough, and a wrong password does not use it up.
+		equal((await verify(randomToken())).status, 401);
+		deepEqual(await json(await verify(password)), { result: 'email_verified' });
+		equal((await verify(password)).status, 400);
+		// SEC-AUTH-03: the site learns nothing about a taken address, its owner gets a mail.
+		const again = await headless('register', { email, password });
+		deepEqual(await json(again), { result: 'check_inbox' });
+		await mailTo(email, /^You already have an account/);
 	});
 
+	await step(
+		'a forgotten password is replaced through the mail, and the owner is told',
+		async () => {
+			equal((await headless('password-reset/request', { email })).status, 200);
+			const text = await mailTo(email, /^Reset your password/);
+			password = randomToken();
+			const done = await headless('password-reset/complete', {
+				token: linkIn(text, `${PAGES}/reset-password`),
+				password,
+			});
+			deepEqual(await json(done), { result: 'password_changed' });
+			await mailTo(email, /^Your password .* was changed$/);
+			// A sign-in in the very second of the reset is void (SEC-AUTH-07); a person is never that fast.
+			await new Promise((after) => setTimeout(after, 1_100));
+		},
+	);
+
 	await step('the site signs the user in, refreshes and signs out', async () => {
-		const signedIn = await headless('sign-in', {
-			email,
-			password,
-			scope: 'openid email offline_access',
-			code_challenge: CHALLENGE,
-			code_challenge_method: 'S256',
-		});
-		const { authorization_code: code } = await json<{ authorization_code: string }>(signedIn);
-		const first = await json<Tokens>(
-			await token({ grant_type: 'authorization_code', code, code_verifier: VERIFIER }),
-		);
+		const first = await signIn({ email, password });
 		const next = { grant_type: 'refresh_token', refresh_token: first.refresh_token };
 		const second = await json<Tokens>(await token(next));
 		const revoked = await fetch(`${DEFAULT_REALM}/protocol/openid-connect/revoke`, {
@@ -477,10 +442,7 @@ async function ownForms(): Promise<void> {
 try {
 	await journey(process.argv[2] ?? '');
 	jar.clear();
-	await visit(process.argv[3] ?? '');
-	jar.clear();
-	await join();
-	await ownForms();
+	await site(process.argv[3] ?? '');
 } catch (error) {
 	process.stderr.write(`FAIL  ${steps.at(-1) ?? 'start'}\n`);
 	throw error;

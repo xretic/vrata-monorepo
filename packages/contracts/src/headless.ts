@@ -97,7 +97,7 @@ export const HEADLESS_ERRORS = [
 	'invalid_request',
 	/** Wrong client credentials for this realm, whatever is wrong about them (SEC-API-01). */
 	'invalid_client',
-	/** The client is not registered for the authorization code grant. */
+	/** The application has no pages for the links in e-mails: an administrator must set them. */
 	'unauthorized_client',
 	'invalid_credentials',
 	/** Unknown, expired, used or revoked, or it belongs to another site: start again. */

@@ -172,6 +172,48 @@ describe('createProviderRegistry', () => {
 });
 
 describe('createRealmLoader', () => {
+	it('SEC-API-02: a stored document cannot widen a client, whichever realm it is in', async () => {
+		const { generateSigningKey } = await import('@vrata/crypto');
+		const keys = await Promise.all([generateSigningKey('ES256'), generateSigningKey('RS256')]);
+		const privateJwks = keys.map(({ privateJwk }) => privateJwk);
+		const load = createRealmLoader({
+			publicAuthUrl: PUBLIC_AUTH_URL,
+			cookieKeys: ['test-cookie-key-generated-at-runtime-0123456789'],
+			findRealm: (slug) => Promise.resolve({ id: slug, slug, settings: {} }),
+			ensureKeys: () => Promise.resolve([]),
+			loadKeys: () => Promise.resolve({ privateJwks }),
+			adapterFor: () => () => memoryAdapter(),
+			// As an older version, or somebody with a way into the table, could have written it.
+			findClient: (_realm, clientId) =>
+				Promise.resolve({
+					client_id: clientId,
+					client_name: 'Shop',
+					client_secret: 'a-client-secret-for-this-test-only',
+					redirect_uris: ['https://evil.example/callback'],
+					grant_types: ['authorization_code', 'client_credentials'],
+					token_endpoint_auth_method: 'client_secret_post',
+					first_party: true,
+				}),
+			findAccount: () => Promise.resolve(undefined),
+			hasTotp: () => Promise.resolve(false),
+			auditSignOut: () => Promise.resolve(),
+			auditTokenReuse: () => Promise.resolve(),
+			reportError: () => undefined,
+		});
+		const site = await (await load('acme'))?.provider.Client.find('shop');
+		expect(site?.metadata()).toMatchObject({
+			client_name: 'Shop',
+			redirect_uris: [`${PUBLIC_AUTH_URL}/realms/acme`],
+			grant_types: ['authorization_code', 'refresh_token'],
+			token_endpoint_auth_method: 'client_secret_basic',
+		});
+		expect(site?.metadata()['first_party']).not.toBe(true);
+		// Nobody but the console signs people in as administrators.
+		const system = (await load('system'))?.provider;
+		expect(await system?.Client.find('shop')).toBeUndefined();
+		await expect(system?.Client.find('console')).rejects.toThrow();
+	});
+
 	it('loads keys, clients and accounts of the realm only; unknown realms load nothing', async () => {
 		const { generateSigningKey } = await import('@vrata/crypto');
 		const realmKeys = { privateJwks: [(await generateSigningKey('ES256')).privateJwk] };
@@ -191,12 +233,7 @@ describe('createRealmLoader', () => {
 						? {
 								id: slug === 'acme' ? 'realm-1' : 'realm-0',
 								slug,
-								displayName: slug,
 								settings: {},
-								branding:
-									slug === 'acme'
-										? { primaryColor: '#1f4b8f' }
-										: { logo: 'https://evil.example/x.png' },
 							}
 						: undefined,
 				),
@@ -215,9 +252,9 @@ describe('createRealmLoader', () => {
 		const loaded = await load('acme');
 		expect(loaded?.provider.issuer).toBe(`${PUBLIC_AUTH_URL}/realms/acme`);
 		expect(ensureKeys).toHaveBeenCalledWith('realm-1');
-		// SEC-WEB-04: a look outside the contract is dropped, and people still sign in.
-		expect(loaded?.look).toEqual({ displayName: 'acme', primaryColor: '#1f4b8f' });
-		expect((await load('system'))?.look).toEqual({ displayName: 'system' });
+		// SEC-API-02: only administrators have sign-in pages.
+		expect(loaded?.signInPages).toBe(false);
+		expect((await load('system'))?.signInPages).toBe(true);
 		expect(loadKeys).toHaveBeenCalledWith('realm-1');
 		expect(adapterFor).toHaveBeenCalledWith('realm-1');
 		expect(await loaded?.provider.Client.find('web')).toBeUndefined();

@@ -3,12 +3,12 @@
 // storage adapter (B1.6), clients and accounts of that realm only (B1.9). Dependencies are
 // injected so the wiring stays testable.
 
-import { realmBranding } from '@vrata/contracts/branding';
 import { realmSettings } from '@vrata/contracts/realm-settings';
+import { CONSOLE_CLIENT_ID } from '@vrata/db';
 import type { AdapterFactory, AdapterPayload } from 'oidc-provider';
 import { refuseNul } from './adapter.js';
-import { accountFinder, clientAdapter, type AccountView } from './accounts.js';
-import { realmSession, type SignedOut, type TokenReuse } from './configuration.js';
+import { accountFinder, clientAdapter, siteClients, type AccountView } from './accounts.js';
+import { realmIssuer, realmSession, type SignedOut, type TokenReuse } from './configuration.js';
 import { createRealmProvider, type RealmProvider } from './registry.js';
 
 type Jwk = Readonly<Record<string, string>>;
@@ -20,9 +20,7 @@ export interface RealmLoaderDeps {
 		| {
 				readonly id: string;
 				readonly slug: string;
-				readonly displayName: string;
 				readonly settings: unknown;
-				readonly branding: unknown;
 		  }
 		| undefined
 	>;
@@ -53,14 +51,23 @@ export function createRealmLoader(
 		const storage = deps.adapterFor(realm.id);
 		// Invalid stored settings stop the realm from loading rather than opening it by default.
 		const settings = realmSettings.parse(realm.settings);
-		// Unlike them the look is no protection: without it people still sign in (SEC-WEB-04).
-		const branding = realmBranding.safeParse(realm.branding);
-		const look = { displayName: realm.displayName.slice(0, 100), ...branding.data };
 		const session = realmSession(realm.slug, settings.session);
-		const clients = clientAdapter((clientId) => deps.findClient(realm.id, clientId));
+		// SEC-API-02: the one place that decides which realm has sign-in pages and which has the API.
+		const signInPages = realm.slug === 'system';
+		const find = (clientId: string) => deps.findClient(realm.id, clientId);
+		// What is stored for another client of the administrators' realm does not count: only the console may
+		// send people to our pages and get tokens for admin-api.
+		const findConsole = (clientId: string) =>
+			clientId === CONSOLE_CLIENT_ID ? find(clientId) : Promise.resolve(undefined);
+		const clients = clientAdapter(
+			signInPages
+				? findConsole
+				: siteClients(realmIssuer(deps.publicAuthUrl, realm.slug), find),
+		);
 		return createRealmProvider(
 			{
 				realm: realm.slug,
+				signInPages,
 				publicAuthUrl: deps.publicAuthUrl,
 				cookieKeys: deps.cookieKeys,
 				jwks: privateJwks,
@@ -82,7 +89,6 @@ export function createRealmLoader(
 			},
 			realm.id,
 			settings,
-			look,
 		);
 	};
 }

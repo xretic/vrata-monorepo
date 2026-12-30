@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Stand-in for the headless API of apps/idp (ADR-0022), for the one client of the demo app.
+// Stand-in for the headless API of apps/idp (ADR-0023), for the one client of the demo app.
 import type { IncomingMessage } from 'node:http';
 import {
 	headlessPasswordResetComplete,

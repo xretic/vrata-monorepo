@@ -2,102 +2,79 @@
 'use client';
 
 import type { ClientResponse } from '@vrata/contracts/admin';
+import { useId } from 'react';
 import { useTranslations } from 'use-intl';
-import { clientKind } from '../../entities/client';
-import { CheckRedirectUri } from '../../features/check-redirect-uri';
+import { isConsoleClient } from '../../entities/client';
 import {
+	ApplicationFields,
 	DraftProvider,
-	NameField,
 	SaveBar,
-	UriList,
 	useDraft,
 } from '../../features/edit-application';
-import { OwnSignInForm } from '../../features/own-sign-in-form';
 import { ClientSecret } from '../../features/rotate-secret';
+import { CopyField } from '../../shared/ui/copy-field';
 import { Trail } from '../../shared/ui/trail';
-import { SignInPreview } from '../../widgets/sign-in-preview';
 
 export interface ApplicationPageProps {
 	readonly realm: string;
 	readonly client: ClientResponse;
+	/** Where the server of the application sends its requests. */
+	readonly apiUrl: string;
 	readonly canWrite: boolean;
 }
 
-export function ApplicationPage({ realm, client, canWrite }: ApplicationPageProps) {
+export function ApplicationPage({ client, ...rest }: ApplicationPageProps) {
 	return (
 		<DraftProvider key={client.clientId} client={client}>
-			<Editor realm={realm} canWrite={canWrite} />
+			<Application {...rest} />
 		</DraftProvider>
 	);
 }
 
-function Editor({ realm, canWrite }: Pick<ApplicationPageProps, 'realm' | 'canWrite'>) {
+function Application({ realm, apiUrl, canWrite }: Omit<ApplicationPageProps, 'client'>) {
 	const t = useTranslations('application');
 	const readOnlyText = useTranslations('common')('readOnly');
-	const { saved, name, uris, addUri } = useDraft((draft) => draft);
-	const kind = clientKind(saved);
+	const saved = useDraft((draft) => draft.saved);
+	const id = useId();
+	const isConsole = isConsoleClient(realm);
 	return (
 		<>
 			<Trail realm={realm} section="applications" page={saved.name} />
 			<div className="min-w-0">
 				<h1>{saved.name}</h1>
-				<p className="mt-1 text-muted-foreground">
-					<span className="font-mono text-sm wrap-anywhere">{saved.clientId}</span>,{' '}
-					{t(`kinds.${kind}`)}
+				<p className="mt-1 font-mono text-sm wrap-anywhere text-muted-foreground">
+					{saved.clientId}
 				</p>
 			</div>
-			{!canWrite && <p className="mt-3">{readOnlyText}</p>}
-			<div className="mt-9 grid items-start gap-12 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] xl:gap-16">
-				<div className="flex min-w-0 flex-col gap-12">
-					{kind === 'service' ? (
-						<section>
-							<h2>{t('serviceTitle')}</h2>
-							<p className="mt-2 max-w-[52ch] text-muted-foreground">
-								{t('serviceText')}
-							</p>
-						</section>
-					) : (
-						<>
-							<CheckRedirectUri
-								saved={uris.map(({ value }) => value)}
-								onAdd={canWrite ? addUri : undefined}
+			{isConsole ? (
+				<p className="mt-6 max-w-[60ch]">{t('consoleText')}</p>
+			) : (
+				<>
+					{!canWrite && <p className="mt-3">{readOnlyText}</p>}
+					<div className="mt-9 grid items-start gap-12 xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] xl:gap-16">
+						<div className="flex min-w-0 flex-col gap-10">
+							<ApplicationFields readOnly={!canWrite} />
+						</div>
+						<div className="flex min-w-0 flex-col gap-10">
+							<section aria-labelledby={id} className="flex flex-col gap-5">
+								<div>
+									<h2 id={id}>{t('connectTitle')}</h2>
+									<p className="mt-1 text-muted-foreground">{t('connectText')}</p>
+								</div>
+								<CopyField label={t('apiUrl')} value={apiUrl} />
+								<CopyField label={t('clientId')} value={saved.clientId} />
+							</section>
+							<ClientSecret
+								realm={realm}
+								clientId={saved.clientId}
+								appName={saved.name}
+								readOnly={!canWrite}
 							/>
-							<UriList readOnly={!canWrite} />
-							{/* Administrators sign in on Vrata's page only (SEC-API-02). */}
-							{kind === 'server' && realm !== 'system' && (
-								<OwnSignInForm realm={realm} client={saved} readOnly={!canWrite} />
-							)}
-						</>
-					)}
-				</div>
-				<div className="flex min-w-0 flex-col gap-10">
-					<div>
-						<NameField readOnly={!canWrite} />
-						{kind !== 'service' && (
-							<>
-								<p className="mt-3.5 mb-2.5 text-sm text-muted-foreground">
-									{t('preview')}
-								</p>
-								<SignInPreview
-									appName={name.trim() === '' ? saved.name : name.trim()}
-									firstParty={saved.firstParty}
-								/>
-								<p className="mt-2.5 text-sm text-muted-foreground">
-									{saved.firstParty ? t('firstParty') : t('thirdParty')}
-								</p>
-							</>
-						)}
+						</div>
 					</div>
-					<ClientSecret
-						realm={realm}
-						clientId={saved.clientId}
-						appName={saved.name}
-						isPublic={kind === 'public'}
-						readOnly={!canWrite}
-					/>
-				</div>
-			</div>
-			<SaveBar realm={realm} />
+					<SaveBar realm={realm} />
+				</>
+			)}
 		</>
 	);
 }

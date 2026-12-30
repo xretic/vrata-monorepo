@@ -1,11 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Organizations (realms) for admin-api (B1.27, ADR-0022). A realm starts without users, clients or
-// signing keys: the idp generates the keys the first time it loads the realm. Of `realms` vrata_admin may
-// change the branding only; the rest stays as created until realm settings can be edited (B3.1).
+// signing keys: the idp generates the keys the first time it loads the realm. It stays as
+// created until realm settings can be edited (B3.1): vrata_admin may not update `realms`.
 
-import { realmBranding, type RealmBrandingRequest } from '@vrata/contracts/branding';
 import type { RealmSettings } from '@vrata/contracts/realm-settings';
-import { asc, eq, gt, sql } from 'drizzle-orm';
+import { asc, eq, gt } from 'drizzle-orm';
 import { realms } from '../schema/index.js';
 import type { Database } from './audit.js';
 import type { AdminActor } from './client-admin.js';
@@ -101,58 +100,6 @@ export function createRealm(
 			result: { ok: false, reason: 'slug_taken' },
 			audit: audit(existing.id, 'failure', { reason: 'slug_taken' }),
 			events: [],
-		};
-	});
-}
-
-/** Logo and colour of the sign-in pages (F1.2). What does not match the contract counts as not set. */
-export async function getRealmBranding(
-	db: Database,
-	realmId: string,
-): Promise<RealmBrandingRequest | undefined> {
-	const [row] = await db
-		.select({ branding: realms.branding })
-		.from(realms)
-		.where(eq(realms.id, realmId));
-	if (row === undefined) return undefined;
-	const stored = realmBranding.safeParse(row.branding);
-	return { logo: stored.data?.logo ?? null, primaryColor: stored.data?.primaryColor ?? null };
-}
-
-/** SEC-WEB-04: the caller has checked the values. The audit log gets the colour, not the picture. */
-export function setRealmBranding(
-	db: Database,
-	realmId: string,
-	{ logo, primaryColor }: RealmBrandingRequest,
-	actor: AdminActor,
-): Promise<RealmBrandingRequest> {
-	return withEvents(db, async (tx) => {
-		const [row] = await tx
-			.update(realms)
-			.set({
-				branding: {
-					...(logo === null ? {} : { logo }),
-					...(primaryColor === null ? {} : { primaryColor }),
-				},
-				updatedAt: sql`now()`,
-			})
-			.where(eq(realms.id, realmId))
-			.returning({ slug: realms.slug });
-		if (row === undefined) throw new Error('realm: branding of an unknown realm');
-		return {
-			result: { logo, primaryColor },
-			audit: {
-				realmId,
-				actorType: 'admin',
-				actorId: actor.adminId,
-				action: 'realm.branding_changed',
-				targetType: 'realm',
-				targetId: row.slug,
-				outcome: 'success',
-				details: { logo: logo !== null, primaryColor },
-				...(actor.requestId === undefined ? {} : { requestId: actor.requestId }),
-			},
-			events: [{ type: 'realm.changed', payload: { slug: row.slug } }],
 		};
 	});
 }

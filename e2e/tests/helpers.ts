@@ -85,6 +85,5 @@ export async function openConsole(page: Page, url: string, email = 'admin@exampl
 	await enterPassword(page, email);
 	await page.getByLabel('6-digit code').fill(await codeFor(email));
 	await page.getByRole('button', { name: 'Confirm' }).click();
-	await page.getByRole('button', { name: 'Allow' }).click();
 	await started(page);
 }

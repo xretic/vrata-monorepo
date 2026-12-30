@@ -12,7 +12,7 @@ export const passwordLoginRequest = z.strictObject({
 });
 export type PasswordLoginRequest = z.infer<typeof passwordLoginRequest>;
 
-/** POST …/api/consent and …/api/abort take an empty object. */
+/** POST …/api/totp/enroll takes an empty object. */
 export const emptyRequest = z.strictObject({});
 
 /** Successful steps answer with where the browser goes next (`location.assign`). */
@@ -81,17 +81,12 @@ export const interactionDetails = z.strictObject({
 	prompt: z.strictObject({
 		name,
 		reasons: z.array(name).max(16),
-		missingScopes: z.array(z.string().max(255)).max(64),
-		missingClaims: z.array(z.string().max(255)).max(64),
 	}),
 	client: z.strictObject({
 		clientId: z.string().max(255),
 		clientName: z.string().max(255).optional(),
 	}),
-	params: z.strictObject({
-		scope: z.string().max(2_048).optional(),
-		loginHint: z.string().max(254).optional(),
-	}),
+	params: z.strictObject({ loginHint: z.string().max(254).optional() }),
 });
 
 /**

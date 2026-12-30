@@ -3,7 +3,6 @@
 // passes on what the idp says and decides nothing itself (ADR-0013).
 import 'server-only';
 
-import { realmLook, type RealmLook } from '@vrata/contracts/branding';
 import {
 	challengeRequired,
 	CLIENT_ADDRESS_HEADER,
@@ -56,20 +55,6 @@ export async function readInteraction(realm: string, uid: string): Promise<Inter
 	if (error === 'not_found') return { state: 'unknown-realm' };
 	if (error === 'interaction_expired') return { state: 'expired' };
 	throw new Error(`idp refused to describe the interaction: ${error}`);
-}
-
-/**
- * How the pages of a realm look. Never a reason not to show them: without an answer they look like
- * Vrata, and whatever else is wrong the page itself finds out.
- */
-export async function readLook(realm: string): Promise<RealmLook | undefined> {
-	try {
-		const { status, body } = await call(`/realms/${encodeURIComponent(realm)}/branding`, {});
-		return status === 200 ? realmLook.parse(body) : undefined;
-	} catch {
-		console.error('idp did not say how the realm looks');
-		return undefined;
-	}
 }
 
 /**

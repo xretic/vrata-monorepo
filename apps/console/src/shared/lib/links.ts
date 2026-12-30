@@ -4,7 +4,7 @@
 /** Of the person who is signed in, not of an organization. */
 export const SETTINGS_HREF = '/settings';
 
-export type Section = 'applications' | 'users' | 'audit' | 'appearance';
+export type Section = 'applications' | 'users' | 'audit';
 
 export function sectionHref(realm: string, section: Section): string {
 	return `/realms/${encodeURIComponent(realm)}/${section}`;

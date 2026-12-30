@@ -3,10 +3,9 @@
 // cookies and API contracts, with people and tokens in memory. What it leaves out: rate limits,
 // password hashing, audit, and everything else that its own tests cover.
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
-import { emptyRequest, passwordLoginSubmission, totpRequest } from '@vrata/contracts/interaction';
+import { passwordLoginSubmission, totpRequest } from '@vrata/contracts/interaction';
 import { exportJWK, generateKeyPair } from 'jose';
 import Provider, { errors, interactionPolicy, type KoaContextWithOIDC } from 'oidc-provider';
-import { lookOf } from './branding.ts';
 import { accountAction, refuse, type Refusal, type Step } from './accounts.ts';
 import { checkCode, findPerson, people, startEnrollment, type Person } from './directory.ts';
 import { headlessStep } from './headless.ts';
@@ -20,8 +19,16 @@ const MFA = 'vrata:loa:2';
 const PASSWORD_ONLY = 'vrata:loa:1';
 const ADMIN_API = 'urn:vrata:admin-api';
 
-const strings = (value: unknown) =>
-	Array.isArray(value) ? value.filter((item) => typeof item === 'string') : [];
+const ISSUER = (realm: Realm) => `${ORIGINS.auth}/realms/${realm}`;
+
+/** What an organization has (apps/idp/src/oidc/mount.ts): no page, so no authorization endpoint either. */
+const API_PATHS = new Set([
+	'/protocol/openid-connect/token',
+	'/protocol/openid-connect/userinfo',
+	'/protocol/openid-connect/certs',
+	'/protocol/openid-connect/revoke',
+	'/.well-known/openid-configuration',
+]);
 
 /** One key per algorithm, like a new realm. */
 async function signingKeys() {
@@ -33,7 +40,7 @@ async function signingKeys() {
 	return keys;
 }
 
-/** The `mfa` step between sign-in and consent (apps/idp/src/oidc/mfa.ts). */
+/** The `mfa` step after sign-in (apps/idp/src/oidc/mfa.ts). */
 function policy(realm: Realm) {
 	const { Check, Prompt, base } = interactionPolicy;
 	const due = (ctx: KoaContextWithOIDC) => {
@@ -44,6 +51,8 @@ function policy(realm: Realm) {
 		return realm === 'system' ? 'mfa_enrollment_required' : undefined;
 	};
 	const prompts = base();
+	// `prompt=consent` brings the console a refresh token, not a question to the person.
+	prompts.get('consent')?.checks.remove('consent_prompt');
 	prompts.add(
 		new Prompt(
 			{ name: 'mfa', requestable: false },
@@ -64,8 +73,7 @@ const CLIENTS = {
 		client_id: 'demo-rp',
 		client_name: 'Demo app',
 		client_secret: generated.demoClientSecret,
-		redirect_uris: [`${ORIGINS.demo}/auth/callback`],
-		post_logout_redirect_uris: [`${ORIGINS.demo}/`],
+		redirect_uris: [ISSUER('default')],
 		grant_types: ['authorization_code', 'refresh_token'],
 	},
 	system: {
@@ -80,7 +88,7 @@ const CLIENTS = {
 
 async function createProvider(realm: Realm): Promise<Provider> {
 	const cookie = { httpOnly: true, secure: true, sameSite: 'lax' } as const;
-	const provider = new Provider(`${ORIGINS.auth}/realms/${realm}`, {
+	const provider = new Provider(ISSUER(realm), {
 		clients: [CLIENTS[realm]],
 		jwks: { keys: await signingKeys() },
 		findAccount: (_ctx, id) => {
@@ -95,6 +103,21 @@ async function createProvider(realm: Realm): Promise<Provider> {
 					...(one.name === null ? {} : { name: one.name }),
 				}),
 			};
+		},
+		// The console is ours: nobody is asked (apps/idp/src/oidc/configuration.ts).
+		loadExistingGrant: async ({ oidc }) => {
+			const { client, session } = oidc;
+			if (client === undefined || session?.accountId === undefined) return undefined;
+			const grantId = session.grantIdFor(client.clientId);
+			const { accountId } = session;
+			const grant =
+				(grantId === undefined ? undefined : await oidc.provider.Grant.find(grantId)) ??
+				new oidc.provider.Grant({ accountId, clientId: client.clientId });
+			grant.addOIDCScope([...oidc.requestParamOIDCScopes].join(' '));
+			for (const [resource, server] of Object.entries(oidc.resourceServers ?? {}))
+				grant.addResourceScope(resource, server.scope);
+			await grant.save();
+			return grant;
 		},
 		responseTypes: ['code'],
 		pkce: { required: () => true },
@@ -227,36 +250,6 @@ async function takeStep(
 		}
 		case 'register':
 			return accountAction(realm, 'register', body);
-		case 'consent': {
-			if (details.prompt.name !== 'consent' || one === undefined) {
-				return refuse(400, 'invalid_request');
-			}
-			const found =
-				details.grantId === undefined
-					? undefined
-					: await provider.Grant.find(details.grantId);
-			const grant =
-				found ??
-				new provider.Grant({
-					accountId: one.id,
-					clientId: String(details.params['client_id']),
-				});
-			const missing = details.prompt.details;
-			grant.addOIDCScope(strings(missing['missingOIDCScope']).join(' '));
-			grant.addOIDCClaims(strings(missing['missingOIDCClaims']));
-			for (const [resource, scopes] of Object.entries(
-				missing['missingResourceScopes'] ?? {},
-			)) {
-				grant.addResourceScope(resource, strings(scopes).join(' '));
-			}
-			return finish({ consent: { grantId: await grant.save() } }, true);
-		}
-		case 'abort':
-			if (!emptyRequest.safeParse(body).success) return refuse(400, 'invalid_request');
-			return finish({
-				error: 'access_denied',
-				error_description: 'End-User aborted interaction',
-			});
 		default:
 			return refuse(404, 'not_found');
 	}
@@ -306,10 +299,15 @@ export async function createIdp(): Promise<Idp> {
 				send(response, 404, { error: 'not_found' });
 				return;
 			}
-			const step = /^\/interaction\/([^/]+)\/api\/(.+)$/.exec(rest);
+			const step =
+				realm !== 'system' ? null : /^\/interaction\/([^/]+)\/api\/(.+)$/.exec(rest);
 			if (step !== null) {
 				const [, uid = '', name = ''] = step;
 				answer(response, await takeStep(provider, realm, uid, name, request, response));
+				return;
+			}
+			if (realm !== 'system' && !API_PATHS.has(rest) && !rest.startsWith('/api/v1/')) {
+				send(response, 404, { error: 'not_found' });
 				return;
 			}
 			const headless = /^\/api\/v1\/(.+)$/.exec(rest);
@@ -326,17 +324,11 @@ export async function createIdp(): Promise<Idp> {
 	const internalListener = createServer(
 		guard(async (request, response) => {
 			const [, slug, area, rest = ''] =
-				/^\/realms\/([^/]+)\/(interaction|account|branding)\/?(.*)$/.exec(
-					request.url ?? '',
-				) ?? [];
+				/^\/realms\/([^/]+)\/(interaction|account)\/?(.*)$/.exec(request.url ?? '') ?? [];
 			const realm = realmOf(slug);
 			const provider = providers.get(slug ?? '');
-			if (realm === undefined || provider === undefined) {
+			if (realm !== 'system' || provider === undefined) {
 				send(response, 404, { error: 'not_found' });
-				return;
-			}
-			if (area === 'branding') {
-				send(response, 200, lookOf(realm));
 				return;
 			}
 			if (area === 'account') {
@@ -348,21 +340,13 @@ export async function createIdp(): Promise<Idp> {
 				send(response, 400, { error: 'interaction_expired' });
 				return;
 			}
-			const { client_id: clientId, scope, login_hint: loginHint } = details.params;
+			const { client_id: clientId, login_hint: loginHint } = details.params;
 			const client = await provider.Client.find(String(clientId));
 			send(response, 200, {
 				uid: details.uid,
-				prompt: {
-					name: details.prompt.name,
-					reasons: details.prompt.reasons,
-					missingScopes: strings(details.prompt.details['missingOIDCScope']),
-					missingClaims: strings(details.prompt.details['missingOIDCClaims']),
-				},
+				prompt: { name: details.prompt.name, reasons: details.prompt.reasons },
 				client: { clientId: String(clientId), clientName: client?.clientName },
-				params: {
-					...(typeof scope === 'string' ? { scope } : {}),
-					...(typeof loginHint === 'string' ? { loginHint } : {}),
-				},
+				params: typeof loginHint === 'string' ? { loginHint } : {},
 			});
 		}),
 	);

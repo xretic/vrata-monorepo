@@ -49,6 +49,12 @@ function weak(reply: FastifyReply, reason: WeakPassword['reason']): WeakPassword
 	return { error: 'weak_password', reason };
 }
 
+/**
+ * SEC-API-06: a mail with a link needs a page of the site. Older applications may have none. Checked before the
+ * account is looked at, so the answer says nothing about it.
+ */
+const lacksPages = ({ client }: HeadlessSite) => client.metadata()['link_pages'] !== true;
+
 @Controller('realms/:realm/api/v1')
 @UseGuards(HeadlessClientGuard)
 @UseFilters(InvalidClientFilter)
@@ -66,6 +72,7 @@ export class HeadlessAccountController {
 		@Body() body: unknown,
 		@Res({ passthrough: true }) reply: FastifyReply,
 	): Promise<RegisterAccepted | WeakPassword | HeadlessError> {
+		if (lacksPages(site)) return fail(reply, 400, 'unauthorized_client');
 		const input = headlessRegisterRequest.safeParse(body);
 		if (!input.success) return fail(reply, 400, 'invalid_request');
 		const { email, password, user_ip: ip } = input.data;
@@ -123,6 +130,7 @@ export class HeadlessAccountController {
 		@Body() body: unknown,
 		@Res({ passthrough: true }) reply: FastifyReply,
 	): Promise<RegisterAccepted | HeadlessError> {
+		if (lacksPages(site)) return fail(reply, 400, 'unauthorized_client');
 		const input = headlessPasswordResetRequest.safeParse(body);
 		if (!input.success) return fail(reply, 400, 'invalid_request');
 		const { email, user_ip: ip } = input.data;

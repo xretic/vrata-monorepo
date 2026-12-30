@@ -85,9 +85,9 @@ describe('interaction API client', () => {
 	it('turns a broken, unknown or missing answer into "unavailable"', async () => {
 		const unavailable = { ok: false, error: 'unavailable' };
 		answer(200, { redirectTo: 5 });
-		await expect(api.consent()).resolves.toEqual(unavailable);
+		await expect(api.confirmCode('123456')).resolves.toEqual(unavailable);
 		answer(500, { error: 'stack trace' });
-		await expect(api.abort()).resolves.toEqual(unavailable);
+		await expect(api.startAuthenticator()).resolves.toEqual(unavailable);
 		vi.stubGlobal('fetch', () => Promise.reject(new TypeError('offline')));
 		await expect(api.startAuthenticator()).resolves.toEqual(unavailable);
 	});
