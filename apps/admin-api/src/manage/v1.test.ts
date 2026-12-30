@@ -169,6 +169,41 @@ describe('/v1/realms', () => {
 	});
 });
 
+describe('/v1/realms/{realm}/branding', () => {
+	const body = { logo: null, primaryColor: '#1f4b8f' };
+
+	it('saves the look as the calling admin and gives it back', async () => {
+		roles.set(ADMIN_ID, ['admin']);
+		const saved = await call('PUT', 'realms/acme/branding', { body });
+		expect([saved.statusCode, saved.json()]).toEqual([200, body]);
+		expect(fake.calls.at(-1)).toMatchObject({
+			method: 'setRealmBranding',
+			args: [REALM_ID, body],
+			actor: { adminId: ADMIN_ID },
+		});
+		expect((await call('GET', 'realms/acme/branding')).json()).toEqual(body);
+		expect((await call('GET', 'realms/nobody/branding')).statusCode).toBe(404);
+	});
+
+	it.each([
+		{ logo: null, primaryColor: '#1f4b8f;}*{display:none}' },
+		{ logo: 'https://evil.example/logo.png', primaryColor: null },
+		{ logo: null, primaryColor: null, css: 'body{}' },
+		{ primaryColor: null },
+	])('SEC-WEB-04: refuses %j', async (bad) => {
+		roles.set(ADMIN_ID, ['admin']);
+		const before = fake.calls.length;
+		expect((await call('PUT', 'realms/acme/branding', { body: bad })).statusCode).toBe(400);
+		expect(fake.calls).toHaveLength(before);
+	});
+
+	it('SEC-AUTH-11: viewers cannot change it', async () => {
+		roles.set(ADMIN_ID, ['viewer']);
+		expect((await call('PUT', 'realms/acme/branding', { body })).statusCode).toBe(403);
+		expect((await call('GET', 'realms/acme/branding')).statusCode).toBe(200);
+	});
+});
+
 describe('/v1/realms/{realm}/clients', () => {
 	it('creates a confidential client and shows its secret exactly once', async () => {
 		roles.set(ADMIN_ID, ['admin']);

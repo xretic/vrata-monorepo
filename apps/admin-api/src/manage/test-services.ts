@@ -2,6 +2,7 @@
 // Test helper: an in-memory AdminServices that records every call. Storage semantics are tested
 // against PGlite in @vrata/db (test/admin-management.test.ts); this only drives the HTTP layer.
 
+import type { RealmBrandingRequest } from '@vrata/contracts/branding';
 import type { AdminActor, AuditRecord, ClientSummary, RealmSummary, UserDetails } from '@vrata/db';
 import type { AdminServices } from './services.js';
 
@@ -15,6 +16,7 @@ export function fakeServices() {
 		readonly args: unknown[];
 	}[] = [];
 	const realms = new Map<string, RealmSummary>();
+	let branding: RealmBrandingRequest = { logo: null, primaryColor: null };
 	const clients = new Map<string, ClientSummary>();
 	const secrets = new Map<string, string>();
 	const at = new Date('2026-12-16T10:00:00Z');
@@ -60,6 +62,12 @@ export function fakeServices() {
 			const realm = { slug: input.slug, displayName: input.displayName, createdAt: at };
 			realms.set(input.slug, realm);
 			return Promise.resolve({ ok: true, realm });
+		},
+		getRealmBranding: () => Promise.resolve(branding),
+		setRealmBranding: (realmId, next, actor) => {
+			record('setRealmBranding', [realmId, next], actor);
+			branding = next;
+			return Promise.resolve(branding);
 		},
 		listClients: (realmId, page) => {
 			record('listClients', [realmId, page]);

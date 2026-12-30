@@ -2,12 +2,14 @@
 // What the v1 controllers need from storage (B1.20), with the database and keyring bound in.
 // Tests replace it with an in-memory fake; production wires @vrata/db.
 
+import type { RealmBrandingRequest } from '@vrata/contracts/branding';
 import type { Keyring } from '@vrata/crypto';
 import {
 	createClient,
 	createRealm,
 	findRealmBySlug,
 	getClient,
+	getRealmBranding,
 	getUser,
 	listClients,
 	listRealms,
@@ -17,6 +19,7 @@ import {
 	searchUsers,
 	setClientEmailLinks,
 	setClientHeadless,
+	setRealmBranding,
 	setUserStatus,
 	updateClient,
 	type AdminActor,
@@ -45,6 +48,12 @@ export interface AdminServices {
 		after?: string | undefined;
 	}): Promise<readonly RealmSummary[]>;
 	createRealm(input: NewRealm, actor: AdminActor): Promise<CreateRealmResult>;
+	getRealmBranding(realmId: string): Promise<RealmBrandingRequest | undefined>;
+	setRealmBranding(
+		realmId: string,
+		branding: RealmBrandingRequest,
+		actor: AdminActor,
+	): Promise<RealmBrandingRequest>;
 	listClients(
 		realmId: string,
 		page: { limit: number; after?: string | undefined },
@@ -102,6 +111,9 @@ export function createAdminServices(db: Database, keyring: Keyring): AdminServic
 		findRealm: (slug) => findRealmBySlug(db, slug),
 		listRealms: (page) => listRealms(db, page),
 		createRealm: (input, actor) => createRealm(db, input, actor),
+		getRealmBranding: (realmId) => getRealmBranding(db, realmId),
+		setRealmBranding: (realmId, branding, actor) =>
+			setRealmBranding(db, realmId, branding, actor),
 		listClients: (realmId, page) => listClients(db, realmId, page),
 		getClient: (realmId, clientId) => getClient(db, realmId, clientId),
 		createClient: (realmId, input, actor) => createClient(db, keyring, realmId, input, actor),
