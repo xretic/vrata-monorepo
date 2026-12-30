@@ -173,6 +173,8 @@ beforeAll(async () => {
 				},
 				registration: createRegistration({
 					blocklist: createBlocklist([]),
+					isInvited: () => Promise.reject(new Error('open registration')),
+					refused: () => Promise.reject(new Error('open registration')),
 					register: (input) => {
 						registered.push(input);
 						return Promise.resolve();

@@ -205,6 +205,9 @@ For the `system` realm only (B1.33); any other realm gets 404.
   (`user.created` + `user.verification_requested`) or, for a taken e-mail, only records
   `user.registration_attempted` so the worker can tell the owner. Both answer
   `200 { result: 'check_inbox' }` (SEC-AUTH-03).
+- In `system` registration is always on; unless `VRATA_CONSOLE_REGISTRATION=open` only an address with an open
+  invitation gets an account (`isInvited`). Others get the same answer, also after hashing the password, and an audit event
+  (SEC-ORG-03).
 - `POST /realms/{realm}/account/verify-email` (internal listener, called by the login app with
   the token from the link and the password in the body): `verifyEmail` redeems the token once and sets
   `email_verified_at` with `user.email_verified`; any bad token answers `400 invalid_token`. The

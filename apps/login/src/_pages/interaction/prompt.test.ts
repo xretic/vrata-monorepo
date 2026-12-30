@@ -8,6 +8,7 @@ const step = (name: string, reasons: string[] = []) =>
 		prompt: { name, reasons },
 		client: { clientId: 'shop' },
 		params: {},
+		signUp: 'invited',
 	});
 
 describe('promptOf', () => {

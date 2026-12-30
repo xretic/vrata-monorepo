@@ -42,7 +42,8 @@ export interface InteractionPageProps {
 	readonly prompt: InteractionPrompt;
 	readonly appName: string;
 	readonly loginHint?: string | undefined;
-	readonly canSignUp: boolean;
+	/** `invited`: only people with an invitation get an account; the idp does not say who has one. */
+	readonly signUp: 'open' | 'invited';
 	readonly minPasswordLength: number;
 	readonly api: InteractionApi;
 	readonly account: AccountApi;
@@ -57,7 +58,7 @@ export function InteractionPage({
 	prompt,
 	appName,
 	loginHint,
-	canSignUp,
+	signUp,
 	minPasswordLength,
 	api,
 	account,
@@ -118,16 +119,14 @@ export function InteractionPage({
 							>
 								{t('signIn.forgot')}
 							</Button>
-							{canSignUp && (
-								<Button
-									variant="link"
-									onClick={() => {
-										go({ name: 'sign-up' });
-									}}
-								>
-									{t('signIn.create')}
-								</Button>
-							)}
+							<Button
+								variant="link"
+								onClick={() => {
+									go({ name: 'sign-up' });
+								}}
+							>
+								{t('signIn.create')}
+							</Button>
 						</div>
 					</Screen>
 				);
@@ -137,7 +136,11 @@ export function InteractionPage({
 						announce={moved}
 						trail={trail(t('signUp.title'))}
 						title={t('signUp.title')}
-						text={t('signUp.text', { app: appName })}
+						text={
+							signUp === 'invited'
+								? t('signUp.invited')
+								: t('signUp.text', { app: appName })
+						}
 					>
 						<SignUpForm
 							register={(input) => api.register(input)}
@@ -162,7 +165,7 @@ export function InteractionPage({
 			case 'sign-up-sent':
 				return (
 					<CheckInbox
-						after="signUp"
+						after={signUp === 'invited' ? 'signUpInvited' : 'signUp'}
 						trail={trail(t('signUp.title'))}
 						email={step.email}
 						onOtherEmail={() => {

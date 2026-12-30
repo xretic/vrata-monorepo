@@ -18,6 +18,7 @@ import {
 	loadSigningKeys,
 	recordLogin,
 	completePasswordReset,
+	isInvited,
 	registerUser,
 	startTotpEnrollment,
 	attemptTotp,
@@ -62,7 +63,7 @@ const REALM_CACHE_MIN_AGE_MS = 1_000;
 /** The configuration the OIDC layer reads. */
 export type OidcRuntimeConfig = Pick<
 	IdpConfig,
-	'publicAuthUrl' | 'kekFile' | 'cookieKeys' | 'database' | 'valkey'
+	'publicAuthUrl' | 'kekFile' | 'cookieKeys' | 'database' | 'valkey' | 'consoleRegistration'
 >;
 
 /** SEC-PROT-04/05: who presented the token is the client; the account is the target. */
@@ -111,6 +112,23 @@ export function loginAudit(event: LoginEvent) {
 			...(event.reason === undefined ? {} : { reason: event.reason }),
 			...(event.headless === undefined ? {} : { headless: event.headless }),
 		},
+	};
+}
+
+/** Registration without an invitation: like the typed e-mail elsewhere, the address is not recorded. */
+function uninvitedAudit(event: {
+	readonly realmId: string;
+	readonly ip?: string;
+	readonly userAgent?: string;
+}) {
+	return {
+		realmId: event.realmId,
+		actorType: 'user' as const,
+		action: 'user.registration_attempted',
+		outcome: 'failure' as const,
+		...(event.ip === undefined ? {} : { ip: event.ip }),
+		...(event.userAgent === undefined ? {} : { userAgent: event.userAgent.slice(0, 512) }),
+		details: { reason: 'not_invited' },
 	};
 }
 
@@ -172,6 +190,7 @@ export async function createOidcRuntime(
 		load: createRealmLoader({
 			publicAuthUrl: config.publicAuthUrl,
 			cookieKeys: config.cookieKeys.map((key) => key.reveal()),
+			consoleRegistration: config.consoleRegistration,
 			findRealm: (slug) => findRealmBySlug(db, slug),
 			ensureKeys: (realmId) => ensureSigningKeys(db, keyring, realmId),
 			loadKeys: (realmId) => loadSigningKeys(db, keyring, realmId),
@@ -204,6 +223,8 @@ export async function createOidcRuntime(
 			registration: createRegistration({
 				blocklist,
 				register: (input) => registerUser(db, input),
+				isInvited: (email) => isInvited(db, email),
+				refused: (event) => appendAuditEvent(db, uninvitedAudit(event)),
 			}),
 			limits: createAttemptLimits(counters.counter),
 			challenges: createChallenges(

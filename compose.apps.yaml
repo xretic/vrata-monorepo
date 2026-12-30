@@ -26,6 +26,8 @@ x-common-env: &common-env
   NODE_EXTRA_CA_CERTS: /certs/rootCA.pem
   VRATA_PUBLIC_AUTH_URL: ${VRATA_PUBLIC_AUTH_URL:-https://auth.localhost}
   VRATA_PUBLIC_CONSOLE_URL: ${VRATA_PUBLIC_CONSOLE_URL:-https://console.localhost}
+  # Who may open an account for the console: `invited` or `open` (ADR-0024).
+  VRATA_CONSOLE_REGISTRATION: ${VRATA_CONSOLE_REGISTRATION:-invited}
   VRATA_PUBLIC_DEMO_URL: ${VRATA_PUBLIC_DEMO_URL:-https://demo.localhost}
   VRATA_DATABASE_HOST: postgres
   VRATA_DATABASE_PORT: '5432'

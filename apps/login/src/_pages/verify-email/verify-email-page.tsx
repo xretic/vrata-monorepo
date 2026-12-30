@@ -10,6 +10,7 @@ import type { AccountApi } from '../../shared/api/account-api';
 import { CheckInbox } from '../../shared/ui/check-inbox';
 import { GateLayout } from '../../shared/ui/gate-layout';
 import { Screen } from '../../shared/ui/screen';
+import { ToConsole } from '../../shared/ui/to-console';
 
 type Step =
 	| { readonly name: 'ask' | 'done' | 'dead' | 'forgot' }
@@ -19,13 +20,14 @@ export interface VerifyEmailPageProps {
 	/** `null`: the link has no valid token. `undefined`: not known yet (server rendering). */
 	readonly token: string | null | undefined;
 	readonly account: AccountApi;
+	readonly consoleUrl: string;
 }
 
 /**
  * Whoever does not know the password did not create the account: they take it over with a new
  * password instead, which also confirms the address (SEC-AUTH-12).
  */
-export function VerifyEmailPage({ token, account }: VerifyEmailPageProps) {
+export function VerifyEmailPage({ token, account, consoleUrl }: VerifyEmailPageProps) {
 	const t = useTranslations();
 	const [step, setStep] = useState<Step>({ name: 'ask' });
 	const deadLink = (
@@ -65,7 +67,9 @@ export function VerifyEmailPage({ token, account }: VerifyEmailPageProps) {
 				);
 			case 'done':
 				return (
-					<Screen announce title={t('verify.doneTitle')} text={t('verify.doneText')} />
+					<Screen announce title={t('verify.doneTitle')} text={t('verify.doneText')}>
+						<ToConsole href={consoleUrl} />
+					</Screen>
 				);
 			case 'dead':
 				return deadLink;

@@ -45,15 +45,20 @@ describe('SEC-WEB-05: login decides nothing', () => {
 		expect(writers).toEqual([]);
 	});
 
-	it('is configured with two addresses and no secret', () => {
+	it('is configured with three addresses and no secret', () => {
 		const config = loadConfigOrThrow(loginConfig, {
 			env: {
 				VRATA_ENV: 'test',
 				VRATA_PUBLIC_AUTH_URL: 'https://auth.example.test',
+				VRATA_PUBLIC_CONSOLE_URL: 'https://console.example.test',
 				VRATA_IDP_INTERNAL_URL: 'http://idp:3010',
 			},
 		});
-		expect(Object.keys(config).sort()).toEqual(['idpInternalUrl', 'publicAuthUrl']);
+		expect(Object.keys(config).sort()).toEqual([
+			'idpInternalUrl',
+			'publicAuthUrl',
+			'publicConsoleUrl',
+		]);
 	});
 });
 

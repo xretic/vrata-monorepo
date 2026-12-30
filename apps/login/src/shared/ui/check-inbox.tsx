@@ -7,7 +7,7 @@ import { useTranslations } from 'use-intl';
 import { Screen } from './screen';
 
 export interface CheckInboxProps {
-	readonly after: 'signUp' | 'reset';
+	readonly after: 'signUp' | 'signUpInvited' | 'reset';
 	readonly email: string;
 	readonly trail?: ReactNode;
 	readonly onOtherEmail: () => void;

@@ -12,11 +12,14 @@ function setup() {
 	const register = vi.fn<(input: { passwordHash: string }) => Promise<void>>(() =>
 		Promise.resolve(),
 	);
+	const refused = vi.fn<(input: object) => Promise<void>>(() => Promise.resolve());
 	const registration = createRegistration({
+		isInvited: (email) => Promise.resolve(email === 'invited@example.test'),
+		refused,
 		blocklist: createBlocklist([blocklistKey('password-password-1')]),
 		register,
 	});
-	return { registration, register };
+	return { registration, register, refused };
 }
 
 describe('createRegistration', () => {
@@ -34,6 +37,31 @@ describe('createRegistration', () => {
 		const input = register.mock.calls[0]?.[0];
 		expect(input).toMatchObject({ realmId: 'r1', email: 'a@example.test', ip: '203.0.113.1' });
 		expect(await verifyPassword(input?.passwordHash ?? '', strong)).toBe(true);
+	});
+
+	it('SEC-ORG-03: by invitation only, everybody gets the same answer and the invited an account', async () => {
+		const { registration, register, refused } = setup();
+		const attempt = (email: string, invitedOnly = true, password = strong) =>
+			registration.register({
+				realmId: 'r1',
+				settings: open,
+				invitedOnly,
+				email,
+				password,
+				ip: '203.0.113.1',
+			});
+		expect(await attempt('invited@example.test')).toEqual({ ok: true });
+		expect(register).toHaveBeenCalledTimes(1);
+		expect(await attempt('stranger@example.test')).toEqual({ ok: true });
+		expect(register).toHaveBeenCalledTimes(1);
+		// Without the address, as everywhere in the log.
+		expect(refused.mock.calls).toEqual([[{ realmId: 'r1', ip: '203.0.113.1' }]]);
+		// A weak password is refused before anybody asks who is invited.
+		expect(await attempt('stranger@example.test', true, 'short')).toMatchObject({
+			reason: 'weak_password',
+		});
+		expect(await attempt('stranger@example.test', false)).toEqual({ ok: true });
+		expect(register).toHaveBeenCalledTimes(2);
 	});
 
 	it('refuses when the realm does not allow registration (the default)', async () => {

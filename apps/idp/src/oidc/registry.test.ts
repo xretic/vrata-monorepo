@@ -179,6 +179,7 @@ describe('createRealmLoader', () => {
 		const load = createRealmLoader({
 			publicAuthUrl: PUBLIC_AUTH_URL,
 			cookieKeys: ['test-cookie-key-generated-at-runtime-0123456789'],
+			consoleRegistration: 'invited',
 			findRealm: (slug) => Promise.resolve({ id: slug, slug, settings: {} }),
 			ensureKeys: () => Promise.resolve([]),
 			loadKeys: () => Promise.resolve({ privateJwks }),
@@ -208,6 +209,15 @@ describe('createRealmLoader', () => {
 			token_endpoint_auth_method: 'client_secret_basic',
 		});
 		expect(site?.metadata()['first_party']).not.toBe(true);
+		expect(await load('acme')).toMatchObject({
+			invitedOnly: false,
+			settings: { registration: { enabled: false } },
+		});
+		// The setting of the installation decides about the console, not the row.
+		expect(await load('system')).toMatchObject({
+			invitedOnly: true,
+			settings: { registration: { enabled: true } },
+		});
 		// Nobody but the console signs people in as administrators.
 		const system = (await load('system'))?.provider;
 		expect(await system?.Client.find('shop')).toBeUndefined();
@@ -227,6 +237,7 @@ describe('createRealmLoader', () => {
 		const load = createRealmLoader({
 			publicAuthUrl: PUBLIC_AUTH_URL,
 			cookieKeys: ['test-cookie-key-generated-at-runtime-0123456789'],
+			consoleRegistration: 'invited',
 			findRealm: (slug) =>
 				Promise.resolve(
 					slug === 'acme' || slug === 'system'
