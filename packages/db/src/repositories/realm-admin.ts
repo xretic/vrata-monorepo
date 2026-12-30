@@ -85,7 +85,10 @@ export function createRealm(
 			const { id, ...realm } = row;
 			return {
 				result: { ok: true, realm },
-				audit: audit(id, 'success', { registrationEnabled: input.registrationEnabled }),
+				audit: audit(id, 'success', {
+					registrationEnabled: input.registrationEnabled,
+					...(input.session === undefined ? {} : { session: input.session }),
+				}),
 				events: [],
 			};
 		}

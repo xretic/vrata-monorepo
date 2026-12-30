@@ -82,6 +82,12 @@ describe('A21: a stolen signing key', () => {
 			revoked: [old.kid],
 			activated: [next],
 		});
+		// The idp hears of it at once instead of after its cache time (B1.7).
+		const events = await t.pg.query(
+			`select type, payload from vrata.domain_events where realm_id = $1`,
+			[realm.id],
+		);
+		expect(events.rows).toEqual([{ type: 'realm.changed', payload: { slug: realm.slug } }]);
 		expect(await verifies(realm, old.token)).toBe(false);
 		const fresh = await sign(realm);
 		expect(fresh.kid).toBe(next);

@@ -2028,7 +2028,7 @@
               "absoluteMinutes"
             ],
             "additionalProperties": false,
-            "description": "How long a sign-in lasts, without use and at most, from 5 minutes to 14 days. Refresh tokens end with it. 14 days when left out."
+            "description": "How long a sign-in lasts, without use and at most, from 5 minutes to 14 days. Refresh tokens end with it. When left out a session lasts 14 days, and refresh tokens are not tied to it."
           }
         },
         "required": [

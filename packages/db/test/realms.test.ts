@@ -159,5 +159,6 @@ describe('organizations (B1.27), as vrata_admin', () => {
 		);
 		const found = await t.as('vrata_idp', () => findRealmBySlug(t.db, 'strict'));
 		expect(realmSettings.parse(found?.settings).session).toEqual(session);
+		expect(await audits('strict')).toMatchObject([{ details: { session } }]);
 	});
 });

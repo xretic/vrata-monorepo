@@ -20,6 +20,8 @@ const WITHOUT_TEST = {
 /** Has a test for what exists, but production does not meet the whole rule yet. */
 const INCOMPLETE = {
 	'SEC-SESS-04': 'the console is done, the account portal is not built yet (F2.6)',
+	'SEC-SESS-05':
+		'limits are set when an organization is created; an existing one keeps its own (B3.1)',
 };
 
 const requirements = readFileSync('docs/security/requirements.md', 'utf8');

@@ -16,7 +16,7 @@ const sessionMinutes = z
 
 /**
  * SEC-SESS-05: how long a sign-in lasts, without use and at most. Sessions and refresh tokens end with
- * it. Without this a session lasts 14 days.
+ * it. Without this a session ends after 14 days, and a refresh token with its grant.
  */
 export const sessionLimits = z
 	.strictObject({ idleMinutes: sessionMinutes, absoluteMinutes: sessionMinutes })
@@ -25,7 +25,7 @@ export const sessionLimits = z
 	})
 	.meta({
 		description:
-			'How long a sign-in lasts, without use and at most, from 5 minutes to 14 days. Refresh tokens end with it. 14 days when left out.',
+			'How long a sign-in lasts, without use and at most, from 5 minutes to 14 days. Refresh tokens end with it. When left out a session lasts 14 days, and refresh tokens are not tied to it.',
 	});
 
 export const realmSettings = z.strictObject({
