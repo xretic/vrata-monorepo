@@ -5,12 +5,16 @@ import { createServer, type Server } from 'node:http';
 import {
 	auditQuery,
 	clientCreateRequest,
+	clientEmailLinksRequest,
+	clientHeadlessRequest,
 	clientUpdateRequest,
 	pageQuery,
 	userSearchQuery,
 	type ClientResponse,
 } from '@vrata/contracts/admin';
+import { realmBrandingRequest } from '@vrata/contracts/branding';
 import { base64url, createRemoteJWKSet, jwtVerify } from 'jose';
+import { branding, REALM_NAMES } from './branding.ts';
 import { people, type Person } from './directory.ts';
 import { readJson, send } from './http.ts';
 import { SAMPLE_CLIENTS, SAMPLE_EVENTS, SAMPLE_PEOPLE } from './samples.ts';
@@ -135,11 +139,25 @@ async function handle(
 		const permissions = admin.role === 'admin' ? ['read', 'write'] : ['read'];
 		return { sub: admin.id, roles: [admin.role], permissions, mfa };
 	}
+	if (first === 'realms' && realm === '' && method === 'GET') {
+		const createdAt = '2026-10-01T08:00:00.000Z';
+		return {
+			items: REALMS.map((slug) => ({ slug, displayName: REALM_NAMES[slug], createdAt })),
+			next: null,
+		};
+	}
 	const list = clients.get(realm);
 	if (first !== 'realms' || list === undefined) throw new Refused(404, 'not_found');
 	if (method !== 'GET' && (admin.role !== 'admin' || !mfa)) throw new Refused(403, 'forbidden');
 	const query = Object.fromEntries(url.searchParams);
 
+	if (kind === 'branding') {
+		if (method === 'PUT') {
+			branding.set(realm, realmBrandingRequest.parse(body));
+			record(realm, admin, 'realm.branding_changed', 'realm', realm);
+		}
+		return branding.get(realm) ?? {};
+	}
 	if (kind === 'clients') {
 		if (id === undefined) {
 			if (method === 'GET') {
@@ -163,9 +181,26 @@ async function handle(
 			return { clientSecret: newSecret() };
 		}
 		if (method === 'GET') return client;
-		const updated = { ...client, ...clientUpdateRequest.parse(body), updatedAt: now() };
+		const changes = {
+			headless: () => ({ headless: clientHeadlessRequest.parse(body).enabled }),
+			'email-links': () => clientEmailLinksRequest.parse(body),
+		};
+		const change = action === 'headless' || action === 'email-links' ? action : undefined;
+		if (change !== undefined && (client.type === 'public' || realm === 'system')) {
+			throw new Refused(409, 'conflict');
+		}
+		const updated = {
+			...client,
+			...(change === undefined ? clientUpdateRequest.parse(body) : changes[change]()),
+			updatedAt: now(),
+		};
 		list.set(id, updated);
-		record(realm, admin, 'client.updated', 'client', id);
+		const names = {
+			headless: 'client.headless_changed',
+			'email-links': 'client.email_links_changed',
+		};
+		const name = change === undefined ? 'client.updated' : names[change];
+		record(realm, admin, name, 'client', id);
 		return updated;
 	}
 	if (kind === 'users') {

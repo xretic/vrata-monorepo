@@ -3,13 +3,15 @@
 // cookies and API contracts, with people and tokens in memory. What it leaves out: rate limits,
 // password hashing, audit, and everything else that its own tests cover.
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
-import { emptyRequest, passwordLoginRequest, totpRequest } from '@vrata/contracts/interaction';
+import { emptyRequest, passwordLoginSubmission, totpRequest } from '@vrata/contracts/interaction';
 import { exportJWK, generateKeyPair } from 'jose';
 import Provider, { errors, interactionPolicy, type KoaContextWithOIDC } from 'oidc-provider';
+import { lookOf } from './branding.ts';
 import { accountAction, refuse, type Refusal, type Step } from './accounts.ts';
 import { checkCode, findPerson, people, startEnrollment, type Person } from './directory.ts';
 import { headlessStep } from './headless.ts';
 import { readJson, send } from './http.ts';
+import { askForWork, solved, UNDER_ATTACK } from './work.ts';
 import { fetchLogout } from './logout.ts';
 import { ORIGINS, readGenerated, REALMS, type Realm } from './settings.ts';
 
@@ -194,8 +196,11 @@ async function takeStep(
 
 	switch (step) {
 		case 'password': {
-			const input = passwordLoginRequest.safeParse(body);
+			const input = passwordLoginSubmission.safeParse(body);
 			if (!input.success) return refuse(400, 'invalid_request');
+			if (input.data.email === UNDER_ATTACK && !solved(input.data.proof)) {
+				return { ...refuse(403, 'challenge_required'), challenge: await askForWork() };
+			}
 			const found = findPerson(realm, input.data.email);
 			if (found?.password !== input.data.password || !found.verified || found.disabled) {
 				return refuse(401, 'invalid_credentials');
@@ -321,11 +326,17 @@ export async function createIdp(): Promise<Idp> {
 	const internalListener = createServer(
 		guard(async (request, response) => {
 			const [, slug, area, rest = ''] =
-				/^\/realms\/([^/]+)\/(interaction|account)\/(.+)$/.exec(request.url ?? '') ?? [];
+				/^\/realms\/([^/]+)\/(interaction|account|branding)\/?(.*)$/.exec(
+					request.url ?? '',
+				) ?? [];
 			const realm = realmOf(slug);
 			const provider = providers.get(slug ?? '');
 			if (realm === undefined || provider === undefined) {
 				send(response, 404, { error: 'not_found' });
+				return;
+			}
+			if (area === 'branding') {
+				send(response, 200, lookOf(realm));
 				return;
 			}
 			if (area === 'account') {
