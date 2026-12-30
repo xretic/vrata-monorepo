@@ -20,7 +20,8 @@ Read first: `docs/architecture/services.md#appsworker--background-jobs-internal`
 - Outbound HTTP (Resend, webhooks) only through the egress guard client from `@vrata/egress`.
 - E-mail texts live in `src/email/messages.ts`, translated in `en`, `cs`, `uk`, `ru`, with a
   plain-text alternative and no remote images or tracking pixels.
-- Links in e-mails are built from `VRATA_PUBLIC_AUTH_URL` only, never from data in the job.
+- Links in e-mails are built from `VRATA_PUBLIC_AUTH_URL`, the registered pages of a site (SEC-API-06) or, for an
+  invitation, `VRATA_PUBLIC_CONSOLE_URL`; never from data in the job.
 - Scheduled jobs (key rotation, purges) use BullMQ job schedulers with a stable id so they are
   not duplicated across replicas. Audit-chain verification is **not** a worker job: the worker
   role never reads audit events; operators schedule `vrata audit verify` (decision of 2026-12-17).
@@ -30,7 +31,8 @@ Read first: `docs/architecture/services.md#appsworker--background-jobs-internal`
 - `src/email/subscriber.ts`: which event becomes which mail, and when none is sent: user gone or
   disabled, address already verified, and for what anybody can trigger without signing in also a
   request older than 24 hours or more than five per user, kind and hour (`limit.ts`, a set in
-  Valkey, so a retry counts once). Tokens are minted right before sending.
+  Valkey, so a retry counts once), and for organizations that somebody made for themselves (`selfService`, ADR-0024) more than 500 a day each,
+  or ten an hour from all of them to an address that is not confirmed. The last line of a mail says who sent it. Tokens are minted right before sending.
 - `src/email/transport.ts`: Resend and Mailpit behind `MailTransport`. A `MailError` says what went
   wrong, never to whom. 401 and 403 are logged as errors: somebody has to fix the settings.
 - `src/email/messages.ts` has the words, `render.ts` turns them into HTML and text and is the only
