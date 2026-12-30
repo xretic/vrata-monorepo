@@ -72,9 +72,17 @@ flowchart LR
 | A27 | **User of one organization accepted by another site** (token confusion). | An issuer and signing keys per realm, codes bound to the client (API-03); the site checks `iss` and `aud`, which the integration guide and demo-rp show. |
 | A28 | **One-time token sent to a stranger's page**: somebody makes the links in e-mails lead elsewhere. | The page is an exact `https` URL that only an administrator with a second factor sets, audited with its address; no request and no event carries one; the worker reads it when it sends, within the realm (API-06). |
 | A29 | **A hosted page of a site's realm, forgotten or reopened**: a second way in with other rules, or a page to phish with under our name. | One flag decides, in one place, for every address of the realm; an exact allow-list of the endpoints that stay; tests for each closed one, with other spellings (API-02). |
+| A30 | **A stranger's account in the realm of the administrators** reads or changes the organization of somebody else, or makes itself a member. | An account has no rights by itself; permission is checked for the realm of the path on every request, from the database; foreign realms answer 404; tests for every route of admin-api; the database accepts only people of `system` as members, and none for `system` itself (ORG-01). An invitation counts only for the verified invited address (ORG-02). Registration is by invitation unless the operator opens it (ORG-03). |
 
 ## Residual risks (accepted for now)
 
+- Where registration for the console is open, somebody can have our sender write to strangers in the name of an
+  organization they made up: 20 invitations a day, and 500 a day from the registration form of its site, with a
+  link to a page of theirs. Names with an address or close to "Vrata" are refused, which stops easy tricks only, and it can be
+  the name of another company.
+  What limits it: a confirmed address and a second factor, three organizations per account, ten mails an hour from
+  all such organizations to an address that is not confirmed, a last line that says which site it is from, a warning in the log of the worker at the limit.
+- Short names of organizations and client IDs are unique in the installation: trying one shows whether it is taken.
 - An administrator who registers a wrong or hostile page for a site gives it the reset links of the users
   who open them. The audit log has the address (`client.created`, `client.updated`).
 - Every site sees the passwords typed into its forms, so a break-in there exposes them, and Vrata cannot see it

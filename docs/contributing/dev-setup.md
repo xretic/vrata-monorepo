@@ -124,7 +124,7 @@ Grafana at https://grafana.localhost with logs, traces and metrics from all serv
 | Realm | E-mail | How to sign in |
 |---|---|---|
 | `default` | `alice@example.test`, `bob@example.test` | password printed by the first `pnpm db:seed`; only its hash is stored |
-| `system` | none seeded | run `pnpm vrata admin bootstrap --email you@example.test` and open the printed link |
+| `system` | none seeded | run `pnpm vrata admin bootstrap --email you@example.test` and open the printed link; or register on the sign-in page of the console, which development leaves open |
 
 The seed also creates the clients of the apps, with the secrets from `.secrets/`: `console` in
 `system` and `demo-rp` in `default`, a site with its own forms.

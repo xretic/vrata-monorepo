@@ -78,7 +78,8 @@ providers, signing keys, webhooks, audit queries. Bootstrap CLI for the first ad
 `admin`; RFC 8707 requires an absolute URI, so the indicator is a URN while the audience keeps
 the short name). The API validates signature (JWKS of the `system` realm, cached),
 `iss`, `aud`, `exp`, and requires `acr` to indicate MFA for any write. Permissions are
-checked per realm (`realm:{id}:clients:write`, …). In Phase 4 the permission checks can be
+checked for the realm of the path: the caller's role as an operator, which counts everywhere, or their
+membership of that organization ([ADR-0024](../adr/0024-self-service-organizations.md)). In Phase 4 the permission checks can be
 delegated to OpenFGA.
 
 **Data.** Database role `vrata_admin`: broad rights on configuration tables, read on audit,
@@ -95,7 +96,7 @@ secrets after creation (client secrets are shown once).
 **Responsibility.** The outbox relay ([ADR-0017](../adr/0017-domain-events-outbox.md)): it
 reads undispatched `domain_events` and hands them to subscribers. The first one sends the e-mails
 (verification and password reset, for which the worker mints the one-time token, taken address,
-password changed, MFA changed) through Resend
+password changed, MFA changed, invitation to an organization) through Resend
 ([ADR-0020](../adr/0020-email-through-resend.md)); the relay repeats what failed. BullMQ queues:
 
 | Queue | Jobs | Phase |

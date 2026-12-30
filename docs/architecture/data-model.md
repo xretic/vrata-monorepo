@@ -38,12 +38,15 @@ erDiagram
     users ||--o{ email_tokens : has
     users ||--o{ user_roles : has
     roles ||--o{ user_roles : grants
+    realms ||--o{ realm_members : has
+    users ||--o{ realm_members : "works in"
+    realms ||--o{ realm_invitations : has
     identity_providers ||--o{ federated_identities : issues
 ```
 
 | Table | Key columns | Notes |
 |---|---|---|
-| `realms` | `id`, `slug` (unique, `[a-z0-9-]{2,32}`), `display_name`, `settings jsonb`, `branding jsonb` | `settings` validated by a Zod schema in `contracts` (language of e-mails, password policy, MFA policy, registration enabled). `branding` is unused since [ADR-0023](../adr/0023-sites-use-the-api-only.md); a later migration drops it. |
+| `realms` | `id`, `slug` (unique, `[a-z0-9-]{2,32}`), `display_name`, `settings jsonb`, `branding jsonb`, `created_by` | `created_by` is set when somebody made the organization for themselves ([ADR-0024](../adr/0024-self-service-organizations.md)): it counts for their limit and limits the mails of the realm. `settings` validated by a Zod schema in `contracts` (language of e-mails, password policy, MFA policy, registration enabled). `branding` is unused since [ADR-0023](../adr/0023-sites-use-the-api-only.md); a later migration drops it. |
 | `users` | `id`, `realm_id`, `email`, `email_verified_at`, `display_name`, `status` (`active`/`disabled`), `created_at`, `last_login_at`, `sessions_revoked_at` | No password here. Sign-ins up to `sessions_revoked_at` no longer count (SEC-AUTH-07): set by a password reset, "sign out everywhere" and disabling a user. |
 | `password_credentials` | `user_id` (PK), `realm_id`, `hash` (PHC string), `updated_at`, `must_change` | PHC string records algorithm and parameters, enabling rehash on login. |
 | `totp_credentials` | `id`, `realm_id`, `user_id`, `secret_enc`, `last_used_step bigint`, `label`, `created_at`, `last_used_at`, `confirmed_at` | `last_used_step` prevents code replay. `confirmed_at` is null while enrollment waits for the first valid code (B1.16). |
@@ -57,12 +60,15 @@ erDiagram
 | `oidc_payloads` | `realm_id`, `type`, `id` (primary key together), `payload_enc`, `account_id`, `grant_id`, `uid`, `user_code`, `expires_at`, `consumed_at` | Generic `oidc-provider` adapter storage. Every lookup is scoped by `realm_id`, so an opaque token of one realm is never found by another realm's provider. Indexes on `(realm_id, type, grant_id)`, `(realm_id, type, uid)`, `(realm_id, type, user_code)`, `(realm_id, payload->>'accountId')`, `expires_at`. Purged by the worker. `id`, `grant_id`, `uid` and `user_code` are the SHA-256 of what `oidc-provider` chose, because that is the token itself; the payload is envelope-encrypted (threat A17). |
 | `email_tokens` | `id`, `realm_id`, `user_id`, `purpose`, `token_hash`, `expires_at`, `used_at` | Single use. Created by the **worker** when it sends the mail ([ADR-0017](../adr/0017-domain-events-outbox.md)); a new token invalidates older ones of the same purpose. |
 | `roles`, `user_roles` | `roles(id, realm_id, name)`, `user_roles(realm_id, user_id, role_id)` | Composite foreign keys `(realm_id, user_id)` and `(realm_id, role_id)` make a cross-realm role assignment impossible. Phase 1 has fixed admin roles in the `system` realm; full RBAC in Phase 3. |
+| `realm_members` | `(realm_id, user_id)` (primary key), `role` (`owner`/`admin`/`viewer`), `created_at` | Who works in an organization in the console ([ADR-0024](../adr/0024-self-service-organizations.md)). The user belongs to `system` and `realm_id` is another realm; a trigger refuses anything else, because no composite key can. |
+| `realm_invitations` | `id`, `realm_id`, `email`, `role`, `invited_by`, `status` (`open`/`accepted`/`declined`/`withdrawn`), `created_at`, `expires_at` | No token: the address decides. One open invitation per address and realm. Purged by the worker. |
 | `audit_events` | `id bigint`, `realm_id`, `chain_seq`, `occurred_at`, `actor_type`, `actor_id`, `action`, `target_type`, `target_id`, `ip inet`, `user_agent`, `request_id`, `outcome`, `details jsonb`, `prev_hash bytea`, `hash bytea` | Append-only, hash-chained per realm. |
 | `domain_events` | `id` (UUIDv7, idempotency key), `realm_id`, `type`, `version`, `occurred_at`, `payload jsonb`, `trace_context`, `dispatched_at`, `attempts`, `next_attempt_at` | Transactional outbox ([ADR-0017](../adr/0017-domain-events-outbox.md)): written in the same transaction as the change and its audit event; payload holds IDs and non-sensitive attributes only. Index on undispatched rows. Dispatched rows are purged after 7 days by the `maintenance` queue (B1.18); configurable retention is B3.12. |
 
 Whatever belongs to a user has `realm_id` and the composite foreign key `(realm_id, user_id)` →
 `users(realm_id, id)`, so the database itself refuses a password, a factor or a one-time link under
-another realm (migration 0013; `migration.test.ts` checks every table with a `user_id`).
+another realm (migration 0013; `migration.test.ts` checks every table with a `user_id`). The one exception is
+`realm_members`, see above.
 
 Later phases add: `webhooks`, `webhook_deliveries` (Phase 3), `organizations`, `actions`,
 `scim_*`, `saml_*` (Phase 4).
@@ -104,9 +110,9 @@ the owner/superuser. All tables live in the `vrata` schema (owned by `vrata_owne
 | Role | Used by | Rights |
 |---|---|---|
 | `vrata_owner` | migrations only (one-off `migrate` job) | owns the schema; its password is given to no long-running service |
-| `vrata_idp` | idp | DML on auth tables; on `email_tokens` only `SELECT` and `UPDATE` (redeem), no `INSERT`; `INSERT` only on `audit_events` and `domain_events`; `SELECT` on config tables |
-| `vrata_admin` | admin-api | `SELECT, INSERT` on `realms` (no `UPDATE`); `SELECT` of the public columns of `signing_keys` only, no writes (the CLI's emergency revocation uses `revoke_signing_keys(realm_id, kids)`, migration 0012, which deletes the named keys of one realm and activates the published next key); `SELECT, INSERT, UPDATE (metadata, secret_enc, headless, verify_email_uri, reset_password_uri, updated_at)` on `oidc_clients`; `SELECT, INSERT, UPDATE (status)` on `users`; no `DELETE` on users or credentials; DML on `roles`, `user_roles`; `INSERT, SELECT` on `audit_events`; `INSERT` on `domain_events`; no direct access to `oidc_payloads` (uses `SECURITY DEFINER` function `revoke_user_grants(realm_id, user_id)`, migrations 0005 and 0009, which sets the user's `sessions_revoked_at`, deletes the user's sessions, grants and tokens in that realm and returns the count); no direct access to `email_tokens` (the bootstrap CLI uses `issue_admin_enrollment_token(user_id, token_hash)`, migration 0006: a 24-hour `reset_password` token, only for an active `system` realm user without a password or TOTP factor) |
-| `vrata_worker` | worker | `SELECT` what jobs need, of `oidc_clients` only the pages for links and whose they are (migration 0015); `INSERT, UPDATE` on `email_tokens` (mints tokens, [ADR-0017](../adr/0017-domain-events-outbox.md)); `SELECT`, `UPDATE (dispatched_at, attempts, next_attempt_at)` on `domain_events` (relay) and `DELETE` of dispatched rows; `DELETE` expired rows in `oidc_payloads`, `email_tokens` |
+| `vrata_idp` | idp | DML on auth tables; on `email_tokens` only `SELECT` and `UPDATE` (redeem), no `INSERT`; `INSERT` only on `audit_events` and `domain_events`; `SELECT` on config tables, of `realm_invitations` only address, status and expiry |
+| `vrata_admin` | admin-api | `SELECT, INSERT` on `realms` (no `UPDATE`); `SELECT` of the public columns of `signing_keys` only, no writes (the CLI's emergency revocation uses `revoke_signing_keys(realm_id, kids)`, migration 0012, which deletes the named keys of one realm and activates the published next key); `SELECT, INSERT, UPDATE (metadata, secret_enc, headless, verify_email_uri, reset_password_uri, updated_at)` on `oidc_clients`; `SELECT, INSERT, UPDATE (status)` on `users`; no `DELETE` on users or credentials; DML on `roles`, `user_roles`; `SELECT, INSERT, UPDATE (role), DELETE` on `realm_members`; `SELECT, INSERT, UPDATE (status)` on `realm_invitations`; `INSERT, SELECT` on `audit_events`; `INSERT` on `domain_events`; no direct access to `oidc_payloads` (uses `SECURITY DEFINER` function `revoke_user_grants(realm_id, user_id)`, migrations 0005 and 0009, which sets the user's `sessions_revoked_at`, deletes the user's sessions, grants and tokens in that realm and returns the count); no direct access to `email_tokens` (the bootstrap CLI uses `issue_admin_enrollment_token(user_id, token_hash)`, migration 0006: a 24-hour `reset_password` token, only for an active `system` realm user without a password or TOTP factor) |
+| `vrata_worker` | worker | `SELECT` what jobs need, of `oidc_clients` only the pages for links and whose they are (migration 0015); `INSERT, UPDATE` on `email_tokens` (mints tokens, [ADR-0017](../adr/0017-domain-events-outbox.md)); `SELECT`, `UPDATE (dispatched_at, attempts, next_attempt_at)` on `domain_events` (relay) and `DELETE` of dispatched rows; `DELETE` expired rows in `oidc_payloads`, `email_tokens`; `SELECT, DELETE` on `realm_invitations` |
 
 Phase 3 adds **row-level security** on `realm_id` for `vrata_admin`, with the realm set per
 transaction (`SET LOCAL vrata.realm_id = …`), so a bug in a query cannot leak across realms.

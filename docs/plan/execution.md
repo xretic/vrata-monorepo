@@ -131,7 +131,8 @@ flowchart TD
     B115 & B117 & B129 --> B131[B1.31 headless registration and reset 🔴]
     B127 & B130 & B131 --> B132[B1.32 headless demo and guide]
     B132 --> B133[B1.33 sites use the API only 🔴]
-    B120 & B121 & B115 & B117 & B133 --> B122[B1.22 security suite complete]
+    B133 --> B134[B1.34 organizations of customers 🔴]
+    B120 & B121 & B115 & B117 & B134 --> B122[B1.22 security suite complete]
     B122 --> B123[B1.23 ZAP + Trivy] --> B124[B1.24 threat model, v0.1.0-alpha]
     B124 --> G1{{Gate 1}}
 ```
