@@ -347,6 +347,7 @@ export async function createIdp(): Promise<Idp> {
 				prompt: { name: details.prompt.name, reasons: details.prompt.reasons },
 				client: { clientId: String(clientId), clientName: client?.clientName },
 				params: typeof loginHint === 'string' ? { loginHint } : {},
+				signUp: 'open',
 			});
 		}),
 	);

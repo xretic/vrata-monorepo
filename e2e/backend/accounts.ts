@@ -38,7 +38,6 @@ export function accountAction(
 		case 'register': {
 			const input = registerRequest.safeParse(body);
 			if (!input.success) return refuse(400, 'invalid_request');
-			if (realm === 'system') return refuse(404, 'not_found');
 			const { email, password } = input.data;
 			const weak = weakness(password);
 			if (weak !== undefined) return { ...refuse(400, 'weak_password'), reason: weak };

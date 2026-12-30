@@ -7,6 +7,7 @@ import {
 	buttonClasses,
 	LocaleSwitcher,
 	MoreIcon,
+	OrganizationIcon,
 	SettingsIcon,
 	type Locale,
 	type Theme,
@@ -16,19 +17,32 @@ import { usePathname } from 'next/navigation';
 import { useTranslations } from 'use-intl';
 import { ChooseTheme } from '../../features/choose-theme';
 import { SignOutButton } from '../../features/sign-out';
-import type { SignedInAdministrator } from '../../shared/lib/administrator';
-import { SETTINGS_HREF } from '../../shared/lib/links';
+import type { AdministratorRole, SignedInAdministrator } from '../../shared/lib/administrator';
+import { ORGANIZATIONS_HREF, SETTINGS_HREF } from '../../shared/lib/links';
+
+const PLACES = [
+	[ORGANIZATIONS_HREF, 'organizations.title', OrganizationIcon],
+	[SETTINGS_HREF, 'common.settings', SettingsIcon],
+] as const;
 
 export interface UserMenuProps {
 	readonly administrator: SignedInAdministrator;
+	/** In the organization that is open. */
+	readonly memberRole: AdministratorRole | null;
 	readonly locale: Locale;
 	readonly theme: Theme;
 }
 
 /** Who is signed in; opens their role, settings and the way out. */
-export function UserMenu({ administrator: { role, profile }, locale, theme }: UserMenuProps) {
+export function UserMenu({
+	administrator: { role: operatorRole, profile },
+	memberRole,
+	locale,
+	theme,
+}: UserMenuProps) {
 	const t = useTranslations();
 	const pathname = usePathname();
+	const role = memberRole ?? operatorRole;
 	const roleName = role === null ? undefined : t(`roles.${role}.name`);
 	const name = profile?.name ?? profile?.email ?? t('common.noName');
 	return (
@@ -72,18 +86,21 @@ export function UserMenu({ administrator: { role, profile }, locale, theme }: Us
 					</div>
 				</div>
 				<div className="border-t border-border py-2">
-					<Link
-						href={SETTINGS_HREF}
-						aria-current={pathname === SETTINGS_HREF ? 'page' : undefined}
-						className={buttonClasses({
-							variant: 'link',
-							className:
-								'mx-0 w-full justify-start gap-3 px-3 font-normal aria-[current]:bg-muted',
-						})}
-					>
-						<SettingsIcon className="size-5 text-muted-foreground" />
-						{t('common.settings')}
-					</Link>
+					{PLACES.map(([href, label, PlaceIcon]) => (
+						<Link
+							key={href}
+							href={href}
+							aria-current={pathname === href ? 'page' : undefined}
+							className={buttonClasses({
+								variant: 'link',
+								className:
+									'mx-0 w-full justify-start gap-3 px-3 font-normal aria-[current]:bg-muted',
+							})}
+						>
+							<PlaceIcon className="size-5 text-muted-foreground" />
+							{t(label)}
+						</Link>
+					))}
 				</div>
 				<div className="flex flex-col gap-3 border-t border-border px-3 py-3">
 					<ChooseTheme current={theme} />

@@ -3,6 +3,9 @@
 // beside it. They are decoration and hidden from screen readers; the text says the same.
 import type { IconProps as PhosphorProps } from '@phosphor-icons/react';
 import { SquaresFourIcon as SquaresFour } from '@phosphor-icons/react/dist/ssr/SquaresFour';
+import { BuildingsIcon as Buildings } from '@phosphor-icons/react/dist/ssr/Buildings';
+import { IdentificationBadgeIcon as IdentificationBadge } from '@phosphor-icons/react/dist/ssr/IdentificationBadge';
+import { UserMinusIcon as UserMinus } from '@phosphor-icons/react/dist/ssr/UserMinus';
 import { ArrowLeftIcon as ArrowLeft } from '@phosphor-icons/react/dist/ssr/ArrowLeft';
 import { WarningCircleIcon as WarningCircle } from '@phosphor-icons/react/dist/ssr/WarningCircle';
 import { ProhibitIcon as Prohibit } from '@phosphor-icons/react/dist/ssr/Prohibit';
@@ -80,6 +83,9 @@ export const UndoIcon = /* @__PURE__ */ decoration(ArrowUUpLeft);
 export const ProfileIcon = /* @__PURE__ */ decoration(User);
 export const EnableIcon = /* @__PURE__ */ decoration(UserCheck);
 export const NewUserIcon = /* @__PURE__ */ decoration(UserPlus);
+export const RemoveUserIcon = /* @__PURE__ */ decoration(UserMinus);
+export const OrganizationIcon = /* @__PURE__ */ decoration(Buildings);
+export const TeamIcon = /* @__PURE__ */ decoration(IdentificationBadge);
 export const UsersIcon = /* @__PURE__ */ decoration(Users);
 export const MenuIcon = /* @__PURE__ */ decoration(List);
 export const MoreIcon = /* @__PURE__ */ decoration(CaretDown);

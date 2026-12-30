@@ -8,6 +8,7 @@ const ERROR_CODES = [
 	'forbidden',
 	'not_found',
 	'conflict',
+	'too_many',
 	'unavailable',
 ] as const;
 export type BffErrorCode = (typeof ERROR_CODES)[number];
@@ -29,7 +30,7 @@ export function bffErrorCode(error: unknown): BffErrorCode {
 }
 
 export interface BffWrite {
-	readonly method: 'POST' | 'PUT';
+	readonly method: 'POST' | 'PUT' | 'DELETE';
 	readonly body: object;
 }
 

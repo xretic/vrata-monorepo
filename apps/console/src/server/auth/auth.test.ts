@@ -228,7 +228,13 @@ describe('signing in', () => {
 		},
 	);
 
-	it.each(['https://evil.example', '//evil.example', '/auth/logout', null])(
+	it('returns to the form for a new organization', async () => {
+		const { cookie } = await sessions().startSignIn('/organizations/new');
+		const finished = await sessions().finishSignIn('?code=c', cookie, undefined);
+		expect(finished?.returnTo).toBe('/organizations/new');
+	});
+
+	it.each(['https://evil.example', '//evil.example', '/auth/logout', '/organizationsx', null])(
 		'SEC-WEB-06: never returns to %s',
 		async (returnTo) => {
 			const { cookie } = await sessions().startSignIn(returnTo);

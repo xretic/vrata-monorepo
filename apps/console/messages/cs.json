@@ -13,7 +13,7 @@
 		"menu": "Nabídka",
 		"settings": "Nastavení",
 		"sections": "Sekce",
-		"realm": "Realm",
+		"realm": "Organizace",
 		"cancel": "Zrušit",
 		"copy": "Zkopírovat",
 		"copied": "Zkopírováno",
@@ -28,23 +28,27 @@
 			"not_found": "Toto už neexistuje. Načtěte stránku znovu.",
 			"conflict": "Je to v rozporu s tím, co je uloženo. Načtěte stránku znovu.",
 			"invalid_request": "Server to nepřijal. Zkontrolujte pole a zkuste to znovu.",
-			"signed_out": "Relace skončila. Přihlašujeme vás znovu…"
+			"signed_out": "Relace skončila. Přihlašujeme vás znovu…",
+			"too_many": "Příliš mnoho požadavků. Chvíli počkejte a zkuste to znovu."
 		},
 		"signOut": "Odhlásit se",
 		"breadcrumb": "Drobečková navigace",
 		"organization": "Organizace",
 		"backToConsole": "Zpět do konzole",
-		"accountMenu": "Nabídka účtu"
+		"accountMenu": "Nabídka účtu",
+		"allOrganizations": "Všechny organizace",
+		"email": "E-mail"
 	},
 	"nav": {
 		"applications": "Aplikace",
 		"users": "Uživatelé",
+		"members": "Tým",
 		"audit": "Protokol"
 	},
 	"notFound": {
 		"title": "Tato stránka neexistuje",
 		"text": "Možná byla odstraněna, nebo je v adrese překlep.",
-		"home": "Přejít na aplikace"
+		"home": "Přejít do konzole"
 	},
 	"failed": {
 		"title": "Konzole nemůže stránku načíst",
@@ -58,7 +62,7 @@
 	},
 	"noAccess": {
 		"title": "Do této konzole nemáte přístup",
-		"text": "Váš účet nemá roli správce. Požádejte o ni jiného správce."
+		"text": "Váš účet už konzoli používat nemůže. Obraťte se na její provozovatele."
 	},
 	"applications": {
 		"showList": "Všechny aplikace",
@@ -199,13 +203,20 @@
 			"user_login": "Přihlášení",
 			"user_rate_limited": "Příliš mnoho pokusů, zastaveno",
 			"user_registered": "Účet vytvořen",
-			"user_registration_attempted": "Registrace s obsazeným e-mailem",
+			"user_registration_attempted": "Registrace bez vytvoření účtu",
 			"user_email_verified": "E-mail ověřen",
 			"user_password_reset_requested": "Žádost o obnovení hesla",
 			"user_password_reset": "Heslo obnoveno",
 			"user_disabled": "Uživatel zakázán",
 			"user_enabled": "Uživatel povolen",
-			"user_sessions_revoked": "Relace ukončeny"
+			"user_sessions_revoked": "Relace ukončeny",
+			"member_invited": "Pozvánka do týmu",
+			"member_invitation_withdrawn": "Pozvánka zrušena",
+			"member_invitation_declined": "Pozvánka odmítnuta",
+			"member_joined": "Vstup do týmu",
+			"member_role_changed": "Změna role",
+			"member_removed": "Odebrání z týmu",
+			"member_left": "Odchod z týmu"
 		}
 	},
 	"settings": {
@@ -218,15 +229,80 @@
 	"roles": {
 		"owner": {
 			"name": "Vlastník",
-			"text": "Může měnit všechno včetně správců a samotné konzole."
+			"text": "Může měnit všechno včetně správců a samotné konzole.",
+			"member": "Může tu měnit všechno a rozhoduje, kdo je v týmu."
 		},
 		"admin": {
 			"name": "Správce",
-			"text": "Může měnit organizace, jejich aplikace a uživatele. Nemůže měnit jiné správce."
+			"text": "Může měnit organizace, jejich aplikace a uživatele. Nemůže měnit jiné správce.",
+			"member": "Může měnit aplikace a uživatele, ale ne tým."
 		},
 		"viewer": {
 			"name": "Čtenář",
-			"text": "Může si vše prohlížet, ale nic měnit."
+			"text": "Může si vše prohlížet, ale nic měnit.",
+			"member": "Může si vše prohlížet, ale nic měnit."
 		}
+	},
+	"organizations": {
+		"nextPage": "Další stránka",
+		"title": "Organizace",
+		"text": "Organizace drží pohromadě aplikace a uživatele jednoho produktu. Každá má vlastní tým.",
+		"create": "Vytvořit organizaci",
+		"invitations": "Pozvánky pro vás",
+		"invitedBy": "{email} vás zve do týmu. Role: {role}.",
+		"invitedAs": "Máte pozvánku do týmu. Role: {role}.",
+		"validUntil": "Platí do {date}",
+		"accept": "Přijmout",
+		"decline": "Odmítnout",
+		"emptyTitle": "Zatím nejste v žádné organizaci",
+		"emptyText": "Vytvořte si vlastní, nebo někoho požádejte o pozvánku.",
+		"emptyInvited": "Organizace na tomto serveru vytvářejí jen jeho provozovatelé. Požádejte vlastníka, aby pozval {email}."
+	},
+	"newOrganization": {
+		"title": "Nová organizace",
+		"name": "Název",
+		"nameHint": "Uživatelé ho uvidí v e-mailech. Zatím ho nelze změnit.",
+		"nameMissing": "Zadejte název.",
+		"nameInvalid": "Použijte název bez webové nebo e-mailové adresy. Samotné „Vrata“ je vyhrazené.",
+		"slug": "Krátký název",
+		"slugHint": "Je součástí adresy API i každého tokenu. Nikdy se nemění.",
+		"slugInvalid": "Použijte 2 až 32 malých písmen bez diakritiky, číslic nebo spojovníků. Začněte a skončete písmenem nebo číslicí. Názvy jako „admin“ jsou vyhrazené.",
+		"slugTaken": "Tento krátký název je obsazený. Zvolte jiný.",
+		"locale": "Jazyk e-mailů",
+		"registration": "Lidé se mohou sami registrovat",
+		"registrationHint": "Nechte zapnuté, pokud má váš web registrační formulář. Bez toho organizace nezíská uživatele a zatím to nelze změnit.",
+		"submit": "Vytvořit organizaci",
+		"tooMany": "Už jste vytvořili tolik organizací, kolik jedna osoba může.",
+		"next": "Co bude dál",
+		"nextOwner": "Stanete se vlastníkem a budete v ní moci měnit všechno.",
+		"nextApplication": "Přidejte aplikaci: váš server dostane ID a tajný klíč pro API.",
+		"nextTeam": "Pozvěte kolegy do týmu e-mailem."
+	},
+	"members": {
+		"title": "Tým",
+		"text": "Lidé, kteří tuto organizaci spravují v konzoli. Uživatelé vašeho webu jsou na stránce Uživatelé.",
+		"people": "Lidé",
+		"you": "Vy",
+		"role": "Role",
+		"roleOf": "Role: {email}",
+		"remove": "Odebrat",
+		"removeOne": "Odebrat {email}",
+		"askTitle": "Odebrat {email} z týmu?",
+		"askText": "Okamžitě ztratí přístup k organizaci. Můžete ho pozvat znovu.",
+		"lastOwner": "Organizace potřebuje vlastníka. Nejdřív udělejte vlastníkem někoho jiného.",
+		"open": "Čekající pozvánky",
+		"waiting": "{role}, platí do {date}",
+		"withdraw": "Zrušit",
+		"withdrawOne": "Zrušit pozvánku pro {email}",
+		"inviteTitle": "Pozvat člověka",
+		"emailHint": "Pozvánku přijme v konzoli po přihlášení s touto adresou.",
+		"emailInvalid": "Zadejte e-mail, například jmeno@example.com.",
+		"invite": "Poslat pozvánku",
+		"sent": "Pozvánka odeslána na {email}.",
+		"alreadyMember": "Tento člověk už v týmu je.",
+		"tooMany": "Organizace dnes poslala příliš mnoho pozvánek. Zkuste to zítra.",
+		"leave": "Opustit organizaci",
+		"leaveTitle": "Opustit {name}?",
+		"leaveText": "Okamžitě ztratíte přístup. Zpět vás může pozvat jen vlastník."
 	}
 }

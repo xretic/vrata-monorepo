@@ -13,7 +13,7 @@
 		"menu": "Menu",
 		"settings": "Settings",
 		"sections": "Sections",
-		"realm": "Realm",
+		"realm": "Organization",
 		"cancel": "Cancel",
 		"copy": "Copy",
 		"copied": "Copied",
@@ -28,23 +28,27 @@
 			"not_found": "This no longer exists. Reload the page.",
 			"conflict": "This conflicts with what is already saved. Reload the page.",
 			"invalid_request": "The server didn’t accept this. Check the fields and try again.",
-			"signed_out": "Your session has ended. Signing you in again…"
+			"signed_out": "Your session has ended. Signing you in again…",
+			"too_many": "Too many requests. Wait a little and try again."
 		},
 		"signOut": "Sign out",
 		"breadcrumb": "Breadcrumb",
 		"organization": "Organization",
 		"backToConsole": "Back to the console",
-		"accountMenu": "Account menu"
+		"accountMenu": "Account menu",
+		"allOrganizations": "All organizations",
+		"email": "Email"
 	},
 	"nav": {
 		"applications": "Applications",
 		"users": "Users",
+		"members": "Team",
 		"audit": "Audit log"
 	},
 	"notFound": {
 		"title": "This page doesn’t exist",
 		"text": "It may have been removed, or the address has a typo.",
-		"home": "Go to applications"
+		"home": "Go to the console"
 	},
 	"failed": {
 		"title": "The console can’t load this page",
@@ -58,7 +62,7 @@
 	},
 	"noAccess": {
 		"title": "You can’t use this console",
-		"text": "Your account has no administrator role. Ask another administrator for one."
+		"text": "Your account can’t use the console any more. Ask the people who run it."
 	},
 	"applications": {
 		"showList": "All applications",
@@ -199,13 +203,20 @@
 			"user_login": "Sign-in",
 			"user_rate_limited": "Too many attempts, stopped",
 			"user_registered": "Account created",
-			"user_registration_attempted": "Sign-up with a taken email",
+			"user_registration_attempted": "Sign-up that created no account",
 			"user_email_verified": "Email verified",
 			"user_password_reset_requested": "Password reset requested",
 			"user_password_reset": "Password reset",
 			"user_disabled": "User disabled",
 			"user_enabled": "User enabled",
-			"user_sessions_revoked": "Sessions ended"
+			"user_sessions_revoked": "Sessions ended",
+			"member_invited": "Person invited to the team",
+			"member_invitation_withdrawn": "Invitation withdrawn",
+			"member_invitation_declined": "Invitation declined",
+			"member_joined": "Joined the team",
+			"member_role_changed": "Role changed",
+			"member_removed": "Removed from the team",
+			"member_left": "Left the team"
 		}
 	},
 	"settings": {
@@ -218,15 +229,80 @@
 	"roles": {
 		"owner": {
 			"name": "Owner",
-			"text": "Can change everything, including administrators and the console itself."
+			"text": "Can change everything, including administrators and the console itself.",
+			"member": "Can change everything here and decide who is in the team."
 		},
 		"admin": {
 			"name": "Administrator",
-			"text": "Can change organizations, their applications and users. Can’t change other administrators."
+			"text": "Can change organizations, their applications and users. Can’t change other administrators.",
+			"member": "Can change applications and users, but not the team."
 		},
 		"viewer": {
 			"name": "Viewer",
-			"text": "Can look at everything and change nothing."
+			"text": "Can look at everything and change nothing.",
+			"member": "Can look at everything and change nothing."
 		}
+	},
+	"organizations": {
+		"nextPage": "Next page",
+		"title": "Organizations",
+		"text": "An organization keeps the applications and users of one product together. Each has its own team.",
+		"create": "Create organization",
+		"invitations": "Invitations for you",
+		"invitedBy": "{email} invites you to the team. Role: {role}.",
+		"invitedAs": "You’re invited to the team. Role: {role}.",
+		"validUntil": "Valid until {date}",
+		"accept": "Accept",
+		"decline": "Decline",
+		"emptyTitle": "You’re not in any organization yet",
+		"emptyText": "Create your own, or ask someone to invite you to theirs.",
+		"emptyInvited": "Only the people who run this server create organizations. Ask an owner to invite {email}."
+	},
+	"newOrganization": {
+		"title": "New organization",
+		"name": "Name",
+		"nameHint": "Your users see it in emails. You can’t change it yet.",
+		"nameMissing": "Enter a name.",
+		"nameInvalid": "Use a name without web or email addresses. “Vrata” itself is reserved.",
+		"slug": "Short name",
+		"slugHint": "Part of the API address and of every token. It never changes.",
+		"slugInvalid": "Use 2 to 32 lowercase letters, digits or hyphens. Start and end with a letter or digit. Names such as “admin” are reserved.",
+		"slugTaken": "This short name is taken. Choose another one.",
+		"locale": "Language of emails",
+		"registration": "People can register themselves",
+		"registrationHint": "Leave this on if your site has a sign-up form. Without it the organization gets no users, and you can’t change it yet.",
+		"submit": "Create organization",
+		"tooMany": "You have already created as many organizations as one person can.",
+		"next": "What happens next",
+		"nextOwner": "You become the owner and can change everything in it.",
+		"nextApplication": "Add an application: it gives your server an ID and a secret for the API.",
+		"nextTeam": "Invite your colleagues to the team by email."
+	},
+	"members": {
+		"title": "Team",
+		"text": "People who manage this organization in the console. The users of your site are on the Users page.",
+		"people": "People",
+		"you": "You",
+		"role": "Role",
+		"roleOf": "Role of {email}",
+		"remove": "Remove",
+		"removeOne": "Remove {email}",
+		"askTitle": "Remove {email} from the team?",
+		"askText": "They lose access to the organization at once. You can invite them again.",
+		"lastOwner": "An organization needs an owner. Make someone else an owner first.",
+		"open": "Open invitations",
+		"waiting": "{role}, valid until {date}",
+		"withdraw": "Withdraw",
+		"withdrawOne": "Withdraw the invitation of {email}",
+		"inviteTitle": "Invite a person",
+		"emailHint": "They accept in the console, signed in with this address.",
+		"emailInvalid": "Enter an email address, such as name@example.com.",
+		"invite": "Send invitation",
+		"sent": "Invitation sent to {email}.",
+		"alreadyMember": "This person is already in the team.",
+		"tooMany": "This organization has sent too many invitations today. Try again tomorrow.",
+		"leave": "Leave the organization",
+		"leaveTitle": "Leave {name}?",
+		"leaveText": "You lose access at once. Only an owner can invite you back."
 	}
 }

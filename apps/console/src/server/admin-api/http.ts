@@ -3,14 +3,20 @@
 // may do; this client only attaches the access token and checks the answers.
 import 'server-only';
 
-import { z } from 'zod';
+import type { z } from 'zod';
 import {
 	auditEventResponse,
 	clientCreatedResponse,
 	clientResponse,
 	clientSecretResponse,
+	invitationAnsweredResponse,
+	invitationResponse,
+	meResponse,
+	memberChangedResponse,
+	memberResponse,
 	pageOf,
 	realmResponse,
+	receivedInvitationResponse,
 	userCommandResponse,
 	userDetailsResponse,
 	userResponse,
@@ -28,15 +34,8 @@ const CODES: Readonly<Partial<Record<number, AdminApiErrorCode>>> = {
 	403: 'forbidden',
 	404: 'not_found',
 	409: 'conflict',
+	429: 'too_many',
 };
-
-const meResponse = z.object({
-	sub: z.string(),
-	roles: z.array(z.string()),
-	permissions: z.array(z.string()),
-	/** Whether this sign-in used a second factor; admin-api refuses writes without one. */
-	mfa: z.boolean(),
-});
 
 export interface HttpAdminApiOptions {
 	readonly baseUrl: string;
@@ -49,7 +48,7 @@ export function httpAdminApi({ baseUrl, accessToken, onUnauthorized }: HttpAdmin
 	async function call<T extends z.ZodType>(
 		path: readonly string[],
 		answer: T,
-		options: { method?: 'POST' | 'PUT'; body?: object; query?: object } = {},
+		options: { method?: 'POST' | 'PUT' | 'DELETE'; body?: object; query?: object } = {},
 	): Promise<z.output<T>> {
 		const url = new URL(`${baseUrl}/v1/${path.map(encodeURIComponent).join('/')}`);
 		for (const [name, value] of Object.entries(options.query ?? {})) {
@@ -104,11 +103,39 @@ export function httpAdminApi({ baseUrl, accessToken, onUnauthorized }: HttpAdmin
 			const me = await call(['me'], meResponse);
 			return {
 				subject: me.sub,
-				canWrite: me.mfa && me.permissions.includes('write'),
+				mfa: me.mfa,
 				role: ADMINISTRATOR_ROLES.find((role) => me.roles.includes(role)) ?? null,
+				canCreateRealms: me.mfa && me.permissions.includes('create_realms'),
+				account: me.account,
 			};
 		},
-		listRealms: () => everyPage(['realms'], realmResponse),
+		listRealms: (after) =>
+			call(['realms'], pageOf(realmResponse), { query: { limit: PAGE_SIZE, after } }),
+		getRealm: (realm) => call(realms(realm), realmResponse),
+		createRealm: (input) => call(['realms'], realmResponse, { method: 'POST', body: input }),
+		listMembers: (realm) => everyPage(realms(realm, 'members'), memberResponse),
+		setMemberRole: (realm, userId, role) =>
+			call(realms(realm, 'members', userId), memberChangedResponse, {
+				method: 'PUT',
+				body: { role },
+			}),
+		removeMember: (realm, userId) =>
+			call(realms(realm, 'members', userId), memberChangedResponse, { method: 'DELETE' }),
+		leaveRealm: (realm) =>
+			call(realms(realm, 'leave'), memberChangedResponse, { method: 'POST', body: {} }),
+		listInvitations: (realm) => call(realms(realm, 'invitations'), pageOf(invitationResponse)),
+		createInvitation: (realm, input) =>
+			call(realms(realm, 'invitations'), invitationResponse, { method: 'POST', body: input }),
+		withdrawInvitation: (realm, invitationId) =>
+			call(realms(realm, 'invitations', invitationId), memberChangedResponse, {
+				method: 'DELETE',
+			}),
+		listReceivedInvitations: () => call(['invitations'], pageOf(receivedInvitationResponse)),
+		answerInvitation: (invitationId, answer) =>
+			call(['invitations', invitationId, answer], invitationAnsweredResponse, {
+				method: 'POST',
+				body: {},
+			}),
 		// The list beside an application shows all of them.
 		listClients: (realm) => everyPage(realms(realm, 'clients'), clientResponse),
 		getClient: (realm, clientId) => call(realms(realm, 'clients', clientId), clientResponse),
