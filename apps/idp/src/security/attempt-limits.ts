@@ -86,10 +86,10 @@ export interface ProofNeeded {
 }
 
 /** Whether the request came with a valid proof of work. Asked once at most: a proof is good for one try. */
-export type ProofCheck = () => Promise<boolean>;
+type ProofCheck = () => Promise<boolean>;
 const noProof: ProofCheck = () => Promise.resolve(false);
 
-export interface Allowed {
+interface Allowed {
 	readonly allowed: true;
 }
 
