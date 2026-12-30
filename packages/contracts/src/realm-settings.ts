@@ -8,6 +8,26 @@ import { z } from 'zod';
 export const LOCALES = ['en', 'cs', 'uk', 'ru'] as const;
 export type Locale = (typeof LOCALES)[number];
 
+/** 14 days: nothing that belongs to a sign-in is kept longer (DEFAULT_TTL in the idp). */
+const sessionMinutes = z
+	.int()
+	.min(5)
+	.max(14 * 24 * 60);
+
+/**
+ * SEC-SESS-05: how long a sign-in lasts, without use and at most. Sessions and refresh tokens end with
+ * it. Without this a session lasts 14 days.
+ */
+export const sessionLimits = z
+	.strictObject({ idleMinutes: sessionMinutes, absoluteMinutes: sessionMinutes })
+	.refine(({ idleMinutes, absoluteMinutes }) => idleMinutes <= absoluteMinutes, {
+		error: 'idleMinutes must not be more than absoluteMinutes',
+	})
+	.meta({
+		description:
+			'How long a sign-in lasts, without use and at most, from 5 minutes to 14 days. Refresh tokens end with it. 14 days when left out.',
+	});
+
 export const realmSettings = z.strictObject({
 	/** Language of the e-mails; users have no language of their own yet. */
 	locale: z.enum(LOCALES).default('en'),
@@ -21,5 +41,6 @@ export const realmSettings = z.strictObject({
 		})
 		.default({}),
 	mfa: z.strictObject({ required: z.boolean().default(false) }).default({ required: false }),
+	session: sessionLimits.optional(),
 });
 export type RealmSettings = z.infer<typeof realmSettings>;

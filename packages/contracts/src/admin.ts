@@ -3,7 +3,7 @@
 // are additive only; enum-like fields documented as "may grow" can gain values.
 
 import { z } from 'zod';
-import { LOCALES } from './realm-settings.js';
+import { LOCALES, sessionLimits } from './realm-settings.js';
 import { storable } from './text.js';
 import { redirectUri } from './uri.js';
 
@@ -172,6 +172,8 @@ export const realmCreateRequest = z.strictObject({
 		description:
 			'Whether anybody may register. Permanent for now; without it the organization gets no users.',
 	}),
+	/** SEC-SESS-05. */
+	session: sessionLimits.optional(),
 });
 export type RealmCreateRequest = z.infer<typeof realmCreateRequest>;
 

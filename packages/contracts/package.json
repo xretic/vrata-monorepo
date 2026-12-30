@@ -14,6 +14,10 @@
 			"types": "./dist/admin.d.ts",
 			"default": "./dist/admin.js"
 		},
+		"./branding": {
+			"types": "./dist/branding.d.ts",
+			"default": "./dist/branding.js"
+		},
 		"./events": {
 			"types": "./dist/events.d.ts",
 			"default": "./dist/events.js"
