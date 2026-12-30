@@ -12,7 +12,7 @@ export interface MailRecipient {
 	readonly email: string;
 	readonly emailVerified: boolean;
 	readonly active: boolean;
-	readonly realm: RealmRef;
+	readonly realm: Omit<RealmRef, 'branding'>;
 }
 
 /** Undefined when the realm has no such user (any more). */

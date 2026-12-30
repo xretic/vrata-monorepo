@@ -36,7 +36,8 @@ export async function listSigningKeys(
 
 /**
  * Revokes one key, or all keys the realm has now. Audited in the realm, also when the key does not
- * exist. Every idp and admin-api instance follows within its cache time, at most a minute.
+ * exist. The idp hears of it from the worker within seconds (B1.7); if it does not, and for admin-api, the
+ * cache time of at most a minute applies.
  */
 export async function revokeSigningKeys(
 	db: Database,
@@ -79,7 +80,7 @@ export async function revokeSigningKeys(
 		return {
 			result: { ok: true, revoked, activated },
 			audit: audit('success', { revoked, activated }),
-			events: [],
+			events: [{ type: 'realm.changed', payload: { slug: realm.slug } }],
 		};
 	});
 }

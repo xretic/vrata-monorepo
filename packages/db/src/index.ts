@@ -63,6 +63,8 @@ export {
 	listRealms,
 	type CreateRealmResult,
 	type NewRealm,
+	getRealmBranding,
+	setRealmBranding,
 	type RealmSummary,
 } from './repositories/realm-admin.js';
 export {
