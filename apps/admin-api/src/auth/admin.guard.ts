@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // The admin-api guard (B1.19). Order: bearer token → signature and claims (system realm,
-// aud=vrata-admin-api) → scope `admin` → second factor for writes → roles of the user, read
-// from the database on every request; writes in the `system` realm need `manage_admins`. Failures are 401/403 with a fixed body; the reason is in
-// `WWW-Authenticate` (RFC 6750, RFC 9470 step-up), never in the body.
+// aud=vrata-admin-api) → scope `admin` → second factor for writes → what the user may do in the realm of the
+// path (SEC-ORG-01), read from the database on every request; writes in the `system` realm need `manage_admins`.
+// Failures are 401/403 with a fixed body; the reason is in `WWW-Authenticate` (RFC 6750, RFC 9470 step-up),
+// never in the body. A realm that the caller has nothing to do with is a 404, like one that does not exist.
 
 import {
 	applyDecorators,
@@ -10,6 +11,7 @@ import {
 	ForbiddenException,
 	Inject,
 	Injectable,
+	NotFoundException,
 	SetMetadata,
 	UnauthorizedException,
 	UseGuards,
@@ -17,14 +19,24 @@ import {
 	type ExecutionContext,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import type { AdminRole } from '@vrata/db';
+import { realmSlug } from '@vrata/contracts/admin';
+import type { AdminAccess } from '@vrata/db';
 import type { FastifyReply, FastifyRequest } from 'fastify';
-import { isWrite, permissionsOf, requiredPermission, type Permission } from './permissions.js';
+import {
+	isWrite,
+	permissionsOf,
+	requiredPermission,
+	SYSTEM_REALM,
+	type Permission,
+} from './permissions.js';
 import { ACR_MFA, ADMIN_SCOPE, type AdminClaims, type TokenCheck } from './token.js';
 
 export interface AdminAuthDeps {
 	verify(token: string): Promise<TokenCheck>;
-	findRoles(userId: string): Promise<readonly AdminRole[]>;
+	/** Undefined unless it is an active user of the `system` realm. */
+	findAccess(userId: string, realm?: string): Promise<AdminAccess | undefined>;
+	/** Whether anybody with an account may create organizations, not only operators (ADR-0024). */
+	readonly openRegistration: boolean;
 }
 
 export const ADMIN_AUTH = Symbol('ADMIN_AUTH');
@@ -33,7 +45,9 @@ const SAFE_METHODS = new Set(['GET', 'HEAD']);
 const BEARER = /^Bearer ([A-Za-z0-9._~+/-]+=*)$/;
 
 export interface AdminPrincipal extends AdminClaims {
-	readonly roles: readonly AdminRole[];
+	/** `member`: in the realm of the path. */
+	readonly access: AdminAccess;
+	readonly mayCreateRealms: boolean;
 	readonly mfa: boolean;
 }
 
@@ -86,12 +100,28 @@ export class AdminGuard implements CanActivate {
 				`, error="insufficient_user_authentication", acr_values="${ACR_MFA}"`,
 			);
 		}
-		const roles = await this.#deps.findRoles(claims.sub);
-		const params = request.params as Readonly<Record<string, unknown>> | undefined;
-		if (!permissionsOf(roles).has(requiredPermission(permission, params?.['realm']))) {
-			throw new ForbiddenException();
-		}
-		principals.set(request, { ...claims, roles, mfa });
+		const { realm } = (request.params ?? {}) as Readonly<Record<string, unknown>>;
+		// Members of `system` do not exist, and a malformed name is nobody's realm.
+		const slug = realmSlug.safeParse(realm);
+		const access = await this.#deps.findAccess(
+			claims.sub,
+			slug.success && slug.data !== SYSTEM_REALM ? slug.data : undefined,
+		);
+		if (access === undefined) throw new ForbiddenException();
+		const granted = permissionsOf(access);
+		if (realm !== undefined && !granted.has('read')) throw new NotFoundException();
+		const allowed =
+			realm === undefined && permission === 'signed_in'
+				? true
+				: granted.has(requiredPermission(permission, realm));
+		if (!allowed) throw new ForbiddenException();
+		principals.set(request, {
+			...claims,
+			access,
+			mfa,
+			mayCreateRealms:
+				this.#deps.openRegistration || permissionsOf({ roles: access.roles }).has('write'),
+		});
 		return true;
 	}
 }

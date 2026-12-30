@@ -50,7 +50,11 @@ beforeAll(async () => {
 		quiet(),
 		{ extensions: [] },
 		{
-			auth: { verify, findRoles: (id) => Promise.resolve(roles.get(id) ?? []) },
+			auth: {
+				verify,
+				findAccess: (id) => Promise.resolve({ roles: roles.get(id) ?? [] }),
+				openRegistration: false,
+			},
 			services: fake.services,
 		},
 	));
@@ -116,7 +120,7 @@ describe('GET /v1/capabilities', () => {
 		const response = await call('GET', 'capabilities');
 		expect(capabilitiesResponse.parse(response.json())).toEqual({
 			apiVersion: 'v1',
-			features: ['realms', 'clients', 'users', 'audit'],
+			features: ['realms', 'clients', 'users', 'audit', 'members'],
 			license: { state: 'community', entitlements: [] },
 			extensions: { active: [], inactive: [] },
 		});
@@ -133,10 +137,11 @@ describe('/v1/realms', () => {
 		expect(realmResponse.parse(created.json())).toMatchObject({
 			slug: 'beta',
 			displayName: 'Beta',
+			role: 'owner',
 		});
 		expect(fake.calls.at(-1)).toMatchObject({
 			method: 'createRealm',
-			args: [{ ...beta, locale: 'en' }],
+			args: [{ ...beta, locale: 'en' }, undefined],
 			actor: { adminId: ADMIN_ID },
 		});
 		const page = await call('GET', 'realms?limit=1');

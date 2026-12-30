@@ -5,7 +5,7 @@
 
 import type { AdminApiConfig } from '@vrata/config';
 import { loadKeyringFile } from '@vrata/crypto';
-import { auditHeads, createDatabase, findAdminRoles, loadPublicSigningKeys } from '@vrata/db';
+import { auditHeads, createDatabase, findAccess, loadPublicSigningKeys } from '@vrata/db';
 import type { HealthContributor } from '@vrata/extensions';
 import type { Logger } from '@vrata/logger';
 import { dependencyCheck } from '@vrata/server';
@@ -27,7 +27,7 @@ export interface AdminRuntime extends AdminApiDeps {
 }
 
 export function createAdminRuntime(
-	config: Pick<AdminApiConfig, 'database' | 'adminIssuer' | 'kekFile'>,
+	config: Pick<AdminApiConfig, 'database' | 'adminIssuer' | 'kekFile' | 'consoleRegistration'>,
 	logger: Logger,
 ): AdminRuntime {
 	const keyring = loadKeyringFile(config.kekFile);
@@ -45,7 +45,8 @@ export function createAdminRuntime(
 				issuer: config.adminIssuer,
 				loadKeys: () => loadPublicSigningKeys(db, 'system'),
 			}),
-			findRoles: (userId) => findAdminRoles(db, userId),
+			findAccess: (userId, realm) => findAccess(db, userId, realm),
+			openRegistration: config.consoleRegistration === 'open',
 		},
 		services: createAdminServices(db, keyring),
 		health: [dependencyCheck('database', () => database.ping())],
