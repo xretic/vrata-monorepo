@@ -79,10 +79,11 @@ jobs:
           persist-credentials: false
       - name: gitleaks
         # Not pinned yet: the custom manager in renovate.json proposes the digest. The container gets
-        # the code read-only and no token.
+        # the code read-only and no token. `--verbose` names the file and commit of a finding, and
+        # `--redact` keeps the value itself out of the public log.
         run: >-
           docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/repo:ro" ghcr.io/gitleaks/gitleaks:latest
-          git /repo --redact --no-banner --exit-code 1
+          git /repo --verbose --redact --no-banner --exit-code 1
 
   dependencies:
     name: Dependency vulnerabilities (osv-scanner)

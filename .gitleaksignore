@@ -1,0 +1,5 @@
+# Findings of gitleaks that are not secrets, one by one: commit:file:rule:line. Never add a real secret
+# here; it has to be revoked (docs/security/secrets.md).
+
+# The example code_challenge of RFC 7636, Appendix B, as a sample `auth_session`.
+2135132290387c0f175efd6d0751949851fb16b9:packages/contracts/src/headless.test.ts:generic-api-key:17
