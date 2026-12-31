@@ -50,7 +50,7 @@ export function renderHtml(content: MailContent): string {
 			? []
 			: [
 					`<p style="${STYLE.paragraph}"><a href="${escape(action.url)}" style="${STYLE.button}">${escape(action.label)}</a></p>`,
-					`<p style="${STYLE.small}">${escape(action.fallback)}<br>${escape(action.url)}</p>`,
+					`<p style="${STYLE.small}">${escape(action.fallback)}<br><span dir="ltr">${escape(action.url)}</span></p>`,
 				]),
 		`<p style="${STYLE.closing}">${escape(content.closing)}</p>`,
 		`<p style="${STYLE.origin}">${escape(content.origin)}</p>`,

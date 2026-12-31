@@ -52,6 +52,18 @@ describe('every mail in every language', () => {
 });
 
 describe('renderHtml', () => {
+	it('writes the address from left to right in a mail that is not', () => {
+		const html = renderHtml({
+			language: 'ar',
+			subject: 'S',
+			paragraphs: [],
+			action: { label: 'L', url, fallback: 'F' },
+			closing: 'C',
+			origin: 'O',
+		});
+		expect(html).toContain(`<span dir="ltr">${url}</span>`);
+	});
+
 	it('escapes every text, so a realm name cannot add markup', () => {
 		const evil = `<a href='https://evil.test'>"&</a>`;
 		const html = renderHtml({
