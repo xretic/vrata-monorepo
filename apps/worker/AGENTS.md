@@ -18,7 +18,7 @@ Read first: `docs/architecture/services.md#appsworker--background-jobs-internal`
 - Handlers are idempotent (a job can run twice) and bounded (`attempts`, exponential backoff,
   dead-letter queue). Log job IDs, never payload contents that include personal data.
 - Outbound HTTP (Resend, webhooks) only through the egress guard client from `@vrata/egress`.
-- E-mail texts live in `src/email/messages.ts`, translated in `en`, `cs`, `uk`, `ru`, with a
+- E-mail texts live in `src/email/languages/`, one file per language of `LOCALES`, with a
   plain-text alternative and no remote images or tracking pixels.
 - Links in e-mails are built from `VRATA_PUBLIC_AUTH_URL`, the registered pages of a site (SEC-API-06) or, for an
   invitation, `VRATA_PUBLIC_CONSOLE_URL`; never from data in the job.
@@ -35,7 +35,7 @@ Read first: `docs/architecture/services.md#appsworker--background-jobs-internal`
   or ten an hour from all of them to an address that is not confirmed. The last line of a mail says who sent it. Tokens are minted right before sending.
 - `src/email/transport.ts`: Resend and Mailpit behind `MailTransport`. A `MailError` says what went
   wrong, never to whom. 401 and 403 are logged as errors: somebody has to fix the settings.
-- `src/email/messages.ts` has the words, `render.ts` turns them into HTML and text and is the only
+- `src/email/languages/` has the words, `render.ts` turns them into HTML and text and is the only
   place that writes markup; it escapes everything. Never put a name the user typed into a mail: at
   registration the mailbox may be somebody else's.
 - The subscriber throws when a send fails; the relay repeats it. There is no queue for e-mails.

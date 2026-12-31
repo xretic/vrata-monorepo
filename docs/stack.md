@@ -53,7 +53,7 @@ lockfile; Renovate keeps them current. "Why" links to the ADR where the choice w
 | Forms | React Hook Form + Zod resolvers | same schemas as backend |
 | Data fetching (console client components) | TanStack Query | against BFF route handlers only |
 | Shared UI state (console client components) | Zustand | never tokens, secrets or server data, [ADR-0021](adr/0021-frontend-structure-and-state.md) (proposed) |
-| i18n | use-intl (the core of next-intl, same author and API) | `en`, `de`, `fr`, `cs`, `uk` from Phase 1. next-intl 4.17 adds a native compiler and a package with an install script, which `strictDepBuilds` refuses; the login pages need only server-side translation (F0.4) |
+| i18n | use-intl (the core of next-intl, same author and API) | 20 languages, one message file each. next-intl 4.17 adds a native compiler and a package with an install script, which `strictDepBuilds` refuses; the login pages need only server-side translation (F0.4) |
 | WebAuthn (browser) | `@simplewebauthn/browser` | |
 | Icons | @phosphor-icons/react | MIT, no install script; only the icons we name are bundled |
 
