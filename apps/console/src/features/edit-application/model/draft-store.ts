@@ -4,6 +4,9 @@
 import type { ClientResponse } from '@vrata/contracts/admin';
 import { createStore } from 'zustand/vanilla';
 
+/** The most that admin-api takes (`clientUpdateRequest`). */
+const MAX_URIS = 20;
+
 interface DraftUri {
 	/** Stays the same while the address is typed; React needs it for the list. */
 	readonly key: number;
@@ -75,4 +78,9 @@ export function isDirty({ saved, name, uris }: DraftState): boolean {
 		uris.length !== saved.redirectUris.length ||
 		uris.some(({ value }, index) => value !== saved.redirectUris[index])
 	);
+}
+
+/** No other address can be added: the server would refuse to save it. */
+export function isFull({ uris }: Pick<DraftState, 'uris'>): boolean {
+	return uris.length >= MAX_URIS;
 }

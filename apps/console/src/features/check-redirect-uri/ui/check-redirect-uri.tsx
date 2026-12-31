@@ -10,7 +10,7 @@ import { Difference } from './difference';
 
 export interface CheckRedirectUriProps {
 	readonly saved: readonly string[];
-	/** Missing when the administrator may not change the application. */
+	/** Missing when nothing can be added: a role that only reads, or a full list. */
 	readonly onAdd?: ((uri: string) => void) | undefined;
 }
 

@@ -235,6 +235,8 @@
 		},
 		"actions": {
 			"admin_bootstrap": "Premier administrateur créé",
+			"admin_recovered": "Accès administrateur rétabli",
+			"signing_key_revoked": "Clé de signature révoquée",
 			"realm_created": "Organisation créée",
 			"client_created": "Application créée",
 			"client_updated": "Application modifiée",
@@ -251,7 +253,10 @@
 			"user_password_reset": "Mot de passe réinitialisé",
 			"user_disabled": "Utilisateur désactivé",
 			"user_enabled": "Utilisateur activé",
-			"user_sessions_revoked": "Sessions fermées"
+			"user_sessions_revoked": "Sessions fermées",
+			"user_logout": "Déconnexion",
+			"user_mfa_enrolled": "Application d’authentification ajoutée",
+			"user_mfa_verified": "Vérification du second facteur"
 		}
 	}
 }

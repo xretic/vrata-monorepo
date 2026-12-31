@@ -17,6 +17,7 @@ export const clientCreatedResponse = contract.clientCreatedResponse
 	.extend({ client: clientResponse })
 	.strip();
 export const clientSecretResponse = contract.clientSecretResponse.strip();
+export const realmResponse = contract.realmResponse.strip();
 export const userResponse = contract.userResponse.strip();
 export const userDetailsResponse = contract.userDetailsResponse.strip();
 export const userCommandResponse = contract.userCommandResponse.strip();

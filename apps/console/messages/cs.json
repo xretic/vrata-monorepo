@@ -235,6 +235,8 @@
 		},
 		"actions": {
 			"admin_bootstrap": "Vytvořen první správce",
+			"admin_recovered": "Přístup správce obnoven",
+			"signing_key_revoked": "Podpisový klíč zneplatněn",
 			"realm_created": "Organizace vytvořena",
 			"client_created": "Aplikace vytvořena",
 			"client_updated": "Aplikace změněna",
@@ -251,7 +253,10 @@
 			"user_password_reset": "Heslo obnoveno",
 			"user_disabled": "Uživatel zakázán",
 			"user_enabled": "Uživatel povolen",
-			"user_sessions_revoked": "Relace ukončeny"
+			"user_sessions_revoked": "Relace ukončeny",
+			"user_logout": "Odhlášení",
+			"user_mfa_enrolled": "Ověřovací aplikace přidána",
+			"user_mfa_verified": "Kontrola druhého faktoru"
 		}
 	}
 }

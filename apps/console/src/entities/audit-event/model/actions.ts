@@ -19,6 +19,9 @@ export const AUDIT_ACTIONS = [
 	['user.disabled', 'user_disabled'],
 	['user.enabled', 'user_enabled'],
 	['user.sessions_revoked', 'user_sessions_revoked'],
+	['user.logout', 'user_logout'],
+	['user.mfa_enrolled', 'user_mfa_enrolled'],
+	['user.mfa_verified', 'user_mfa_verified'],
 	['token.reuse_detected', 'token_reuse_detected'],
 	['realm.created', 'realm_created'],
 	['client.created', 'client_created'],
@@ -27,6 +30,8 @@ export const AUDIT_ACTIONS = [
 	['client.email_links_changed', 'client_email_links_changed'],
 	['client.secret_rotated', 'client_secret_rotated'],
 	['admin.bootstrap', 'admin_bootstrap'],
+	['admin.recovered', 'admin_recovered'],
+	['signing_key.revoked', 'signing_key_revoked'],
 ] as const satisfies readonly (readonly [string, ActionKey])[];
 
 const KEYS: ReadonlyMap<string, ActionKey> = new Map(AUDIT_ACTIONS);

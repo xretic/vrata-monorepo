@@ -123,6 +123,18 @@ describe('httpAdminApi', () => {
 		expect(queries).toEqual([{ limit: 100 }, { limit: 100, after: 'a' }]);
 	});
 
+	it('reads the realms and drops what it does not know (ADR-0016)', async () => {
+		const realm = {
+			slug: 'acme',
+			displayName: 'Acme',
+			createdAt: '2027-01-01T00:00:00.000Z',
+		};
+		answer(200, { items: [{ ...realm, addedLater: 'x' }], next: null });
+		expect(await api.listRealms()).toEqual({ items: [realm], next: null });
+		const [url] = upstream.mock.calls[0] ?? [];
+		expect(new URL(url instanceof URL ? url : '').pathname).toBe('/v1/realms');
+	});
+
 	it('treats no answer as unavailable', async () => {
 		upstream.mockRejectedValue(new TypeError('fetch failed'));
 		await expect(api.me()).rejects.toMatchObject({ code: 'unavailable' });

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-import type { ClientResponse } from '@vrata/contracts/admin';
+import { clientUpdateRequest, type ClientResponse } from '@vrata/contracts/admin';
 import { describe, expect, it } from 'vitest';
-import { createDraftStore, isDirty } from './draft-store';
+import { createDraftStore, isDirty, isFull } from './draft-store';
 import { canSave, draftProblems } from './problems';
 
 const client: ClientResponse = {
@@ -40,6 +40,26 @@ describe('application draft', () => {
 		]);
 		store.getState().discard();
 		expect(store.getState().uris.map(({ value }) => value)).toEqual(client.redirectUris);
+	});
+
+	it('is full at 20 addresses, the most that can be saved', () => {
+		const redirectUris = Array.from(
+			{ length: 19 },
+			(_, n) => `https://a.example.com/${String(n)}`,
+		);
+		const store = createDraftStore({ ...client, redirectUris });
+		expect(isFull(store.getState())).toBe(false);
+		store.getState().addUri('https://b.example.com/cb');
+		expect(isFull(store.getState())).toBe(true);
+		const spec = (extra: readonly string[]) => ({
+			name: client.name,
+			redirectUris: [...store.getState().uris.map(({ value }) => value), ...extra],
+			grantTypes: client.grantTypes,
+		});
+		expect(clientUpdateRequest.safeParse(spec([])).success).toBe(true);
+		expect(clientUpdateRequest.safeParse(spec(['https://c.example.com/cb'])).success).toBe(
+			false,
+		);
 	});
 
 	it('starts from what the server stored after a save', () => {

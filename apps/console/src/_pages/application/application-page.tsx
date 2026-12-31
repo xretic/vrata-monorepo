@@ -7,6 +7,7 @@ import { clientKind, ClientPicture } from '../../entities/client';
 import { CheckRedirectUri } from '../../features/check-redirect-uri';
 import {
 	DraftProvider,
+	isFull,
 	NameField,
 	SaveBar,
 	UriList,
@@ -33,7 +34,8 @@ export function ApplicationPage({ realm, client, canWrite }: ApplicationPageProp
 function Editor({ realm, canWrite }: Pick<ApplicationPageProps, 'realm' | 'canWrite'>) {
 	const t = useTranslations('application');
 	const readOnlyText = useTranslations('common')('readOnly');
-	const { saved, name, uris, addUri } = useDraft((draft) => draft);
+	const draft = useDraft((state) => state);
+	const { saved, name, uris, addUri } = draft;
 	const kind = clientKind(saved);
 	return (
 		<>
@@ -62,7 +64,7 @@ function Editor({ realm, canWrite }: Pick<ApplicationPageProps, 'realm' | 'canWr
 						<>
 							<CheckRedirectUri
 								saved={uris.map(({ value }) => value)}
-								onAdd={canWrite ? addUri : undefined}
+								onAdd={canWrite && !isFull(draft) ? addUri : undefined}
 							/>
 							<UriList readOnly={!canWrite} />
 						</>

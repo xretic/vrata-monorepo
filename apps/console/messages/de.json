@@ -235,6 +235,8 @@
 		},
 		"actions": {
 			"admin_bootstrap": "Erster Administrator erstellt",
+			"admin_recovered": "Administratorzugang wiederhergestellt",
+			"signing_key_revoked": "Signaturschlüssel widerrufen",
 			"realm_created": "Organisation erstellt",
 			"client_created": "Anwendung erstellt",
 			"client_updated": "Anwendung geändert",
@@ -251,7 +253,10 @@
 			"user_password_reset": "Passwort zurückgesetzt",
 			"user_disabled": "Benutzer deaktiviert",
 			"user_enabled": "Benutzer aktiviert",
-			"user_sessions_revoked": "Sitzungen beendet"
+			"user_sessions_revoked": "Sitzungen beendet",
+			"user_logout": "Abmeldung",
+			"user_mfa_enrolled": "Authenticator-App hinzugefügt",
+			"user_mfa_verified": "Prüfung des zweiten Faktors"
 		}
 	}
 }

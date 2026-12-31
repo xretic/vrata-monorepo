@@ -56,6 +56,12 @@ test('SEC-SESS-04: no token reaches the browser', async ({ page, context }) => {
 	expect(cookie?.value).toMatch(/^[A-Za-z0-9_-]{43}$/);
 });
 
+test('the bare address opens a realm that exists', async ({ page }) => {
+	await openConsole(page, `${ORIGINS.console}/`);
+	await expect(page).toHaveURL(new RegExp(`^${applications}(/|$)`));
+	await expect(page.getByRole('link', { name: 'Add application' })).toBeVisible();
+});
+
 test('creates an application, shows its secret once, and edits it', async ({ page }) => {
 	const clientId = `app-${crypto.randomUUID().slice(0, 8)}`;
 	await openConsole(page, `${ORIGINS.console}/realms/default/new-application`);

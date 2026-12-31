@@ -226,6 +226,15 @@ const answer = <T>(work: () => T): Promise<T> =>
 
 const api: AdminApi = {
 	me: () => answer(() => ({ subject: ADMIN_ID, canWrite: true })),
+	listRealms: () =>
+		answer(() => ({
+			items: [...stores.keys()].sort().map((slug) => ({
+				slug,
+				displayName: slug,
+				createdAt: '2026-12-02T09:00:00.000Z',
+			})),
+			next: null,
+		})),
 	listClients: (realm) => answer(() => ({ items: open(realm).clients, next: null })),
 	getClient: (realm, clientId) =>
 		answer(() => found(open(realm).clients.find((item) => item.clientId === clientId))),

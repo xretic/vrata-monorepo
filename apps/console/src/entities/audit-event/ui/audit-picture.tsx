@@ -34,6 +34,9 @@ const PICTURES: Readonly<Record<ActionKey, Picture>> = {
 	user_disabled: { icon: DisableIcon, tone: 'rose' },
 	user_enabled: { icon: EnableIcon, tone: 'green' },
 	user_sessions_revoked: { icon: SignOutIcon, tone: 'rose' },
+	user_logout: { icon: SignOutIcon, tone: 'neutral' },
+	user_mfa_enrolled: { icon: SecureIcon, tone: 'green' },
+	user_mfa_verified: { icon: SecureIcon, tone: 'green' },
 	token_reuse_detected: { icon: DangerIcon, tone: 'rose' },
 	realm_created: { icon: AddIcon, tone: 'violet' },
 	client_created: { icon: AddIcon, tone: 'violet' },
@@ -42,6 +45,8 @@ const PICTURES: Readonly<Record<ActionKey, Picture>> = {
 	client_email_links_changed: { icon: MailIcon, tone: 'amber' },
 	client_secret_rotated: { icon: KeyIcon, tone: 'amber' },
 	admin_bootstrap: { icon: SecureIcon, tone: 'violet' },
+	admin_recovered: { icon: SecureIcon, tone: 'amber' },
+	signing_key_revoked: { icon: KeyIcon, tone: 'rose' },
 };
 const UNKNOWN: Picture = { icon: AuditIcon, tone: 'neutral' };
 

@@ -11,6 +11,7 @@ import type {
 	ClientResponse,
 	clientSecretResponse,
 	ClientUpdateRequest,
+	realmResponse,
 	userCommandResponse,
 	userDetailsResponse,
 	userResponse,
@@ -34,6 +35,8 @@ export interface Administrator {
 
 export interface AdminApi {
 	me(): Promise<Administrator>;
+	/** In the order of their names in addresses; the first page only. */
+	listRealms(): Promise<Page<z.infer<typeof realmResponse>>>;
 	listClients(realm: string): Promise<Page<ClientResponse>>;
 	getClient(realm: string, clientId: string): Promise<ClientResponse>;
 	createClient(

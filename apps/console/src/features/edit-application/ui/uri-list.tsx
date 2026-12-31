@@ -5,9 +5,8 @@ import { AddIcon, Button, FieldError, Input, RemoveIcon } from '@vrata/ui';
 import { useId } from 'react';
 import { useTranslations } from 'use-intl';
 import { useDraft } from '../model/draft-context';
+import { isFull } from '../model/draft-store';
 import { draftProblems } from '../model/problems';
-
-const MAX_URIS = 20;
 
 export interface UriListProps {
 	readonly readOnly: boolean;
@@ -66,7 +65,7 @@ export function UriList({ readOnly }: UriListProps) {
 				})}
 			</ul>
 			{problems.noUris && <FieldError>{t('uriNeeded')}</FieldError>}
-			{!readOnly && draft.uris.length < MAX_URIS && (
+			{!readOnly && !isFull(draft) && (
 				<Button
 					variant="link"
 					className="mt-2"

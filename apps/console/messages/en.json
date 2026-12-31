@@ -235,6 +235,8 @@
 		},
 		"actions": {
 			"admin_bootstrap": "First administrator created",
+			"admin_recovered": "Administrator access restored",
+			"signing_key_revoked": "Signing key revoked",
 			"realm_created": "Organization created",
 			"client_created": "Application created",
 			"client_updated": "Application changed",
@@ -251,7 +253,10 @@
 			"user_password_reset": "Password reset",
 			"user_disabled": "User disabled",
 			"user_enabled": "User enabled",
-			"user_sessions_revoked": "Sessions ended"
+			"user_sessions_revoked": "Sessions ended",
+			"user_logout": "Sign-out",
+			"user_mfa_enrolled": "Authenticator app added",
+			"user_mfa_verified": "Second factor check"
 		}
 	}
 }

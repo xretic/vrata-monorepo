@@ -11,6 +11,7 @@ import {
 	clientResponse,
 	clientSecretResponse,
 	pageOf,
+	realmResponse,
 	userCommandResponse,
 	userDetailsResponse,
 	userResponse,
@@ -89,6 +90,7 @@ export function httpAdminApi({ baseUrl, accessToken, onUnauthorized }: HttpAdmin
 			const me = await call(['me'], meResponse);
 			return { subject: me.sub, canWrite: me.mfa && me.permissions.includes('write') };
 		},
+		listRealms: () => call(['realms'], pageOf(realmResponse), { query: { limit: PAGE_SIZE } }),
 		// The list beside an application shows all of them, and a realm has tens, not thousands.
 		listClients: async (realm) => {
 			const items: ClientResponse[] = [];

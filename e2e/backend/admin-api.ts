@@ -135,6 +135,14 @@ async function handle(
 		const permissions = admin.role === 'admin' ? ['read', 'write'] : ['read'];
 		return { sub: admin.id, roles: [admin.role], permissions, mfa };
 	}
+	if (first === 'realms' && realm === '' && method === 'GET') {
+		const items = [...REALMS].sort().map((slug) => ({
+			slug,
+			displayName: slug,
+			createdAt: '2026-12-02T09:00:00.000Z',
+		}));
+		return { items, next: null };
+	}
 	const list = clients.get(realm);
 	if (first !== 'realms' || list === undefined) throw new Refused(404, 'not_found');
 	if (method !== 'GET' && (admin.role !== 'admin' || !mfa)) throw new Refused(403, 'forbidden');

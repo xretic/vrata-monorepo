@@ -235,6 +235,8 @@
 		},
 		"actions": {
 			"admin_bootstrap": "Створено першого адміністратора",
+			"admin_recovered": "Доступ адміністратора відновлено",
+			"signing_key_revoked": "Ключ підпису відкликано",
 			"realm_created": "Організацію створено",
 			"client_created": "Застосунок створено",
 			"client_updated": "Застосунок змінено",
@@ -251,7 +253,10 @@
 			"user_password_reset": "Пароль скинуто",
 			"user_disabled": "Користувача вимкнено",
 			"user_enabled": "Користувача увімкнено",
-			"user_sessions_revoked": "Сеанси завершено"
+			"user_sessions_revoked": "Сеанси завершено",
+			"user_logout": "Вихід",
+			"user_mfa_enrolled": "Додано застосунок із кодами",
+			"user_mfa_verified": "Перевірка другого фактора"
 		}
 	}
 }
