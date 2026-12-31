@@ -2,8 +2,17 @@
 'use client';
 
 import { zodResolver } from '@hookform/resolvers/zod';
-import { LOCALES } from '@vrata/contracts/realm-settings';
-import { AddIcon, Button, Field, FieldError, Input, NativeSelect } from '@vrata/ui';
+
+import {
+	AddIcon,
+	Button,
+	Field,
+	FieldError,
+	Input,
+	LOCALE_NAMES,
+	LOCALES,
+	NativeSelect,
+} from '@vrata/ui';
 import { useRouter } from 'next/navigation';
 import { useId, useState } from 'react';
 import { useForm } from 'react-hook-form';
@@ -13,7 +22,6 @@ import { bffErrorCode, callBff } from '../../../shared/api/call-bff';
 import { sectionHref } from '../../../shared/lib/links';
 import { Failure } from '../../../shared/ui/failure';
 import {
-	MAIL_LANGUAGES,
 	newOrganizationSchema,
 	suggestSlug,
 	type NewOrganization,
@@ -108,8 +116,8 @@ export function CreateOrganizationForm() {
 					{...form.register('locale')}
 				>
 					{LOCALES.map((locale) => (
-						<option key={locale} value={locale}>
-							{MAIL_LANGUAGES[locale]}
+						<option key={locale} value={locale} lang={locale}>
+							{LOCALE_NAMES[locale]}
 						</option>
 					))}
 				</NativeSelect>

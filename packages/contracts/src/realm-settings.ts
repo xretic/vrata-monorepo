@@ -4,8 +4,29 @@
 
 import { z } from 'zod';
 
-/** Languages of the login app and of the e-mails. May grow. */
-export const LOCALES = ['en', 'cs', 'uk', 'ru'] as const;
+/** Languages of the e-mails, the same as of the pages (`@vrata/ui`). May grow, never shrink: realms keep theirs. */
+export const LOCALES = [
+	'en',
+	'cs',
+	'de',
+	'es',
+	'fr',
+	'id',
+	'it',
+	'nl',
+	'pl',
+	'pt',
+	'ro',
+	'vi',
+	'tr',
+	'ru',
+	'uk',
+	'ar',
+	'hi',
+	'zh',
+	'ja',
+	'ko',
+] as const;
 export type Locale = (typeof LOCALES)[number];
 
 /** 14 days: nothing that belongs to a sign-in is kept longer (DEFAULT_TTL in the idp). */

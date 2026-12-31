@@ -26,6 +26,9 @@ const ENTITIES: Readonly<Record<string, string>> = {
 };
 const escape = (text: string): string => text.replace(/[&<>"']/g, (char) => ENTITIES[char] ?? '');
 
+/** Some mail programs drop the attributes of <html>, so the card has the direction too. */
+const directionOf = (language: string): 'ltr' | 'rtl' => (language === 'ar' ? 'rtl' : 'ltr');
+
 const STYLE = {
 	body: 'margin:0;padding:24px;background:#f6f8fa;color:#1f2328;font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;font-size:16px;line-height:1.5',
 	card: 'max-width:520px;margin:0 auto;padding:32px;background:#ffffff;border:1px solid #d1d9e0;border-radius:8px',
@@ -39,6 +42,7 @@ const STYLE = {
 
 export function renderHtml(content: MailContent): string {
 	const { action } = content;
+	const direction = directionOf(content.language);
 	const lines = [
 		`<h1 style="${STYLE.heading}">${escape(content.subject)}</h1>`,
 		...content.paragraphs.map((text) => `<p style="${STYLE.paragraph}">${escape(text)}</p>`),
@@ -53,10 +57,10 @@ export function renderHtml(content: MailContent): string {
 	];
 	return [
 		'<!doctype html>',
-		`<html lang="${escape(content.language)}">`,
+		`<html lang="${escape(content.language)}" dir="${direction}">`,
 		'<head><meta charset="utf-8"><meta name="viewport" content="width=device-width">',
 		`<title>${escape(content.subject)}</title></head>`,
-		`<body style="${STYLE.body}"><div style="${STYLE.card}">`,
+		`<body style="${STYLE.body}"><div dir="${direction}" style="${STYLE.card}">`,
 		...lines,
 		'</div></body></html>',
 	].join('\n');

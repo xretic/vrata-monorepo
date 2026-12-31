@@ -27,7 +27,7 @@ describe('every mail in every language', () => {
 				: { action: { label: action, url, fallback: language.fallback } }),
 		};
 		const html = renderHtml(content);
-		expect(html).toContain(`<html lang="${locale}">`);
+		expect(html).toContain(`<html lang="${locale}" dir="${locale === 'ar' ? 'rtl' : 'ltr'}">`);
 		// Nothing is loaded from anywhere, and the only address is the one-time link.
 		expect(html).not.toMatch(/<(img|script|link|iframe)|url\(/i);
 		const addresses = new Set(html.match(/https?:[^"<\s]+/g) ?? []);
