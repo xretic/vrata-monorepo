@@ -55,12 +55,25 @@ function decoration(Picture: ComponentType<PhosphorProps>): Icon {
 	};
 }
 
+/** Points along the text, so it turns around in a language written from right to left. */
+function directional(Picture: ComponentType<PhosphorProps>): Icon {
+	return function DirectionalIcon({ className = '', weight = 'regular' }: IconProps) {
+		return (
+			<Picture
+				aria-hidden="true"
+				className={`rtl:-scale-x-100 ${className}`}
+				weight={weight}
+			/>
+		);
+	};
+}
+
 export const ApplicationsIcon = /* @__PURE__ */ decoration(SquaresFour);
-export const BackIcon = /* @__PURE__ */ decoration(ArrowLeft);
+export const BackIcon = /* @__PURE__ */ directional(ArrowLeft);
 export const AlertIcon = /* @__PURE__ */ decoration(WarningCircle);
 export const DisableIcon = /* @__PURE__ */ decoration(Prohibit);
 export const DoneIcon = /* @__PURE__ */ decoration(Check);
-export const SeparatorIcon = /* @__PURE__ */ decoration(CaretRight);
+export const SeparatorIcon = /* @__PURE__ */ directional(CaretRight);
 export const SuccessIcon = /* @__PURE__ */ decoration(CheckCircle);
 export const FailureIcon = /* @__PURE__ */ decoration(XCircle);
 export const CopyIcon = /* @__PURE__ */ decoration(Copy);
@@ -69,7 +82,7 @@ export const KeyIcon = /* @__PURE__ */ decoration(Key);
 export const LinkIcon = /* @__PURE__ */ decoration(LinkSimple);
 export const PasswordIcon = /* @__PURE__ */ decoration(Lock);
 export const SignInIcon = /* @__PURE__ */ decoration(SignIn);
-export const SignOutIcon = /* @__PURE__ */ decoration(SignOut);
+export const SignOutIcon = /* @__PURE__ */ directional(SignOut);
 export const MailIcon = /* @__PURE__ */ decoration(EnvelopeSimple);
 export const EditIcon = /* @__PURE__ */ decoration(PencilSimple);
 export const AddIcon = /* @__PURE__ */ decoration(Plus);

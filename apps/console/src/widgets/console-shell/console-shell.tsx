@@ -49,7 +49,7 @@ export function ConsoleShell({ realm, realms, children, ...user }: ConsoleShellP
 			<header className="flex min-h-[68px] items-center gap-x-6 border-b border-border px-5 py-3 max-md:gap-x-2 lg:px-8">
 				<Logo />
 				{realm === undefined ? <WayBack /> : <Navigation realm={realm} realms={realms} />}
-				<div className={realm === undefined ? 'ml-auto' : 'md:ml-auto'}>
+				<div className={realm === undefined ? 'ms-auto' : 'md:ms-auto'}>
 					<UserMenu {...user} memberRole={memberRole} />
 				</div>
 			</header>
@@ -116,7 +116,7 @@ function Navigation({
 			<nav aria-label={t('common.sections')} className="flex gap-1 max-md:hidden">
 				{links}
 			</nav>
-			<Button variant="outline" className="ml-auto md:hidden" popoverTarget="console-menu">
+			<Button variant="outline" className="ms-auto md:hidden" popoverTarget="console-menu">
 				<MenuIcon className="size-[18px] flex-none" />
 				{t('common.menu')}
 			</Button>
@@ -125,7 +125,7 @@ function Navigation({
 				key={pathname}
 				id="console-menu"
 				popover="auto"
-				className="fixed inset-auto top-[68px] right-5 m-0 w-64 rounded-xl border border-border bg-background p-3 text-foreground shadow-lg md:hidden"
+				className="fixed inset-auto top-[68px] end-5 m-0 w-64 rounded-xl border border-border bg-background p-3 text-foreground shadow-lg md:hidden"
 			>
 				<RealmSwitcher {...switcher} className="mb-3 w-full" />
 				<nav aria-label={t('common.sections')} className="flex flex-col">

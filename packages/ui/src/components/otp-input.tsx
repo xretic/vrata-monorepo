@@ -23,7 +23,8 @@ export interface OtpInputProps extends Omit<
 export function OtpInput({ value, onValueChange, ...props }: OtpInputProps) {
 	const active = Math.min(value.length, OTP_LENGTH - 1);
 	return (
-		<div className="group relative">
+		// A code reads from left to right in every language.
+		<div dir="ltr" className="group relative">
 			<div aria-hidden="true" className="grid grid-cols-6 gap-2">
 				{SLOTS.map((slot) => (
 					<div

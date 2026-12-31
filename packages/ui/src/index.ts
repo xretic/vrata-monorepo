@@ -30,6 +30,7 @@ export { PasswordInput, type PasswordInputProps } from './components/password-in
 export { LocaleSwitcher, type LocaleSwitcherProps } from './i18n/locale-switcher.js';
 export {
 	DEFAULT_LOCALE,
+	directionOf,
 	isLocale,
 	LOCALE_COOKIE,
 	LOCALE_NAMES,

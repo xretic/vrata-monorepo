@@ -1,0 +1,133 @@
+{
+	"meta": {
+		"title": "Masuk · Vrata"
+	},
+	"common": {
+		"language": "Bahasa",
+		"email": "Email",
+		"password": "Kata sandi",
+		"show": "Tampilkan",
+		"hide": "Sembunyikan",
+		"emailInvalid": "Masukkan alamat email, misalnya nama@example.com.",
+		"passwordMissing": "Masukkan kata sandi Anda.",
+		"failed": "Tidak berhasil. Coba lagi.",
+		"unavailable": "Kami tidak dapat menghubungi server. Periksa koneksi Anda dan coba lagi.",
+		"tooMany": "Terlalu banyak percobaan. Tunggu beberapa menit dan coba lagi.",
+		"breadcrumb": "Jalur navigasi",
+		"signIn": "Masuk",
+		"toConsole": "Buka konsol"
+	},
+	"home": {
+		"title": "Mulai dari aplikasi Anda",
+		"text": "Buka aplikasi yang ingin Anda gunakan dan pilih masuk. Aplikasi itu akan membawa Anda ke halaman yang tepat."
+	},
+	"notFound": {
+		"title": "Halaman ini tidak ada",
+		"text": "Periksa alamatnya, atau kembali ke aplikasi Anda dan masuk lagi."
+	},
+	"failedPage": {
+		"title": "Terjadi kesalahan",
+		"text": "Masalahnya ada pada kami, bukan pada Anda. Coba lagi sebentar lagi.",
+		"retry": "Coba lagi",
+		"reference": "Jika terus terjadi, beri tahu tim dukungan nomor ini:"
+	},
+	"signIn": {
+		"title": "Masuk ke {app}",
+		"submit": "Masuk",
+		"wrong": "Email atau kata sandi salah. Periksa bahasa papan ketik dan Caps Lock.",
+		"forgot": "Lupa kata sandi?",
+		"create": "Buat akun"
+	},
+	"code": {
+		"title": "Masukkan kode dari aplikasi Anda",
+		"text": "Buka aplikasi autentikator dan temukan kode untuk Vrata.",
+		"label": "Kode 6 digit",
+		"submit": "Konfirmasi",
+		"wrong": "Kode itu tidak berhasil. Tunggu kode berikutnya di aplikasi, lalu masukkan.",
+		"lockedTitle": "Terlalu banyak kode salah",
+		"lockedText": "Tunggu 15 menit, lalu kembali ke aplikasi Anda dan masuk lagi."
+	},
+	"authenticator": {
+		"title": "Siapkan aplikasi autentikator",
+		"text": "Anda akan memerlukan kode darinya setiap kali masuk.",
+		"start": "Siapkan sekarang",
+		"open": "Buka aplikasi autentikator",
+		"scan": "Pindai kode ini dengan aplikasi:",
+		"qr": "Kode QR untuk aplikasi autentikator",
+		"key": "Atau tambahkan kunci ini secara manual:",
+		"copy": "Salin kunci",
+		"copied": "Disalin",
+		"then": "Lalu masukkan kode yang ditampilkan."
+	},
+	"return": {
+		"title": "Anda sudah masuk",
+		"text": "Mengembalikan Anda ke {app}."
+	},
+	"signUp": {
+		"title": "Buat akun",
+		"text": "Anda akan menggunakannya untuk masuk ke {app}.",
+		"submit": "Buat akun",
+		"have": "Saya sudah punya akun",
+		"closed": "Saat ini aplikasi ini tidak menerima akun baru.",
+		"invited": "Akun baru hanya melalui undangan. Gunakan alamat tempat undangan Anda dikirim."
+	},
+	"newPassword": {
+		"label": "Kata sandi baru",
+		"hint": "Minimal {count, plural, other {# karakter}}. Beberapa kata yang tidak berhubungan mudah diingat.",
+		"left": "{count, plural, other {# karakter}} lagi",
+		"enough": "Cukup panjang",
+		"tooShort": "Gunakan minimal {count, plural, other {# karakter}}.",
+		"tooLong": "Gunakan maksimal 128 karakter.",
+		"blocklisted": "Kata sandi ini ada dalam daftar kata sandi umum atau yang pernah bocor. Pilih yang lain.",
+		"sameAsPrevious": "Ini kata sandi Anda saat ini. Pilih yang lain."
+	},
+	"inbox": {
+		"title": "Periksa email Anda",
+		"signUp": "Kami mengirim pesan ke <mail>{email}</mail>. Ikuti langkah di dalamnya dalam 24 jam.",
+		"signUpInvited": "Jika <mail>{email}</mail> memiliki undangan, kami telah mengirim pesan ke alamat itu. Ikuti langkah di dalamnya dalam 24 jam.",
+		"reset": "Jika <mail>{email}</mail> memiliki akun, kami telah mengirim tautan ke alamat itu. Tautan berfungsi satu kali, selama 30 menit.",
+		"help": "Belum ada? Lihat folder spam, atau periksa apakah ada salah ketik pada alamat.",
+		"other": "Gunakan email lain"
+	},
+	"forgot": {
+		"title": "Atur ulang kata sandi",
+		"text": "Masukkan email Anda dan kami akan mengirim tautan.",
+		"submit": "Kirim tautan"
+	},
+	"reset": {
+		"title": "Pilih kata sandi baru",
+		"text": "Setelah disimpan, Anda akan keluar dari semua perangkat.",
+		"submit": "Simpan kata sandi",
+		"doneTitle": "Kata sandi disimpan",
+		"doneText": "Anda telah keluar dari semua perangkat. Masuk dengan kata sandi baru.",
+		"doneMfa": "Jika menggunakan aplikasi autentikator, Anda tetap memerlukan kodenya."
+	},
+	"verify": {
+		"title": "Konfirmasi email Anda",
+		"text": "Masukkan kata sandi yang Anda pilih saat membuat akun.",
+		"submit": "Konfirmasi email",
+		"wrong": "Itu bukan kata sandi akun ini. Jika bukan Anda yang memilihnya, buat yang baru.",
+		"unknown": "Saya tidak tahu kata sandinya",
+		"doneTitle": "Email dikonfirmasi",
+		"doneText": "Sekarang Anda dapat masuk."
+	},
+	"deadLink": {
+		"title": "Tautan ini tidak berfungsi lagi",
+		"text": "Mungkin sudah kedaluwarsa atau sudah digunakan.",
+		"again": "Kirim tautan baru",
+		"signIn": "Kembali ke aplikasi Anda dan coba masuk."
+	},
+	"signOut": {
+		"title": "Keluar?",
+		"text": "Lain kali Anda memerlukan kata sandi untuk masuk.",
+		"submit": "Keluar",
+		"stay": "Tetap masuk",
+		"busy": "Sebentar…",
+		"expiredTitle": "Permintaan keluar ini sudah kedaluwarsa",
+		"expiredText": "Kembali ke aplikasi Anda dan keluar lagi."
+	},
+	"expired": {
+		"title": "Proses masuk ini sudah kedaluwarsa",
+		"text": "Kembali ke aplikasi Anda dan mulai lagi. Tidak ada yang hilang."
+	}
+}

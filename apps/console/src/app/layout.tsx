@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+import { directionOf } from '@vrata/ui';
 import type { Metadata } from 'next';
 import { headers } from 'next/headers';
 import type { ReactNode } from 'react';
@@ -22,6 +23,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
 	return (
 		<html
 			lang={locale}
+			dir={directionOf(locale)}
 			data-theme={theme === 'system' ? undefined : theme}
 			className={fontVariables}
 		>

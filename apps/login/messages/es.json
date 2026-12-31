@@ -1,0 +1,133 @@
+{
+	"meta": {
+		"title": "Iniciar sesión · Vrata"
+	},
+	"common": {
+		"language": "Idioma",
+		"email": "Correo electrónico",
+		"password": "Contraseña",
+		"show": "Mostrar",
+		"hide": "Ocultar",
+		"emailInvalid": "Escribe una dirección de correo, por ejemplo nombre@example.com.",
+		"passwordMissing": "Escribe tu contraseña.",
+		"failed": "No ha funcionado. Inténtalo de nuevo.",
+		"unavailable": "No podemos conectar con el servidor. Comprueba tu conexión e inténtalo de nuevo.",
+		"tooMany": "Demasiados intentos. Espera unos minutos e inténtalo de nuevo.",
+		"breadcrumb": "Ruta de navegación",
+		"signIn": "Iniciar sesión",
+		"toConsole": "Abrir la consola"
+	},
+	"home": {
+		"title": "Empieza desde tu aplicación",
+		"text": "Abre la aplicación que quieras usar y elige iniciar sesión. Te llevará a la página correcta."
+	},
+	"notFound": {
+		"title": "Esta página no existe",
+		"text": "Comprueba la dirección o vuelve a tu aplicación e inicia sesión de nuevo."
+	},
+	"failedPage": {
+		"title": "Algo ha salido mal",
+		"text": "El problema es nuestro, no tuyo. Inténtalo de nuevo en un minuto.",
+		"retry": "Intentar de nuevo",
+		"reference": "Si sigue ocurriendo, indica este número al servicio de asistencia:"
+	},
+	"signIn": {
+		"title": "Iniciar sesión en {app}",
+		"submit": "Iniciar sesión",
+		"wrong": "Correo o contraseña incorrectos. Comprueba el idioma del teclado y el bloqueo de mayúsculas.",
+		"forgot": "¿Olvidaste la contraseña?",
+		"create": "Crear una cuenta"
+	},
+	"code": {
+		"title": "Escribe el código de tu aplicación",
+		"text": "Abre tu aplicación de autenticación y busca el código de Vrata.",
+		"label": "Código de 6 dígitos",
+		"submit": "Confirmar",
+		"wrong": "Ese código no ha funcionado. Espera al siguiente en la aplicación y escríbelo.",
+		"lockedTitle": "Demasiados códigos incorrectos",
+		"lockedText": "Espera 15 minutos, vuelve a tu aplicación e inicia sesión de nuevo."
+	},
+	"authenticator": {
+		"title": "Configura tu aplicación de autenticación",
+		"text": "Necesitarás un código de ella cada vez que inicies sesión.",
+		"start": "Configurar ahora",
+		"open": "Abrir la aplicación de autenticación",
+		"scan": "Escanea este código con la aplicación:",
+		"qr": "Código QR para la aplicación de autenticación",
+		"key": "O añade esta clave a mano:",
+		"copy": "Copiar clave",
+		"copied": "Copiada",
+		"then": "Después escribe el código que muestra."
+	},
+	"return": {
+		"title": "Has iniciado sesión",
+		"text": "Te llevamos de vuelta a {app}."
+	},
+	"signUp": {
+		"title": "Crear una cuenta",
+		"text": "La usarás para iniciar sesión en {app}.",
+		"submit": "Crear cuenta",
+		"have": "Ya tengo una cuenta",
+		"closed": "Esta aplicación no acepta cuentas nuevas en este momento.",
+		"invited": "Las cuentas nuevas son por invitación. Usa la dirección a la que se envió tu invitación."
+	},
+	"newPassword": {
+		"label": "Nueva contraseña",
+		"hint": "Al menos {count, plural, one {# carácter} other {# caracteres}}. Varias palabras sin relación entre sí son fáciles de recordar.",
+		"left": "{count, plural, one {Falta # carácter} other {Faltan # caracteres}}",
+		"enough": "Longitud suficiente",
+		"tooShort": "Usa al menos {count, plural, one {# carácter} other {# caracteres}}.",
+		"tooLong": "Usa 128 caracteres o menos.",
+		"blocklisted": "Esta contraseña está en una lista de contraseñas comunes o filtradas. Elige otra.",
+		"sameAsPrevious": "Esta es tu contraseña actual. Elige otra."
+	},
+	"inbox": {
+		"title": "Revisa tu correo",
+		"signUp": "Hemos enviado un mensaje a <mail>{email}</mail>. Sigue los pasos que indica en un plazo de 24 horas.",
+		"signUpInvited": "Si <mail>{email}</mail> tiene una invitación, le hemos enviado un mensaje. Sigue los pasos que indica en un plazo de 24 horas.",
+		"reset": "Si <mail>{email}</mail> tiene una cuenta, le hemos enviado un enlace. Funciona una sola vez, durante 30 minutos.",
+		"help": "¿No ha llegado nada? Mira en la carpeta de spam o comprueba que la dirección no tenga errores.",
+		"other": "Usar otro correo"
+	},
+	"forgot": {
+		"title": "Restablecer la contraseña",
+		"text": "Escribe tu correo y te enviaremos un enlace.",
+		"submit": "Enviar enlace"
+	},
+	"reset": {
+		"title": "Elige una nueva contraseña",
+		"text": "Al guardarla se cerrará tu sesión en todos los dispositivos.",
+		"submit": "Guardar contraseña",
+		"doneTitle": "Contraseña guardada",
+		"doneText": "Se ha cerrado tu sesión en todos los dispositivos. Inicia sesión con la nueva contraseña.",
+		"doneMfa": "Si usas una aplicación de autenticación, seguirás necesitando su código."
+	},
+	"verify": {
+		"title": "Confirma tu correo",
+		"text": "Escribe la contraseña que elegiste al crear la cuenta.",
+		"submit": "Confirmar correo",
+		"wrong": "Esa no es la contraseña de esta cuenta. Si no la elegiste tú, establece una nueva.",
+		"unknown": "No sé la contraseña",
+		"doneTitle": "Correo confirmado",
+		"doneText": "Ya puedes iniciar sesión."
+	},
+	"deadLink": {
+		"title": "Este enlace ya no funciona",
+		"text": "Puede que haya caducado o que ya se haya usado.",
+		"again": "Enviar un enlace nuevo",
+		"signIn": "Vuelve a tu aplicación e intenta iniciar sesión."
+	},
+	"signOut": {
+		"title": "¿Cerrar sesión?",
+		"text": "La próxima vez necesitarás tu contraseña para iniciar sesión.",
+		"submit": "Cerrar sesión",
+		"stay": "Seguir conectado",
+		"busy": "Un momento…",
+		"expiredTitle": "Este cierre de sesión ha caducado",
+		"expiredText": "Vuelve a tu aplicación y cierra sesión de nuevo."
+	},
+	"expired": {
+		"title": "Este inicio de sesión ha caducado",
+		"text": "Vuelve a tu aplicación y empieza de nuevo. No se ha perdido nada."
+	}
+}

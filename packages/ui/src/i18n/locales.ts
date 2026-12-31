@@ -2,7 +2,29 @@
 // Supported languages and how a page picks one (F0.4). Pure functions: the apps pass in what
 // they read from the request.
 
-export const LOCALES = ['en', 'de', 'fr', 'cs', 'uk'] as const;
+/** In the order of the language menu. The e-mails have the same list (`@vrata/contracts`). */
+export const LOCALES = [
+	'en',
+	'cs',
+	'de',
+	'es',
+	'fr',
+	'id',
+	'it',
+	'nl',
+	'pl',
+	'pt',
+	'ro',
+	'vi',
+	'tr',
+	'ru',
+	'uk',
+	'ar',
+	'hi',
+	'zh',
+	'ja',
+	'ko',
+] as const;
 export type Locale = (typeof LOCALES)[number];
 export const DEFAULT_LOCALE: Locale = 'en';
 
@@ -15,11 +37,31 @@ export const LOCALE_COOKIE = '__Host-vrata-locale';
 /** Each language named in itself, as language menus do. */
 export const LOCALE_NAMES: Readonly<Record<Locale, string>> = {
 	en: 'English',
-	de: 'Deutsch',
-	fr: 'Français',
 	cs: 'Čeština',
+	de: 'Deutsch',
+	es: 'Español',
+	fr: 'Français',
+	id: 'Bahasa Indonesia',
+	it: 'Italiano',
+	nl: 'Nederlands',
+	pl: 'Polski',
+	pt: 'Português (Brasil)',
+	ro: 'Română',
+	vi: 'Tiếng Việt',
+	tr: 'Türkçe',
+	ru: 'Русский',
 	uk: 'Українська',
+	ar: 'العربية',
+	hi: 'हिन्दी',
+	zh: '简体中文',
+	ja: '日本語',
+	ko: '한국어',
 };
+
+/** For the `dir` attribute of the page. */
+export function directionOf(locale: Locale): 'ltr' | 'rtl' {
+	return locale === 'ar' ? 'rtl' : 'ltr';
+}
 
 export function isLocale(value: unknown): value is Locale {
 	return typeof value === 'string' && (LOCALES as readonly string[]).includes(value);

@@ -1,0 +1,133 @@
+{
+	"meta": {
+		"title": "Accedi · Vrata"
+	},
+	"common": {
+		"language": "Lingua",
+		"email": "Email",
+		"password": "Password",
+		"show": "Mostra",
+		"hide": "Nascondi",
+		"emailInvalid": "Inserisci un indirizzo email, ad esempio nome@example.com.",
+		"passwordMissing": "Inserisci la password.",
+		"failed": "Non ha funzionato. Riprova.",
+		"unavailable": "Non riusciamo a raggiungere il server. Controlla la connessione e riprova.",
+		"tooMany": "Troppi tentativi. Aspetta qualche minuto e riprova.",
+		"breadcrumb": "Percorso di navigazione",
+		"signIn": "Accedi",
+		"toConsole": "Apri la console"
+	},
+	"home": {
+		"title": "Inizia dalla tua app",
+		"text": "Apri l’app che vuoi usare e scegli di accedere. Ti porterà alla pagina giusta."
+	},
+	"notFound": {
+		"title": "Questa pagina non esiste",
+		"text": "Controlla l’indirizzo oppure torna alla tua app e accedi di nuovo."
+	},
+	"failedPage": {
+		"title": "Qualcosa è andato storto",
+		"text": "Il problema è nostro, non tuo. Riprova tra un minuto.",
+		"retry": "Riprova",
+		"reference": "Se continua a succedere, comunica questo numero all’assistenza:"
+	},
+	"signIn": {
+		"title": "Accedi a {app}",
+		"submit": "Accedi",
+		"wrong": "Email o password errata. Controlla la lingua della tastiera e il blocco maiuscole.",
+		"forgot": "Password dimenticata?",
+		"create": "Crea un account"
+	},
+	"code": {
+		"title": "Inserisci il codice della tua app",
+		"text": "Apri l’app di autenticazione e trova il codice per Vrata.",
+		"label": "Codice a 6 cifre",
+		"submit": "Conferma",
+		"wrong": "Questo codice non ha funzionato. Aspetta il prossimo nell’app e inseriscilo.",
+		"lockedTitle": "Troppi codici errati",
+		"lockedText": "Aspetta 15 minuti, poi torna alla tua app e accedi di nuovo."
+	},
+	"authenticator": {
+		"title": "Configura l’app di autenticazione",
+		"text": "Ti servirà un suo codice ogni volta che accedi.",
+		"start": "Configura ora",
+		"open": "Apri l’app di autenticazione",
+		"scan": "Scansiona questo codice con l’app:",
+		"qr": "Codice QR per l’app di autenticazione",
+		"key": "Oppure aggiungi questa chiave a mano:",
+		"copy": "Copia chiave",
+		"copied": "Copiata",
+		"then": "Poi inserisci il codice che mostra."
+	},
+	"return": {
+		"title": "Hai effettuato l’accesso",
+		"text": "Ti riportiamo a {app}."
+	},
+	"signUp": {
+		"title": "Crea un account",
+		"text": "Lo userai per accedere a {app}.",
+		"submit": "Crea account",
+		"have": "Ho già un account",
+		"closed": "Al momento questa app non accetta nuovi account.",
+		"invited": "I nuovi account sono solo su invito. Usa l’indirizzo a cui è stato inviato l’invito."
+	},
+	"newPassword": {
+		"label": "Nuova password",
+		"hint": "Almeno {count, plural, one {# carattere} other {# caratteri}}. Alcune parole senza legame tra loro sono facili da ricordare.",
+		"left": "{count, plural, one {Manca # carattere} other {Mancano # caratteri}}",
+		"enough": "Lunghezza sufficiente",
+		"tooShort": "Usa almeno {count, plural, one {# carattere} other {# caratteri}}.",
+		"tooLong": "Usa al massimo 128 caratteri.",
+		"blocklisted": "Questa password è in un elenco di password comuni o trapelate. Scegline un’altra.",
+		"sameAsPrevious": "Questa è la tua password attuale. Scegline un’altra."
+	},
+	"inbox": {
+		"title": "Controlla la tua email",
+		"signUp": "Abbiamo inviato un messaggio a <mail>{email}</mail>. Segui i passaggi indicati entro 24 ore.",
+		"signUpInvited": "Se <mail>{email}</mail> ha un invito, abbiamo inviato un messaggio a questo indirizzo. Segui i passaggi indicati entro 24 ore.",
+		"reset": "Se <mail>{email}</mail> ha un account, abbiamo inviato un link a questo indirizzo. Funziona una sola volta, per 30 minuti.",
+		"help": "Non è arrivato nulla? Guarda nella cartella dello spam o controlla che l’indirizzo sia corretto.",
+		"other": "Usa un’altra email"
+	},
+	"forgot": {
+		"title": "Reimposta la password",
+		"text": "Inserisci la tua email e ti invieremo un link.",
+		"submit": "Invia link"
+	},
+	"reset": {
+		"title": "Scegli una nuova password",
+		"text": "Salvandola uscirai dall’account su tutti i dispositivi.",
+		"submit": "Salva password",
+		"doneTitle": "Password salvata",
+		"doneText": "Sei uscito dall’account su tutti i dispositivi. Accedi con la nuova password.",
+		"doneMfa": "Se usi un’app di autenticazione, ti servirà ancora il suo codice."
+	},
+	"verify": {
+		"title": "Conferma la tua email",
+		"text": "Inserisci la password che hai scelto quando hai creato l’account.",
+		"submit": "Conferma email",
+		"wrong": "Questa non è la password di questo account. Se non l’hai scelta tu, impostane una nuova.",
+		"unknown": "Non conosco la password",
+		"doneTitle": "Email confermata",
+		"doneText": "Ora puoi accedere."
+	},
+	"deadLink": {
+		"title": "Questo link non funziona più",
+		"text": "Potrebbe essere scaduto o già stato usato.",
+		"again": "Invia un nuovo link",
+		"signIn": "Torna alla tua app e prova ad accedere."
+	},
+	"signOut": {
+		"title": "Vuoi uscire?",
+		"text": "La prossima volta ti servirà la password per accedere.",
+		"submit": "Esci",
+		"stay": "Resta connesso",
+		"busy": "Un momento…",
+		"expiredTitle": "Questa richiesta di uscita è scaduta",
+		"expiredText": "Torna alla tua app ed esci di nuovo."
+	},
+	"expired": {
+		"title": "Questo accesso è scaduto",
+		"text": "Torna alla tua app e ricomincia. Non hai perso nulla."
+	}
+}

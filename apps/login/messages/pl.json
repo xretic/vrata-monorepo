@@ -1,0 +1,133 @@
+{
+	"meta": {
+		"title": "Logowanie · Vrata"
+	},
+	"common": {
+		"language": "Język",
+		"email": "Adres e-mail",
+		"password": "Hasło",
+		"show": "Pokaż",
+		"hide": "Ukryj",
+		"emailInvalid": "Wpisz adres e-mail, na przykład imie@example.com.",
+		"passwordMissing": "Wpisz hasło.",
+		"failed": "Nie udało się. Spróbuj ponownie.",
+		"unavailable": "Nie możemy połączyć się z serwerem. Sprawdź połączenie i spróbuj ponownie.",
+		"tooMany": "Zbyt wiele prób. Odczekaj kilka minut i spróbuj ponownie.",
+		"breadcrumb": "Ścieżka nawigacji",
+		"signIn": "Zaloguj się",
+		"toConsole": "Otwórz konsolę"
+	},
+	"home": {
+		"title": "Zacznij od swojej aplikacji",
+		"text": "Otwórz aplikację, z której chcesz korzystać, i wybierz logowanie. Przeniesie Cię ona na właściwą stronę."
+	},
+	"notFound": {
+		"title": "Ta strona nie istnieje",
+		"text": "Sprawdź adres albo wróć do aplikacji i zaloguj się ponownie."
+	},
+	"failedPage": {
+		"title": "Coś poszło nie tak",
+		"text": "To nasz błąd, nie Twój. Spróbuj ponownie za minutę.",
+		"retry": "Spróbuj ponownie",
+		"reference": "Jeśli problem się powtarza, podaj pomocy technicznej ten numer:"
+	},
+	"signIn": {
+		"title": "Zaloguj się do {app}",
+		"submit": "Zaloguj się",
+		"wrong": "Nieprawidłowy adres e-mail lub hasło. Sprawdź język klawiatury i klawisz Caps Lock.",
+		"forgot": "Nie pamiętasz hasła?",
+		"create": "Utwórz konto"
+	},
+	"code": {
+		"title": "Wpisz kod z aplikacji",
+		"text": "Otwórz aplikację uwierzytelniającą i znajdź kod dla Vrata.",
+		"label": "6-cyfrowy kod",
+		"submit": "Potwierdź",
+		"wrong": "Ten kod nie zadziałał. Poczekaj na następny w aplikacji i wpisz go.",
+		"lockedTitle": "Zbyt wiele błędnych kodów",
+		"lockedText": "Odczekaj 15 minut, a potem wróć do aplikacji i zaloguj się ponownie."
+	},
+	"authenticator": {
+		"title": "Skonfiguruj aplikację uwierzytelniającą",
+		"text": "Kod z niej będzie potrzebny przy każdym logowaniu.",
+		"start": "Skonfiguruj teraz",
+		"open": "Otwórz aplikację uwierzytelniającą",
+		"scan": "Zeskanuj ten kod w aplikacji:",
+		"qr": "Kod QR dla aplikacji uwierzytelniającej",
+		"key": "Albo dodaj ten klucz ręcznie:",
+		"copy": "Kopiuj klucz",
+		"copied": "Skopiowano",
+		"then": "Następnie wpisz kod, który pokazuje aplikacja."
+	},
+	"return": {
+		"title": "Zalogowano",
+		"text": "Wracamy do {app}."
+	},
+	"signUp": {
+		"title": "Utwórz konto",
+		"text": "Będzie służyć do logowania do {app}.",
+		"submit": "Utwórz konto",
+		"have": "Mam już konto",
+		"closed": "Ta aplikacja nie przyjmuje teraz nowych kont.",
+		"invited": "Nowe konta są tylko na zaproszenie. Użyj adresu, na który wysłano zaproszenie."
+	},
+	"newPassword": {
+		"label": "Nowe hasło",
+		"hint": "Co najmniej {count, plural, one {# znak} few {# znaki} many {# znaków} other {# znaku}}. Kilka niepowiązanych ze sobą słów łatwo zapamiętać.",
+		"left": "{count, plural, one {Brakuje # znaku} other {Brakuje # znaków}}",
+		"enough": "Wystarczająco długie",
+		"tooShort": "Użyj co najmniej {count, plural, one {# znaku} other {# znaków}}.",
+		"tooLong": "Użyj najwyżej 128 znaków.",
+		"blocklisted": "To hasło jest na liście popularnych lub ujawnionych haseł. Wybierz inne.",
+		"sameAsPrevious": "To Twoje obecne hasło. Wybierz inne."
+	},
+	"inbox": {
+		"title": "Sprawdź pocztę",
+		"signUp": "Wysłaliśmy wiadomość na adres <mail>{email}</mail>. Wykonaj opisane w niej kroki w ciągu 24 godzin.",
+		"signUpInvited": "Jeśli adres <mail>{email}</mail> ma zaproszenie, wysłaliśmy na niego wiadomość. Wykonaj opisane w niej kroki w ciągu 24 godzin.",
+		"reset": "Jeśli adres <mail>{email}</mail> ma konto, wysłaliśmy na niego link. Działa raz, przez 30 minut.",
+		"help": "Nic nie przyszło? Zajrzyj do folderu ze spamem albo sprawdź, czy w adresie nie ma literówki.",
+		"other": "Użyj innego adresu"
+	},
+	"forgot": {
+		"title": "Zresetuj hasło",
+		"text": "Wpisz swój adres e-mail, a wyślemy Ci link.",
+		"submit": "Wyślij link"
+	},
+	"reset": {
+		"title": "Wybierz nowe hasło",
+		"text": "Po zapisaniu nastąpi wylogowanie na wszystkich urządzeniach.",
+		"submit": "Zapisz hasło",
+		"doneTitle": "Hasło zapisane",
+		"doneText": "Nastąpiło wylogowanie na wszystkich urządzeniach. Zaloguj się nowym hasłem.",
+		"doneMfa": "Jeśli używasz aplikacji uwierzytelniającej, kod z niej nadal będzie potrzebny."
+	},
+	"verify": {
+		"title": "Potwierdź adres e-mail",
+		"text": "Wpisz hasło wybrane przy tworzeniu konta.",
+		"submit": "Potwierdź adres",
+		"wrong": "To nie jest hasło do tego konta. Jeśli to nie Ty je wybrałeś lub wybrałaś, ustaw nowe.",
+		"unknown": "Nie znam hasła",
+		"doneTitle": "Adres e-mail potwierdzony",
+		"doneText": "Możesz się teraz zalogować."
+	},
+	"deadLink": {
+		"title": "Ten link już nie działa",
+		"text": "Mógł wygasnąć lub zostać już użyty.",
+		"again": "Wyślij nowy link",
+		"signIn": "Wróć do aplikacji i spróbuj się zalogować."
+	},
+	"signOut": {
+		"title": "Wylogować się?",
+		"text": "Następnym razem do zalogowania będzie potrzebne hasło.",
+		"submit": "Wyloguj się",
+		"stay": "Pozostań w systemie",
+		"busy": "Chwileczkę…",
+		"expiredTitle": "To wylogowanie wygasło",
+		"expiredText": "Wróć do aplikacji i wyloguj się ponownie."
+	},
+	"expired": {
+		"title": "To logowanie wygasło",
+		"text": "Wróć do aplikacji i zacznij od nowa. Nic nie przepadło."
+	}
+}

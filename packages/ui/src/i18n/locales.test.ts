@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it } from 'vitest';
-import { negotiateLocale, parseAcceptLanguage } from './locales.js';
+import { directionOf, LOCALES, negotiateLocale, parseAcceptLanguage } from './locales.js';
 
 describe('negotiateLocale', () => {
 	it('prefers ui_locales from the application, then the cookie, then Accept-Language', () => {
@@ -12,7 +12,7 @@ describe('negotiateLocale', () => {
 	});
 
 	it('takes the first supported tag of ui_locales and matches regional tags', () => {
-		expect(negotiateLocale({ uiLocales: 'pl es-MX de-AT fr' })).toBe('de');
+		expect(negotiateLocale({ uiLocales: 'sw fi-FI de-AT fr' })).toBe('de');
 	});
 
 	it('ignores a cookie that is not a supported locale', () => {
@@ -20,7 +20,13 @@ describe('negotiateLocale', () => {
 	});
 
 	it('falls back to English when nothing is supported', () => {
-		expect(negotiateLocale({ uiLocales: 'pl', acceptLanguage: 'es-ES,pl;q=0.8' })).toBe('en');
+		expect(negotiateLocale({ uiLocales: 'sw', acceptLanguage: 'fi-FI,sw;q=0.8' })).toBe('en');
+	});
+});
+
+describe('directionOf', () => {
+	it('is right to left for Arabic only', () => {
+		expect(LOCALES.filter((locale) => directionOf(locale) === 'rtl')).toEqual(['ar']);
 	});
 });
 
