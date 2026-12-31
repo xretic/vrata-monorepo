@@ -89,7 +89,7 @@ flowchart TD
 | F0.6 | 🟡 | M | S | F0.1 | React lint rules (`dom/no-dangerously-set-innerhtml` = error, hooks, a11y via oxlint). | a test component with `dangerouslySetInnerHTML` fails CI |
 | F0.7 | 🔴 | M | S | F0.1 | Feature-Sliced Design import rules in `dependency-cruiser` ([ADR-0021](../adr/0021-frontend-structure-and-state.md)). | an import that breaks each rule fails `pnpm depcruise` |
 | F0.2 | 🔴 | M+C | M | F0.1 | `proxy.ts` in each app: CSP nonce + security headers (SEC-WEB-01/02). | header assertions |
-| F0.4 | 🟢 | C | S | F0.1 | use-intl (core of next-intl, see `docs/stack.md`) with `en`, `de`, `fr`, `cs`, `uk`; locale from `ui_locales` → cookie → `Accept-Language`. | switching locale works |
+| F0.4 | 🟢 | C | S | F0.1 | use-intl (core of next-intl, see `docs/stack.md`) with 20 languages; locale from `ui_locales` → cookie → `Accept-Language`. | switching locale works |
 | B0.6 | 🟡 | M+C | M | B0.4b, F0.2 | Full stack in Docker: Dockerfiles build every app, `pnpm docker:up` healthy, Caddy routes per [routing](../architecture/routing-and-origins.md). | clean clone → `pnpm dev:setup && pnpm docker:up` → all healthy on macOS/Linux/WSL2 |
 | F0.5 | 🟢 | C | M | B0.6 | Playwright in `e2e/` with axe-core; CI e2e job activates. Runs against stand-ins first (`e2e/backend/`); B0.6 switches it to the full stack. | e2e job green in CI |
 | B0.8 | 🟢 | C | S | F0.5 | A newcomer follows `docs/contributing/*` from a clean machine and fixes every gap. | doc-fix PR merged |
@@ -130,7 +130,9 @@ flowchart TD
     B116 & B129 --> B130[B1.30 headless second step 🔴]
     B115 & B117 & B129 --> B131[B1.31 headless registration and reset 🔴]
     B127 & B130 & B131 --> B132[B1.32 headless demo and guide]
-    B120 & B121 & B115 & B117 & B132 --> B122[B1.22 security suite complete]
+    B132 --> B133[B1.33 sites use the API only 🔴]
+    B133 --> B134[B1.34 organizations of customers 🔴]
+    B120 & B121 & B115 & B117 & B134 --> B122[B1.22 security suite complete]
     B122 --> B123[B1.23 ZAP + Trivy] --> B124[B1.24 threat model, v0.1.0-alpha]
     B124 --> G1{{Gate 1}}
 ```
@@ -141,8 +143,7 @@ dependency:
 
 | Frontend step | Needs merged |
 |---|---|
-| F1.1 interaction shell, F1.3 sign-in, F1.6 consent | B1.11 |
-| F1.2 realm branding v1 | B1.2, B1.3 |
+| F1.1 interaction shell, F1.3 sign-in | B1.11 |
 | F1.4 sign-up, F1.5 verification and reset pages | B1.14, B1.15 |
 | F1.7 TOTP enrollment | B1.16 |
 | F1.8 logout pages | B1.7 |

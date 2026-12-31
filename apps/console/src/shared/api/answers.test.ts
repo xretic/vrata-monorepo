@@ -16,14 +16,8 @@ const at = '2027-01-01T00:00:00.000Z';
 const client = {
 	clientId: 'shop',
 	name: 'Shop',
-	type: 'confidential',
-	firstParty: false,
-	headless: true,
-	verifyEmailUri: null,
+	verifyEmailUri: 'https://shop.example.test/verify',
 	resetPasswordUri: null,
-	redirectUris: ['https://shop.example.test/cb'],
-	postLogoutRedirectUris: [],
-	grantTypes: ['authorization_code'],
 	createdAt: at,
 	updatedAt: at,
 };

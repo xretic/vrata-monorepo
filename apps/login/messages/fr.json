@@ -14,7 +14,8 @@
 		"unavailable": "Le serveur est injoignable. Vérifiez votre connexion et réessayez.",
 		"tooMany": "Trop de tentatives. Attendez quelques minutes et réessayez.",
 		"breadcrumb": "Fil d’Ariane",
-		"signIn": "Connexion"
+		"signIn": "Connexion",
+		"toConsole": "Ouvrir la console"
 	},
 	"home": {
 		"title": "Commencez depuis votre application",
@@ -23,6 +24,12 @@
 	"notFound": {
 		"title": "Cette page n’existe pas",
 		"text": "Vérifiez l’adresse, ou revenez à votre application et reconnectez-vous."
+	},
+	"failedPage": {
+		"title": "Une erreur est survenue",
+		"text": "Le problème vient de nous, pas de vous. Réessayez dans une minute.",
+		"retry": "Réessayer",
+		"reference": "Si cela se reproduit, donnez ce numéro à l’assistance :"
 	},
 	"signIn": {
 		"title": "Connexion à {app}",
@@ -52,17 +59,6 @@
 		"copied": "Copié",
 		"then": "Saisissez ensuite le code affiché."
 	},
-	"consent": {
-		"title": "{app} demande un accès",
-		"text": "Si vous acceptez, cette application pourra :",
-		"email": "voir votre adresse e-mail",
-		"profile": "voir votre nom",
-		"offline": "garder l’accès quand vous ne l’utilisez pas",
-		"openid": "savoir que c’est vous",
-		"other": "utiliser « {scope} »",
-		"allow": "Autoriser",
-		"deny": "Refuser"
-	},
 	"return": {
 		"title": "Vous êtes connecté",
 		"text": "Retour à {app}."
@@ -72,7 +68,8 @@
 		"text": "Il vous servira à vous connecter à {app}.",
 		"submit": "Créer le compte",
 		"have": "J’ai déjà un compte",
-		"closed": "Cette application n’accepte pas de nouveaux comptes pour le moment."
+		"closed": "Cette application n’accepte pas de nouveaux comptes pour le moment.",
+		"invited": "Les nouveaux comptes sont réservés aux personnes invitées. Utilisez l’adresse qui a reçu l’invitation."
 	},
 	"newPassword": {
 		"label": "Nouveau mot de passe",
@@ -87,6 +84,7 @@
 	"inbox": {
 		"title": "Consultez vos e-mails",
 		"signUp": "Nous avons envoyé un message à <mail>{email}</mail>. Suivez ses instructions dans les 24 heures.",
+		"signUpInvited": "Si <mail>{email}</mail> a une invitation, nous y avons envoyé un message. Suivez ses instructions dans les 24 heures.",
 		"reset": "Si <mail>{email}</mail> a un compte, nous y avons envoyé un lien. Il fonctionne une seule fois, pendant 30 minutes.",
 		"help": "Rien reçu ? Regardez dans les courriers indésirables ou vérifiez l’adresse.",
 		"other": "Utiliser une autre adresse e-mail"
@@ -101,7 +99,7 @@
 		"text": "L’enregistrer vous déconnecte de tous vos appareils.",
 		"submit": "Enregistrer le mot de passe",
 		"doneTitle": "Mot de passe enregistré",
-		"doneText": "Vous êtes déconnecté de tous vos appareils. Revenez à votre application et connectez-vous avec le nouveau mot de passe.",
+		"doneText": "Vous êtes déconnecté de tous vos appareils. Connectez-vous avec le nouveau mot de passe.",
 		"doneMfa": "Si vous utilisez une application d’authentification, son code vous sera toujours demandé."
 	},
 	"verify": {
@@ -111,7 +109,7 @@
 		"wrong": "Ce n’est pas le mot de passe de ce compte. Si vous ne l’avez pas choisi, définissez-en un nouveau.",
 		"unknown": "Je ne connais pas le mot de passe",
 		"doneTitle": "Adresse confirmée",
-		"doneText": "Revenez à votre application et connectez-vous. Vous pouvez fermer cette page."
+		"doneText": "Vous pouvez maintenant vous connecter."
 	},
 	"deadLink": {
 		"title": "Ce lien ne fonctionne plus",

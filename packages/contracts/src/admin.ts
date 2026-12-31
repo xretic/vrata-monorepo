@@ -3,11 +3,11 @@
 // are additive only; enum-like fields documented as "may grow" can gain values.
 
 import { z } from 'zod';
-import { LOCALES } from './realm-settings.js';
+import { LOCALES, sessionLimits } from './realm-settings.js';
 import { storable } from './text.js';
-import { redirectUri } from './uri.js';
+import { pageUri } from './uri.js';
 
-export { redirectUri };
+export { pageUri };
 
 const MAX_PAGE = 100;
 
@@ -20,115 +20,39 @@ const MAX_BIGINT = '9223372036854775807';
 
 const limit = z.coerce.number().int().min(1).max(MAX_PAGE).default(50);
 
-const uriList = z
-	.array(redirectUri)
-	.max(20)
-	.refine((list) => new Set(list).size === list.length, { error: 'duplicate URI' });
-
-/** May grow. */
-export const CLIENT_GRANT_TYPES = [
-	'authorization_code',
-	'refresh_token',
-	'client_credentials',
-] as const;
-
-const clientSpecFields = {
+const siteFields = {
 	name: storable(z.string().trim().min(1).max(100)),
-	redirectUris: uriList,
-	postLogoutRedirectUris: uriList.default([]),
-	grantTypes: z
-		.array(z.enum(CLIENT_GRANT_TYPES))
-		.min(1)
-		.refine((list) => new Set(list).size === list.length, { error: 'duplicate grant type' })
-		.meta({
-			description:
-				'`authorization_code` needs a redirect URI; `refresh_token` needs `authorization_code`. ' +
-				'`client_credentials` is refused until the server offers it.',
-		}),
+	/**
+	 * SEC-API-06: the pages of the site that links in e-mails lead to. Whoever has such a page gets the one-time
+	 * tokens of the users who open it.
+	 */
+	verifyEmailUri: pageUri,
+	resetPasswordUri: pageUri,
 };
 
-interface SpecShape {
-	redirectUris: readonly string[];
-	grantTypes: readonly (typeof CLIENT_GRANT_TYPES)[number][];
-}
-
-function specIssues(spec: SpecShape): string | undefined {
-	const code = spec.grantTypes.includes('authorization_code');
-	if (code && spec.redirectUris.length === 0) return 'authorization_code needs a redirect URI';
-	if (spec.grantTypes.includes('refresh_token') && !code) {
-		return 'refresh_token needs authorization_code';
-	}
-	return undefined;
-}
-
-export const clientUpdateRequest = z.strictObject(clientSpecFields).superRefine((spec, ctx) => {
-	const issue = specIssues(spec);
-	if (issue !== undefined) ctx.addIssue({ code: 'custom', message: issue, path: ['grantTypes'] });
-});
+/** PUT …/clients/{clientId}: every field always, so that nothing changes by leaving it out. */
+export const clientUpdateRequest = z.strictObject(siteFields);
 export type ClientUpdateRequest = z.infer<typeof clientUpdateRequest>;
 
-export const clientCreateRequest = z
-	.strictObject({
-		...clientSpecFields,
-		clientId: clientIdParam,
-		/** `confidential` clients get a secret, shown once; `public` clients use PKCE only. */
-		type: z.enum(['confidential', 'public']),
-		/** First-party clients skip the consent screen. */
-		firstParty: z.boolean().default(false),
-	})
-	.superRefine((spec, ctx) => {
-		const issue = specIssues(spec);
-		if (issue !== undefined)
-			ctx.addIssue({ code: 'custom', message: issue, path: ['grantTypes'] });
-		if (spec.type === 'public' && spec.grantTypes.includes('client_credentials')) {
-			ctx.addIssue({
-				code: 'custom',
-				message: 'client_credentials needs a confidential client',
-				path: ['grantTypes'],
-			});
-		}
-	});
+export const clientCreateRequest = z.strictObject({ clientId: clientIdParam, ...siteFields });
 export type ClientCreateRequest = z.infer<typeof clientCreateRequest>;
 
+/** An application: the backend of a site, which signs users in through the API (ADR-0023). */
 export const clientResponse = z.strictObject({
 	clientId: z.string(),
 	name: z.string(),
-	type: z.enum(['confidential', 'public']),
-	firstParty: z.boolean(),
-	/** May call the headless sign-in API (ADR-0022). */
-	headless: z.boolean(),
-	/** Pages of the site that links in e-mails lead to; null: our own page (SEC-API-06). */
+	/** Null for the client of the console, which has pages of its own for this. */
 	verifyEmailUri: z.string().nullable(),
 	resetPasswordUri: z.string().nullable(),
-	redirectUris: z.array(z.string()),
-	postLogoutRedirectUris: z.array(z.string()),
-	grantTypes: z.array(z.string()),
 	createdAt: z.iso.datetime(),
 	updatedAt: z.iso.datetime(),
 });
 export type ClientResponse = z.infer<typeof clientResponse>;
 
-/**
- * PUT …/clients/{clientId}/headless (SEC-API-02). A call of its own, so that saving a client never
- * changes it by accident.
- */
-export const clientHeadlessRequest = z.strictObject({ enabled: z.boolean() });
-
-/**
- * PUT …/clients/{clientId}/email-links (SEC-API-06): where the links go in the mails that the headless
- * API causes. Whoever has such a page gets the one-time tokens of the users who open it, so only an
- * administrator sets it. Both fields always, so that nothing is removed by leaving it out.
- */
-export const clientEmailLinksRequest = z.strictObject({
-	verifyEmailUri: redirectUri.nullable(),
-	resetPasswordUri: redirectUri.nullable(),
-});
-export type ClientEmailLinksRequest = z.infer<typeof clientEmailLinksRequest>;
-
 /** The only responses that ever carry a client secret; it cannot be read again. */
 export const clientCreatedResponse = z.strictObject({
 	client: clientResponse,
-	clientSecret: z.string().optional(),
+	clientSecret: z.string(),
 });
 export const clientSecretResponse = z.strictObject({ clientSecret: z.string() });
 
@@ -149,19 +73,41 @@ const RESERVED_SLUGS: readonly string[] = ['system', 'master', 'admin', 'vrata']
  */
 const VISIBLE = /[^\p{C}\p{Z}\p{M}\p{Default_Ignorable_Code_Point}\u2800]/u;
 
+/**
+ * The name stands in the subject of e-mails that a site sends to strangers. So it is no address, which mail
+ * programs turn into a link, and not our own name. "Vrata Novák" is fine, the word means a gate in Czech. This
+ * stops the easy tricks and not every one: the last line of each mail says which site it is from.
+ */
+const ADDRESS = /[/\\@]|[\p{L}\p{N}-][.\u3002]\p{L}{2,}|\d+\.\d+\.\d+\.\d+/u;
+const OUR_NAME =
+	/^vrata(accounts?|admin|administration|administrator|console|idp|login|mail|security|service|support|team)*$/;
+/** Letters of two alphabets in one word look like one of them: "Vrаta" with a Cyrillic "а". */
+const MIXED =
+	/\p{Script=Latin}[\p{L}\p{M}]*[\p{Script=Cyrillic}\p{Script=Greek}]|[\p{Script=Cyrillic}\p{Script=Greek}][\p{L}\p{M}]*\p{Script=Latin}/u;
+const isMisleading = (name: string): boolean => {
+	const plain = name.normalize('NFKC');
+	const letters = plain.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+	return ADDRESS.test(plain) || MIXED.test(plain) || OUR_NAME.test(letters);
+};
+const isReservedSlug = (slug: string): boolean =>
+	RESERVED_SLUGS.includes(slug) || slug.startsWith('vrata-');
+
 /** The slug is part of the issuer and of every token, so it never changes. */
 export const realmCreateRequest = z.strictObject({
 	slug: z
 		.string()
 		.regex(/^[a-z0-9][a-z0-9-]{0,30}[a-z0-9]$/)
-		.refine((slug) => !RESERVED_SLUGS.includes(slug), { error: 'reserved slug' })
+		.refine((slug) => !isReservedSlug(slug), { error: 'reserved slug' })
 		.meta({
-			description: `Permanent. Reserved: ${RESERVED_SLUGS.map((slug) => `\`${slug}\``).join(', ')}.`,
+			description: `Permanent. Reserved: ${RESERVED_SLUGS.map((slug) => `\`${slug}\``).join(', ')}, and whatever starts with \`vrata-\`.`,
 		}),
 	/** Shown in e-mails, and cannot be changed yet: it needs a character that people can see. */
-	displayName: storable(z.string().trim().min(1).max(100)).refine((name) => VISIBLE.test(name), {
-		error: 'must contain a visible character',
-	}),
+	displayName: storable(z.string().trim().min(1).max(100))
+		.refine((name) => VISIBLE.test(name), {
+			error: 'must contain a visible character',
+		})
+		.refine((name) => !isMisleading(name), { error: 'an address, or a reserved name' })
+		.meta({ description: 'Shown in e-mails. No web or e-mail address, and not Vrata itself.' }),
 	/** Language of the e-mails. */
 	locale: z.enum(LOCALES).default('en'),
 	/**
@@ -172,14 +118,68 @@ export const realmCreateRequest = z.strictObject({
 		description:
 			'Whether anybody may register. Permanent for now; without it the organization gets no users.',
 	}),
+	/** SEC-SESS-05. */
+	session: sessionLimits.optional(),
 });
 export type RealmCreateRequest = z.infer<typeof realmCreateRequest>;
+
+/** Roles of people in an organization (ADR-0024). */
+export const MEMBER_ROLES = ['owner', 'admin', 'viewer'] as const;
+export const memberRole = z.enum(MEMBER_ROLES);
+export type MemberRole = z.infer<typeof memberRole>;
 
 export const realmResponse = z.strictObject({
 	slug: z.string(),
 	displayName: z.string(),
 	createdAt: z.iso.datetime(),
+	/** The caller's role as a member; null for an operator of Vrata who is not one. */
+	role: memberRole.nullable(),
+	/** What the caller may do in this realm. May grow. */
+	permissions: z.array(z.string()),
 });
+export type RealmResponse = z.infer<typeof realmResponse>;
+
+export const memberResponse = z.strictObject({
+	userId: z.uuid(),
+	email: z.string(),
+	displayName: z.string().nullable(),
+	role: memberRole,
+	joinedAt: z.iso.datetime(),
+});
+export type MemberResponse = z.infer<typeof memberResponse>;
+
+export const memberPageQuery = z.strictObject({ limit, after: z.uuid().optional() });
+export const memberUpdateRequest = z.strictObject({ role: memberRole });
+export const memberChangedResponse = z.strictObject({ result: z.literal('done') });
+
+export const invitationIdParam = z.uuid();
+export const invitationCreateRequest = z.strictObject({
+	email: storable(z.string().trim().max(254)).pipe(z.email()),
+	role: memberRole,
+});
+export type InvitationCreateRequest = z.infer<typeof invitationCreateRequest>;
+
+/** An open invitation, as the owners of the organization see it. */
+export const invitationResponse = z.strictObject({
+	id: z.uuid(),
+	email: z.string(),
+	role: memberRole,
+	createdAt: z.iso.datetime(),
+	expiresAt: z.iso.datetime(),
+});
+export type InvitationResponse = z.infer<typeof invitationResponse>;
+
+/** The same, as the invited person sees it. */
+export const receivedInvitationResponse = z.strictObject({
+	id: z.uuid(),
+	realm: z.strictObject({ slug: z.string(), displayName: z.string() }),
+	role: memberRole,
+	/** E-mail address of who sent it; null when that account is gone. */
+	invitedBy: z.string().nullable(),
+	expiresAt: z.iso.datetime(),
+});
+export type ReceivedInvitationResponse = z.infer<typeof receivedInvitationResponse>;
+export const invitationAnsweredResponse = z.strictObject({ realm: z.string() });
 
 export const realmPageQuery = z.strictObject({ limit, after: realmSlug.optional() });
 
@@ -250,10 +250,12 @@ export const meResponse = z.strictObject({
 	sub: z.string(),
 	/** May grow. */
 	roles: z.array(z.string()),
-	/** May grow. */
+	/** As an operator, in every realm; and `create_realms`, for whoever may do that. May grow. */
 	permissions: z.array(z.string()),
 	/** Whether the token shows a second factor, which writes need. */
 	mfa: z.boolean(),
+	/** The caller's own account; members may not read the users of the `system` realm. */
+	account: userDetailsResponse.nullable(),
 });
 export type MeResponse = z.infer<typeof meResponse>;
 

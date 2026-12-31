@@ -4,6 +4,7 @@
 import 'server-only';
 
 import {
+	challengeRequired,
 	CLIENT_ADDRESS_HEADER,
 	clientAddress,
 	interactionDetails,
@@ -89,7 +90,7 @@ export async function forwardAccountAction(
 			},
 		);
 		if (status === 200) return Response.json(accepted.parse(body), { headers });
-		const refused = weakPassword.or(interactionError).parse(body);
+		const refused = weakPassword.or(challengeRequired).or(interactionError).parse(body);
 		return Response.json(refused, { status, headers });
 	} catch {
 		// Also when the answer breaks the contract; its content is never logged: it may echo input.

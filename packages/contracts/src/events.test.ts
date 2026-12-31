@@ -15,6 +15,8 @@ describe('domain event catalog', () => {
 
 	it('contains the v1 events of ADR-0017 and later tasks', () => {
 		expect([...EVENT_TYPES].sort()).toEqual([
+			'member.invited',
+			'realm.changed',
 			'session.revoked',
 			'user.created',
 			'user.email_verified',
@@ -27,7 +29,14 @@ describe('domain event catalog', () => {
 	});
 
 	it.each(EVENT_TYPES)('SEC-DATA-03: %s refuses any extra field, such as a raw token', (type) => {
-		const valid = type === 'session.revoked' ? { userId, reason: 'logout' } : { userId };
+		const valid =
+			type === 'realm.changed'
+				? { slug: 'acme' }
+				: type === 'session.revoked'
+					? { userId, reason: 'logout' }
+					: type === 'member.invited'
+						? { invitationId: userId }
+						: { userId };
 		expect(parseDomainEvent(type, valid)).toEqual({
 			ok: true,
 			event: { type, payload: valid },

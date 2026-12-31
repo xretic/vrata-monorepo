@@ -52,8 +52,10 @@ export {
 	type ClientMetadata,
 	type NewClient,
 } from './repositories/clients.js';
+export { CONSOLE_CLIENT_ID } from './repositories/console-client.js';
 export {
 	findEmailLinkPages,
+	type EmailLinkPages,
 	findMailRecipient,
 	type MailRecipient,
 } from './repositories/mail-recipients.js';
@@ -63,8 +65,31 @@ export {
 	listRealms,
 	type CreateRealmResult,
 	type NewRealm,
+	type RealmListItem,
 	type RealmSummary,
 } from './repositories/realm-admin.js';
+export {
+	listMembers,
+	removeMember,
+	setMemberRole,
+	type MemberResult,
+	type RealmMember,
+} from './repositories/members.js';
+export {
+	answerInvitation,
+	createInvitation,
+	findInvitationMail,
+	INVITATION_LIMITS,
+	isInvited,
+	listInvitations,
+	listInvitationsFor,
+	withdrawInvitation,
+	type AnswerResult,
+	type InvitationMail,
+	type InviteResult,
+	type PendingInvitation,
+	type ReceivedInvitation,
+} from './repositories/invitations.js';
 export {
 	completePasswordReset,
 	requestPasswordReset,
@@ -102,24 +127,25 @@ export {
 	type RevocationResult,
 } from './repositories/key-revocation.js';
 export * as schema from './schema/index.js';
-export { ADMIN_ROLES, findAdminRoles, type AdminRole } from './repositories/admins.js';
+export {
+	ADMIN_ROLES,
+	findAccess,
+	type AdminAccess,
+	type AdminRole,
+} from './repositories/admins.js';
 export {
 	createClient,
 	getClient,
 	listClients,
 	rotateClientSecret,
-	setClientEmailLinks,
-	setClientHeadless,
 	updateClient,
 	type AdminActor,
-	type ClientGrantType,
+	type ClientRefusal,
 	type ClientSpec,
 	type ClientSummary,
-	type ClientType,
 	type CreateClientResult,
-	type EmailLinkPages,
-	type HeadlessChangeResult,
 	type RotateSecretResult,
+	type UpdateClientResult,
 } from './repositories/client-admin.js';
 export {
 	getUser,

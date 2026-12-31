@@ -7,13 +7,17 @@ import type {
 	AdminActor,
 	AuditRecord,
 	ClientSummary,
-	RealmSummary,
+	PendingInvitation,
+	RealmListItem,
+	RealmMember,
+	ReceivedInvitation,
 	UserDetails,
 	UserSummary,
 } from '@vrata/db';
 import type { FastifyRequest } from 'fastify';
 import type { z } from 'zod';
 import type { AdminPrincipal } from '../auth/admin.guard.js';
+import { permissionsOf, requiredPermission, SYSTEM_REALM } from '../auth/permissions.js';
 import type { AdminServices } from './services.js';
 
 export const ADMIN_SERVICES = Symbol('ADMIN_SERVICES');
@@ -34,6 +38,16 @@ export async function realmId(
 	const realm = await services.findRealm(parse(realmSlug, slug));
 	if (realm === undefined) throw new NotFoundException();
 	return realm.id;
+}
+
+/** For what only organizations have: the people of `system` are its users, and its roles are another table. */
+export function organizationId(
+	services: AdminServices,
+	slug: unknown,
+	realmSlug: z.ZodType<string>,
+) {
+	if (slug === SYSTEM_REALM) throw new NotFoundException();
+	return realmId(services, slug, realmSlug);
 }
 
 export function actorOf(admin: AdminPrincipal, request: FastifyRequest): AdminActor {
@@ -59,23 +73,49 @@ export async function readPage<T, Body>(
 	};
 }
 
-export const realmBody = (realm: RealmSummary) => ({
-	slug: realm.slug,
-	displayName: realm.displayName,
-	createdAt: realm.createdAt.toISOString(),
+export function realmBody(realm: RealmListItem, { access }: AdminPrincipal) {
+	const granted = permissionsOf({
+		roles: access.roles,
+		...(realm.role === null ? {} : { member: realm.role }),
+	});
+	return {
+		slug: realm.slug,
+		displayName: realm.displayName,
+		createdAt: realm.createdAt.toISOString(),
+		role: realm.role,
+		permissions: [...granted].filter((one) => granted.has(requiredPermission(one, realm.slug))),
+	};
+}
+
+export const memberBody = (member: RealmMember) => ({
+	userId: member.userId,
+	email: member.email,
+	displayName: member.displayName,
+	role: member.role,
+	joinedAt: member.joinedAt.toISOString(),
+});
+
+export const invitationBody = (invitation: PendingInvitation) => ({
+	id: invitation.id,
+	email: invitation.email,
+	role: invitation.role,
+	createdAt: invitation.createdAt.toISOString(),
+	expiresAt: invitation.expiresAt.toISOString(),
+});
+
+export const receivedInvitationBody = (invitation: ReceivedInvitation) => ({
+	id: invitation.id,
+	realm: { slug: invitation.realm, displayName: invitation.displayName },
+	role: invitation.role,
+	invitedBy: invitation.invitedBy,
+	expiresAt: invitation.expiresAt.toISOString(),
 });
 
 export const clientBody = (client: ClientSummary) => ({
 	clientId: client.clientId,
 	name: client.name,
-	type: client.type,
-	firstParty: client.firstParty,
-	headless: client.headless,
 	verifyEmailUri: client.verifyEmailUri,
 	resetPasswordUri: client.resetPasswordUri,
-	redirectUris: [...client.redirectUris],
-	postLogoutRedirectUris: [...client.postLogoutRedirectUris],
-	grantTypes: [...client.grantTypes],
 	createdAt: client.createdAt.toISOString(),
 	updatedAt: client.updatedAt.toISOString(),
 });

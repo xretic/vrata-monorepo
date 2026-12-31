@@ -6,6 +6,7 @@ import type { WorkerConfig } from '@vrata/config';
 import {
 	createDatabase,
 	findEmailLinkPages,
+	findInvitationMail,
 	findMailRecipient,
 	mintEmailToken,
 	outboxBacklog,
@@ -25,6 +26,7 @@ import { createMailTransport } from './email/transport.js';
 import { maintenanceJobs, type ScheduledJob } from './maintenance/jobs.js';
 import { observeOutbox } from './maintenance/outbox-metrics.js';
 import { bullmqPorts, type MaintenancePorts } from './maintenance/queue.js';
+import { realmChangesSubscriber } from './realm-changes.js';
 
 export interface WorkerRuntime {
 	readonly jobs: readonly ScheduledJob[];
@@ -35,8 +37,11 @@ export interface WorkerRuntime {
 }
 
 export function createWorkerRuntime(
-	config: Pick<WorkerConfig, 'database' | 'mail' | 'publicAuthUrl' | 'valkey' | 'vrataEnv'>,
-	/** From extensions; the e-mails are always there. */
+	config: Pick<
+		WorkerConfig,
+		'database' | 'mail' | 'publicAuthUrl' | 'publicConsoleUrl' | 'valkey' | 'vrataEnv'
+	>,
+	/** From extensions; our own are always there. */
 	extensions: readonly EventSubscriber[],
 	logger: Logger,
 ): WorkerRuntime {
@@ -64,11 +69,21 @@ export function createWorkerRuntime(
 		metrics: otelMailMetrics(),
 		logger,
 		publicAuthUrl: config.publicAuthUrl,
+		publicConsoleUrl: config.publicConsoleUrl,
+		findInvitation: (realmId, invitationId) => findInvitationMail(db, realmId, invitationId),
 		findRecipient: (realmId, userId) => findMailRecipient(db, realmId, userId),
 		findLinkPages: (realmId, clientId) => findEmailLinkPages(db, realmId, clientId),
 		mintToken: (realmId, userId, purpose) => mintEmailToken(db, realmId, userId, purpose),
 	});
-	const subscribers = [emails, ...extensions];
+	const realmChanges = realmChangesSubscriber({
+		logger,
+		// Without the check the command would queue until Valkey is back and hold the relay.
+		publish: (channel, message) =>
+			connection.status === 'ready'
+				? connection.publish(channel, message)
+				: Promise.reject(new Error('valkey is not connected')),
+	});
+	const subscribers = [emails, realmChanges, ...extensions];
 	const stopObserving = observeOutbox(() => outboxBacklog(db), logger);
 	return {
 		jobs: maintenanceJobs({

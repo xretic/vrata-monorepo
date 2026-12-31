@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 'use client';
 
-import { Button, ExpiredIcon, KeyIcon, MailIcon, SuccessIcon } from '@vrata/ui';
+import { Button } from '@vrata/ui';
 import { useState } from 'react';
 import { useTranslations } from 'use-intl';
 import { ConfirmEmailForm } from '../../features/confirm-email';
@@ -10,6 +10,7 @@ import type { AccountApi } from '../../shared/api/account-api';
 import { CheckInbox } from '../../shared/ui/check-inbox';
 import { GateLayout } from '../../shared/ui/gate-layout';
 import { Screen } from '../../shared/ui/screen';
+import { ToConsole } from '../../shared/ui/to-console';
 
 type Step =
 	| { readonly name: 'ask' | 'done' | 'dead' | 'forgot' }
@@ -19,19 +20,18 @@ export interface VerifyEmailPageProps {
 	/** `null`: the link has no valid token. `undefined`: not known yet (server rendering). */
 	readonly token: string | null | undefined;
 	readonly account: AccountApi;
+	readonly consoleUrl: string;
 }
 
 /**
  * Whoever does not know the password did not create the account: they take it over with a new
  * password instead, which also confirms the address (SEC-AUTH-12).
  */
-export function VerifyEmailPage({ token, account }: VerifyEmailPageProps) {
+export function VerifyEmailPage({ token, account, consoleUrl }: VerifyEmailPageProps) {
 	const t = useTranslations();
 	const [step, setStep] = useState<Step>({ name: 'ask' });
 	const deadLink = (
 		<Screen
-			icon={ExpiredIcon}
-			tone="amber"
 			announce={step.name === 'dead'}
 			title={t('deadLink.title')}
 			text={`${t('deadLink.text')} ${t('deadLink.signIn')}`}
@@ -44,12 +44,7 @@ export function VerifyEmailPage({ token, account }: VerifyEmailPageProps) {
 				if (token === undefined) return null;
 				if (token === null) return deadLink;
 				return (
-					<Screen
-						icon={MailIcon}
-						tone="blue"
-						title={t('verify.title')}
-						text={t('verify.text')}
-					>
+					<Screen title={t('verify.title')} text={t('verify.text')}>
 						<ConfirmEmailForm
 							verify={(password) => account.verifyEmail(token, password)}
 							onDone={() => {
@@ -72,24 +67,15 @@ export function VerifyEmailPage({ token, account }: VerifyEmailPageProps) {
 				);
 			case 'done':
 				return (
-					<Screen
-						icon={SuccessIcon}
-						announce
-						title={t('verify.doneTitle')}
-						text={t('verify.doneText')}
-					/>
+					<Screen announce title={t('verify.doneTitle')} text={t('verify.doneText')}>
+						<ToConsole href={consoleUrl} />
+					</Screen>
 				);
 			case 'dead':
 				return deadLink;
 			case 'forgot':
 				return (
-					<Screen
-						icon={KeyIcon}
-						tone="amber"
-						announce
-						title={t('forgot.title')}
-						text={t('forgot.text')}
-					>
+					<Screen announce title={t('forgot.title')} text={t('forgot.text')}>
 						<ResetRequestForm
 							requestReset={(email) => account.requestPasswordReset(email)}
 							onDone={(email) => {

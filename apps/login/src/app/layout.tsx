@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+import { directionOf } from '@vrata/ui';
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import { fontVariables } from '../_app/fonts';
@@ -20,7 +21,7 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
 	const locale = await getLocale();
 	return (
-		<html lang={locale} className={fontVariables}>
+		<html lang={locale} dir={directionOf(locale)} className={fontVariables}>
 			<body>
 				<AppIntlProvider locale={locale} messages={MESSAGES[locale]}>
 					{children}

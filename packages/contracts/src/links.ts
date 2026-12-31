@@ -6,7 +6,7 @@
 // page posts it to the idp in a request body.
 
 import { z } from 'zod';
-import { redirectUri } from './uri.js';
+import { pageUri } from './uri.js';
 
 export type AccountLinkPage = 'reset-password' | 'verify-email';
 
@@ -28,7 +28,7 @@ export function accountLink(realmUrl: string, page: AccountLinkPage, token: stri
  */
 export function siteLink(registered: string, token: string): string {
 	if (!TOKEN.test(token)) throw new TypeError('token must be 32 random bytes in base64url');
-	const page = redirectUri.parse(registered);
+	const page = pageUri.parse(registered);
 	return `${page}#token=${token}`;
 }
 

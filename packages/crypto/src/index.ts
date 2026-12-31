@@ -11,6 +11,12 @@ export {
 	type Keyring,
 } from './keyring.js';
 export { hashPassword, needsRehash, verifyPassword } from './password.js';
+export {
+	createWorkChallenge,
+	verifyWorkProof,
+	type WorkChallenge,
+	type WorkProof,
+} from './proof-of-work.js';
 export { randomToken } from './random.js';
 export {
 	generateSigningKey,

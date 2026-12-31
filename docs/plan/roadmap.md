@@ -42,19 +42,19 @@ Docker, and CI enforces the rules from day one.
 
 ## Phase 1 — MVP: a working OpenID Provider (≈ 8–10 weeks)
 
-**Goal:** a relying party can sign users in with authorization code + PKCE, get ID/access/
-refresh tokens, refresh with rotation, and log out. Users can register, verify e-mail and
-reset their password. Admins sign in to a minimal console with TOTP and manage clients and
-users. A site can also keep its own forms and call Vrata from its backend
-([ADR-0022](../adr/0022-headless-sign-in-api.md)).
+**Goal:** a site keeps its own forms, and its backend signs users in through Vrata's API, gets ID/access/
+refresh tokens, refreshes with rotation, and logs out. Users can register, verify e-mail and
+reset their password there. Admins sign in to a minimal console with TOTP and manage clients and
+users. Our own sign-in pages serve the console only
+([ADR-0022](../adr/0022-headless-sign-in-api.md), [ADR-0023](../adr/0023-sites-use-the-api-only.md)).
 
-**Out of scope:** social login, passkeys, theming beyond logo/colors, editing realm settings in the
-console (realms can be created through the admin API, B1.27).
+**Out of scope:** social login, passkeys, editing realm settings in the console (realms can be created through the
+admin API, B1.27).
 
 **Gate 1**
 - [ ] Every `SEC-*` rule marked [P1] has a passing test (`pnpm test -t SEC-`).
 - [ ] Playwright e2e: register → verify → login via demo-rp → refresh → logout; admin login with TOTP → create client → client works.
-- [ ] The same user journey through the headless API; a site cannot act for another realm (SEC-API-01).
+- [ ] A site cannot act for another realm (SEC-API-01), and no realm but `system` has a page of ours (SEC-API-02).
 - [ ] OWASP ZAP baseline scan: no high or medium findings.
 - [ ] Threat model reviewed and updated.
 - [ ] Release `v0.1.0-alpha` with signed images.
@@ -74,8 +74,7 @@ recovery codes for all realms; step-up authentication; self-service account page
 
 ## Phase 3 — Admin console and multi-realm platform (≈ 8–10 weeks)
 
-**Goal:** create and configure realms from the console; RBAC and claim mapping; branding with
-live preview; per-realm e-mail templates; webhooks; audit search and export; back-channel
+**Goal:** create and configure realms from the console; RBAC and claim mapping; per-realm e-mail templates; webhooks; audit search and export; back-channel
 logout; config-as-code (`vrata plan` / `vrata apply`).
 
 **Gate 3**

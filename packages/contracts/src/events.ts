@@ -28,11 +28,21 @@ export const EVENT_CATALOG = {
 	'user.password_changed': { version: 1, payload: userOnly },
 	/** A second factor was confirmed (B1.16): the worker sends the "MFA changed" notice. */
 	'user.mfa_enrolled': { version: 1, payload: userOnly },
+	/** ADR-0024: the worker tells the person, whose address is in the invitation and not here. */
+	'member.invited': { version: 1, payload: z.strictObject({ invitationId: id }) },
+	/** Something that the idp keeps in memory: its instances read the realm again (B1.7). */
+	'realm.changed': { version: 1, payload: z.strictObject({ slug: z.string().max(63) }) },
 	'session.revoked': {
 		version: 1,
 		payload: z.strictObject({ userId: id, reason: z.enum(SESSION_REVOKED_REASONS) }),
 	},
 } as const;
+
+/**
+ * Valkey pub/sub channel on which the worker passes `realm.changed` on to every idp instance (B1.7). The
+ * message is the slug of the realm. A lost message is made up for by the cache time of the idp.
+ */
+export const REALM_CHANGED_CHANNEL = 'vrata:realm-changed';
 
 export type EventType = keyof typeof EVENT_CATALOG;
 export type EventPayload<T extends EventType> = z.infer<(typeof EVENT_CATALOG)[T]['payload']>;

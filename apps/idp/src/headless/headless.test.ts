@@ -15,13 +15,7 @@ import { BUSY } from '../authn/work-limiter.js';
 import { createIdpApps, type IdpApps } from '../bootstrap.js';
 import type { LimitEvent, LoginEvent } from '../interaction/services.js';
 import { createProviderRegistry } from '../oidc/registry.js';
-import {
-	ACCOUNT,
-	PUBLIC_AUTH_URL,
-	REDIRECT_URI,
-	publicClient,
-	testRealmProvider,
-} from '../oidc/test-support.js';
+import { ACCOUNT, PUBLIC_AUTH_URL, testRealmProvider } from '../oidc/test-support.js';
 import { createPasswordReset } from '../registration/password-reset.js';
 import { createRegistration } from '../registration/registration.js';
 import { createEmailVerification } from '../registration/verify-email.js';
@@ -39,20 +33,19 @@ const BETA_PASSWORD = `${randomToken()}-beta`;
 const secrets = {
 	shop: randomToken(),
 	blog: randomToken(),
-	hosted: randomToken(),
-	machine: randomToken(),
+	old: randomToken(),
 	broken: randomToken(),
-	narrow: randomToken(),
-	strict: randomToken(),
 	forum: randomToken(),
 	console: randomToken(),
 };
 type Site = keyof typeof secrets;
+/** As findClient gives it to the idp. */
 const site = (clientId: Site, change: Record<string, unknown> = {}): AdapterPayload => ({
-	...publicClient(clientId, false),
-	token_endpoint_auth_method: 'client_secret_basic',
+	client_id: clientId,
+	client_name: clientId,
 	client_secret: secrets[clientId],
-	headless: true,
+	first_party: false,
+	link_pages: true,
 	...change,
 });
 
@@ -107,21 +100,12 @@ beforeAll(async () => {
 		{
 			shop: site('shop'),
 			blog: site('blog'),
-			hosted: site('hosted', { headless: false }),
-			narrow: site('narrow', {
-				scope: 'openid email offline_access',
-				grant_types: ['authorization_code'],
-			}),
-			strict: site('strict', { default_acr_values: ['vrata:loa:2'] }),
-			machine: site('machine', {
-				redirect_uris: [],
-				response_types: [],
-				grant_types: ['refresh_token'],
-			}),
-			broken: site('broken', { grant_types: ['nonsense'] }),
-			// The database refuses such a row; the API must not depend on that alone.
-			spa: { ...publicClient('spa', true), headless: true },
+			old: site('old', { link_pages: false }),
+			// oidc-provider refuses an empty name.
+			broken: site('broken', { client_name: '' }),
+			spa: { client_id: 'spa', client_name: 'spa', first_party: true, link_pages: true },
 		},
+		false,
 	);
 	const beta = await testRealmProvider(
 		'beta',
@@ -129,9 +113,13 @@ beforeAll(async () => {
 		undefined,
 		(sub) => (sub === BETA_ACCOUNT.id ? BETA_ACCOUNT : undefined),
 		{ forum: site('forum') },
+		false,
 	);
 	const system = await testRealmProvider('system', undefined, undefined, undefined, {
-		console: site('console', { first_party: true }),
+		console: site('console', {
+			first_party: true,
+			redirect_uris: ['https://console.example.test/auth/callback'],
+		}),
 	});
 	const providers = new Map([
 		['acme', acme],
@@ -182,12 +170,18 @@ beforeAll(async () => {
 						saturated ? Promise.resolve(BUSY) : task(),
 				},
 				limits: {
-					signIn: (attempt) => limits.signIn(attempt),
-					allow: (action, attempt) => limits.allow(action, attempt),
+					signIn: (...args) => limits.signIn(...args),
+					allow: (...args) => limits.allow(...args),
 				},
 				login: (event) => {
 					logins.push(event);
 					return Promise.resolve();
+				},
+				challenges: {
+					create: () => {
+						throw new Error('a site cannot be asked for a proof of work');
+					},
+					accept: () => Promise.resolve(false),
 				},
 				limited: (event) => {
 					refusals.push(event);
@@ -195,6 +189,8 @@ beforeAll(async () => {
 				},
 				registration: createRegistration({
 					blocklist: createBlocklist([]),
+					isInvited: () => Promise.reject(new Error('only the console asks')),
+					refused: () => Promise.reject(new Error('only the console refuses')),
 					register: ({ passwordHash, ...input }) => {
 						stored.push({ ...input, hashed: passwordHash.startsWith('$argon2id$') });
 						return Promise.resolve();
@@ -344,10 +340,12 @@ describe('SEC-API-01: the credentials of the site decide the organization', () =
 		['an unknown site', () => ({ authorization: basic('nobody', randomToken()) })],
 		['a wrong secret', () => ({ authorization: basic('shop', randomToken()) })],
 		['an empty secret', () => ({ authorization: basic('shop', '') })],
-		['a site without the headless flag', () => as('hosted')],
 		['a site whose settings do not load', () => as('broken')],
-		['a public client', () => ({ authorization: basic('spa', '') })],
-		['a public client with a made-up secret', () => ({ authorization: basic('spa', 'x') })],
+		['a client without a secret', () => ({ authorization: basic('spa', '') })],
+		[
+			'a client without a secret and a made-up one',
+			() => ({ authorization: basic('spa', 'x') }),
+		],
 		['an unknown organization', () => as('shop'), 'nowhere'],
 		['a name that is no organization', () => as('shop'), 'ACME'],
 		['a NUL in the name', () => ({ authorization: basic('shop\u0000', secrets.shop) })],
@@ -409,27 +407,18 @@ describe('SEC-API-01: the credentials of the site decide the organization', () =
 });
 
 describe('SEC-API-02: who may never use the API', () => {
-	it('refuses the system realm, even to a client whose flag is on', async () => {
+	it('refuses the system realm, whose people sign in on our own page', async () => {
 		const response = await signIn(as('console'), {}, 'system');
 		expect(response.statusCode).toBe(401);
 		expect(response.json()).toEqual({ error: 'invalid_client' });
 		expect(checks).toEqual([]);
 	});
 
-	it('refuses a client that is not registered for sign-ins', async () => {
-		const response = await signIn(as('machine'));
-		expect(response.statusCode).toBe(400);
-		expect(response.json()).toEqual({ error: 'unauthorized_client' });
-		expect(checks).toEqual([]);
-	});
-
-	it('refuses a scope that the client is not registered for', async () => {
-		// The client has no refresh_token grant, so offline_access would promise what it cannot get.
-		for (const scope of ['openid profile', 'openid offline_access'])
-			expect((await signIn(as('narrow'), { scope })).json()).toEqual({
+	it('refuses a scope that Vrata does not have', async () => {
+		for (const scope of ['openid admin', 'email'])
+			expect((await signIn(as('shop'), { scope })).json()).toEqual({
 				error: 'invalid_request',
 			});
-		expect((await signIn(as('narrow'), { scope: 'openid email' })).statusCode).toBe(200);
 	});
 });
 
@@ -509,13 +498,6 @@ describe('no code before the second factor', () => {
 		const answer = headlessSecondFactor.parse(response.json());
 		expect(answer.second_factor).toBe(hasFactor ? 'verify' : 'enroll');
 		expect(answer.auth_session).toMatch(/^[\w-]{43}$/);
-	});
-
-	it('SEC-AUTH-08: answers the same when the client always asks for one', async () => {
-		expect((await signIn(as('strict'))).json()).toMatchObject({
-			error: 'insufficient_authorization',
-			second_factor: 'enroll',
-		});
 	});
 
 	it('SEC-AUTH-03: says so only after the right password', async () => {
@@ -672,7 +654,12 @@ describe('SEC-API-04: the second step', () => {
 			...limits,
 			allow: (action, attempt) => {
 				seen.push([action, attempt]);
-				return Promise.resolve({ allowed: false, retryAfterSeconds: 7, report: true });
+				return Promise.resolve({
+					allowed: false,
+					reason: 'limit' as const,
+					retryAfterSeconds: 7,
+					report: true,
+				});
 			},
 		};
 		for (const response of [await second('shop', session), await enroll('shop', session)]) {
@@ -744,7 +731,6 @@ describe('accounts (B1.31)', () => {
 			for (const [headers, realm] of [
 				[as('forum'), 'acme'],
 				[as('shop'), 'beta'],
-				[as('hosted'), 'acme'],
 				[as('console'), 'system'],
 				[{}, 'acme'],
 			] as const) {
@@ -759,6 +745,20 @@ describe('accounts (B1.31)', () => {
 			expect(stored).toEqual([]);
 		},
 	);
+
+	it('SEC-API-06: a site without pages for links registers nobody and resets nothing', async () => {
+		for (const step of ['register', 'password-reset/request'] as const) {
+			const known = await call(step, { email: ACCOUNT.email }, as('old'));
+			const unknown = await call(step, {}, as('old'));
+			expect(known.statusCode).toBe(400);
+			expect(known.json()).toEqual({ error: 'unauthorized_client' });
+			// It is about the site and says nothing about the account (SEC-AUTH-03).
+			expect(unknown.body).toBe(known.body);
+		}
+		expect(stored).toEqual([]);
+		// Its users still sign in.
+		expect((await signIn(as('old'))).statusCode).toBe(200);
+	});
 
 	it('SEC-API-01: a link of one organization is worthless at another', async () => {
 		for (const step of ['verify-email', 'password-reset/complete'] as const) {
@@ -807,7 +807,12 @@ describe('accounts (B1.31)', () => {
 				...limits,
 				allow: (...asked) => {
 					seen.push(asked);
-					return Promise.resolve({ allowed: false, retryAfterSeconds: 9, report: true });
+					return Promise.resolve({
+						allowed: false,
+						reason: 'limit' as const,
+						retryAfterSeconds: 9,
+						report: true,
+					});
 				},
 			};
 			const response = await call(step);
@@ -906,7 +911,7 @@ describe('SEC-API-07: not for browsers', () => {
 			method: 'OPTIONS',
 			url: '/realms/acme/api/v1/sign-in',
 			headers: {
-				origin: REDIRECT_URI,
+				origin: 'https://shop.example.test',
 				'access-control-request-method': 'POST',
 				'access-control-request-headers': 'authorization',
 			},

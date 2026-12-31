@@ -6,12 +6,6 @@ import 'server-only';
 import { cookies } from 'next/headers';
 import { randomState } from 'openid-client';
 
-export interface PendingSignIn {
-	readonly state: string;
-	readonly nonce: string;
-	readonly codeVerifier: string;
-}
-
 export interface SignedIn {
 	readonly accessToken: string;
 	readonly refreshToken: string | undefined;
@@ -19,8 +13,6 @@ export interface SignedIn {
 	readonly subject: string;
 	/** How often the tokens were refreshed. */
 	readonly refreshes: number;
-	/** On Vrata's pages or with our own form; signing out differs. */
-	readonly via: 'redirect' | 'form';
 }
 
 /** The password was right, the code of the authenticator app is still missing (headless.ts). */
@@ -29,10 +21,7 @@ interface SecondStep {
 	readonly codeVerifier: string;
 }
 
-export type Session =
-	| { readonly pending: PendingSignIn }
-	| { readonly secondStep: SecondStep }
-	| { readonly signedIn: SignedIn };
+export type Session = { readonly secondStep: SecondStep } | { readonly signedIn: SignedIn };
 
 const COOKIE = '__Host-demo-session';
 const COOKIE_OPTIONS = { httpOnly: true, secure: true, sameSite: 'lax', path: '/' } as const;

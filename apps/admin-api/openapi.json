@@ -3,7 +3,7 @@
   "info": {
     "title": "Vrata admin API",
     "version": "v1",
-    "description": "Management API of Vrata, on the internal network only.\nWithin v1 changes are additive (ADR-0016): ignore fields and values you do not know.\n`x-vrata-permission` is what an operation needs: `read`, or `write`, which also needs a\nsecond factor (`acr` = `vrata:loa:2`). Writes in the realm `system` need `manage_admins`.",
+    "description": "Management API of Vrata, on the internal network only.\nWithin v1 changes are additive (ADR-0016): ignore fields and values you do not know.\n`x-vrata-permission` is what an operation needs in the realm of its path: `read`, `write` or\n`manage_members`; `signed_in` is open to every active account. Whatever changes something also\nneeds a second factor (`acr` = `vrata:loa:2`), and `manage_admins` in the realm `system`.",
     "license": {
       "name": "Apache-2.0",
       "identifier": "Apache-2.0"
@@ -24,7 +24,7 @@
       "get": {
         "operationId": "getMe",
         "summary": "The administrator the token belongs to, and what they may do.",
-        "x-vrata-permission": "read",
+        "x-vrata-permission": "signed_in",
         "parameters": [],
         "responses": {
           "200": {
@@ -75,8 +75,8 @@
     "/v1/realms": {
       "get": {
         "operationId": "listRealms",
-        "summary": "Realms (organizations) of this installation.",
-        "x-vrata-permission": "read",
+        "summary": "Realms (organizations) of the caller; for an operator, every one.",
+        "x-vrata-permission": "signed_in",
         "parameters": [
           {
             "name": "limit",
@@ -101,7 +101,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Realms (organizations) of this installation.",
+            "description": "Realms (organizations) of the caller; for an operator, every one.",
             "content": {
               "application/json": {
                 "schema": {
@@ -123,8 +123,8 @@
       },
       "post": {
         "operationId": "createRealm",
-        "summary": "Creates a realm (organization) with its own users, clients, keys and issuer.",
-        "x-vrata-permission": "write",
+        "summary": "Creates a realm (organization) with its own users, clients, keys and issuer. The caller becomes its owner. Needs a second factor and `create_realms` in the answer of `/v1/me`.",
+        "x-vrata-permission": "signed_in",
         "parameters": [],
         "requestBody": {
           "required": true,
@@ -138,7 +138,7 @@
         },
         "responses": {
           "201": {
-            "description": "Creates a realm (organization) with its own users, clients, keys and issuer.",
+            "description": "Creates a realm (organization) with its own users, clients, keys and issuer. The caller becomes its owner. Needs a second factor and `create_realms` in the answer of `/v1/me`.",
             "content": {
               "application/json": {
                 "schema": {
@@ -180,6 +180,67 @@
           },
           "415": {
             "$ref": "#/components/responses/unsupported_media_type"
+          },
+          "429": {
+            "description": "The caller has created 3 organizations already, and is not an operator.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "const": "rate_limited"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/realms/{realm}": {
+      "get": {
+        "operationId": "getRealm",
+        "summary": "One realm (organization), with what the caller may do there.",
+        "x-vrata-permission": "read",
+        "parameters": [
+          {
+            "name": "realm",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,62}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One realm (organization), with what the caller may do there.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Realm"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/invalid_request"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/not_found"
           }
         }
       }
@@ -247,7 +308,7 @@
       },
       "post": {
         "operationId": "createClient",
-        "summary": "Creates a client. The secret of a confidential client is shown only in this answer.",
+        "summary": "Creates an application: the backend of a site. Its secret is shown only in this answer.",
         "x-vrata-permission": "write",
         "parameters": [
           {
@@ -272,7 +333,7 @@
         },
         "responses": {
           "201": {
-            "description": "Creates a client. The secret of a confidential client is shown only in this answer.",
+            "description": "Creates an application: the backend of a site. Its secret is shown only in this answer.",
             "content": {
               "application/json": {
                 "schema": {
@@ -294,7 +355,7 @@
             "$ref": "#/components/responses/not_found"
           },
           "409": {
-            "description": "The client ID is taken (client IDs are unique across realms).",
+            "description": "The client ID is taken (client IDs are unique across realms), or the realm is `system`.",
             "content": {
               "application/json": {
                 "schema": {
@@ -373,7 +434,7 @@
       },
       "put": {
         "operationId": "updateClient",
-        "summary": "Replaces name, redirect URIs and grant types. Type and secret stay.",
+        "summary": "Replaces the name and the pages of the site that links in e-mails lead to. They get one-time tokens in the URL fragment.",
         "x-vrata-permission": "write",
         "parameters": [
           {
@@ -407,74 +468,7 @@
         },
         "responses": {
           "200": {
-            "description": "Replaces name, redirect URIs and grant types. Type and secret stay.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Client"
-                }
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/invalid_request"
-          },
-          "401": {
-            "$ref": "#/components/responses/unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/forbidden"
-          },
-          "404": {
-            "$ref": "#/components/responses/not_found"
-          },
-          "413": {
-            "$ref": "#/components/responses/request_too_large"
-          },
-          "415": {
-            "$ref": "#/components/responses/unsupported_media_type"
-          }
-        }
-      }
-    },
-    "/v1/realms/{realm}/clients/{clientId}/headless": {
-      "put": {
-        "operationId": "setClientHeadless",
-        "summary": "Turns the headless sign-in API on or off for a client: the site's backend sends its users' passwords.",
-        "x-vrata-permission": "write",
-        "parameters": [
-          {
-            "name": "realm",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "pattern": "^[a-z0-9][a-z0-9-]{0,62}$"
-            }
-          },
-          {
-            "name": "clientId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{2,63}$"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ClientHeadless"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Turns the headless sign-in API on or off for a client: the site's backend sends its users' passwords.",
+            "description": "Replaces the name and the pages of the site that links in e-mails lead to. They get one-time tokens in the URL fragment.",
             "content": {
               "application/json": {
                 "schema": {
@@ -496,93 +490,7 @@
             "$ref": "#/components/responses/not_found"
           },
           "409": {
-            "description": "A public client, or a client of the realm `system`, cannot use it.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string",
-                      "const": "conflict"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ]
-                }
-              }
-            }
-          },
-          "413": {
-            "$ref": "#/components/responses/request_too_large"
-          },
-          "415": {
-            "$ref": "#/components/responses/unsupported_media_type"
-          }
-        }
-      }
-    },
-    "/v1/realms/{realm}/clients/{clientId}/email-links": {
-      "put": {
-        "operationId": "setClientEmailLinks",
-        "summary": "Sets the pages of a site that links in e-mails lead to when it uses the headless API; null means our own page. The pages receive one-time tokens in the URL fragment.",
-        "x-vrata-permission": "write",
-        "parameters": [
-          {
-            "name": "realm",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "pattern": "^[a-z0-9][a-z0-9-]{0,62}$"
-            }
-          },
-          {
-            "name": "clientId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{2,63}$"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ClientEmailLinks"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Sets the pages of a site that links in e-mails lead to when it uses the headless API; null means our own page. The pages receive one-time tokens in the URL fragment.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Client"
-                }
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/invalid_request"
-          },
-          "401": {
-            "$ref": "#/components/responses/unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/forbidden"
-          },
-          "404": {
-            "$ref": "#/components/responses/not_found"
-          },
-          "409": {
-            "description": "A public client, or a client of the realm `system`, cannot have them.",
+            "description": "The client of the console comes from the configuration of the installation.",
             "content": {
               "application/json": {
                 "schema": {
@@ -658,7 +566,7 @@
             "$ref": "#/components/responses/not_found"
           },
           "409": {
-            "description": "A public client has no secret.",
+            "description": "The client of the console comes from the configuration of the installation.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1071,6 +979,580 @@
           }
         }
       }
+    },
+    "/v1/realms/{realm}/members": {
+      "get": {
+        "operationId": "listMembers",
+        "summary": "People who work in an organization, with their role.",
+        "x-vrata-permission": "read",
+        "parameters": [
+          {
+            "name": "realm",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,62}$"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "People who work in an organization, with their role.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/invalid_request"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/not_found"
+          }
+        }
+      }
+    },
+    "/v1/realms/{realm}/members/{userId}": {
+      "put": {
+        "operationId": "updateMember",
+        "summary": "Gives a member another role.",
+        "x-vrata-permission": "manage_members",
+        "parameters": [
+          {
+            "name": "realm",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,62}$"
+            }
+          },
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MemberUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Gives a member another role.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberChanged"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/invalid_request"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/not_found"
+          },
+          "409": {
+            "description": "They are the last active owner of the organization.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "const": "conflict"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "413": {
+            "$ref": "#/components/responses/request_too_large"
+          },
+          "415": {
+            "$ref": "#/components/responses/unsupported_media_type"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "removeMember",
+        "summary": "Takes a member out of the organization. Their account stays.",
+        "x-vrata-permission": "manage_members",
+        "parameters": [
+          {
+            "name": "realm",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,62}$"
+            }
+          },
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Takes a member out of the organization. Their account stays.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberChanged"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/invalid_request"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/not_found"
+          },
+          "409": {
+            "description": "They are the last active owner of the organization.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "const": "conflict"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/realms/{realm}/leave": {
+      "post": {
+        "operationId": "leaveRealm",
+        "summary": "Takes the caller out of the organization.",
+        "x-vrata-permission": "read",
+        "parameters": [
+          {
+            "name": "realm",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,62}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Takes the caller out of the organization.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberChanged"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/invalid_request"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/not_found"
+          },
+          "409": {
+            "description": "They are the last active owner of the organization.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "const": "conflict"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/realms/{realm}/invitations": {
+      "get": {
+        "operationId": "listInvitations",
+        "summary": "Open invitations of an organization, newest first.",
+        "x-vrata-permission": "manage_members",
+        "parameters": [
+          {
+            "name": "realm",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,62}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Open invitations of an organization, newest first.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvitationPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/invalid_request"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/not_found"
+          }
+        }
+      },
+      "post": {
+        "operationId": "createInvitation",
+        "summary": "Invites an address by e-mail, for 7 days. Replaces an open invitation of the same address.",
+        "x-vrata-permission": "manage_members",
+        "parameters": [
+          {
+            "name": "realm",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,62}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InvitationCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Invites an address by e-mail, for 7 days. Replaces an open invitation of the same address.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Invitation"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/invalid_request"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/not_found"
+          },
+          "409": {
+            "description": "The address belongs to a member.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "const": "conflict"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "413": {
+            "$ref": "#/components/responses/request_too_large"
+          },
+          "415": {
+            "$ref": "#/components/responses/unsupported_media_type"
+          },
+          "429": {
+            "description": "The organization has sent 20 invitations within 24 hours.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "const": "rate_limited"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/realms/{realm}/invitations/{invitationId}": {
+      "delete": {
+        "operationId": "withdrawInvitation",
+        "summary": "Withdraws an open invitation.",
+        "x-vrata-permission": "manage_members",
+        "parameters": [
+          {
+            "name": "realm",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,62}$"
+            }
+          },
+          {
+            "name": "invitationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Withdraws an open invitation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberChanged"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/invalid_request"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/not_found"
+          }
+        }
+      }
+    },
+    "/v1/invitations": {
+      "get": {
+        "operationId": "listReceivedInvitations",
+        "summary": "Open invitations for the verified e-mail address of the caller.",
+        "x-vrata-permission": "signed_in",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Open invitations for the verified e-mail address of the caller.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReceivedInvitationPage"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/forbidden"
+          }
+        }
+      }
+    },
+    "/v1/invitations/{invitationId}/accept": {
+      "post": {
+        "operationId": "acceptInvitation",
+        "summary": "Makes the caller a member. Works once, for the invited address only.",
+        "x-vrata-permission": "signed_in",
+        "parameters": [
+          {
+            "name": "invitationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Makes the caller a member. Works once, for the invited address only.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvitationAnswered"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/invalid_request"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/not_found"
+          }
+        }
+      }
+    },
+    "/v1/invitations/{invitationId}/decline": {
+      "post": {
+        "operationId": "declineInvitation",
+        "summary": "Closes an invitation of the caller.",
+        "x-vrata-permission": "signed_in",
+        "parameters": [
+          {
+            "name": "invitationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Closes an invitation of the caller.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvitationAnswered"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/invalid_request"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/not_found"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -1141,7 +1623,7 @@
         }
       },
       "not_found": {
-        "description": "The realm or the resource does not exist.",
+        "description": "The realm or the resource does not exist, or the caller has nothing to do with it.",
         "content": {
           "application/json": {
             "schema": {
@@ -1362,19 +1844,6 @@
           "name": {
             "type": "string"
           },
-          "type": {
-            "type": "string",
-            "enum": [
-              "confidential",
-              "public"
-            ]
-          },
-          "firstParty": {
-            "type": "boolean"
-          },
-          "headless": {
-            "type": "boolean"
-          },
           "verifyEmailUri": {
             "type": [
               "string",
@@ -1386,24 +1855,6 @@
               "string",
               "null"
             ]
-          },
-          "redirectUris": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "postLogoutRedirectUris": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "grantTypes": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
           },
           "createdAt": {
             "type": "string",
@@ -1417,14 +1868,8 @@
         "required": [
           "clientId",
           "name",
-          "type",
-          "firstParty",
-          "headless",
           "verifyEmailUri",
           "resetPasswordUri",
-          "redirectUris",
-          "postLogoutRedirectUris",
-          "grantTypes",
           "createdAt",
           "updatedAt"
         ]
@@ -1432,65 +1877,31 @@
       "ClientCreate": {
         "type": "object",
         "properties": {
+          "clientId": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{2,63}$"
+          },
           "name": {
             "type": "string",
             "minLength": 1,
             "maxLength": 100
           },
-          "redirectUris": {
-            "maxItems": 20,
-            "type": "array",
-            "items": {
-              "type": "string",
-              "maxLength": 2048,
-              "description": "Absolute https URL without fragment, credentials or wildcard."
-            }
-          },
-          "postLogoutRedirectUris": {
-            "default": [],
-            "maxItems": 20,
-            "type": "array",
-            "items": {
-              "type": "string",
-              "maxLength": 2048,
-              "description": "Absolute https URL without fragment, credentials or wildcard."
-            }
-          },
-          "grantTypes": {
-            "minItems": 1,
-            "type": "array",
-            "items": {
-              "type": "string",
-              "enum": [
-                "authorization_code",
-                "refresh_token",
-                "client_credentials"
-              ]
-            },
-            "description": "`authorization_code` needs a redirect URI; `refresh_token` needs `authorization_code`. `client_credentials` is refused until the server offers it."
-          },
-          "clientId": {
+          "verifyEmailUri": {
             "type": "string",
-            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{2,63}$"
+            "maxLength": 2048,
+            "description": "Absolute https URL without fragment, credentials or wildcard."
           },
-          "type": {
+          "resetPasswordUri": {
             "type": "string",
-            "enum": [
-              "confidential",
-              "public"
-            ]
-          },
-          "firstParty": {
-            "default": false,
-            "type": "boolean"
+            "maxLength": 2048,
+            "description": "Absolute https URL without fragment, credentials or wildcard."
           }
         },
         "required": [
-          "name",
-          "redirectUris",
-          "grantTypes",
           "clientId",
-          "type"
+          "name",
+          "verifyEmailUri",
+          "resetPasswordUri"
         ],
         "additionalProperties": false
       },
@@ -1506,19 +1917,6 @@
               "name": {
                 "type": "string"
               },
-              "type": {
-                "type": "string",
-                "enum": [
-                  "confidential",
-                  "public"
-                ]
-              },
-              "firstParty": {
-                "type": "boolean"
-              },
-              "headless": {
-                "type": "boolean"
-              },
               "verifyEmailUri": {
                 "type": [
                   "string",
@@ -1530,24 +1928,6 @@
                   "string",
                   "null"
                 ]
-              },
-              "redirectUris": {
-                "type": "array",
-                "items": {
-                  "type": "string"
-                }
-              },
-              "postLogoutRedirectUris": {
-                "type": "array",
-                "items": {
-                  "type": "string"
-                }
-              },
-              "grantTypes": {
-                "type": "array",
-                "items": {
-                  "type": "string"
-                }
               },
               "createdAt": {
                 "type": "string",
@@ -1561,14 +1941,8 @@
             "required": [
               "clientId",
               "name",
-              "type",
-              "firstParty",
-              "headless",
               "verifyEmailUri",
               "resetPasswordUri",
-              "redirectUris",
-              "postLogoutRedirectUris",
-              "grantTypes",
               "createdAt",
               "updatedAt"
             ]
@@ -1578,54 +1952,9 @@
           }
         },
         "required": [
-          "client"
+          "client",
+          "clientSecret"
         ]
-      },
-      "ClientEmailLinks": {
-        "type": "object",
-        "properties": {
-          "verifyEmailUri": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 2048,
-                "description": "Absolute https URL without fragment, credentials or wildcard."
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "resetPasswordUri": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 2048,
-                "description": "Absolute https URL without fragment, credentials or wildcard."
-              },
-              {
-                "type": "null"
-              }
-            ]
-          }
-        },
-        "required": [
-          "verifyEmailUri",
-          "resetPasswordUri"
-        ],
-        "additionalProperties": false
-      },
-      "ClientHeadless": {
-        "type": "object",
-        "properties": {
-          "enabled": {
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "enabled"
-        ],
-        "additionalProperties": false
       },
       "ClientPage": {
         "type": "object",
@@ -1641,19 +1970,6 @@
                 "name": {
                   "type": "string"
                 },
-                "type": {
-                  "type": "string",
-                  "enum": [
-                    "confidential",
-                    "public"
-                  ]
-                },
-                "firstParty": {
-                  "type": "boolean"
-                },
-                "headless": {
-                  "type": "boolean"
-                },
                 "verifyEmailUri": {
                   "type": [
                     "string",
@@ -1665,24 +1981,6 @@
                     "string",
                     "null"
                   ]
-                },
-                "redirectUris": {
-                  "type": "array",
-                  "items": {
-                    "type": "string"
-                  }
-                },
-                "postLogoutRedirectUris": {
-                  "type": "array",
-                  "items": {
-                    "type": "string"
-                  }
-                },
-                "grantTypes": {
-                  "type": "array",
-                  "items": {
-                    "type": "string"
-                  }
                 },
                 "createdAt": {
                   "type": "string",
@@ -1696,14 +1994,8 @@
               "required": [
                 "clientId",
                 "name",
-                "type",
-                "firstParty",
-                "headless",
                 "verifyEmailUri",
                 "resetPasswordUri",
-                "redirectUris",
-                "postLogoutRedirectUris",
-                "grantTypes",
                 "createdAt",
                 "updatedAt"
               ]
@@ -1740,45 +2032,144 @@
             "minLength": 1,
             "maxLength": 100
           },
-          "redirectUris": {
-            "maxItems": 20,
-            "type": "array",
-            "items": {
-              "type": "string",
-              "maxLength": 2048,
-              "description": "Absolute https URL without fragment, credentials or wildcard."
-            }
+          "verifyEmailUri": {
+            "type": "string",
+            "maxLength": 2048,
+            "description": "Absolute https URL without fragment, credentials or wildcard."
           },
-          "postLogoutRedirectUris": {
-            "default": [],
-            "maxItems": 20,
-            "type": "array",
-            "items": {
-              "type": "string",
-              "maxLength": 2048,
-              "description": "Absolute https URL without fragment, credentials or wildcard."
-            }
-          },
-          "grantTypes": {
-            "minItems": 1,
-            "type": "array",
-            "items": {
-              "type": "string",
-              "enum": [
-                "authorization_code",
-                "refresh_token",
-                "client_credentials"
-              ]
-            },
-            "description": "`authorization_code` needs a redirect URI; `refresh_token` needs `authorization_code`. `client_credentials` is refused until the server offers it."
+          "resetPasswordUri": {
+            "type": "string",
+            "maxLength": 2048,
+            "description": "Absolute https URL without fragment, credentials or wildcard."
           }
         },
         "required": [
           "name",
-          "redirectUris",
-          "grantTypes"
+          "verifyEmailUri",
+          "resetPasswordUri"
         ],
         "additionalProperties": false
+      },
+      "Invitation": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "email": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "owner",
+              "admin",
+              "viewer"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "email",
+          "role",
+          "createdAt",
+          "expiresAt"
+        ]
+      },
+      "InvitationAnswered": {
+        "type": "object",
+        "properties": {
+          "realm": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "realm"
+        ]
+      },
+      "InvitationCreate": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "maxLength": 254
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "owner",
+              "admin",
+              "viewer"
+            ]
+          }
+        },
+        "required": [
+          "email",
+          "role"
+        ],
+        "additionalProperties": false
+      },
+      "InvitationPage": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "email": {
+                  "type": "string"
+                },
+                "role": {
+                  "type": "string",
+                  "enum": [
+                    "owner",
+                    "admin",
+                    "viewer"
+                  ]
+                },
+                "createdAt": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "expiresAt": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              },
+              "required": [
+                "id",
+                "email",
+                "role",
+                "createdAt",
+                "expiresAt"
+              ]
+            }
+          },
+          "next": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "next"
+        ]
       },
       "Me": {
         "type": "object",
@@ -1800,14 +2191,166 @@
           },
           "mfa": {
             "type": "boolean"
+          },
+          "account": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "email": {
+                    "type": "string"
+                  },
+                  "emailVerified": {
+                    "type": "boolean"
+                  },
+                  "displayName": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "active",
+                      "disabled"
+                    ]
+                  },
+                  "createdAt": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "lastLoginAt": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "date-time"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "hasPassword": {
+                    "type": "boolean"
+                  },
+                  "mfa": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "id",
+                  "email",
+                  "emailVerified",
+                  "displayName",
+                  "status",
+                  "createdAt",
+                  "lastLoginAt",
+                  "hasPassword",
+                  "mfa"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
           "sub",
           "roles",
           "permissions",
-          "mfa"
+          "mfa",
+          "account"
         ]
+      },
+      "MemberChanged": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "string",
+            "const": "done"
+          }
+        },
+        "required": [
+          "result"
+        ]
+      },
+      "MemberPage": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "userId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "email": {
+                  "type": "string"
+                },
+                "displayName": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "role": {
+                  "type": "string",
+                  "enum": [
+                    "owner",
+                    "admin",
+                    "viewer"
+                  ]
+                },
+                "joinedAt": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              },
+              "required": [
+                "userId",
+                "email",
+                "displayName",
+                "role",
+                "joinedAt"
+              ]
+            }
+          },
+          "next": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "next"
+        ]
+      },
+      "MemberUpdate": {
+        "type": "object",
+        "properties": {
+          "role": {
+            "type": "string",
+            "enum": [
+              "owner",
+              "admin",
+              "viewer"
+            ]
+          }
+        },
+        "required": [
+          "role"
+        ],
+        "additionalProperties": false
       },
       "Realm": {
         "type": "object",
@@ -1821,12 +2364,35 @@
           "createdAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "role": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "owner",
+                  "admin",
+                  "viewer"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "permissions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         },
         "required": [
           "slug",
           "displayName",
-          "createdAt"
+          "createdAt",
+          "role",
+          "permissions"
         ]
       },
       "RealmCreate": {
@@ -1835,12 +2401,13 @@
           "slug": {
             "type": "string",
             "pattern": "^[a-z0-9][a-z0-9-]{0,30}[a-z0-9]$",
-            "description": "Permanent. Reserved: `system`, `master`, `admin`, `vrata`."
+            "description": "Permanent. Reserved: `system`, `master`, `admin`, `vrata`, and whatever starts with `vrata-`."
           },
           "displayName": {
             "type": "string",
             "minLength": 1,
-            "maxLength": 100
+            "maxLength": 100,
+            "description": "Shown in e-mails. No web or e-mail address, and not Vrata itself."
           },
           "locale": {
             "default": "en",
@@ -1848,13 +2415,50 @@
             "enum": [
               "en",
               "cs",
+              "de",
+              "es",
+              "fr",
+              "id",
+              "it",
+              "nl",
+              "pl",
+              "pt",
+              "ro",
+              "vi",
+              "tr",
+              "ru",
               "uk",
-              "ru"
+              "ar",
+              "hi",
+              "zh",
+              "ja",
+              "ko"
             ]
           },
           "registrationEnabled": {
             "type": "boolean",
             "description": "Whether anybody may register. Permanent for now; without it the organization gets no users."
+          },
+          "session": {
+            "type": "object",
+            "properties": {
+              "idleMinutes": {
+                "type": "integer",
+                "minimum": 5,
+                "maximum": 20160
+              },
+              "absoluteMinutes": {
+                "type": "integer",
+                "minimum": 5,
+                "maximum": 20160
+              }
+            },
+            "required": [
+              "idleMinutes",
+              "absoluteMinutes"
+            ],
+            "additionalProperties": false,
+            "description": "How long a sign-in lasts, without use and at most, from 5 minutes to 14 days. Refresh tokens end with it. When left out a session lasts 14 days, and refresh tokens are not tied to it."
           }
         },
         "required": [
@@ -1881,12 +2485,102 @@
                 "createdAt": {
                   "type": "string",
                   "format": "date-time"
+                },
+                "role": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "owner",
+                        "admin",
+                        "viewer"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "permissions": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
                 }
               },
               "required": [
                 "slug",
                 "displayName",
-                "createdAt"
+                "createdAt",
+                "role",
+                "permissions"
+              ]
+            }
+          },
+          "next": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "next"
+        ]
+      },
+      "ReceivedInvitationPage": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "realm": {
+                  "type": "object",
+                  "properties": {
+                    "slug": {
+                      "type": "string"
+                    },
+                    "displayName": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "slug",
+                    "displayName"
+                  ]
+                },
+                "role": {
+                  "type": "string",
+                  "enum": [
+                    "owner",
+                    "admin",
+                    "viewer"
+                  ]
+                },
+                "invitedBy": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "expiresAt": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              },
+              "required": [
+                "id",
+                "realm",
+                "role",
+                "invitedBy",
+                "expiresAt"
               ]
             }
           },

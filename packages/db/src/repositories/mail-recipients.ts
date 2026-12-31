@@ -5,7 +5,6 @@
 import { and, eq } from 'drizzle-orm';
 import { oidcClients, realms, users } from '../schema/index.js';
 import type { Database } from './audit.js';
-import type { EmailLinkPages } from './client-admin.js';
 import type { RealmRef } from './realms.js';
 
 export interface MailRecipient {
@@ -13,6 +12,8 @@ export interface MailRecipient {
 	readonly emailVerified: boolean;
 	readonly active: boolean;
 	readonly realm: RealmRef;
+	/** Somebody made this organization for themselves (ADR-0024), so nobody has vouched for it. */
+	readonly selfService: boolean;
 }
 
 /** Undefined when the realm has no such user (any more). */
@@ -26,6 +27,7 @@ export async function findMailRecipient(
 			email: users.email,
 			emailVerifiedAt: users.emailVerifiedAt,
 			status: users.status,
+			createdBy: realms.createdBy,
 			realm: {
 				id: realms.id,
 				slug: realms.slug,
@@ -43,13 +45,19 @@ export async function findMailRecipient(
 		emailVerified: row.emailVerifiedAt !== null,
 		active: row.status === 'active',
 		realm: row.realm,
+		selfService: row.createdBy !== null,
 	};
 }
 
+/** Null: the client has no such page. Only the console, whose links lead to the login app. */
+export interface EmailLinkPages {
+	readonly verifyEmailUri: string | null;
+	readonly resetPasswordUri: string | null;
+}
+
 /**
- * SEC-API-06: the pages of the site that asked for a mail. Read when the mail is sent, inside the realm
- * of the event, and only while the site may use the headless API: a client that was turned off or that
- * belongs to another organization gets no token.
+ * SEC-API-06: the pages of the site that asked for a mail. Read when the mail is sent and inside the realm
+ * of the event: a client that belongs to another organization gets no token.
  */
 export async function findEmailLinkPages(
 	db: Database,
@@ -62,13 +70,7 @@ export async function findEmailLinkPages(
 			resetPasswordUri: oidcClients.resetPasswordUri,
 		})
 		.from(oidcClients)
-		.where(
-			and(
-				eq(oidcClients.realmId, realmId),
-				eq(oidcClients.id, clientId),
-				eq(oidcClients.headless, true),
-			),
-		)
+		.where(and(eq(oidcClients.realmId, realmId), eq(oidcClients.id, clientId)))
 		.limit(1);
 	return row;
 }

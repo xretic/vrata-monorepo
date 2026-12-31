@@ -14,7 +14,8 @@
 		"unavailable": "Der Server ist nicht erreichbar. Prüfen Sie Ihre Verbindung und versuchen Sie es noch einmal.",
 		"tooMany": "Zu viele Versuche. Warten Sie einige Minuten und versuchen Sie es noch einmal.",
 		"breadcrumb": "Brotkrümelnavigation",
-		"signIn": "Anmeldung"
+		"signIn": "Anmeldung",
+		"toConsole": "Konsole öffnen"
 	},
 	"home": {
 		"title": "Starten Sie in Ihrer App",
@@ -23,6 +24,12 @@
 	"notFound": {
 		"title": "Diese Seite gibt es nicht",
 		"text": "Prüfen Sie die Adresse oder gehen Sie zurück zu Ihrer App und melden Sie sich neu an."
+	},
+	"failedPage": {
+		"title": "Etwas ist schiefgegangen",
+		"text": "Der Fehler liegt bei uns, nicht bei Ihnen. Versuchen Sie es in einer Minute noch einmal.",
+		"retry": "Noch einmal versuchen",
+		"reference": "Wenn das öfter passiert, nennen Sie dem Support diese Nummer:"
 	},
 	"signIn": {
 		"title": "Bei {app} anmelden",
@@ -52,17 +59,6 @@
 		"copied": "Kopiert",
 		"then": "Geben Sie dann den angezeigten Code ein."
 	},
-	"consent": {
-		"title": "{app} möchte Zugriff",
-		"text": "Wenn Sie zustimmen, kann diese App:",
-		"email": "Ihre E-Mail-Adresse sehen",
-		"profile": "Ihren Namen sehen",
-		"offline": "den Zugriff behalten, wenn Sie sie nicht nutzen",
-		"openid": "erkennen, dass Sie es sind",
-		"other": "„{scope}“ verwenden",
-		"allow": "Zulassen",
-		"deny": "Ablehnen"
-	},
 	"return": {
 		"title": "Sie sind angemeldet",
 		"text": "Sie werden zu {app} zurückgeleitet."
@@ -72,7 +68,8 @@
 		"text": "Damit melden Sie sich bei {app} an.",
 		"submit": "Konto erstellen",
 		"have": "Ich habe schon ein Konto",
-		"closed": "Für diese App können gerade keine neuen Konten erstellt werden."
+		"closed": "Für diese App können gerade keine neuen Konten erstellt werden.",
+		"invited": "Neue Konten gibt es nur auf Einladung. Verwenden Sie die Adresse, an die Ihre Einladung ging."
 	},
 	"newPassword": {
 		"label": "Neues Passwort",
@@ -87,6 +84,7 @@
 	"inbox": {
 		"title": "Sehen Sie in Ihr Postfach",
 		"signUp": "Wir haben eine Nachricht an <mail>{email}</mail> gesendet. Folgen Sie den Schritten darin innerhalb von 24 Stunden.",
+		"signUpInvited": "Falls es für <mail>{email}</mail> eine Einladung gibt, haben wir eine Nachricht dorthin gesendet. Folgen Sie den Schritten darin innerhalb von 24 Stunden.",
 		"reset": "Falls es zu <mail>{email}</mail> ein Konto gibt, haben wir einen Link dorthin gesendet. Er funktioniert einmal, 30 Minuten lang.",
 		"help": "Nichts da? Sehen Sie im Spam-Ordner nach oder prüfen Sie die Adresse auf Tippfehler.",
 		"other": "Andere E-Mail-Adresse verwenden"
@@ -101,7 +99,7 @@
 		"text": "Beim Speichern werden Sie auf allen Geräten abgemeldet.",
 		"submit": "Passwort speichern",
 		"doneTitle": "Passwort gespeichert",
-		"doneText": "Sie sind auf allen Geräten abgemeldet. Gehen Sie zurück zu Ihrer App und melden Sie sich mit dem neuen Passwort an.",
+		"doneText": "Sie sind auf allen Geräten abgemeldet. Melden Sie sich mit dem neuen Passwort an.",
 		"doneMfa": "Wenn Sie eine Authenticator-App verwenden, brauchen Sie weiterhin deren Code."
 	},
 	"verify": {
@@ -111,7 +109,7 @@
 		"wrong": "Das ist nicht das Passwort dieses Kontos. Wenn Sie es nicht selbst gewählt haben, legen Sie ein neues fest.",
 		"unknown": "Ich kenne das Passwort nicht",
 		"doneTitle": "E-Mail-Adresse bestätigt",
-		"doneText": "Gehen Sie zurück zu Ihrer App und melden Sie sich an. Sie können diese Seite schließen."
+		"doneText": "Sie können sich jetzt anmelden."
 	},
 	"deadLink": {
 		"title": "Dieser Link funktioniert nicht mehr",

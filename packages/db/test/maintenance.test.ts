@@ -72,11 +72,19 @@ describe('purgeExpired', () => {
 			[realm, hours(-24 * 30)],
 		);
 
+		await t.pg.query(
+			`insert into vrata.realm_invitations (realm_id, email, role, expires_at)
+       values ($1, 'old@example.test', 'viewer', $2), ($1, 'new@example.test', 'viewer', $3)`,
+			[realm, hours(-24 * 31), hours(-24)],
+		);
+
 		expect(await worker(() => purgeExpired(t.db, { now: NOW }))).toEqual({
 			oidcPayloads: 2,
 			emailTokens: 2,
 			domainEvents: 1,
+			invitations: 1,
 		});
+		expect(await ids('realm_invitations', 'email')).toEqual(['new@example.test']);
 		expect(await ids('oidc_payloads')).toEqual(['live']);
 		expect(await ids('email_tokens', "encode(token_hash, 'hex')")).toEqual(['03'.repeat(32)]);
 		const events = await t.pg.query<{ type: string }>(
@@ -94,6 +102,7 @@ describe('purgeExpired', () => {
 			oidcPayloads: 0,
 			emailTokens: 0,
 			domainEvents: 0,
+			invitations: 0,
 		});
 	});
 

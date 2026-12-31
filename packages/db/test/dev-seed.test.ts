@@ -72,16 +72,20 @@ describe('seedDevelopment', () => {
 		expect(await client('default', 'demo-rp')).toMatchObject({
 			client_secret: input.demoSecret,
 			first_party: false,
-			redirect_uris: ['https://demo.localhost/auth/callback'],
+			link_pages: true,
 		});
-		// B1.32: only the demo app shows its own forms too.
+		// SEC-API-02: a site has nothing to redirect to.
+		expect(await client('default', 'demo-rp')).not.toHaveProperty('redirect_uris');
 		const links = (realmId: string, id: string) =>
 			t.as('vrata_worker', () => findEmailLinkPages(t.db, realmId, id));
 		expect(await links((await realm('default')).id, 'demo-rp')).toEqual({
 			verifyEmailUri: 'https://demo.localhost/account/verify-email',
 			resetPasswordUri: 'https://demo.localhost/account/reset-password',
 		});
-		expect(await links((await realm('system')).id, 'console')).toBeUndefined();
+		expect(await links((await realm('system')).id, 'console')).toEqual({
+			verifyEmailUri: null,
+			resetPasswordUri: null,
+		});
 		expect(await client('default', 'console')).toBeUndefined();
 	});
 

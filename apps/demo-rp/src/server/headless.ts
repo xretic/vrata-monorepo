@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Sign-in, registration and password reset with our own forms: this server calls Vrata's API with the
-// client credentials, the browser never does. See README.md, "Your own forms".
+// client credentials, the browser never does. See README.md.
 import 'server-only';
 
 import { headers } from 'next/headers';

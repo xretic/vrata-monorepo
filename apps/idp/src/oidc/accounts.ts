@@ -59,10 +59,33 @@ export function accountFinder(
 const READ_ONLY = (): Promise<never> =>
 	Promise.reject(new Error('clients are managed by admin-api'));
 
+type FindClient = (clientId: string) => Promise<AdapterPayload | undefined>;
+
+/**
+ * SEC-API-02: what oidc-provider learns about the application of a site. Everything about the protocol is
+ * decided here, so a stored document cannot turn on a grant, a redirect or a client without a secret.
+ */
+export function siteClients(issuer: string, find: FindClient): FindClient {
+	return async (clientId) => {
+		const stored = await find(clientId);
+		if (typeof stored?.client_secret !== 'string') return undefined;
+		return {
+			client_id: stored.client_id,
+			client_secret: stored.client_secret,
+			client_name: stored.client_name,
+			link_pages: stored['link_pages'],
+			token_endpoint_auth_method: 'client_secret_basic',
+			grant_types: ['authorization_code', 'refresh_token'],
+			response_types: ['code'],
+			// oidc-provider wants an address for this response type. Nothing ever redirects to it: the realm
+			// has no authorization endpoint, and a code of the API is bound to its PKCE challenge instead.
+			redirect_uris: [issuer],
+		};
+	};
+}
+
 /** The `Client` model adapter: lookups only, writes are refused. */
-export function clientAdapter(
-	find: (clientId: string) => Promise<AdapterPayload | undefined>,
-): Adapter {
+export function clientAdapter(find: FindClient): Adapter {
 	return {
 		find: (id) => find(id),
 		findByUid: () => Promise.resolve(undefined),

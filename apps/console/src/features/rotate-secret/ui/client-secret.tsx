@@ -13,7 +13,6 @@ export interface ClientSecretProps {
 	readonly realm: string;
 	readonly clientId: string;
 	readonly appName: string;
-	readonly isPublic: boolean;
 	readonly readOnly: boolean;
 }
 
@@ -21,7 +20,7 @@ export interface ClientSecretProps {
  * Replaces the secret and shows the new one once. It lives in this component's state only: a
  * query or mutation cache would keep it after the page is gone (ADR-0021).
  */
-export function ClientSecret({ realm, clientId, appName, isPublic, readOnly }: ClientSecretProps) {
+export function ClientSecret({ realm, clientId, appName, readOnly }: ClientSecretProps) {
 	const t = useTranslations('secret');
 	const cancel = useTranslations('common')('cancel');
 	const id = useId();
@@ -44,7 +43,6 @@ export function ClientSecret({ realm, clientId, appName, isPublic, readOnly }: C
 	};
 
 	const content = () => {
-		if (isPublic) return <p className="text-muted-foreground">{t('none')}</p>;
 		if (secret !== undefined) {
 			return (
 				<>

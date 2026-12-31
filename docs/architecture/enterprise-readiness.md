@@ -115,7 +115,7 @@ ADR, see the [licensing policy](../legal/licensing.md)).
 | RBAC: realm roles, client roles, groups, claim mappers | core | — | B3.3 |
 | Organizations (B2B), self-service SSO setup | ADR | — | B4.1, B4.2 |
 | Delegated fine-grained admin across many realms | ee candidate | `admin.authorization@1` | Phase 4 |
-| Branding and per-realm e-mail templates | core | — | B3.4, B3.5 |
+| Per-realm e-mail templates | core | — | B3.5 |
 
 ### 7. Lifecycle and support
 
@@ -148,7 +148,7 @@ Each must hold from the first line of code. If a task would break one, stop and 
 | Envelope encryption with key IDs | re-encrypting all secrets | ADR-0011 |
 | Expand/contract migrations | downtime for every customer upgrade | ADR-0016 |
 | Every Valkey key prefixed `vrata:` | ACL failures, key collisions in shared Valkey | [data-model](data-model.md#valkey-keys) |
-| i18n from the first page (`en`, `de`, `fr`, `cs`, `uk`) | rewriting every UI string | frontend F0.4 |
+| i18n from the first page (20 languages, one written from right to left) | rewriting every UI string | frontend F0.4 |
 | SPDX headers and the core/ee boundary | relicensing audits of every file | ADR-0012 |
 
 ## Fitness functions

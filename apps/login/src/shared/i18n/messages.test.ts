@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import { LOCALES } from '@vrata/ui';
+import { LOCALES, type Locale } from '@vrata/ui';
 import { describe, expect, it } from 'vitest';
 import { createTranslator } from 'use-intl/core';
 import { MESSAGES } from './messages';
@@ -33,10 +33,30 @@ describe('translations', () => {
 	});
 
 	it('SEC-AUTH-03: the reset text never confirms that an account exists', () => {
-		expect(MESSAGES.en.inbox.reset).toMatch(/^If /);
-		expect(MESSAGES.de.inbox.reset).toMatch(/^Falls /);
-		expect(MESSAGES.fr.inbox.reset).toMatch(/^Si /);
-		expect(MESSAGES.uk.inbox.reset).toMatch(/^Якщо /);
-		expect(MESSAGES.cs.inbox.reset).toMatch(/^Pokud /);
+		// "If" in every language, before the text says that anything was sent.
+		const conditions: Readonly<Record<Locale, RegExp>> = {
+			en: /^If /,
+			cs: /^Pokud /,
+			de: /^Falls /,
+			es: /^Si /,
+			fr: /^Si /,
+			id: /^Jika /,
+			it: /^Se /,
+			nl: /^Als /,
+			pl: /^Jeśli /,
+			pt: /^Se /,
+			ro: /^Dacă /,
+			vi: /^Nếu /,
+			tr: /^\S+ adresine ait bir hesap varsa /,
+			ru: /^Если /,
+			uk: /^Якщо /,
+			ar: /^إذا /,
+			hi: /^अगर /,
+			zh: /^如果 /,
+			ja: /^\S+ のアカウントがある場合は、/,
+			ko: /^\S+ 주소의 계정이 있다면 /,
+		};
+		for (const locale of LOCALES)
+			expect(MESSAGES[locale].inbox.reset, locale).toMatch(conditions[locale]);
 	});
 });

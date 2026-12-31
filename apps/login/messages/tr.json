@@ -1,0 +1,133 @@
+{
+	"meta": {
+		"title": "Giriş yapın · Vrata"
+	},
+	"common": {
+		"language": "Dil",
+		"email": "E-posta",
+		"password": "Şifre",
+		"show": "Göster",
+		"hide": "Gizle",
+		"emailInvalid": "Bir e-posta adresi girin, örneğin ad@example.com.",
+		"passwordMissing": "Şifrenizi girin.",
+		"failed": "Olmadı. Tekrar deneyin.",
+		"unavailable": "Sunucuya ulaşamıyoruz. Bağlantınızı kontrol edip tekrar deneyin.",
+		"tooMany": "Çok fazla deneme yapıldı. Birkaç dakika bekleyip tekrar deneyin.",
+		"breadcrumb": "Gezinti yolu",
+		"signIn": "Giriş yap",
+		"toConsole": "Konsolu aç"
+	},
+	"home": {
+		"title": "Uygulamanızdan başlayın",
+		"text": "Kullanmak istediğiniz uygulamayı açın ve giriş yapmayı seçin. Sizi doğru sayfaya getirecektir."
+	},
+	"notFound": {
+		"title": "Bu sayfa yok",
+		"text": "Adresi kontrol edin veya uygulamanıza dönüp tekrar giriş yapın."
+	},
+	"failedPage": {
+		"title": "Bir sorun oluştu",
+		"text": "Sorun sizde değil, bizde. Bir dakika sonra tekrar deneyin.",
+		"retry": "Tekrar dene",
+		"reference": "Sorun sürerse destek ekibine bu numarayı bildirin:"
+	},
+	"signIn": {
+		"title": "{app} için giriş yapın",
+		"submit": "Giriş yap",
+		"wrong": "E-posta veya şifre yanlış. Klavye dilini ve Caps Lock tuşunu kontrol edin.",
+		"forgot": "Şifrenizi mi unuttunuz?",
+		"create": "Hesap oluştur"
+	},
+	"code": {
+		"title": "Uygulamanızdaki kodu girin",
+		"text": "Kimlik doğrulama uygulamanızı açın ve Vrata kodunu bulun.",
+		"label": "6 haneli kod",
+		"submit": "Onayla",
+		"wrong": "Bu kod işe yaramadı. Uygulamada bir sonraki kodu bekleyip girin.",
+		"lockedTitle": "Çok fazla yanlış kod",
+		"lockedText": "15 dakika bekleyin, sonra uygulamanıza dönüp tekrar giriş yapın."
+	},
+	"authenticator": {
+		"title": "Kimlik doğrulama uygulamanızı kurun",
+		"text": "Her girişte uygulamadaki bir koda ihtiyacınız olacak.",
+		"start": "Şimdi kur",
+		"open": "Kimlik doğrulama uygulamasını aç",
+		"scan": "Bu kodu uygulamayla tarayın:",
+		"qr": "Kimlik doğrulama uygulaması için QR kodu",
+		"key": "Ya da bu anahtarı elle ekleyin:",
+		"copy": "Anahtarı kopyala",
+		"copied": "Kopyalandı",
+		"then": "Ardından gösterdiği kodu girin."
+	},
+	"return": {
+		"title": "Giriş yaptınız",
+		"text": "{app} uygulamasına geri dönüyorsunuz."
+	},
+	"signUp": {
+		"title": "Hesap oluşturun",
+		"text": "{app} için bu hesapla giriş yapacaksınız.",
+		"submit": "Hesap oluştur",
+		"have": "Zaten hesabım var",
+		"closed": "Bu uygulama şu anda yeni hesap kabul etmiyor.",
+		"invited": "Yeni hesaplar yalnızca davetle açılır. Davetinizin gönderildiği adresi kullanın."
+	},
+	"newPassword": {
+		"label": "Yeni şifre",
+		"hint": "En az {count, plural, one {# karakter} other {# karakter}}. Birbiriyle ilgisiz birkaç kelimeyi hatırlamak kolaydır.",
+		"left": "{count, plural, one {# karakter} other {# karakter}} daha gerekli",
+		"enough": "Yeterince uzun",
+		"tooShort": "En az {count, plural, one {# karakter} other {# karakter}} kullanın.",
+		"tooLong": "En fazla 128 karakter kullanın.",
+		"blocklisted": "Bu şifre, yaygın veya sızdırılmış şifreler listesinde. Başka bir şifre seçin.",
+		"sameAsPrevious": "Bu sizin mevcut şifreniz. Başka bir şifre seçin."
+	},
+	"inbox": {
+		"title": "E-postanızı kontrol edin",
+		"signUp": "<mail>{email}</mail> adresine bir mesaj gönderdik. İçindeki adımları 24 saat içinde uygulayın.",
+		"signUpInvited": "<mail>{email}</mail> adresine ait bir davet varsa bu adrese bir mesaj gönderdik. İçindeki adımları 24 saat içinde uygulayın.",
+		"reset": "<mail>{email}</mail> adresine ait bir hesap varsa bu adrese bir bağlantı gönderdik. Bağlantı bir kez ve 30 dakika boyunca çalışır.",
+		"help": "Bir şey gelmedi mi? Spam klasörüne bakın veya adreste yazım hatası olup olmadığını kontrol edin.",
+		"other": "Başka bir e-posta kullan"
+	},
+	"forgot": {
+		"title": "Şifrenizi sıfırlayın",
+		"text": "E-postanızı girin, size bir bağlantı gönderelim.",
+		"submit": "Bağlantı gönder"
+	},
+	"reset": {
+		"title": "Yeni bir şifre seçin",
+		"text": "Kaydettiğinizde tüm cihazlardaki oturumlarınız kapatılır.",
+		"submit": "Şifreyi kaydet",
+		"doneTitle": "Şifre kaydedildi",
+		"doneText": "Tüm cihazlardaki oturumlarınız kapatıldı. Yeni şifreyle giriş yapın.",
+		"doneMfa": "Kimlik doğrulama uygulaması kullanıyorsanız kodu yine gerekecek."
+	},
+	"verify": {
+		"title": "E-postanızı onaylayın",
+		"text": "Hesabı oluştururken seçtiğiniz şifreyi girin.",
+		"submit": "E-postayı onayla",
+		"wrong": "Bu, bu hesabın şifresi değil. Şifreyi siz seçmediyseniz yeni bir tane belirleyin.",
+		"unknown": "Şifreyi bilmiyorum",
+		"doneTitle": "E-posta onaylandı",
+		"doneText": "Artık giriş yapabilirsiniz."
+	},
+	"deadLink": {
+		"title": "Bu bağlantı artık çalışmıyor",
+		"text": "Süresi dolmuş veya daha önce kullanılmış olabilir.",
+		"again": "Yeni bağlantı gönder",
+		"signIn": "Uygulamanıza dönün ve giriş yapmayı deneyin."
+	},
+	"signOut": {
+		"title": "Çıkış yapılsın mı?",
+		"text": "Bir dahaki sefere giriş yapmak için şifreniz gerekecek.",
+		"submit": "Çıkış yap",
+		"stay": "Oturum açık kalsın",
+		"busy": "Bir saniye…",
+		"expiredTitle": "Bu çıkış isteğinin süresi doldu",
+		"expiredText": "Uygulamanıza dönüp tekrar çıkış yapın."
+	},
+	"expired": {
+		"title": "Bu giriş isteğinin süresi doldu",
+		"text": "Uygulamanıza dönüp yeniden başlayın. Hiçbir şey kaybolmadı."
+	}
+}

@@ -20,7 +20,7 @@ export function PasswordInput({ showLabel, hideLabel, ...props }: PasswordInputP
 				{...props}
 				icon={PasswordIcon}
 				type={shown ? 'text' : 'password'}
-				className="pr-32"
+				className="pe-32"
 			/>
 			<button
 				type="button"
@@ -28,7 +28,7 @@ export function PasswordInput({ showLabel, hideLabel, ...props }: PasswordInputP
 				onClick={() => {
 					setShown(!shown);
 				}}
-				className="absolute inset-y-0.5 right-0.5 rounded-ui px-3 font-medium text-muted-foreground hover:bg-muted"
+				className="absolute inset-y-0.5 end-0.5 rounded-ui px-3 font-medium text-muted-foreground hover:bg-muted"
 			>
 				{shown ? hideLabel : showLabel}
 			</button>

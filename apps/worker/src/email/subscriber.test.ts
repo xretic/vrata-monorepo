@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { Writable } from 'node:stream';
 import { randomToken } from '@vrata/crypto';
-import type { EmailLinkPages, MailRecipient } from '@vrata/db';
+import type { EmailLinkPages, InvitationMail, MailRecipient } from '@vrata/db';
 import type { DispatchedEvent } from '@vrata/extensions';
 import { createLogger } from '@vrata/logger';
 import { describe, expect, it } from 'vitest';
@@ -23,19 +23,31 @@ const event = (type: string, occurredAt = NOW, extra = {}): DispatchedEvent => (
 });
 
 interface Overrides {
+	/** The limit that is used up. */
+	readonly refuse?: string;
 	readonly recipient?: Partial<MailRecipient> | null;
 	readonly settings?: unknown;
 	readonly realmName?: string;
 	readonly allow?: boolean;
 	readonly whileLimiting?: () => void;
 	readonly error?: Error;
-	readonly pages?: EmailLinkPages;
+	/** Of the site; undefined: there is no such client in the realm. */
+	readonly pages?: EmailLinkPages | undefined;
+	/** `system`: the administrators, the only ones who use our own pages. */
+	readonly slug?: string;
+	readonly invitation?: Partial<InvitationMail> | null;
 }
+
+const PAGES = {
+	verifyEmailUri: 'https://shop.example.test/verify?lang=en',
+	resetPasswordUri: 'https://shop.example.test/reset',
+} satisfies EmailLinkPages;
 
 function setup(overrides: Overrides = {}) {
 	const mails: OutgoingMail[] = [];
 	const minted: string[] = [];
 	const asked: string[] = [];
+	const keys: string[] = [];
 	const counts: string[] = [];
 	const looked: string[] = [];
 	const log: string[] = [];
@@ -49,10 +61,11 @@ function setup(overrides: Overrides = {}) {
 			close: () => Promise.resolve(),
 		},
 		limiter: {
-			allow: (kind) => {
+			allow: (kind, key) => {
 				asked.push(kind);
+				keys.push(key);
 				overrides.whileLimiting?.();
-				return Promise.resolve(overrides.allow ?? true);
+				return Promise.resolve(kind !== overrides.refuse && (overrides.allow ?? true));
 			},
 		},
 		metrics: {
@@ -69,6 +82,24 @@ function setup(overrides: Overrides = {}) {
 			}),
 		}),
 		publicAuthUrl: 'https://auth.example.test',
+		publicConsoleUrl: 'https://console.example.test',
+		findInvitation: () =>
+			Promise.resolve(
+				overrides.invitation === null
+					? undefined
+					: {
+							email: 'Bob@example.test',
+							role: 'admin',
+							invitedBy: 'ann@example.test',
+							realm: {
+								id: REALM,
+								slug: 'acme',
+								displayName: overrides.realmName ?? 'Acme',
+								settings: overrides.settings ?? {},
+							},
+							...overrides.invitation,
+						},
+			),
 		findRecipient: () =>
 			Promise.resolve(
 				overrides.recipient === null
@@ -77,9 +108,10 @@ function setup(overrides: Overrides = {}) {
 							email: 'ada@example.test',
 							emailVerified: false,
 							active: true,
+							selfService: false,
 							realm: {
 								id: REALM,
-								slug: 'acme',
+								slug: overrides.slug ?? 'acme',
 								displayName: overrides.realmName ?? 'Acme',
 								settings: overrides.settings ?? {},
 							},
@@ -97,7 +129,7 @@ function setup(overrides: Overrides = {}) {
 		},
 		now: () => NOW,
 	});
-	return { looked, subscriber, mails, minted, asked, counts, log: () => log.join('') };
+	return { keys, looked, subscriber, mails, minted, asked, counts, log: () => log.join('') };
 }
 
 describe('mails with a one-time link', () => {
@@ -107,11 +139,11 @@ describe('mails with a one-time link', () => {
 	])(
 		'SEC-AUTH-06: %s mints a token and puts it only into the mail',
 		async (type, purpose, page) => {
-			const { subscriber, mails, minted, log, counts } = setup();
+			const { subscriber, mails, minted, log, counts } = setup({ slug: 'system' });
 			await subscriber.handle(event(type), never);
 			expect(minted).toHaveLength(1);
 			const token = minted[0]?.replace(`${purpose}:`, '') ?? '';
-			const link = `https://auth.example.test/realms/acme/account/${page}#token=${token}`;
+			const link = `https://auth.example.test/realms/system/account/${page}#token=${token}`;
 			expect(mails).toHaveLength(1);
 			expect(mails[0]?.to).toBe('ada@example.test');
 			expect(mails[0]?.html).toContain(`href="${link}"`);
@@ -122,10 +154,6 @@ describe('mails with a one-time link', () => {
 		},
 	);
 
-	const PAGES = {
-		verifyEmailUri: 'https://shop.example.test/verify?lang=en',
-		resetPasswordUri: 'https://shop.example.test/reset',
-	};
 	it.each([
 		['user.verification_requested', PAGES.verifyEmailUri],
 		['user.password_reset_requested', PAGES.resetPasswordUri],
@@ -141,19 +169,28 @@ describe('mails with a one-time link', () => {
 	});
 
 	it.each([
-		['the site has no pages', { verifyEmailUri: null, resetPasswordUri: null }],
-		['only the other page is registered', { ...PAGES, resetPasswordUri: null }],
-		['the client is gone or turned off', undefined],
-	])('SEC-API-06: the link is ours when %s', async (_name, pages) => {
-		const { subscriber, mails } = setup(pages === undefined ? {} : { pages });
-		await subscriber.handle(
-			event('user.password_reset_requested', NOW, { clientId: 'shop' }),
-			never,
-		);
-		expect(mails[0]?.text).toContain(
-			'https://auth.example.test/realms/acme/account/reset-password#',
-		);
-	});
+		['the site has no pages', { verifyEmailUri: null, resetPasswordUri: null }, 'shop'],
+		['only the other page is registered', { ...PAGES, resetPasswordUri: null }, 'shop'],
+		['the client is gone', undefined, 'shop'],
+		['the event names no site', PAGES, undefined],
+	])(
+		'SEC-API-06: a user of a site never gets a link to our pages: no mail when %s',
+		async (_name, pages, clientId) => {
+			const { subscriber, mails, minted, counts, log } = setup({ pages });
+			await subscriber.handle(
+				event(
+					'user.password_reset_requested',
+					NOW,
+					clientId === undefined ? {} : { clientId },
+				),
+				never,
+			);
+			// No token either: it would void a link that was sent before.
+			expect([mails, minted]).toEqual([[], []]);
+			expect(counts).toEqual(['reset_password:skipped']);
+			expect(log()).toContain('no page for the link');
+		},
+	);
 
 	it('SEC-API-06: an address in the event is refused, and a page that is not https sends nothing', async () => {
 		const evil = { resetPasswordUri: 'https://evil.example/' };
@@ -173,16 +210,19 @@ describe('mails with a one-time link', () => {
 		expect([...first.mails, ...second.mails]).toEqual([]);
 	});
 
-	it('a mail that our own pages asked for never looks for a site', async () => {
-		const { subscriber, looked, mails } = setup({ pages: PAGES });
-		await subscriber.handle(event('user.verification_requested'), never);
+	it('a mail to an administrator never looks for a site', async () => {
+		const { subscriber, looked, mails } = setup({ pages: PAGES, slug: 'system' });
+		await subscriber.handle(
+			event('user.verification_requested', NOW, { clientId: 'shop' }),
+			never,
+		);
 		expect(looked).toEqual([]);
-		expect(mails[0]?.text).toContain('https://auth.example.test/');
+		expect(mails[0]?.text).toContain('https://auth.example.test/realms/system/');
 	});
 
 	it('SEC-DATA-03: a failure is logged without address or token, and thrown for the retry', async () => {
 		const error = new MailError('resend', 'bad_status', 500);
-		const { subscriber, minted, log, counts } = setup({ error });
+		const { subscriber, minted, log, counts } = setup({ error, slug: 'system' });
 		await expect(subscriber.handle(event('user.password_reset_requested'), never)).rejects.toBe(
 			error,
 		);
@@ -213,7 +253,7 @@ describe('mails with a one-time link', () => {
 	});
 
 	it('does not send after the relay gave up waiting', async () => {
-		const { subscriber, mails } = setup();
+		const { subscriber, mails } = setup({ slug: 'system' });
 		const late = AbortSignal.abort();
 		await expect(
 			subscriber.handle(event('user.verification_requested'), late),
@@ -248,7 +288,7 @@ describe('notices', () => {
 	it('writes in the language of the realm', async () => {
 		const { subscriber, mails } = setup({ settings: { locale: 'ru' } });
 		await subscriber.handle(event('user.mfa_enrolled'), never);
-		expect(mails[0]?.html).toContain('<html lang="ru">');
+		expect(mails[0]?.html).toContain('<html lang="ru" dir="ltr">');
 		expect(mails[0]?.text).toContain('23 декабря 2026');
 	});
 
@@ -320,5 +360,109 @@ describe('no mail', () => {
 			subscriber.handle({ ...event('user.password_changed'), payload: {} }, never),
 		).rejects.toThrow('invalid_payload');
 		expect(mails).toEqual([]);
+	});
+});
+
+describe('invitations (ADR-0024)', () => {
+	const invited = (): DispatchedEvent => ({
+		...event('member.invited'),
+		payload: { invitationId: USER },
+	});
+
+	it('SEC-ORG-02: say who invites, where to, and carry no token', async () => {
+		const s = setup({ realmName: 'Acme\n<b>Shop</b>' });
+		await s.subscriber.handle(invited(), never);
+		expect(s.mails).toHaveLength(1);
+		const [mail] = s.mails;
+		expect(mail?.to).toBe('Bob@example.test');
+		expect(mail?.subject).toBe('You are invited to Acme <b>Shop</b>');
+		expect(mail?.text).toContain('ann@example.test');
+		expect(mail?.text).toContain('https://console.example.test/organizations');
+		expect(mail?.text).not.toContain('#');
+		expect(mail?.html).not.toContain('<b>');
+		expect(s.minted).toEqual([]);
+		expect(s.counts).toEqual(['invitation:sent']);
+	});
+
+	it('SEC-AUTH-04: are limited per address, however it is written, and the log does not name it', async () => {
+		const s = setup({ allow: false });
+		await s.subscriber.handle(invited(), never);
+		const other = setup({ invitation: { email: 'bob@EXAMPLE.test' } });
+		await other.subscriber.handle(invited(), never);
+		expect(s.mails).toEqual([]);
+		expect(s.keys).toEqual(other.keys);
+		expect(s.keys.join()).not.toContain('example');
+		expect(s.log()).not.toContain('example.test');
+		expect(s.counts).toEqual(['invitation:skipped']);
+	});
+
+	it('are not sent when withdrawn or answered in the meantime', async () => {
+		const s = setup({ invitation: null });
+		await s.subscriber.handle(invited(), never);
+		expect(s.mails).toEqual([]);
+		expect(s.asked).toEqual([]);
+	});
+
+	it('still make sense when the account of the inviter is gone', async () => {
+		const s = setup({ invitation: { invitedBy: null }, settings: { locale: 'ru' } });
+		await s.subscriber.handle(invited(), never);
+		expect(s.mails[0]?.text).toContain('Кто-то приглашает вас');
+	});
+});
+
+describe('SEC-AUTH-04: mails that a site can cause to strangers', () => {
+	const registered = () => event('user.registration_attempted');
+
+	it('are limited per address over such organizations, without the address in the key', async () => {
+		const s = setup({ refuse: 'address', recipient: { selfService: true } });
+		await s.subscriber.handle(registered(), never);
+		expect(s.mails).toEqual([]);
+		expect(s.keys.join()).not.toContain('example');
+		expect(s.log()).toContain('address_limit');
+	});
+
+	it('cannot use up the mails of somebody who confirmed the address at another site', async () => {
+		for (const recipient of [{ selfService: true, emailVerified: true }, {}]) {
+			const s = setup({ refuse: 'address', recipient, pages: PAGES });
+			await s.subscriber.handle(event('user.password_reset_requested'), never);
+			expect(s.asked).not.toContain('address');
+			expect(s.asked).toContain('reset_password');
+		}
+	});
+
+	it('are limited per organization that somebody made for themselves, and the operator hears of it', async () => {
+		const s = setup({ refuse: 'realm', recipient: { selfService: true } });
+		await s.subscriber.handle(registered(), never);
+		expect(s.mails).toEqual([]);
+		expect(s.keys).toContain(REALM);
+		expect(s.log()).toContain('organization is over its daily mails');
+		// An operator vouches for the ones they create.
+		const vouched = setup({ refuse: 'realm' });
+		await vouched.subscriber.handle(registered(), never);
+		expect(vouched.mails).toHaveLength(1);
+	});
+
+	it('do not count for what the user did while signed in', async () => {
+		const s = setup({ allow: false, recipient: { selfService: true } });
+		await s.subscriber.handle(event('user.password_changed'), never);
+		expect(s.mails).toHaveLength(1);
+		expect(s.asked).toEqual([]);
+	});
+
+	it('say which site they are from, and only the console signs as Vrata', async () => {
+		const site = setup({ realmName: 'Vrata' });
+		await site.subscriber.handle(registered(), never);
+		expect(site.mails[0]?.text).toContain('for “Vrata” (acme), a site');
+		const own = setup({ slug: 'system' });
+		await own.subscriber.handle(registered(), never);
+		expect(own.mails[0]?.text).toContain('This e-mail is from the Vrata console.');
+	});
+});
+
+describe('mails of the console', () => {
+	it('call it Vrata, not by the name of its realm', async () => {
+		const s = setup({ slug: 'system', realmName: 'System' });
+		await s.subscriber.handle(event('user.verification_requested'), never);
+		expect(s.mails[0]?.subject).toBe('Confirm your e-mail address for Vrata');
 	});
 });

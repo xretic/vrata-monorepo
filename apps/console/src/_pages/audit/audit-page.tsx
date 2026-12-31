@@ -98,7 +98,7 @@ export function AuditPage({ realm, initial }: AuditPageProps) {
 											aria-current={
 												event.id === selected?.id ? 'true' : undefined
 											}
-											className="grid min-h-11 w-full grid-cols-[max-content_minmax(0,1fr)_max-content] items-center gap-x-3.5 rounded-ui px-3 py-2.5 text-left hover:bg-muted aria-[current]:bg-muted sm:grid-cols-[max-content_minmax(0,1.3fr)_minmax(0,1fr)_minmax(6.75rem,max-content)]"
+											className="grid min-h-11 w-full grid-cols-[max-content_minmax(0,1fr)_max-content] items-center gap-x-3.5 rounded-ui px-3 py-2.5 text-start hover:bg-muted aria-[current]:bg-muted sm:grid-cols-[max-content_minmax(0,1.3fr)_minmax(0,1fr)_minmax(6.75rem,max-content)]"
 											onClick={() => {
 												setSelectedId(event.id);
 											}}

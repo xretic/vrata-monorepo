@@ -4,9 +4,10 @@
 // vrata_admin cannot touch: revocation goes through vrata.revoke_user_grants (migration 0005).
 
 import { and, asc, eq, gt, isNotNull, sql } from 'drizzle-orm';
-import { passwordCredentials, totpCredentials, users } from '../schema/index.js';
+import { passwordCredentials, realmInvitations, totpCredentials, users } from '../schema/index.js';
 import type { AuditEventInput, Database } from './audit.js';
 import type { AdminActor } from './client-admin.js';
+import { withdrawInvitations } from './members.js';
 import { withEvents } from './outbox.js';
 
 export interface UserSummary {
@@ -193,9 +194,14 @@ export async function setUserStatus(
 			};
 		}
 		const revoked = status === 'disabled' ? await revoke(tx, realmId, userId) : 0;
+		// SEC-ORG-02: whoever took over the account may have invited themselves.
+		const closed =
+			status === 'disabled'
+				? await withdrawInvitations(tx, eq(realmInvitations.invitedBy, userId))
+				: {};
 		return {
 			result: { ok: true, revoked },
-			audit: audit(realmId, userId, action, actor, 'success', { revoked }),
+			audit: audit(realmId, userId, action, actor, 'success', { revoked, ...closed }),
 			events:
 				status === 'disabled'
 					? [{ type: 'session.revoked', payload: { userId, reason: 'admin' } }]

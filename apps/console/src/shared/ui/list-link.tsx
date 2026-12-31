@@ -7,7 +7,7 @@ import type { ReactNode } from 'react';
 
 export interface ListLinkProps {
 	readonly href: string;
-	/** An avatar or an icon tile. Decoration. */
+	/** An avatar or an icon. Decoration. */
 	readonly picture?: ReactNode;
 	readonly children: ReactNode;
 }

@@ -4,10 +4,11 @@
 // injected so the wiring stays testable.
 
 import { realmSettings } from '@vrata/contracts/realm-settings';
+import { CONSOLE_CLIENT_ID } from '@vrata/db';
 import type { AdapterFactory, AdapterPayload } from 'oidc-provider';
 import { refuseNul } from './adapter.js';
-import { accountFinder, clientAdapter, type AccountView } from './accounts.js';
-import type { SignedOut, TokenReuse } from './configuration.js';
+import { accountFinder, clientAdapter, siteClients, type AccountView } from './accounts.js';
+import { realmIssuer, realmSession, type SignedOut, type TokenReuse } from './configuration.js';
 import { createRealmProvider, type RealmProvider } from './registry.js';
 
 type Jwk = Readonly<Record<string, string>>;
@@ -15,10 +16,15 @@ type Jwk = Readonly<Record<string, string>>;
 export interface RealmLoaderDeps {
 	readonly publicAuthUrl: string;
 	readonly cookieKeys: readonly string[];
-	findRealm(
-		slug: string,
-	): Promise<
-		{ readonly id: string; readonly slug: string; readonly settings: unknown } | undefined
+	/** VRATA_CONSOLE_REGISTRATION: who may create an account for the console. */
+	readonly consoleRegistration: 'invited' | 'open';
+	findRealm(slug: string): Promise<
+		| {
+				readonly id: string;
+				readonly slug: string;
+				readonly settings: unknown;
+		  }
+		| undefined
 	>;
 	ensureKeys(realmId: string): Promise<unknown>;
 	loadKeys(realmId: string): Promise<{ readonly privateJwks: readonly Jwk[] }>;
@@ -46,11 +52,26 @@ export function createRealmLoader(
 		const { privateJwks } = await deps.loadKeys(realm.id);
 		const storage = deps.adapterFor(realm.id);
 		// Invalid stored settings stop the realm from loading rather than opening it by default.
-		const settings = realmSettings.parse(realm.settings);
-		const clients = clientAdapter((clientId) => deps.findClient(realm.id, clientId));
+		const stored = realmSettings.parse(realm.settings);
+		const session = realmSession(realm.slug, stored.session);
+		// SEC-API-02: the one place that decides which realm has sign-in pages and which has the API.
+		const signInPages = realm.slug === 'system';
+		// The installation decides about the console, not what is stored for its realm.
+		const settings = signInPages ? { ...stored, registration: { enabled: true } } : stored;
+		const find = (clientId: string) => deps.findClient(realm.id, clientId);
+		// What is stored for another client of the administrators' realm does not count: only the console may
+		// send people to our pages and get tokens for admin-api.
+		const findConsole = (clientId: string) =>
+			clientId === CONSOLE_CLIENT_ID ? find(clientId) : Promise.resolve(undefined);
+		const clients = clientAdapter(
+			signInPages
+				? findConsole
+				: siteClients(realmIssuer(deps.publicAuthUrl, realm.slug), find),
+		);
 		return createRealmProvider(
 			{
 				realm: realm.slug,
+				signInPages,
 				publicAuthUrl: deps.publicAuthUrl,
 				cookieKeys: deps.cookieKeys,
 				jwks: privateJwks,
@@ -62,6 +83,7 @@ export function createRealmLoader(
 						deps.reportError(error);
 					},
 				},
+				...(session === undefined ? {} : { session }),
 				findAccount: accountFinder((sub) => deps.findAccount(realm.id, sub)),
 				mfa: {
 					// SEC-AUTH-11: the system realm always requires a second factor.
@@ -71,6 +93,7 @@ export function createRealmLoader(
 			},
 			realm.id,
 			settings,
+			signInPages && deps.consoleRegistration !== 'open',
 		);
 	};
 }

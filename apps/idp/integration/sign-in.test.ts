@@ -1,27 +1,43 @@
 // SPDX-License-Identifier: Apache-2.0
-// The idp as it runs in production (real configuration, database role, storage), over HTTP: what a
-// password reset leaves of the sign-ins that were under way.
+// The idp as it runs in production (real configuration, database role, storage), over HTTP: the sign-in pages of
+// the administrators, and what a password reset leaves of the sign-ins that were under way. The users of sites are
+// in headless.test.ts: they have no pages (ADR-0023).
 
 import { idpConfig, loadConfigOrExit } from '@vrata/config';
-import { hashPassword, loadKeyringFile, randomToken } from '@vrata/crypto';
-import { createClient, createDatabase, mintEmailToken, registerUser, schema } from '@vrata/db';
+import {
+	generateTotpSecret,
+	hashPassword,
+	loadKeyringFile,
+	randomToken,
+	totpCode,
+	totpStep,
+} from '@vrata/crypto';
+import {
+	attemptTotp,
+	CONSOLE_CLIENT_ID,
+	createDatabase,
+	findRealmBySlug,
+	mintEmailToken,
+	registerUser,
+	startTotpEnrollment,
+} from '@vrata/db';
 import { createLogger } from '@vrata/logger';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createIdpApps, type IdpApps } from '../src/bootstrap.js';
 import { createOidcRuntime, type OidcRuntime } from '../src/oidc/runtime.js';
-import { connect } from './stack.js';
+import { connect, consoleClient } from './stack.js';
 
 // RFC 7636 appendix B example pair.
 const CHALLENGE = 'E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM';
 const VERIFIER = 'dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk';
-const REDIRECT_URI = 'https://app.example.test/callback';
-const CLIENT_ID = `web-${randomToken(16)}`;
-const slug = `idp-${randomToken(16)
-	.toLowerCase()
-	.replace(/[^a-z0-9]/g, '')}`.slice(0, 30);
+const REDIRECT_URI = consoleClient.redirectUri;
+/** The seed has created both. */
+const CLIENT_ID = CONSOLE_CLIENT_ID;
+const slug = 'system';
 const OIDC = `/realms/${slug}/protocol/openid-connect`;
 
 const config = loadConfigOrExit(idpConfig);
+const keyring = loadKeyringFile(config.kekFile);
 const admin = connect('vrata_admin');
 const worker = connect('vrata_worker');
 const idp = createDatabase(config.database);
@@ -30,27 +46,9 @@ let apps: IdpApps;
 let realmId = '';
 
 beforeAll(async () => {
-	const [realm] = await admin.db
-		.insert(schema.realms)
-		.values({ slug, displayName: 'Integration' })
-		.returning({ id: schema.realms.id });
+	const realm = await findRealmBySlug(admin.db, slug);
 	if (realm === undefined) throw new Error('no realm');
 	realmId = realm.id;
-	await createClient(
-		admin.db,
-		loadKeyringFile(config.kekFile),
-		realmId,
-		{
-			clientId: CLIENT_ID,
-			type: 'public',
-			firstParty: true,
-			name: 'Web',
-			redirectUris: [REDIRECT_URI],
-			postLogoutRedirectUris: [],
-			grantTypes: ['authorization_code', 'refresh_token'],
-		},
-		{ adminId: 'integration' },
-	);
 	const logger = createLogger({ service: 'idp-integration', level: 'warn' });
 	runtime = await createOidcRuntime(config, logger);
 	// The tests play the proxy, so that every sign-in comes from an address of its own.
@@ -79,11 +77,11 @@ function keep(jar: string, setCookie: string | string[] | undefined): string {
 	return [...cookies.values()].join('; ');
 }
 
-async function authorize(jar: string, scope = 'openid') {
+async function authorize(jar: string) {
 	const query = new URLSearchParams({
 		client_id: CLIENT_ID,
 		redirect_uri: REDIRECT_URI,
-		scope,
+		scope: 'openid',
 		response_type: 'code',
 		code_challenge: CHALLENGE,
 		code_challenge_method: 'S256',
@@ -109,17 +107,17 @@ function nextAddress(): string {
 	return `10.${String(Date.now() % 250)}.${String(clients >> 8)}.${String(clients & 255)}`;
 }
 
-function password(uid: string, jar: string, email: string, value: string) {
+function send(uid: string, jar: string, step: string, body: object) {
 	return apps.publicApp.inject({
 		method: 'POST',
-		url: `/realms/${slug}/interaction/${uid}/api/password`,
+		url: `/realms/${slug}/interaction/${uid}/api/${step}`,
 		headers: {
 			origin: config.publicAuthUrl,
 			'content-type': 'application/json',
 			cookie: jar,
 			'x-forwarded-for': nextAddress(),
 		},
-		payload: JSON.stringify({ email, password: value }),
+		payload: JSON.stringify(body),
 	});
 }
 
@@ -130,32 +128,48 @@ async function resume(redirectTo: string, jar: string) {
 		url: new URL(redirectTo).pathname,
 		headers: { cookie: jar },
 	});
+	const location = response.headers.location ?? '';
 	return {
 		jar: keep(jar, response.headers['set-cookie']),
-		code: new URL(response.headers.location ?? '', config.publicAuthUrl).searchParams.get(
-			'code',
-		),
+		code: new URL(location, config.publicAuthUrl).searchParams.get('code'),
+		interaction: /\/interaction\/([\w-]+)$/.exec(location)?.[1],
 	};
 }
 
-async function signIn(email: string, value: string, scope?: string) {
-	const start = await authorize('', scope);
-	const login = await password(start.interaction ?? '', start.jar, email, value);
-	if (login.statusCode !== 200) return { status: login.statusCode, jar: start.jar, code: null };
-	const { redirectTo } = login.json<{ redirectTo: string }>();
-	return { status: 200, ...(await resume(redirectTo, start.jar)) };
+type User = Awaited<ReturnType<typeof newUser>>;
+
+/** SEC-AUTH-11: the password, then a code of the authenticator app. */
+async function signIn(user: User) {
+	const start = await authorize('');
+	const { email, old } = user;
+	const login = await send(start.interaction ?? '', start.jar, 'password', {
+		email,
+		password: old,
+	});
+	expect(login.statusCode).toBe(200);
+	const second = await resume(login.json<{ redirectTo: string }>().redirectTo, start.jar);
+	expect(second.code).toBeNull();
+	const typed = await send(second.interaction ?? '', second.jar, 'totp', {
+		code: user.nextCode(),
+	});
+	expect(typed.statusCode).toBe(200);
+	return resume(typed.json<{ redirectTo: string }>().redirectTo, second.jar);
 }
 
 const redeem = (code: string) =>
 	apps.publicApp.inject({
 		method: 'POST',
 		url: `${OIDC}/token`,
-		headers: { 'content-type': 'application/x-www-form-urlencoded' },
+		headers: {
+			authorization: `Basic ${Buffer.from(
+				`${CLIENT_ID}:${encodeURIComponent(consoleClient.secret.reveal())}`,
+			).toString('base64')}`,
+			'content-type': 'application/x-www-form-urlencoded',
+		},
 		payload: new URLSearchParams({
 			grant_type: 'authorization_code',
 			code,
 			redirect_uri: REDIRECT_URI,
-			client_id: CLIENT_ID,
 			code_verifier: VERIFIER,
 		}).toString(),
 	});
@@ -168,7 +182,20 @@ async function newUser() {
 		email,
 		passwordHash: await hashPassword(old),
 	});
-	return { userId, email, old, fresh: `${randomToken()}-new` };
+	const secret = generateTotpSecret();
+	const now = Math.floor(Date.now() / 1000);
+	await startTotpEnrollment(idp.db, keyring, realmId, userId, secret, now);
+	// A code works once, and those of the neighbouring steps are accepted too: one now, two for sign-ins.
+	let step = totpStep(new Date()) - 1;
+	const nextCode = () => {
+		const code = totpCode(secret, step);
+		step += 1;
+		return code;
+	};
+	expect(await attemptTotp(idp.db, keyring, realmId, userId, nextCode(), now)).toMatchObject({
+		ok: true,
+	});
+	return { userId, email, old, fresh: `${randomToken()}-new`, nextCode };
 }
 
 async function reset(userId: string, value: string) {
@@ -185,11 +212,15 @@ async function reset(userId: string, value: string) {
 describe('sign-in on real storage', () => {
 	it('password to tokens, and a code used in parallel yields tokens once at most', async () => {
 		const user = await newUser();
-		expect((await signIn(user.email, 'not-the-password-1')).status).toBe(401);
-		const { code } = await signIn(user.email, user.old);
+		const start = await authorize('');
+		const wrong = { email: user.email, password: 'not-the-password-1' };
+		expect((await send(start.interaction ?? '', start.jar, 'password', wrong)).statusCode).toBe(
+			401,
+		);
+		const { code } = await signIn(user);
 		expect((await redeem(code ?? '')).statusCode).toBe(200);
 
-		const second = await signIn(user.email, user.old);
+		const second = await signIn(user);
 		const responses = await Promise.all(
 			Array.from({ length: 8 }, () => redeem(second.code ?? '')),
 		);
@@ -288,7 +319,7 @@ describe('malformed requests', () => {
 			{},
 			...HOSTILE.map((value) => ({ email: value, password: value })),
 		];
-		for (const action of ['password', 'totp', 'totp/enroll', 'register', 'consent']) {
+		for (const action of ['password', 'totp', 'totp/enroll', 'register', 'abort']) {
 			for (const body of [...bodies, ...HOSTILE.map((code) => ({ code }))]) {
 				await send(`interaction ${action}`, {
 					method: 'POST',
@@ -322,7 +353,7 @@ describe('SEC-AUTH-07: a password reset while the old password is in use', () =>
 	it('ends a session that keeps sending requests, and voids the codes it got', async () => {
 		for (let round = 0; round < 3; round += 1) {
 			const user = await newUser();
-			const { jar } = await signIn(user.email, user.old);
+			const { jar } = await signIn(user);
 			const codes: string[] = [];
 			let done = false;
 			const poll = async () => {
@@ -349,32 +380,22 @@ describe('SEC-AUTH-07: a password reset while the old password is in use', () =>
 	it('voids a login whose password was already accepted', async () => {
 		const user = await newUser();
 		const start = await authorize('');
-		const login = await password(start.interaction ?? '', start.jar, user.email, user.old);
+		const login = await send(start.interaction ?? '', start.jar, 'password', {
+			email: user.email,
+			password: user.old,
+		});
 		expect(login.statusCode).toBe(200);
 		await reset(user.userId, user.fresh);
 		await sleep(1_100);
 		const { redirectTo } = login.json<{ redirectTo: string }>();
-		expect((await resume(redirectTo, start.jar)).code).toBeNull();
-	});
-
-	it('no login with the old password that runs alongside survives', async () => {
-		const user = await newUser();
-		const logins = Array.from({ length: 10 }, async (_, index) => {
-			await sleep(index * 40);
-			return signIn(user.email, user.old);
+		const next = await resume(redirectTo, start.jar);
+		expect(next.code).toBeNull();
+		// It starts again with the password and does not ask for the second factor.
+		const details = await apps.internalApp.inject({
+			method: 'GET',
+			url: `/realms/${slug}/interaction/${next.interaction ?? ''}`,
+			headers: { cookie: next.jar },
 		});
-		await sleep(120);
-		await reset(user.userId, user.fresh);
-		for (const login of await Promise.all(logins)) {
-			expect([200, 401]).toContain(login.status);
-			expect((await authorize(login.jar)).code).toBeNull();
-			if (login.code !== null) expect((await redeem(login.code)).statusCode).toBe(400);
-		}
-		// The owner signs in with the new password; the old one is gone.
-		await sleep(1_100);
-		expect((await signIn(user.email, user.old)).status).toBe(401);
-		const owner = await signIn(user.email, user.fresh);
-		expect((await redeem(owner.code ?? '')).statusCode).toBe(200);
-		expect((await authorize(owner.jar)).code).not.toBeNull();
+		expect(details.json()).toMatchObject({ prompt: { name: 'login' } });
 	});
 });

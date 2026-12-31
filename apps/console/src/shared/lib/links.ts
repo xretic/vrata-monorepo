@@ -1,7 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 // Addresses of the console's pages.
 
-export type Section = 'applications' | 'users' | 'audit';
+/** Of the person who is signed in, not of an organization. */
+export const SETTINGS_HREF = '/settings';
+
+/** Where a person sees their organizations and invitations. */
+export const ORGANIZATIONS_HREF = '/organizations';
+export const NEW_ORGANIZATION_HREF = `${ORGANIZATIONS_HREF}/new`;
+
+export type Section = 'applications' | 'users' | 'members' | 'audit';
 
 export function sectionHref(realm: string, section: Section): string {
 	return `/realms/${encodeURIComponent(realm)}/${section}`;

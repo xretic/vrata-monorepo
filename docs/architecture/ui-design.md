@@ -7,14 +7,13 @@ holds what the code needs, so nobody depends on the canvas.
 ## The idea
 
 The sign-in page is a gate. A green leaf stands at the side and opens a little further with each
-step: sign-in, code, consent, return. The console is quiet and puts each setting next to what it
+step: sign-in, code, return. The console is quiet and puts each setting next to what it
 changes.
 
 | Step | Leaf width | Slant (top and bottom) | Height on phones |
 |---|---|---|---|
 | Sign-in, sign-up, reset | 50% | 7% | 132 px |
 | Code, TOTP set-up | 37% | 11% | 96 px |
-| Consent | 24% | 16% | 64 px |
 | Return to the app | 9% | 24% | 32 px |
 
 On phones the leaf is at the top. The change takes 0.7 s; with `prefers-reduced-motion` it is
@@ -42,10 +41,7 @@ Names follow shadcn/ui. `leaf` tokens are ours.
 | `brass` | `#d9a441` | `#c9973a` | the handle of the gate, nothing else |
 
 Five soft pairs, `green`, `blue`, `amber`, `violet` and `rose`, each with a `-soft` background and a
-`-strong` text that has AA contrast on it, colour icon tiles, avatars and badges.
-
-Realm branding (F1.2) may replace `primary` and the `leaf` colours. Its contrast must be checked
-when it is saved, not in the browser.
+`-strong` text that has AA contrast on it, colour badges and marks of success or failure.
 
 ## Type and size
 
@@ -74,7 +70,6 @@ when it is saved, not in the browser.
 | Breadcrumb | every console page (realm, section, page) and the steps beside sign-in |
 | NavigationMenu, Sheet | top navigation, menu on phones |
 | Select, DropdownMenu | realm, language, account, log filter |
-| RadioGroup, Checkbox | new application |
 | AlertDialog | disabling a user, replacing a secret |
 | Table, Sonner | events, result of an action |
 
@@ -83,17 +78,24 @@ when it is saved, not in the browser.
 - It is the only place that names the realm, so every page of the console has it, above the title.
 - The last part is the open page and not a link; a long name is cut there and whole in the title.
 - On sign-in it appears only where there is a way back: sign-up and password reset. After the
-  password there is none, so code, set-up and consent have no trail.
+  password there is none, so code and set-up have no trail.
 
 ### Icons and colour accents
 
-- Icons come from `lucide-react` through `packages/ui/src/icons.ts`: one thing has one icon
-  everywhere. They are decoration, and the text beside them says the same.
-- One large tile at the top of a page, small tiles in lists. No icon on every label, and no soft
-  colour on large areas: the page stays white and the main button stays the strongest thing on it.
-- In the audit log green lets in, blue is about accounts, amber about secrets, violet about
-  applications; rose is a failure or something that needs a look.
-- `Avatar` shows initials. No picture of a person is loaded from anywhere.
+- Icons come from Phosphor (`@phosphor-icons/react`) through `packages/ui/src/icons.tsx`: one thing has one icon
+  everywhere. They are decoration, hidden from screen readers, and the text beside them says the same.
+- One colour, the colour of quiet text, on no background of their own. An icon is there to be found again: in the
+  navigation, on buttons, in lists with several kinds of things. Titles, labels and facts have none.
+- The filled variant marks the open one of several (a section, a theme).
+- Colour carries a state only: green for success, rose for a failure, amber for a secret.
+- `Avatar` shows initials, in the main colour for the person who is signed in. No picture of a person is loaded
+  from anywhere.
+
+### Account menu
+
+The badge at the top right shows who is signed in and their role. It opens the account menu: name, address, role,
+settings, theme, language, sign-out. `/settings` shows the same with room to explain it, and belongs to the person,
+not to an organization. The role is there to be seen; admin-api decides what it allows.
 
 ## Not settled yet
 

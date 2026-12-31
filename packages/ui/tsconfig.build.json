@@ -4,6 +4,9 @@
 	"compilerOptions": {
 		"lib": ["ES2024", "DOM", "DOM.Iterable"],
 		"jsx": "react-jsx",
+		// The types of @phosphor-icons/react import each other without an extension, which NodeNext cannot follow.
+		"module": "ESNext",
+		"moduleResolution": "bundler",
 		"types": []
 	},
 	"include": ["src"],

@@ -1,5 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
-import { passwordResetRequest, registerAccepted } from '@vrata/contracts/interaction';
+import { passwordResetSubmission, registerAccepted } from '@vrata/contracts/interaction';
 import { accountRoute } from '../../../../../../../server/account-route';
 
-export const POST = accountRoute('password-reset/request', passwordResetRequest, registerAccepted);
+export const POST = accountRoute(
+	'password-reset/request',
+	passwordResetSubmission,
+	registerAccepted,
+);

@@ -56,6 +56,15 @@ describe('valkeyMailLimiter', () => {
 		expect(expiries[0]).toEqual(['vrata:mail:reset_password:user', 3_600, 'NX']);
 	});
 
+	it('takes another number and time', async () => {
+		const { valkey, expiries } = fakeValkey();
+		const limiter = valkeyMailLimiter(valkey);
+		const limit = { count: 1, seconds: 60 };
+		expect(await limiter.allow('realm', 'acme', 'a', limit)).toBe(true);
+		expect(await limiter.allow('realm', 'acme', 'b', limit)).toBe(false);
+		expect(expiries[0]).toEqual(['vrata:mail:realm:acme', 60, 'NX']);
+	});
+
 	it('counts a retried event once', async () => {
 		const limiter = valkeyMailLimiter(fakeValkey().valkey);
 		for (let attempt = 0; attempt < MAIL_LIMIT * 2; attempt += 1) {

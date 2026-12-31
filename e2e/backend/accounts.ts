@@ -7,6 +7,7 @@ import {
 	registerRequest,
 	verifyEmailRequest,
 	type InteractionErrorCode,
+	type WorkChallenge,
 } from '@vrata/contracts/interaction';
 import { findPerson, register, sendLink, takeLink } from './directory.ts';
 import type { Realm } from './settings.ts';
@@ -16,6 +17,8 @@ export interface Refusal {
 	readonly status: number;
 	readonly error: InteractionErrorCode | HeadlessErrorCode;
 	readonly reason?: string;
+	/** Only with `challenge_required`. */
+	readonly challenge?: WorkChallenge;
 }
 export const refuse = (status: number, error: Refusal['error']): Refusal => ({ status, error });
 
@@ -35,7 +38,6 @@ export function accountAction(
 		case 'register': {
 			const input = registerRequest.safeParse(body);
 			if (!input.success) return refuse(400, 'invalid_request');
-			if (realm === 'system') return refuse(404, 'not_found');
 			const { email, password } = input.data;
 			const weak = weakness(password);
 			if (weak !== undefined) return { ...refuse(400, 'weak_password'), reason: weak };

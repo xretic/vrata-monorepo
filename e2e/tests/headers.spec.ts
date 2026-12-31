@@ -2,7 +2,7 @@
 import { expect, openConsole, ORIGINS, test } from './helpers.ts';
 
 const pages = {
-	login: `${ORIGINS.auth}/realms/default/interaction/none`,
+	login: `${ORIGINS.auth}/realms/system/interaction/none`,
 	'login, unknown page': `${ORIGINS.auth}/nothing-here`,
 	console: `${ORIGINS.console}/auth/failed`,
 	'console, unknown page': `${ORIGINS.console}/nothing-here`,
@@ -44,8 +44,6 @@ test('SEC-WEB-03: no cache keeps the redirects of a sign-in', async ({ request }
 	for (const url of [
 		`${ORIGINS.console}/auth/login`,
 		`${ORIGINS.console}/auth/callback?code=x&state=x`,
-		`${ORIGINS.demo}/auth/login`,
-		`${ORIGINS.demo}/auth/callback?code=x&state=x`,
 	]) {
 		const response = await request.get(url, { maxRedirects: 0 });
 		expect(response.status()).toBe(307);

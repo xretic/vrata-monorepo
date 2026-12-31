@@ -9,8 +9,6 @@ import { readFileSync } from 'node:fs';
 
 /** Remove a line when its rule gets a test. */
 const WITHOUT_TEST = {
-	'SEC-WEB-04': 'frontend: login and console pages (F1)',
-	'SEC-WEB-05': 'frontend: login app (F1)',
 	'SEC-SUP-01': 'enforced by pnpm-workspace.yaml and --frozen-lockfile on every install',
 	'SEC-SUP-02': 'enforced by zizmor in security.yml',
 	'SEC-SUP-03': 'is security.yml itself',
@@ -22,7 +20,8 @@ const WITHOUT_TEST = {
 /** Has a test for what exists, but production does not meet the whole rule yet. */
 const INCOMPLETE = {
 	'SEC-SESS-04': 'the console is done, the account portal is not built yet (F2.6)',
-	'SEC-SESS-05': 'session limits are not configurable per realm',
+	'SEC-SESS-05':
+		'limits are set when an organization is created; an existing one keeps its own (B3.1)',
 };
 
 const requirements = readFileSync('docs/security/requirements.md', 'utf8');

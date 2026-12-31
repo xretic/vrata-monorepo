@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 // One oidc-provider instance per realm, built on first use and cached (B1.7). A realm change
 // (signing keys rotated, settings edited) invalidates the entry; every idp instance hears about
-// it through an InvalidationSource (Valkey pub/sub in production). Until that source exists,
-// `maxAgeMs` bounds how long a change (an edited setting, a revoked signing key) goes unseen.
+// it through an InvalidationSource (Valkey pub/sub in production, invalidations.ts). `maxAgeMs` bounds how
+// long a change (an edited setting, a revoked signing key) goes unseen when no message comes.
 
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { realmSettings, type RealmSettings } from '@vrata/contracts/realm-settings';
-import Provider, { type Adapter } from 'oidc-provider';
+import Provider, { type Adapter, type KoaContextWithOIDC } from 'oidc-provider';
 import { AUTH_SESSION_MODEL } from './adapter.js';
 import {
 	buildProviderConfiguration,
@@ -24,6 +24,10 @@ export interface RealmProvider {
 	readonly realmId: string;
 	/** realms.settings, parsed (registration, password policy, MFA). */
 	readonly settings: RealmSettings;
+	/** The realm has sign-in pages; otherwise it has the API for the backends of sites (ADR-0023). */
+	readonly signInPages: boolean;
+	/** Only invited addresses may register, and nobody is told which those are (ADR-0024). */
+	readonly invitedOnly: boolean;
 	readonly provider: Provider;
 	/** When a second factor is due (B1.16); absent where the realm has none. */
 	readonly mfa?: MfaPolicy;
@@ -36,6 +40,27 @@ export interface RealmProvider {
 const REALM_SLUG = /^[a-z0-9-]{2,32}$/;
 
 /**
+ * Discovery of a realm without sign-in pages must not name an endpoint that answers 404 (mount.ts).
+ * oidc-provider always writes this one; the other two go with their features.
+ */
+async function hideAuthorizationEndpoint(ctx: KoaContextWithOIDC, next: () => Promise<unknown>) {
+	await next();
+	if (!ctx.path.startsWith('/.well-known/')) return;
+	const body: unknown = ctx.body;
+	if (typeof body !== 'object' || body === null) return;
+	ctx.body = Object.fromEntries(
+		Object.entries(body).filter(([name]) => name !== 'authorization_endpoint'),
+	);
+}
+
+/** SEC-API-07: oidc-provider writes these to every answer of its server endpoints. No browser may read them. */
+async function dropCorsHeaders(ctx: KoaContextWithOIDC, next: () => Promise<unknown>) {
+	await next();
+	for (const name of ctx.res.getHeaderNames())
+		if (name.startsWith('access-control-')) ctx.remove(name);
+}
+
+/**
  * Builds a provider whose issuer comes from configuration (SEC-PROT-09). `proxy` is on because
  * the mount (mount.ts) rewrites every forwarded header from configuration and the trusted-proxy
  * client address before oidc-provider sees the request; nothing client-supplied reaches it.
@@ -44,6 +69,7 @@ export function createRealmProvider(
 	input: RealmProviderInput,
 	realmId: string,
 	settings: RealmSettings = realmSettings.parse({}),
+	invitedOnly = false,
 ): RealmProvider {
 	const provider = new Provider(
 		realmIssuer(input.publicAuthUrl, input.realm),
@@ -64,12 +90,19 @@ export function createRealmProvider(
 			delete session.authorizationFor(client.clientId).persistsLogout;
 		});
 	}
-	provider.use(fetchLogout(input.realm, input.publicAuthUrl, input.events));
+	provider.use(dropCorsHeaders);
+	provider.use(
+		input.signInPages
+			? fetchLogout(input.realm, input.publicAuthUrl, input.events)
+			: hideAuthorizationEndpoint,
+	);
 	const callback = provider.callback();
 	return {
 		realm: input.realm,
 		realmId,
 		settings,
+		signInPages: input.signInPages,
+		invitedOnly,
 		provider,
 		authSessions: input.adapter(AUTH_SESSION_MODEL),
 		...(input.mfa === undefined ? {} : { mfa: input.mfa }),
@@ -87,6 +120,7 @@ export interface InvalidationSource {
 export interface ProviderRegistry {
 	/** The realm's provider, or `undefined` for an unknown realm (never cached). */
 	get(realm: string): Promise<RealmProvider | undefined>;
+	/** The next request builds the provider again; the old one is kept in case that fails. */
 	invalidate(realm?: string): void;
 	/** Stops listening to invalidations. */
 	close(): void;
@@ -97,6 +131,8 @@ export interface ProviderRegistryOptions {
 	readonly invalidations?: InvalidationSource;
 	/** A cached provider is rebuilt after this long; no limit when absent. */
 	readonly maxAgeMs?: number;
+	/** An invalidated provider is still used until it is this old; 0 when absent. */
+	readonly minAgeMs?: number;
 	/** Milliseconds since the epoch; injected in tests. */
 	readonly now?: () => number;
 }
@@ -104,15 +140,18 @@ export interface ProviderRegistryOptions {
 export function createProviderRegistry(options: ProviderRegistryOptions): ProviderRegistry {
 	const cache = new Map<string, Promise<RealmProvider | undefined>>();
 	const loadedAt = new WeakMap<Promise<RealmProvider | undefined>, number>();
+	/** Also a load under way when the change came: it may have read what was there before. */
+	const outdated = new WeakSet<Promise<RealmProvider | undefined>>();
 	const now = options.now ?? Date.now;
 	const stale = (entry: Promise<RealmProvider | undefined>): boolean => {
-		const at = loadedAt.get(entry);
-		return options.maxAgeMs !== undefined && at !== undefined && now() - at >= options.maxAgeMs;
+		const age = now() - (loadedAt.get(entry) ?? 0);
+		if (outdated.has(entry) && age >= (options.minAgeMs ?? 0)) return true;
+		return options.maxAgeMs !== undefined && age >= options.maxAgeMs;
 	};
 
 	const invalidate = (realm?: string): void => {
-		if (realm === undefined) cache.clear();
-		else cache.delete(realm);
+		for (const [slug, entry] of cache)
+			if (realm === undefined || slug === realm) outdated.add(entry);
 	};
 	const unsubscribe = options.invalidations?.subscribe(invalidate);
 

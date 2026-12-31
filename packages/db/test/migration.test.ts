@@ -122,6 +122,8 @@ describe('migration', () => {
 				'oidc_clients',
 				'oidc_payloads',
 				'password_credentials',
+				'realm_invitations',
+				'realm_members',
 				'realms',
 				'roles',
 				'signing_keys',
@@ -221,6 +223,16 @@ describe('SEC-DATA-02: least-privilege grants', () => {
 		domain_events: {
 			vrata_idp: 'INSERT',
 			vrata_admin: 'INSERT',
+			vrata_worker: 'SELECT,DELETE',
+		},
+		realm_members: {
+			vrata_idp: '',
+			vrata_admin: 'SELECT,INSERT,DELETE',
+			vrata_worker: '',
+		},
+		realm_invitations: {
+			vrata_idp: '',
+			vrata_admin: 'SELECT,INSERT',
 			vrata_worker: 'SELECT,DELETE',
 		},
 		__drizzle_migrations: { vrata_idp: '', vrata_admin: '', vrata_worker: '' },
@@ -337,7 +349,12 @@ describe('SEC-DATA-02: least-privilege grants', () => {
 		for (const role of ROLES) {
 			expect(await columnPrivilege(role, 'users', 'realm_id', 'UPDATE')).toBe(false);
 			expect(await columnPrivilege(role, 'oidc_clients', 'realm_id', 'UPDATE')).toBe(false);
-			expect(await columnPrivilege(role, 'realms', 'slug', 'UPDATE')).toBe(false);
+			for (const column of ['slug', 'settings', 'display_name'])
+				expect(await columnPrivilege(role, 'realms', column, 'UPDATE')).toBe(false);
+			// F1.2: admin-api saves how the sign-in pages look, nobody else does.
+			expect(await columnPrivilege(role, 'realms', 'branding', 'UPDATE')).toBe(
+				role === 'vrata_admin',
+			);
 		}
 		expect(await columnPrivilege('vrata_admin', 'users', 'status', 'UPDATE')).toBe(true);
 		expect(await columnPrivilege('vrata_admin', 'users', 'email', 'UPDATE')).toBe(false);
@@ -425,6 +442,27 @@ describe('SEC-DATA-02: least-privilege grants', () => {
 				await expect(insert('links-wrong', uri)).rejects.toThrow(
 					`oidc_clients_${column}_https`,
 				);
+		}
+	});
+
+	it('SEC-ORG-01: admin-api changes the role of a member and nothing else in the row', async () => {
+		for (const [table, allowed] of [
+			['realm_members', ['role']],
+			['realm_invitations', ['status']],
+		] as const) {
+			for (const column of ['realm_id', 'role', 'status', 'user_id', 'email', 'expires_at']) {
+				const exists = await scalar<boolean>(
+					`select exists (select 1 from information_schema.columns
+             where table_schema = 'vrata' and table_name = $1 and column_name = $2) as value`,
+					[table, column],
+				);
+				if (!exists) continue;
+				expect({
+					table,
+					column,
+					update: await columnPrivilege('vrata_admin', table, column, 'UPDATE'),
+				}).toEqual({ table, column, update: allowed.some((name) => name === column) });
+			}
 		}
 	});
 
@@ -537,9 +575,12 @@ describe('constraints', () => {
 				'email_tokens',
 				'mfa_failures',
 				'password_credentials',
+				'realm_members',
 				'totp_credentials',
 				'user_roles',
-			].map((name) => ({ name, bound: true })),
+				// ADR-0024: joins people of `system` to another realm on purpose. A trigger keeps everybody else
+				// out (SEC-ORG-01 in members.test.ts).
+			].map((name) => ({ name, bound: name !== 'realm_members' })),
 		);
 	});
 

@@ -13,7 +13,7 @@
 		"menu": "Menü",
 		"settings": "Einstellungen",
 		"sections": "Bereiche",
-		"realm": "Realm",
+		"realm": "Organisation",
 		"cancel": "Abbrechen",
 		"copy": "Kopieren",
 		"copied": "Kopiert",
@@ -28,20 +28,27 @@
 			"not_found": "Das gibt es nicht mehr. Laden Sie die Seite neu.",
 			"conflict": "Das widerspricht dem, was schon gespeichert ist. Laden Sie die Seite neu.",
 			"invalid_request": "Der Server hat das nicht angenommen. Prüfen Sie die Felder und versuchen Sie es noch einmal.",
-			"signed_out": "Ihre Sitzung ist abgelaufen. Sie werden neu angemeldet …"
+			"signed_out": "Ihre Sitzung ist abgelaufen. Sie werden neu angemeldet …",
+			"too_many": "Zu viele Anfragen. Warten Sie kurz und versuchen Sie es erneut."
 		},
 		"signOut": "Abmelden",
-		"breadcrumb": "Brotkrümelnavigation"
+		"breadcrumb": "Brotkrümelnavigation",
+		"organization": "Organisation",
+		"backToConsole": "Zurück zur Konsole",
+		"accountMenu": "Kontomenü",
+		"allOrganizations": "Alle Organisationen",
+		"email": "E-Mail"
 	},
 	"nav": {
 		"applications": "Anwendungen",
 		"users": "Benutzer",
+		"members": "Team",
 		"audit": "Protokoll"
 	},
 	"notFound": {
 		"title": "Diese Seite gibt es nicht",
 		"text": "Vielleicht wurde sie entfernt oder die Adresse enthält einen Tippfehler.",
-		"home": "Zu den Anwendungen"
+		"home": "Zur Konsole"
 	},
 	"failed": {
 		"title": "Die Konsole kann diese Seite nicht laden",
@@ -55,7 +62,7 @@
 	},
 	"noAccess": {
 		"title": "Sie haben keinen Zugriff auf diese Konsole",
-		"text": "Ihr Konto hat keine Administratorrolle. Bitten Sie einen anderen Administrator darum."
+		"text": "Ihr Konto kann die Konsole nicht mehr verwenden. Wenden Sie sich an die Betreiber."
 	},
 	"applications": {
 		"showList": "Alle Anwendungen",
@@ -65,59 +72,33 @@
 		"emptyText": "Fügen Sie die erste hinzu, damit man sich bei ihr anmelden kann."
 	},
 	"application": {
-		"kinds": {
-			"server": "läuft auf einem Server, hat ein Secret",
-			"public": "öffentlich, ohne Secret",
-			"service": "Dienst, läuft ohne Benutzer"
-		},
-		"serviceTitle": "Keine Rückkehradressen nötig",
-		"serviceText": "Der Dienst erhält sein Token mit dem eigenen Secret. Browser und Benutzer sind nicht beteiligt.",
 		"name": "Name",
 		"nameMissing": "Geben Sie einen Namen ein.",
-		"preview": "Was der Benutzer sieht",
-		"thirdParty": "Das ist eine fremde App, deshalb fragt Vrata nach der Anmeldung um Zustimmung.",
-		"firstParty": "Das ist Ihre eigene App, deshalb fragt Vrata nicht um Zustimmung.",
-		"urisTitle": "Erlaubte Rückkehradressen",
-		"urisText": "Sie werden Zeichen für Zeichen verglichen. Platzhalter funktionieren nicht.",
-		"uri": "Rückkehradresse {number}",
-		"remove": "Entfernen",
-		"removeUri": "{uri} entfernen",
-		"addUri": "Adresse hinzufügen",
-		"uriNeeded": "Fügen Sie mindestens eine Adresse hinzu, sonst kann sich niemand anmelden.",
+		"clientId": "Client-ID",
+		"pagesTitle": "Seiten für Links in E-Mails",
+		"pagesText": "Vrata verschickt die E-Mails, und die Links darin öffnen diese Seiten Ihrer Website. Wer diese Adressen kontrolliert, bekommt die Einmal-Links. Geben Sie deshalb nur eigene ein.",
+		"verifyEmailUri": "Seite zum Bestätigen der E-Mail-Adresse",
+		"resetPasswordUri": "Seite zum Festlegen eines neuen Passworts",
+		"connectTitle": "Server anbinden",
+		"connectText": "Ihre Website zeigt eigene Formulare, und ihr Server schickt die Eingaben an diese Adresse. Er weist sich bei jeder Anfrage mit Client-ID und Secret aus.",
+		"apiUrl": "API-Adresse",
+		"consoleText": "Das ist die Konsole, die Sie gerade benutzen. Ihre Einstellungen kommen aus der Installation und lassen sich hier nicht ändern.",
 		"unsaved": "Es gibt ungespeicherte Änderungen",
 		"discard": "Verwerfen",
 		"save": "Änderungen speichern",
 		"saved": "Änderungen gespeichert"
 	},
 	"uriProblem": {
+		"missing": "Geben Sie die Adresse ein. Ohne sie kann sich niemand registrieren oder ein Passwort zurücksetzen.",
 		"wildcard": "Platzhalter funktionieren nicht. Geben Sie die ganze Adresse ein.",
-		"notUrl": "Geben Sie eine ganze Adresse ein, zum Beispiel https://app.example.com/callback",
+		"notUrl": "Geben Sie eine ganze Adresse ein, zum Beispiel https://app.example.com/verify",
 		"scheme": "Die Adresse muss mit https:// beginnen.",
 		"fragment": "Entfernen Sie das # und alles dahinter.",
 		"credentials": "Entfernen Sie Benutzername und Passwort aus der Adresse.",
-		"tooLong": "Verwenden Sie höchstens 2048 Zeichen.",
-		"duplicate": "Diese Adresse steht schon in der Liste."
-	},
-	"check": {
-		"title": "Rückkehradresse prüfen",
-		"label": "Adresse, die die App gesendet hat",
-		"placeholder": "redirect_uri aus der Fehlermeldung einfügen",
-		"empty": "Wir zeigen das erste Zeichen, das von einer gespeicherten Adresse abweicht.",
-		"match": "Diese Adresse stimmt genau überein.",
-		"matchText": "Die Anmeldung funktioniert damit, sobald Ihre Änderungen gespeichert sind.",
-		"extraSlash": "Am Ende steht ein „/“ zu viel.",
-		"extraTail": "Am Ende steht zu viel: „{text}“.",
-		"missingTail": "Am Ende fehlt: „{text}“.",
-		"letterCase": "Zeichen {position}: Die Groß- und Kleinschreibung weicht ab, „{sent}“ statt „{saved}“.",
-		"character": "Zeichen {position}: Die App hat „{sent}“ gesendet, gespeichert ist „{saved}“.",
-		"sent": "Gesendet",
-		"saved": "Gespeichert",
-		"advice": "Sicherer ist es, die Adresse in der App zu berichtigen. Fügen Sie eine neue nur hinzu, wenn sie sicher Ihnen gehört, denn Anmeldecodes werden dorthin gesendet.",
-		"add": "Diese Adresse hinzufügen"
+		"tooLong": "Verwenden Sie höchstens 2048 Zeichen."
 	},
 	"secret": {
 		"title": "Client-Secret",
-		"none": "Eine öffentliche App hat kein Secret, weil Browser und Handy keines verbergen können.",
 		"hidden": "Sie können es nicht noch einmal ansehen, nur ein neues erstellen.",
 		"create": "Neues Secret erstellen",
 		"askTitle": "Secret von {app} ersetzen?",
@@ -129,39 +110,18 @@
 	},
 	"newApplication": {
 		"title": "Neue Anwendung",
-		"where": "Wo läuft die Anwendung?",
-		"server": "Auf Ihrem Server",
-		"serverText": "Sie kann ein Secret schützen, zum Beispiel eine Website mit eigenem Backend.",
-		"public": "Im Browser oder auf einem Gerät",
-		"publicText": "Sie kann kein Secret schützen: eine Single-Page-App, eine Handy- oder Desktop-App.",
-		"clientId": "Client-ID",
 		"clientIdHint": "Sie können das später nicht ändern.",
 		"clientIdInvalid": "Verwenden Sie 3 bis 64 Buchstaben ohne Umlaute, Ziffern, Punkte, Binde- oder Unterstriche. Beginnen Sie mit einem Buchstaben oder einer Ziffer.",
 		"clientIdTaken": "Diese Client-ID ist vergeben. Wählen Sie eine andere.",
-		"uri": "Rückkehradresse",
-		"uriHint": "Hierhin leitet Vrata den Benutzer nach der Anmeldung.",
-		"own": "Das ist unsere eigene Anwendung",
-		"ownText": "Benutzer werden nicht um Zustimmung gefragt. Sie können das später nicht ändern.",
 		"submit": "Anwendung erstellen",
-		"result": "Das erhalten Sie",
-		"untitled": "Ohne Namen",
+		"result": "So funktioniert es",
+		"ownForms": "Die Anmeldung läuft auf Ihrer Website, in Formularen, die Sie selbst gestalten. Vrata hat dafür keine Seiten.",
+		"yourServer": "Ihr Server schickt die Eingaben an Vrata. Er sieht die Passwörter. Schützen Sie ihn deshalb so gut wie Vrata.",
 		"withSecret": "Das Client-Secret wird einmal angezeigt, gleich nach dem Erstellen.",
-		"noSecret": "Es gibt kein Client-Secret. Eine einmalige PKCE-Prüfung schützt die Anmeldung.",
-		"straight": "Nach der Anmeldung kehrt der Benutzer direkt zur App zurück.",
-		"consent": "Nach der Anmeldung fragt Vrata den Benutzer um Zustimmung.",
 		"readyTitle": "{app} ist bereit",
 		"readySecret": "Speichern Sie das Client-Secret jetzt. Sie sehen es nicht noch einmal. Wenn Sie es verlieren, müssen Sie ein neues erstellen.",
-		"readyPublic": "Sie hat kein Secret. Tragen Sie die Client-ID in den Einstellungen Ihrer App ein.",
 		"secret": "Client-Secret",
 		"open": "Anwendung öffnen"
-	},
-	"preview": {
-		"label": "Vorschau der Seite, die der Benutzer sieht",
-		"consent": "{app} möchte Zugriff",
-		"consentText": "Ihre E-Mail-Adresse und Ihren Namen sehen",
-		"allow": "Zulassen",
-		"signIn": "Bei {app} anmelden",
-		"submit": "Anmelden"
 	},
 	"users": {
 		"showList": "Alle Benutzer",
@@ -240,14 +200,12 @@
 			"realm_created": "Organisation erstellt",
 			"client_created": "Anwendung erstellt",
 			"client_updated": "Anwendung geändert",
-			"client_headless_changed": "Eigenes Anmeldeformular ein- oder ausgeschaltet",
-			"client_email_links_changed": "Links in E-Mails geändert",
 			"client_secret_rotated": "Client-Secret ersetzt",
 			"token_reuse_detected": "Refresh-Token wiederverwendet",
 			"user_login": "Anmeldung",
 			"user_rate_limited": "Zu viele Versuche, gestoppt",
 			"user_registered": "Konto erstellt",
-			"user_registration_attempted": "Registrierung mit vergebener E-Mail",
+			"user_registration_attempted": "Registrierung ohne neues Konto",
 			"user_email_verified": "E-Mail bestätigt",
 			"user_password_reset_requested": "Passwort-Zurücksetzung angefordert",
 			"user_password_reset": "Passwort zurückgesetzt",
@@ -256,7 +214,100 @@
 			"user_sessions_revoked": "Sitzungen beendet",
 			"user_logout": "Abmeldung",
 			"user_mfa_enrolled": "Authenticator-App hinzugefügt",
-			"user_mfa_verified": "Prüfung des zweiten Faktors"
+			"user_mfa_verified": "Prüfung des zweiten Faktors",
+			"member_invited": "Person ins Team eingeladen",
+			"member_invitation_withdrawn": "Einladung zurückgezogen",
+			"member_invitation_declined": "Einladung abgelehnt",
+			"member_joined": "Dem Team beigetreten",
+			"member_role_changed": "Rolle geändert",
+			"member_removed": "Aus dem Team entfernt",
+			"member_left": "Team verlassen"
 		}
+	},
+	"settings": {
+		"profile": "Profil",
+		"role": "Rolle",
+		"interface": "Oberfläche",
+		"session": "Sitzung",
+		"sessionText": "Meldet Sie in diesem Browser von der Konsole ab."
+	},
+	"roles": {
+		"owner": {
+			"name": "Inhaber",
+			"text": "Kann alles ändern, auch Administratoren und die Konsole selbst.",
+			"member": "Kann hier alles ändern und entscheidet, wer im Team ist."
+		},
+		"admin": {
+			"name": "Administrator",
+			"text": "Kann Organisationen, ihre Anwendungen und Benutzer ändern, aber keine anderen Administratoren.",
+			"member": "Kann Anwendungen und Benutzer ändern, aber nicht das Team."
+		},
+		"viewer": {
+			"name": "Betrachter",
+			"text": "Kann alles ansehen und nichts ändern.",
+			"member": "Kann alles ansehen und nichts ändern."
+		}
+	},
+	"organizations": {
+		"nextPage": "Nächste Seite",
+		"title": "Organisationen",
+		"text": "Eine Organisation hält Anwendungen und Benutzer eines Produkts zusammen. Jede hat ihr eigenes Team.",
+		"create": "Organisation erstellen",
+		"invitations": "Einladungen für Sie",
+		"invitedBy": "{email} lädt Sie ins Team ein. Rolle: {role}.",
+		"invitedAs": "Sie sind ins Team eingeladen. Rolle: {role}.",
+		"validUntil": "Gültig bis {date}",
+		"accept": "Annehmen",
+		"decline": "Ablehnen",
+		"emptyTitle": "Sie sind noch in keiner Organisation",
+		"emptyText": "Erstellen Sie eine eigene oder lassen Sie sich einladen.",
+		"emptyInvited": "Nur die Betreiber dieses Servers erstellen Organisationen. Bitten Sie einen Inhaber, {email} einzuladen."
+	},
+	"newOrganization": {
+		"title": "Neue Organisation",
+		"name": "Name",
+		"nameHint": "Ihre Benutzer sehen ihn in E-Mails. Er lässt sich noch nicht ändern.",
+		"nameMissing": "Geben Sie einen Namen ein.",
+		"nameInvalid": "Verwenden Sie einen Namen ohne Web- oder E-Mail-Adresse. „Vrata“ selbst ist reserviert.",
+		"slug": "Kurzname",
+		"slugHint": "Teil der API-Adresse und jedes Tokens. Er ändert sich nie.",
+		"slugInvalid": "Verwenden Sie 2 bis 32 Kleinbuchstaben, Ziffern oder Bindestriche, am Anfang und Ende einen Buchstaben oder eine Ziffer. Namen wie „admin“ sind reserviert.",
+		"slugTaken": "Dieser Kurzname ist vergeben. Wählen Sie einen anderen.",
+		"locale": "Sprache der E-Mails",
+		"registration": "Personen können sich selbst registrieren",
+		"registrationHint": "Lassen Sie das an, wenn Ihre Website ein Registrierungsformular hat. Ohne es bekommt die Organisation keine Benutzer, und es lässt sich noch nicht ändern.",
+		"submit": "Organisation erstellen",
+		"tooMany": "Sie haben bereits so viele Organisationen erstellt, wie eine Person erstellen kann.",
+		"next": "Wie es weitergeht",
+		"nextOwner": "Sie werden Inhaber und können darin alles ändern.",
+		"nextApplication": "Fügen Sie eine Anwendung hinzu: Ihr Server bekommt eine ID und ein Secret für die API.",
+		"nextTeam": "Laden Sie Ihre Kollegen per E-Mail ins Team ein."
+	},
+	"members": {
+		"title": "Team",
+		"text": "Personen, die diese Organisation in der Konsole verwalten. Die Benutzer Ihrer Website stehen auf der Seite „Benutzer“.",
+		"people": "Personen",
+		"you": "Sie",
+		"role": "Rolle",
+		"roleOf": "Rolle von {email}",
+		"remove": "Entfernen",
+		"removeOne": "{email} entfernen",
+		"askTitle": "{email} aus dem Team entfernen?",
+		"askText": "Der Zugriff auf die Organisation endet sofort. Sie können die Person wieder einladen.",
+		"lastOwner": "Eine Organisation braucht einen Inhaber. Machen Sie zuerst jemand anderen zum Inhaber.",
+		"open": "Offene Einladungen",
+		"waiting": "{role}, gültig bis {date}",
+		"withdraw": "Zurückziehen",
+		"withdrawOne": "Einladung von {email} zurückziehen",
+		"inviteTitle": "Person einladen",
+		"emailHint": "Die Person nimmt in der Konsole an, angemeldet mit dieser Adresse.",
+		"emailInvalid": "Geben Sie eine E-Mail-Adresse ein, etwa name@example.com.",
+		"invite": "Einladung senden",
+		"sent": "Einladung an {email} gesendet.",
+		"alreadyMember": "Diese Person ist schon im Team.",
+		"tooMany": "Diese Organisation hat heute zu viele Einladungen gesendet. Versuchen Sie es morgen wieder.",
+		"leave": "Organisation verlassen",
+		"leaveTitle": "{name} verlassen?",
+		"leaveText": "Ihr Zugriff endet sofort. Nur ein Inhaber kann Sie wieder einladen."
 	}
 }

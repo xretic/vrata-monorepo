@@ -7,6 +7,7 @@ import {
 	host,
 	loadConfigOrExit,
 	port,
+	publicOrigin,
 	secret,
 	secretText,
 	text,
@@ -25,10 +26,18 @@ const stack = loadConfigOrExit(
 			VRATA_DATABASE_NAME: text(),
 			VRATA_PG_ADMIN_PASSWORD: password(),
 			VRATA_PG_WORKER_PASSWORD: password(),
+			VRATA_PUBLIC_CONSOLE_URL: publicOrigin(),
+			VRATA_CONSOLE_CLIENT_SECRET: password(),
 		},
 		build: (values) => values,
 	}),
 );
+
+/** The client of the console, as the seed has written it. */
+export const consoleClient = {
+	redirectUri: `${stack.VRATA_PUBLIC_CONSOLE_URL}/auth/callback`,
+	secret: stack.VRATA_CONSOLE_CLIENT_SECRET,
+};
 
 const PASSWORDS = {
 	vrata_admin: stack.VRATA_PG_ADMIN_PASSWORD,

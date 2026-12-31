@@ -14,7 +14,8 @@
 		"unavailable": "Server neodpovídá. Zkontrolujte připojení a zkuste to znovu.",
 		"tooMany": "Příliš mnoho pokusů. Počkejte několik minut a zkuste to znovu.",
 		"breadcrumb": "Drobečková navigace",
-		"signIn": "Přihlášení"
+		"signIn": "Přihlášení",
+		"toConsole": "Otevřít konzoli"
 	},
 	"home": {
 		"title": "Začněte ve své aplikaci",
@@ -23,6 +24,12 @@
 	"notFound": {
 		"title": "Tato stránka neexistuje",
 		"text": "Zkontrolujte adresu, nebo se vraťte do aplikace a přihlaste se znovu."
+	},
+	"failedPage": {
+		"title": "Něco se nepovedlo",
+		"text": "Chyba je na naší straně, ne na vaší. Zkuste to za chvíli znovu.",
+		"retry": "Zkusit znovu",
+		"reference": "Pokud se to opakuje, sdělte podpoře toto číslo:"
 	},
 	"signIn": {
 		"title": "Přihlášení do {app}",
@@ -52,17 +59,6 @@
 		"copied": "Zkopírováno",
 		"then": "Potom zadejte kód, který aplikace ukáže."
 	},
-	"consent": {
-		"title": "{app} žádá o přístup",
-		"text": "Pokud to povolíte, tato aplikace bude moci:",
-		"email": "vidět vaši e-mailovou adresu",
-		"profile": "vidět vaše jméno",
-		"offline": "mít přístup, i když ji nepoužíváte",
-		"openid": "vědět, že jste to vy",
-		"other": "používat „{scope}“",
-		"allow": "Povolit",
-		"deny": "Odmítnout"
-	},
 	"return": {
 		"title": "Jste přihlášeni",
 		"text": "Vracíme vás do {app}."
@@ -72,7 +68,8 @@
 		"text": "Budete se s ním přihlašovat do {app}.",
 		"submit": "Vytvořit účet",
 		"have": "Už účet mám",
-		"closed": "Tato aplikace teď nové účty nepřijímá."
+		"closed": "Tato aplikace teď nové účty nepřijímá.",
+		"invited": "Účet si může vytvořit jen ten, kdo dostal pozvánku. Použijte adresu, na kterou přišla."
 	},
 	"newPassword": {
 		"label": "Nové heslo",
@@ -87,6 +84,7 @@
 	"inbox": {
 		"title": "Zkontrolujte e-mail",
 		"signUp": "Na adresu <mail>{email}</mail> jsme poslali zprávu. Postupujte podle ní do 24 hodin.",
+		"signUpInvited": "Pokud má <mail>{email}</mail> pozvánku, poslali jsme na něj zprávu. Postupujte podle ní do 24 hodin.",
 		"reset": "Pokud má <mail>{email}</mail> účet, poslali jsme na něj odkaz. Funguje jednou, po dobu 30 minut.",
 		"help": "Nic nepřišlo? Podívejte se do spamu nebo zkontrolujte, zda v adrese není překlep.",
 		"other": "Použít jiný e-mail"
@@ -101,7 +99,7 @@
 		"text": "Po uložení budete odhlášeni na všech zařízeních.",
 		"submit": "Uložit heslo",
 		"doneTitle": "Heslo je uloženo",
-		"doneText": "Jste odhlášeni na všech zařízeních. Vraťte se do aplikace a přihlaste se novým heslem.",
+		"doneText": "Jste odhlášeni na všech zařízeních. Přihlaste se novým heslem.",
 		"doneMfa": "Pokud používáte ověřovací aplikaci, budete její kód stále potřebovat."
 	},
 	"verify": {
@@ -111,7 +109,7 @@
 		"wrong": "Toto není heslo k tomuto účtu. Pokud jste ho nevolili vy, nastavte si nové.",
 		"unknown": "Heslo neznám",
 		"doneTitle": "E-mail je potvrzen",
-		"doneText": "Vraťte se do aplikace a přihlaste se. Tuto stránku můžete zavřít."
+		"doneText": "Teď se můžete přihlásit."
 	},
 	"deadLink": {
 		"title": "Tento odkaz už nefunguje",

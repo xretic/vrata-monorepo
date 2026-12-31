@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
-// Test helpers for the OIDC layer: an in-memory adapter and a realm provider with two public
+// Test helpers for the OIDC layer: an in-memory adapter and a realm provider with three
 // clients and one account. Imported by tests only (excluded from coverage and from the build).
 
 import { realmSettings } from '@vrata/contracts/realm-settings';
 import { generateSigningKey, randomToken } from '@vrata/crypto';
 import { AlreadyConsumedError } from '@vrata/db';
 import type { Adapter, AdapterPayload } from 'oidc-provider';
-import { accountFinder, clientAdapter, type AccountView } from './accounts.js';
-import type { ProviderEvents } from './configuration.js';
+import { accountFinder, clientAdapter, siteClients, type AccountView } from './accounts.js';
+import { realmIssuer, type ProviderEvents } from './configuration.js';
 import type { MfaPolicy } from './mfa.js';
 import { createRealmProvider, type RealmProvider } from './registry.js';
 
@@ -24,9 +24,16 @@ export const ACCOUNT: AccountView = {
 	sessionsRevokedAt: null,
 };
 
-export const publicClient = (clientId: string, firstParty: boolean): AdapterPayload => ({
+/** Secrets of the clients that send them in the form. */
+export const FORM_SECRETS: Readonly<Record<string, string>> = {
+	demo: randomToken(),
+	web: randomToken(),
+};
+
+const formClient = (clientId: string, firstParty: boolean): AdapterPayload => ({
 	client_id: clientId,
-	token_endpoint_auth_method: 'none',
+	token_endpoint_auth_method: 'client_secret_post',
+	client_secret: FORM_SECRETS[clientId],
 	redirect_uris: [REDIRECT_URI],
 	post_logout_redirect_uris: [POST_LOGOUT_URI],
 	grant_types: ['authorization_code', 'refresh_token'],
@@ -38,11 +45,11 @@ export const API_SECRET = randomToken();
 
 /** `demo` is a third-party client (consent required); `web` is first-party. */
 const TEST_CLIENTS: Readonly<Record<string, AdapterPayload>> = {
-	demo: publicClient('demo', false),
-	web: publicClient('web', true),
-	// Confidential: an API that introspects the tokens it is given.
+	demo: formClient('demo', false),
+	web: formClient('web', true),
+	// An API that introspects the tokens it is given.
 	api: {
-		...publicClient('api', false),
+		...formClient('api', false),
 		token_endpoint_auth_method: 'client_secret_basic',
 		client_secret: API_SECRET,
 	},
@@ -88,14 +95,20 @@ export async function testRealmProvider(
 	findAccount: (sub: string) => AccountView | undefined = (sub) =>
 		sub === ACCOUNT.id ? ACCOUNT : undefined,
 	realmClients: Readonly<Record<string, AdapterPayload>> = TEST_CLIENTS,
+	// In production only `system` has them. The protocol tests use a realm without a second factor too.
+	signInPages = true,
 ): Promise<RealmProvider> {
 	// Both algorithms, as ensureSigningKeys provides them (B1.8); RS256 is the client default.
 	const keys = await Promise.all([generateSigningKey('RS256'), generateSigningKey('ES256')]);
 	const adapters = new Map<string, Adapter>();
-	const clients = clientAdapter((clientId) => Promise.resolve(realmClients[clientId]));
+	const find = (clientId: string) => Promise.resolve(realmClients[clientId]);
+	const clients = clientAdapter(
+		signInPages ? find : siteClients(realmIssuer(PUBLIC_AUTH_URL, realm), find),
+	);
 	return createRealmProvider(
 		{
 			realm,
+			signInPages,
 			publicAuthUrl: PUBLIC_AUTH_URL,
 			cookieKeys: ['test-cookie-key-generated-at-runtime-0123456789'],
 			jwks: keys.map((key) => key.privateJwk),

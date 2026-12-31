@@ -3,10 +3,9 @@ import { describe, expect, it } from 'vitest';
 import {
 	auditQuery,
 	clientCreateRequest,
-	clientEmailLinksRequest,
 	clientUpdateRequest,
 	realmCreateRequest,
-	redirectUri,
+	pageUri,
 	userSearchQuery,
 } from './admin.js';
 import { passwordLoginRequest } from './interaction.js';
@@ -14,12 +13,30 @@ import { passwordLoginRequest } from './interaction.js';
 const base = {
 	clientId: 'shop',
 	name: 'Shop',
-	type: 'confidential',
-	redirectUris: ['https://shop.example.test/callback'],
-	grantTypes: ['authorization_code'],
+	verifyEmailUri: 'https://shop.example.test/verify',
+	resetPasswordUri: 'https://shop.example.test/reset',
 };
 
 describe('realmCreateRequest', () => {
+	it('SEC-SESS-05: takes session limits from 5 minutes to 14 days, the idle one not longer', () => {
+		const withLimits = (idleMinutes: number, absoluteMinutes: number) =>
+			realmCreateRequest.safeParse({
+				slug: 'acme',
+				displayName: 'Acme',
+				registrationEnabled: true,
+				session: { idleMinutes, absoluteMinutes },
+			}).success;
+		expect(withLimits(5, 5)).toBe(true);
+		expect(withLimits(60, 20_160)).toBe(true);
+		for (const [idle, absolute] of [
+			[4, 60],
+			[60, 59],
+			[60, 20_161],
+			[60.5, 100],
+		] as const)
+			expect(withLimits(idle, absolute)).toBe(false);
+	});
+
 	const acme = { slug: 'acme', displayName: 'Acme', registrationEnabled: false };
 
 	it('trims the name and writes e-mails in English by default', () => {
@@ -64,6 +81,17 @@ describe('realmCreateRequest', () => {
 		['an id', { id: '0190a1b2-0000-7000-8000-000000000001' }],
 		['raw settings', { settings: { mfa: { required: false } } }],
 		['an empty name', { displayName: '  ' }],
+		['a name with a link', { displayName: 'Unpaid invoice https://evil.example' }],
+		['a name with a domain', { displayName: 'Pay at evil.example' }],
+		['a name with an address', { displayName: 'me@example' }],
+		['a name with a domain in wide letters', { displayName: 'evil．example' }],
+		['a name with a numeric address', { displayName: 'http 203.0.113.7' }],
+		['our own name', { displayName: 'VRATA' }],
+		['our own name and what it could be', { displayName: 'Vrata Console Support' }],
+		['our own name with a Cyrillic letter', { displayName: 'Vr\u0430ta' }],
+		['a slug like ours', { slug: 'vrata-console' }],
+		['our own name with spaces', { displayName: 'V r a t a — Support' }],
+		['our own name in wide letters', { displayName: 'Ｖｒａｔａ' }],
 		['an unknown language', { locale: 'xx' }],
 	])('refuses %s', (_name, extra) => {
 		expect(realmCreateRequest.safeParse({ ...acme, ...extra }).success).toBe(false);
@@ -78,6 +106,8 @@ describe('admin contracts', () => {
 		'https://shop.example.test/cb#',
 		'https://*.example.test/cb',
 		'https://user:pass@shop.example.test/cb',
+		'https://@shop.example.test/cb',
+		'HTTPS://shop.example.test/cb',
 		'com.example.app:/cb',
 		['java', 'script:alert(1)'].join(''),
 		'/relative',
@@ -90,68 +120,38 @@ describe('admin contracts', () => {
 		'https:/shop.example.test/cb',
 		'https:///shop.example.test/cb',
 		`https://shop.example.test/${'a'.repeat(2048)}`,
-	])('SEC-PROT-03, SEC-API-06: refuses the URI %s', (uri) => {
-		expect(redirectUri.safeParse(uri).success).toBe(false);
-		for (const links of [
-			{ verifyEmailUri: uri, resetPasswordUri: null },
-			{ verifyEmailUri: null, resetPasswordUri: uri },
-		])
-			expect(clientEmailLinksRequest.safeParse(links).success).toBe(false);
+	])('SEC-API-06: refuses the page %s', (uri) => {
+		expect(pageUri.safeParse(uri).success).toBe(false);
+		for (const page of [{ verifyEmailUri: uri }, { resetPasswordUri: uri }]) {
+			expect(clientCreateRequest.safeParse({ ...base, ...page }).success).toBe(false);
+			const { clientId, ...saved } = base;
+			expect(clientId).toBe('shop');
+			expect(clientUpdateRequest.safeParse({ ...saved, ...page }).success).toBe(false);
+		}
 	});
 
-	it('SEC-API-06: takes both pages of a site, or says which one is missing', () => {
-		const links = {
-			verifyEmailUri: 'https://shop.example.test/verify',
-			resetPasswordUri: null,
-		};
-		expect(clientEmailLinksRequest.parse(links)).toEqual(links);
-		expect(clientEmailLinksRequest.safeParse({ resetPasswordUri: null }).success).toBe(false);
-	});
-
-	it('accepts exact https redirect URIs with path and query', () => {
-		expect(redirectUri.parse('https://shop.example.test/cb?x=1')).toBe(
-			'https://shop.example.test/cb?x=1',
+	it('accepts exact https pages with path and query', () => {
+		expect(pageUri.parse('https://shop.example.test/verify?x=1')).toBe(
+			'https://shop.example.test/verify?x=1',
 		);
 	});
 
-	it('builds a client create request with defaults', () => {
-		expect(clientCreateRequest.parse(base)).toEqual({
-			...base,
-			postLogoutRedirectUris: [],
-			firstParty: false,
-		});
+	it('takes an application with both of its pages', () => {
+		expect(clientCreateRequest.parse(base)).toEqual(base);
 	});
 
 	it.each([
-		['code without redirect URI', { redirectUris: [] }],
-		['refresh without code', { grantTypes: ['refresh_token', 'client_credentials'] }],
-		['public client credentials', { type: 'public', grantTypes: ['client_credentials'] }],
-		['duplicate URI', { redirectUris: ['https://a.example.test/', 'https://a.example.test/'] }],
-		['duplicate grant', { grantTypes: ['authorization_code', 'authorization_code'] }],
-		['no grant', { grantTypes: [] }],
-		['unknown grant', { grantTypes: ['password'] }],
-		['implicit field', { response_types: ['token'] }],
-		['raw secret', { clientSecret: 'x' }],
-		['bad client id', { clientId: 'a b' }],
-	])('refuses %s', (_name, change) => {
+		['no page for the confirmation', { verifyEmailUri: undefined }],
+		['no page for a new password', { resetPasswordUri: null }],
+		['a redirect address', { redirectUris: ['https://shop.example.test/cb'] }],
+		['a client without a secret', { type: 'public' }],
+		['a client that skips consent', { firstParty: true }],
+		['a grant', { grantTypes: ['client_credentials'] }],
+		['raw metadata', { token_endpoint_auth_method: 'none' }],
+		['a chosen secret', { clientSecret: 'x' }],
+		['a bad client ID', { clientId: 'a b' }],
+	])('SEC-API-02: refuses %s', (_name, change) => {
 		expect(clientCreateRequest.safeParse({ ...base, ...change }).success).toBe(false);
-	});
-
-	it('allows a confidential client_credentials client without redirect URIs', () => {
-		expect(
-			clientCreateRequest.safeParse({
-				...base,
-				redirectUris: [],
-				grantTypes: ['client_credentials'],
-			}).success,
-		).toBe(true);
-		expect(
-			clientUpdateRequest.safeParse({
-				name: 'x',
-				redirectUris: [],
-				grantTypes: ['authorization_code'],
-			}).success,
-		).toBe(false);
 	});
 
 	it('parses query strings with bounded limits and cursors', () => {

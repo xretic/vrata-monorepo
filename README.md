@@ -42,21 +42,23 @@ for the same protocol depth in one language, from the server to the sign-in page
 
 ## What works today
 
-- Authorization code flow with PKCE, refresh tokens with reuse detection, consent, sign-out
+- An API for the backend of your site: you build the pages, Vrata keeps the accounts
+  ([integration guide](apps/demo-rp/README.md))
+- Authorization codes with PKCE, refresh tokens with reuse detection
 - Registration, e-mail confirmation and password reset
 - Sign-in with a password; an authenticator app (TOTP) as the second factor, required for administrators
 - Rate limits, a blocklist of 100,000 common passwords, a tamper-evident audit log
-- A console for applications, users and the audit log
+- A console for organizations with their team, applications, users and the audit log
 - Signing key rotation, and runbooks for a [stolen key](docs/security/signing-key-compromise.md)
 
-Social login, passkeys, more realms from the console, SAML and SCIM are **planned**, not built.
+Social login, passkeys, SAML and SCIM are **planned**, not built.
 
 ## Status and roadmap
 
 | Phase | Goal | State |
 |---|---|---|
 | 0 | Foundation: monorepo, CI, Docker, tooling | in progress |
-| 1 | MVP: working OIDC provider, password login, hosted login UI, minimal console | in progress |
+| 1 | MVP: working OIDC provider, password login through the API, minimal console | in progress |
 | 2 | Social login (Google, GitHub, Microsoft, Apple, generic OIDC) and MFA (passkeys, TOTP) | planned |
 | 3 | Multi-realm admin console, RBAC, webhooks, config-as-code | planned |
 | 4 | Enterprise: SAML, SCIM, organizations, actions, Keycloak import, token exchange | planned |

@@ -50,7 +50,11 @@ beforeAll(async () => {
 		quiet(),
 		{ extensions: [] },
 		{
-			auth: { verify, findRoles: (id) => Promise.resolve(roles.get(id) ?? []) },
+			auth: {
+				verify,
+				findAccess: (id) => Promise.resolve({ roles: roles.get(id) ?? [] }),
+				openRegistration: false,
+			},
 			services: fake.services,
 		},
 	));
@@ -80,9 +84,8 @@ function call(
 const shop = {
 	clientId: 'shop',
 	name: 'Shop',
-	type: 'confidential',
-	redirectUris: ['https://shop.example.test/callback'],
-	grantTypes: ['authorization_code', 'refresh_token'],
+	verifyEmailUri: 'https://shop.example.test/verify',
+	resetPasswordUri: 'https://shop.example.test/reset',
 };
 
 describe('every route', () => {
@@ -117,7 +120,7 @@ describe('GET /v1/capabilities', () => {
 		const response = await call('GET', 'capabilities');
 		expect(capabilitiesResponse.parse(response.json())).toEqual({
 			apiVersion: 'v1',
-			features: ['realms', 'clients', 'users', 'audit'],
+			features: ['realms', 'clients', 'users', 'audit', 'members'],
 			license: { state: 'community', entitlements: [] },
 			extensions: { active: [], inactive: [] },
 		});
@@ -134,10 +137,11 @@ describe('/v1/realms', () => {
 		expect(realmResponse.parse(created.json())).toMatchObject({
 			slug: 'beta',
 			displayName: 'Beta',
+			role: 'owner',
 		});
 		expect(fake.calls.at(-1)).toMatchObject({
 			method: 'createRealm',
-			args: [{ ...beta, locale: 'en' }],
+			args: [{ ...beta, locale: 'en' }, undefined],
 			actor: { adminId: ADMIN_ID },
 		});
 		const page = await call('GET', 'realms?limit=1');
@@ -170,15 +174,12 @@ describe('/v1/realms', () => {
 });
 
 describe('/v1/realms/{realm}/clients', () => {
-	it('creates a confidential client and shows its secret exactly once', async () => {
+	it('creates a client and shows its secret exactly once', async () => {
 		roles.set(ADMIN_ID, ['admin']);
 		const created = await call('POST', 'realms/acme/clients', { body: shop });
 		expect(created.statusCode).toBe(201);
 		const body = clientCreatedResponse.parse(created.json());
-		expect(body).toMatchObject({
-			client: { clientId: 'shop', type: 'confidential' },
-			clientSecret: 'secret-1',
-		});
+		expect(body).toMatchObject({ client: shop, clientSecret: 'secret-1' });
 		const call0 = fake.calls.find((c) => c.method === 'createClient');
 		expect(call0?.args[0]).toBe(REALM_ID);
 		expect(call0?.actor).toMatchObject({ adminId: ADMIN_ID });
@@ -194,34 +195,11 @@ describe('/v1/realms/{realm}/clients', () => {
 		for (const response of [list, one]) expect(response.body).not.toContain('secret-');
 	});
 
-	it('refuses the client_credentials grant, which the idp does not offer', async () => {
+	it('refuses a taken id with 409', async () => {
 		roles.set(ADMIN_ID, ['admin']);
-		const body = { ...shop, clientId: 'machine', grantTypes: ['client_credentials'] };
-		expect((await call('POST', 'realms/acme/clients', { body })).statusCode).toBe(400);
-		const spec = {
-			name: body.name,
-			redirectUris: body.redirectUris,
-			grantTypes: body.grantTypes,
-		};
-		expect((await call('PUT', 'realms/acme/clients/shop', { body: spec })).statusCode).toBe(
-			400,
-		);
-		expect(fake.calls.some((c) => JSON.stringify(c.args).includes('client_credentials'))).toBe(
-			false,
-		);
-	});
-
-	it('creates public clients without a secret and refuses a taken id with 409', async () => {
-		roles.set(ADMIN_ID, ['admin']);
-		const spa = {
-			...shop,
-			clientId: 'spa',
-			type: 'public',
-			grantTypes: ['authorization_code'],
-		};
-		const created = await call('POST', 'realms/acme/clients', { body: spa });
-		expect(created.json()).not.toHaveProperty('clientSecret');
-		const taken = await call('POST', 'realms/acme/clients', { body: shop });
+		const body = { ...shop, clientId: 'taken' };
+		expect((await call('POST', 'realms/acme/clients', { body })).statusCode).toBe(201);
+		const taken = await call('POST', 'realms/acme/clients', { body });
 		expect(taken.statusCode).toBe(409);
 		expect(taken.json()).toEqual({ error: 'conflict' });
 	});
@@ -244,123 +222,76 @@ describe('/v1/realms/{realm}/clients', () => {
 	});
 
 	it.each([
-		['an http redirect URI', { ...shop, redirectUris: ['http://shop.example.test/cb'] }],
-		['a wildcard redirect URI', { ...shop, redirectUris: ['https://*.example.test/cb'] }],
+		['an http page', { ...shop, verifyEmailUri: 'http://shop.example.test/verify' }],
+		['a page with a fragment', { ...shop, resetPasswordUri: 'https://shop.example.test/#x' }],
+		['a client without its pages', { clientId: 'shop', name: 'Shop' }],
+		['a client without a secret', { ...shop, type: 'public' }],
+		['a redirect address', { ...shop, redirectUris: ['https://shop.example.test/cb'] }],
+		['a first-party client', { ...shop, firstParty: true }],
 		['raw oidc metadata', { ...shop, token_endpoint_auth_method: 'none' }],
 		['a chosen secret', { ...shop, clientSecret: 'mine' }],
 		['no body', undefined],
-	])('SEC-PROT-03: refuses %s with 400', async (_name, body) => {
+	])('SEC-API-02, SEC-API-06: refuses %s with 400', async (_name, body) => {
 		roles.set(ADMIN_ID, ['owner']);
 		const response = await call('POST', 'realms/acme/clients', { body: body ?? '' });
 		expect(response.statusCode).toBe(400);
 		expect(response.json()).toEqual({ error: 'invalid_request' });
 	});
 
-	it('updates a client and rotates the secret of confidential ones only', async () => {
+	it('SEC-API-06: changes name and pages, and rotates the secret', async () => {
 		roles.set(ADMIN_ID, ['admin']);
-		const update = {
-			name: 'Shop 2',
-			redirectUris: shop.redirectUris,
-			grantTypes: ['authorization_code'],
-		};
-		const updated = await call('PUT', 'realms/acme/clients/shop', { body: update });
-		expect(clientResponse.parse(updated.json())).toMatchObject({
-			name: 'Shop 2',
-			postLogoutRedirectUris: [],
-		});
+		const { clientId, ...spec } = { ...shop, clientId: 'changing' };
+		await call('POST', 'realms/acme/clients', { body: { ...spec, clientId } });
+		const update = { ...spec, name: 'Shop 2', verifyEmailUri: 'https://new.example.test/v' };
+		const updated = await call('PUT', `realms/acme/clients/${clientId}`, { body: update });
+		expect(updated.statusCode).toBe(200);
+		expect(clientResponse.parse(updated.json())).toMatchObject({ clientId, ...update });
 		expect((await call('PUT', 'realms/acme/clients/nope', { body: update })).statusCode).toBe(
 			404,
 		);
-		expect(
-			(await call('PUT', 'realms/acme/clients/shop', { body: { ...update, type: 'public' } }))
-				.statusCode,
-		).toBe(400);
+		// Every field always: nothing changes by leaving it out, and nothing else can be sent.
+		for (const wrong of [
+			{ name: 'Shop 2' },
+			{ ...update, resetPasswordUri: null },
+			{ ...update, resetPasswordUri: 'http://shop.example.test/reset' },
+			{ ...update, clientId: 'other' },
+			{ ...update, headless: true },
+		])
+			expect(
+				(await call('PUT', `realms/acme/clients/${clientId}`, { body: wrong })).statusCode,
+			).toBe(400);
 
-		const rotated = await call('POST', 'realms/acme/clients/shop/secret');
+		const rotated = await call('POST', `realms/acme/clients/${clientId}/secret`);
 		expect(rotated.statusCode).toBe(201);
 		expect(rotated.json()).toEqual({
 			clientSecret: expect.stringMatching(/^secret-\d+$/) as unknown,
 		});
-		expect((await call('POST', 'realms/acme/clients/spa/secret')).statusCode).toBe(409);
 		expect((await call('POST', 'realms/acme/clients/nope/secret')).statusCode).toBe(404);
-	});
-
-	/** A confidential and a public client of their own, so that each test also runs alone. */
-	async function newClients(name: string) {
-		const [site, open] = [`${name}-site`, `${name}-spa`];
-		const grantTypes = ['authorization_code'];
-		for (const body of [
-			{ ...shop, clientId: site },
-			{ ...shop, clientId: open, type: 'public', grantTypes },
-		])
-			expect((await call('POST', 'realms/acme/clients', { body })).statusCode).toBe(201);
-		return { site, open };
-	}
-
-	it('SEC-API-02: turns the headless API on for confidential clients only', async () => {
-		roles.set(ADMIN_ID, ['admin']);
-		const { site, open } = await newClients('api');
-		const put = (clientId: string, body: unknown, bearer = token) =>
-			call('PUT', `realms/acme/clients/${clientId}/headless`, { body, bearer });
-		expect(
-			clientResponse.parse((await call('GET', `realms/acme/clients/${site}`)).json()),
-		).toMatchObject({ headless: false });
-		const enabled = await put(site, { enabled: true });
-		expect(enabled.statusCode).toBe(200);
-		expect(clientResponse.parse(enabled.json())).toMatchObject({ headless: true });
-		expect((await put(open, { enabled: true })).statusCode).toBe(409);
-		expect((await put('nope', { enabled: true })).statusCode).toBe(404);
-		expect((await put(site, {})).statusCode).toBe(400);
-		expect((await put(site, { enabled: 'yes' })).statusCode).toBe(400);
-		// There is one way to turn it on: not when creating or saving a client.
-		const created = { ...shop, clientId: 'shop-2', headless: true };
-		expect((await call('POST', 'realms/acme/clients', { body: created })).statusCode).toBe(400);
 
 		const noMfa = await key.sign({ acr: 'vrata:loa:1', amr: ['pwd'] });
-		expect((await put(site, { enabled: true }, noMfa)).statusCode).toBe(401);
+		const url = `realms/acme/clients/${clientId}`;
+		expect((await call('PUT', url, { body: update, bearer: noMfa })).statusCode).toBe(401);
 		roles.set(ADMIN_ID, ['viewer']);
-		expect((await put(site, { enabled: true })).statusCode).toBe(403);
+		expect((await call('PUT', url, { body: update })).statusCode).toBe(403);
 	});
 
-	it('SEC-API-06: sets the pages for links in e-mails, for confidential clients only', async () => {
-		roles.set(ADMIN_ID, ['admin']);
-		const { site, open } = await newClients('links');
-		const put = (clientId: string, body: unknown, bearer = token) =>
-			call('PUT', `realms/acme/clients/${clientId}/email-links`, { body, bearer });
-		const pages = {
-			verifyEmailUri: 'https://shop.example.test/verify',
-			resetPasswordUri: 'https://shop.example.test/reset',
-		};
-		const set = await put(site, pages);
-		expect(set.statusCode).toBe(200);
-		expect(clientResponse.parse(set.json())).toMatchObject(pages);
-		expect((await put(open, pages)).statusCode).toBe(409);
-		expect((await put('nope', pages)).statusCode).toBe(404);
-		for (const wrong of [
-			{},
-			{ verifyEmailUri: null },
-			{ ...pages, resetPasswordUri: 'http://shop.example.test/reset' },
-			{ ...pages, resetPasswordUri: 'https://shop.example.test/reset#x' },
-		])
-			expect((await put(site, wrong)).statusCode).toBe(400);
-		// Not when saving a client either.
-		const { clientId, type, firstParty, ...spec } = shop as Record<string, unknown>;
-		expect([clientId, type, firstParty]).toHaveLength(3);
-		const saved = { ...spec, ...pages };
-		expect((await call('PUT', `realms/acme/clients/${site}`, { body: saved })).statusCode).toBe(
-			400,
+	it('SEC-API-02: answers 409 to every change in the system realm, even for an owner', async () => {
+		roles.set(ADMIN_ID, ['owner']);
+		const { clientId, ...spec } = shop;
+		const statuses = await Promise.all([
+			call('POST', 'realms/system/clients', { body: shop }),
+			call('PUT', `realms/system/clients/${clientId}`, { body: spec }),
+			call('POST', `realms/system/clients/${clientId}/secret`),
+		]);
+		expect(statuses.map((response) => response.statusCode)).toEqual([409, 409, 409]);
+	});
+
+	it.each(['headless', 'email-links'])('has no route /%s any more', async (route) => {
+		roles.set(ADMIN_ID, ['owner']);
+		const body = { enabled: true };
+		expect((await call('PUT', `realms/acme/clients/shop/${route}`, { body })).statusCode).toBe(
+			404,
 		);
-		expect(
-			(await put(site, { verifyEmailUri: null, resetPasswordUri: null })).json(),
-		).toMatchObject({
-			verifyEmailUri: null,
-			resetPasswordUri: null,
-		});
-
-		const noMfa = await key.sign({ acr: 'vrata:loa:1', amr: ['pwd'] });
-		expect((await put(site, pages, noMfa)).statusCode).toBe(401);
-		roles.set(ADMIN_ID, ['viewer']);
-		expect((await put(site, pages)).statusCode).toBe(403);
 	});
 
 	it('answers 404 for unknown realms and clients, 400 for malformed ids', async () => {
@@ -445,8 +376,6 @@ describe('A20: the system realm belongs to owners', () => {
 			['POST', 'realms/system/clients', { body: { ...shop, clientId: 'evil' } }],
 			['PUT', 'realms/system/clients/console', { body: { name: 'Console' } }],
 			['POST', 'realms/system/clients/console/secret', {}],
-			['PUT', 'realms/system/clients/console/headless', { body: { enabled: true } }],
-			['PUT', 'realms/system/clients/console/email-links', { body: {} }],
 			['POST', `realms/system/users/${USER_ID}/disable`, {}],
 			['POST', `realms/SYSTEM/users/${USER_ID}/enable`, {}],
 			['POST', `realms/system/users/${USER_ID}/revoke-sessions`, {}],
@@ -458,8 +387,8 @@ describe('A20: the system realm belongs to owners', () => {
 				status: 403,
 			});
 		}
-		// Reads stay open to every administrator; the fake knows no `system` realm, hence 404.
-		expect((await call('GET', 'realms/system/clients')).statusCode).toBe(404);
+		// Reads stay open to every administrator.
+		expect((await call('GET', 'realms/system/clients')).statusCode).toBe(200);
 		roles.set(ADMIN_ID, ['owner']);
 		for (const [method, path, options] of writes) {
 			expect((await call(method, path, options)).statusCode).not.toBe(403);

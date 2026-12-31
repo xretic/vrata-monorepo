@@ -38,9 +38,10 @@ afterEach(() => {
 
 const details = {
 	uid: 'abc',
-	prompt: { name: 'login', reasons: ['login_prompt'], missingScopes: [], missingClaims: [] },
+	prompt: { name: 'login', reasons: ['login_prompt'] },
 	client: { clientId: 'shop' },
 	params: {},
+	signUp: 'invited',
 };
 
 describe('readInteraction', () => {

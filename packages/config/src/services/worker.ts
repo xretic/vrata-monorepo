@@ -1,6 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
 import { isIP } from 'node:net';
-import { mailbox, optional, port, secret, secretText, serviceUrl, withDefault } from '../fields.js';
+import {
+	mailbox,
+	optional,
+	port,
+	publicOrigin,
+	secret,
+	secretText,
+	serviceUrl,
+	withDefault,
+} from '../fields.js';
 import type { VrataEnv } from '../fields.js';
 import { defineConfig } from '../load.js';
 import type { Secret } from '../secret.js';
@@ -31,6 +40,8 @@ export interface WorkerConfig extends RuntimeConfig {
 	readonly vrataEnv: VrataEnv;
 	/** Base of every link in e-mails; never taken from job or event data (apps/worker/AGENTS.md). */
 	readonly publicAuthUrl: string;
+	/** Where people answer invitations to an organization. */
+	readonly publicConsoleUrl: string;
 	readonly port: number;
 	readonly database: DatabaseConfig;
 	readonly valkey: ValkeyConfig;
@@ -45,6 +56,7 @@ export const workerConfig = defineConfig({
 	fields: {
 		...runtimeFields,
 		...publicAuthUrlField,
+		VRATA_PUBLIC_CONSOLE_URL: publicOrigin(),
 		PORT: withDefault(port(), '3002'),
 		...databaseFields,
 		...valkeyFields,
@@ -84,6 +96,7 @@ export const workerConfig = defineConfig({
 		vrataEnv,
 		...buildRuntime(values),
 		publicAuthUrl: values.VRATA_PUBLIC_AUTH_URL,
+		publicConsoleUrl: values.VRATA_PUBLIC_CONSOLE_URL,
 		port: values.PORT,
 		database: buildDatabase(values),
 		valkey: buildValkey(values),

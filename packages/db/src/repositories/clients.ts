@@ -15,14 +15,14 @@ const RESERVED = [
 	'client_id',
 	'client_secret',
 	'first_party',
-	'headless',
+	'link_pages',
 	'client_secret_expires_at',
 ] as const;
 
 const metadataSchema = z
 	.record(z.string(), z.unknown())
 	.refine((metadata) => RESERVED.every((key) => !(key in metadata)), {
-		error: 'client metadata must not contain client_id, client_secret, first_party or headless',
+		error: 'client metadata must not contain client_id, client_secret, first_party or link_pages',
 	});
 
 /** Client metadata as `oidc-provider` reads it from its adapter. */
@@ -30,8 +30,8 @@ export type ClientMetadata = Readonly<Record<string, unknown>> & {
 	readonly client_id: string;
 	readonly client_secret?: string;
 	readonly first_party: boolean;
-	/** May call the headless sign-in API (ADR-0022). */
-	readonly headless: boolean;
+	/** Whether the site has registered its pages for links in e-mails (SEC-API-06). */
+	readonly link_pages: boolean;
 };
 
 /** idp: one client of one realm, or undefined. A client of another realm is never returned. */
@@ -47,7 +47,8 @@ export async function findClient(
 			metadata: oidcClients.metadata,
 			secretEnc: oidcClients.secretEnc,
 			firstParty: oidcClients.firstParty,
-			headless: oidcClients.headless,
+			verifyEmailUri: oidcClients.verifyEmailUri,
+			resetPasswordUri: oidcClients.resetPasswordUri,
 		})
 		.from(oidcClients)
 		.where(and(eq(oidcClients.realmId, realmId), eq(oidcClients.id, clientId)))
@@ -63,7 +64,7 @@ export async function findClient(
 		client_id: row.id,
 		...(secret === undefined ? {} : { client_secret: secret }),
 		first_party: row.firstParty,
-		headless: row.headless,
+		link_pages: row.verifyEmailUri !== null && row.resetPasswordUri !== null,
 	});
 }
 

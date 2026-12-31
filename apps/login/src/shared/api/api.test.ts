@@ -50,12 +50,44 @@ describe('interaction API client', () => {
 		).resolves.toEqual({ ok: false, error: 'weak_password', reason: 'blocklisted' });
 	});
 
+	it('SEC-AUTH-04: does the work that the idp asks for and sends the same again, once', async () => {
+		// SHA-256 of 'example-salt-of-22-chars.7'.
+		const text = new TextEncoder().encode('example-salt-of-22-chars.7');
+		const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', text));
+		const work = {
+			salt: 'example-salt-of-22-chars',
+			challenge: Array.from(hash, (byte) => byte.toString(16).padStart(2, '0')).join(''),
+			maxNumber: 100,
+			expires: 1_800_000_000,
+			signature: 'example-signature-of-the-idp',
+		};
+		const asked = { error: 'challenge_required', challenge: work };
+		const fetchMock = vi
+			.fn<typeof fetch>()
+			.mockResolvedValueOnce(Response.json(asked, { status: 403 }))
+			.mockResolvedValueOnce(Response.json({ redirectTo: '/next' }))
+			.mockImplementation(() => Promise.resolve(Response.json(asked, { status: 403 })));
+		vi.stubGlobal('fetch', fetchMock);
+		const input = { email: 'a@example.test', password: 'example-password' };
+		await expect(api.signIn(input)).resolves.toMatchObject({ ok: true });
+		const sent = fetchMock.mock.calls[1]?.[1]?.body;
+		expect(JSON.parse(typeof sent === 'string' ? sent : '')).toEqual({
+			...input,
+			proof: { salt: work.salt, number: 7, expires: work.expires, signature: work.signature },
+		});
+		await expect(api.signIn(input)).resolves.toEqual({
+			ok: false,
+			error: 'challenge_required',
+		});
+		expect(fetchMock).toHaveBeenCalledTimes(4);
+	});
+
 	it('turns a broken, unknown or missing answer into "unavailable"', async () => {
 		const unavailable = { ok: false, error: 'unavailable' };
 		answer(200, { redirectTo: 5 });
-		await expect(api.consent()).resolves.toEqual(unavailable);
+		await expect(api.confirmCode('123456')).resolves.toEqual(unavailable);
 		answer(500, { error: 'stack trace' });
-		await expect(api.abort()).resolves.toEqual(unavailable);
+		await expect(api.startAuthenticator()).resolves.toEqual(unavailable);
 		vi.stubGlobal('fetch', () => Promise.reject(new TypeError('offline')));
 		await expect(api.startAuthenticator()).resolves.toEqual(unavailable);
 	});

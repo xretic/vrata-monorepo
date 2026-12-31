@@ -74,6 +74,7 @@ const validProduction = {
 	adminApi: { ...common, VRATA_KEK_FILE: '/run/secrets/kek' },
 	worker: {
 		...common,
+		VRATA_PUBLIC_CONSOLE_URL: 'https://console.corp.internal',
 		VRATA_RESEND_API_KEY_FILE: '/run/secrets/resend',
 		VRATA_MAIL_FROM: 'Acme <no-reply@acme.com>',
 	},
@@ -133,6 +134,22 @@ describe('idpConfig', () => {
 			VRATA_TRUSTED_PROXY_CIDRS: undefined,
 		});
 		expect(config.trustedProxyCidrs).toEqual([]);
+	});
+
+	it('SEC-ORG-03: nobody registers for the console uninvited unless the operator opens it', () => {
+		const check = <F extends Fields>(
+			config: ConfigSpec<F, { readonly consoleRegistration: string }>,
+			env: Environment,
+		) => {
+			const choice = (value?: string) => ({ ...env, VRATA_CONSOLE_REGISTRATION: value });
+			expect(load(config, choice()).consoleRegistration).toBe('invited');
+			expect(load(config, choice('open')).consoleRegistration).toBe('open');
+			expect(problems(config, choice('yes')).map(({ variable }) => variable)).toEqual([
+				'VRATA_CONSOLE_REGISTRATION',
+			]);
+		};
+		check(idpConfig, validProduction.idp);
+		check(adminApiConfig, validProduction.adminApi);
 	});
 
 	it('keeps internal endpoints off the public listener', () => {
@@ -249,6 +266,17 @@ describe('workerConfig', () => {
 		}
 	});
 
+	it('builds links to the console only from VRATA_PUBLIC_CONSOLE_URL, which is required', () => {
+		expect(load(workerConfig, validProduction.worker).publicConsoleUrl).toBe(
+			'https://console.corp.internal',
+		);
+		const found = problems(workerConfig, {
+			...validProduction.worker,
+			VRATA_PUBLIC_CONSOLE_URL: undefined,
+		});
+		expect(found.map((problem) => problem.variable)).toEqual(['VRATA_PUBLIC_CONSOLE_URL']);
+	});
+
 	it('builds e-mail links only from VRATA_PUBLIC_AUTH_URL, which is required', () => {
 		expect(load(workerConfig, validProduction.worker).publicAuthUrl).toBe(
 			'https://auth.corp.internal',
@@ -293,6 +321,7 @@ describe('loginConfig', () => {
 			load(loginConfig, {
 				VRATA_ENV: 'production',
 				VRATA_PUBLIC_AUTH_URL: 'https://auth.corp.internal',
+				VRATA_PUBLIC_CONSOLE_URL: 'https://console.corp.internal',
 				VRATA_IDP_INTERNAL_URL: 'http://idp:3010',
 			}).idpInternalUrl,
 		).toBe('http://idp:3010');
@@ -403,6 +432,10 @@ const SAFE_IN_PRODUCTION = new Map<string, string>([
 	['VRATA_VALKEY_URL', 'private network URL without credentials (credentials are refused)'],
 	['VRATA_VALKEY_USER', 'ACL user name, not a secret'],
 	['VRATA_TRUSTED_PROXY_CIDRS', 'private proxy range; ranges broader than /8 are refused'],
+	[
+		'VRATA_CONSOLE_REGISTRATION',
+		'a choice of the operator (ADR-0024); new accounts have no rights',
+	],
 ]);
 
 describe('.env.example stays refused in production', () => {

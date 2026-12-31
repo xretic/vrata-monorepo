@@ -8,12 +8,9 @@ import {
 	getClient,
 	listClients,
 	rotateClientSecret,
-	setClientEmailLinks,
-	setClientHeadless,
-	type EmailLinkPages,
 	updateClient,
 } from '../src/repositories/client-admin.js';
-import { findClient } from '../src/repositories/clients.js';
+import { findClient, insertClient } from '../src/repositories/clients.js';
 import { findEmailLinkPages } from '../src/repositories/mail-recipients.js';
 import { createOidcPayloadStore, oidcIdHash } from '../src/repositories/oidc-payloads.js';
 import {
@@ -34,9 +31,8 @@ const actor = { adminId: '0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b', requestId: 'req
 const admin = <T>(work: () => Promise<T>) => t.as('vrata_admin', work);
 const spec = {
 	name: 'Shop',
-	redirectUris: ['https://shop.example.test/callback'],
-	postLogoutRedirectUris: [],
-	grantTypes: ['authorization_code', 'refresh_token'] as const,
+	verifyEmailUri: 'https://shop.example.test/verify',
+	resetPasswordUri: 'https://shop.example.test/reset',
 };
 
 const lastAudit = async (realmId: string) =>
@@ -76,188 +72,98 @@ afterAll(async () => {
 	await t.close();
 });
 
-describe('SEC-API-02: the headless API is turned on per client', () => {
-	const create = (realmId: string, clientId: string, type: 'confidential' | 'public') =>
-		admin(() =>
-			createClient(
-				t.db,
-				keyring,
-				realmId,
-				{ ...spec, clientId, type, firstParty: false },
-				actor,
-			),
-		);
-	const set = (realmId: string, clientId: string, enabled: boolean) =>
-		admin(() => setClientHeadless(t.db, realmId, clientId, enabled, actor));
-	const read = async (realmId: string, clientId: string) =>
-		(await admin(() => getClient(t.db, realmId, clientId)))?.headless;
-	let gamma: string;
+describe('the client of the console in the `system` realm', () => {
+	let system: string;
 
 	beforeAll(async () => {
-		gamma = await t.scalar<string>(
-			`insert into vrata.realms (slug, display_name) values ('gamma', 'Gamma') returning id as value`,
-		);
-	});
-
-	it('is off for a new client, and goes on and off with an audit event', async () => {
-		expect(await create(gamma, 'site', 'confidential')).toMatchObject({
-			ok: true,
-			client: { headless: false },
-		});
-		expect(await set(gamma, 'site', true)).toMatchObject({
-			ok: true,
-			client: { headless: true },
-		});
-		expect(await lastAudit(gamma)).toMatchObject({
-			action: 'client.headless_changed',
-			outcome: 'success',
-			actor_id: actor.adminId,
-			target_id: 'site',
-			details: { enabled: true },
-		});
-		// Saving the client's other settings does not touch it.
-		await admin(() => updateClient(t.db, gamma, 'site', { ...spec, name: 'Site' }, actor));
-		expect(await read(gamma, 'site')).toBe(true);
-		expect(await set(gamma, 'site', false)).toMatchObject({ client: { headless: false } });
-	});
-
-	it('is refused for a public client', async () => {
-		await create(gamma, 'site-spa', 'public');
-		expect(await set(gamma, 'site-spa', true)).toEqual({ ok: false, reason: 'public_client' });
-		expect(await read(gamma, 'site-spa')).toBe(false);
-		expect(await lastAudit(gamma)).toMatchObject({
-			action: 'client.headless_changed',
-			outcome: 'failure',
-			details: { reason: 'public_client' },
-		});
-	});
-
-	it('SEC-API-06: takes pages for links in e-mails, with their addresses in the audit log', async () => {
-		const pages = {
-			verifyEmailUri: 'https://site.example.test/verify',
-			resetPasswordUri: 'https://site.example.test/reset',
-		};
-		const none = { verifyEmailUri: null, resetPasswordUri: null };
-		const links = (realmId: string, clientId: string, value: EmailLinkPages) =>
-			admin(() => setClientEmailLinks(t.db, realmId, clientId, value, actor));
-		const forWorker = (realmId: string, clientId: string) =>
-			t.as('vrata_worker', () => findEmailLinkPages(t.db, realmId, clientId));
-		await create(gamma, 'links', 'confidential');
-		expect(await links(gamma, 'links', pages)).toMatchObject({ ok: true, client: pages });
-		expect(await lastAudit(gamma)).toMatchObject({
-			action: 'client.email_links_changed',
-			outcome: 'success',
-			target_id: 'links',
-			details: pages,
-		});
-		await admin(() => updateClient(t.db, gamma, 'links', { ...spec, name: 'L' }, actor));
-		expect(await admin(() => getClient(t.db, gamma, 'links'))).toMatchObject(pages);
-
-		// The worker gets them only while the site may use the API, and only in its own realm.
-		expect(await forWorker(gamma, 'links')).toBeUndefined();
-		await set(gamma, 'links', true);
-		expect(await forWorker(gamma, 'links')).toEqual(pages);
-		expect(await forWorker(acme, 'links')).toBeUndefined();
-		expect(await forWorker(gamma, 'nobody')).toBeUndefined();
-
-		await create(gamma, 'links-spa', 'public');
-		expect(await links(gamma, 'links-spa', pages)).toEqual({
-			ok: false,
-			reason: 'public_client',
-		});
-		expect(await links(acme, 'links', pages)).toEqual({ ok: false, reason: 'not_found' });
-		expect(await links(gamma, 'links', none)).toMatchObject({ ok: true, client: none });
-	});
-
-	it('is refused in the system realm', async () => {
-		const system = await t.scalar<string>(
+		system = await t.scalar<string>(
 			`insert into vrata.realms (slug, display_name) values ('system', 'System') returning id as value`,
 		);
-		await create(system, 'site-admin', 'confidential');
-		const verifyEmailUri = 'https://site.example.test/verify';
-		expect(
-			await admin(() =>
-				setClientEmailLinks(
-					t.db,
-					system,
-					'site-admin',
-					{ verifyEmailUri, resetPasswordUri: null },
-					actor,
-				),
-			),
-		).toEqual({ ok: false, reason: 'system_realm' });
-		expect(await set(system, 'site-admin', true)).toEqual({
-			ok: false,
-			reason: 'system_realm',
-		});
-		expect(await read(system, 'site-admin')).toBe(false);
+		await admin(() =>
+			insertClient(t.db, keyring, {
+				realmId: system,
+				clientId: 'console',
+				metadata: { client_name: 'Vrata Console' },
+				secret: randomToken(),
+				firstParty: true,
+			}),
+		);
 	});
 
-	it('does not find a client of another realm', async () => {
-		expect(await set(beta, 'site', true)).toEqual({ ok: false, reason: 'not_found' });
-		expect(await read(gamma, 'site')).toBe(false);
+	it('SEC-API-02: nobody adds, changes or takes over a client there', async () => {
+		const refused = { ok: false, reason: 'system_realm' };
+		const stored = () => t.as('vrata_idp', () => findClient(t.db, keyring, system, 'console'));
+		const before = await stored();
+		expect(
+			await admin(() =>
+				createClient(t.db, keyring, system, { ...spec, clientId: 'site' }, actor),
+			),
+		).toEqual(refused);
+		expect(await admin(() => updateClient(t.db, system, 'console', spec, actor))).toEqual(
+			refused,
+		);
+		expect(
+			await admin(() => rotateClientSecret(t.db, keyring, system, 'console', actor)),
+		).toEqual(refused);
+		expect(await lastAudit(system)).toMatchObject({
+			action: 'client.secret_rotated',
+			outcome: 'failure',
+			details: { reason: 'system_realm' },
+		});
+		expect(await stored()).toEqual(before);
+		expect(
+			(await admin(() => listClients(t.db, system, { limit: 10 }))).map((c) => c.clientId),
+		).toEqual(['console']);
+	});
+
+	it('is listed without pages', async () => {
+		expect(await admin(() => getClient(t.db, system, 'console'))).toMatchObject({
+			name: 'Vrata Console',
+			verifyEmailUri: null,
+			resetPasswordUri: null,
+		});
 	});
 });
 
 describe('clients', () => {
-	it('creates a confidential client: the secret is returned once and works in the idp', async () => {
+	beforeAll(async () => {
+		const zoo = { ...spec, name: 'Zoo', clientId: 'zoo' };
+		await admin(() => createClient(t.db, keyring, acme, zoo, actor));
+	});
+
+	it('creates a client: the secret is returned once and works in the idp', async () => {
 		const created = await admin(() =>
-			createClient(
-				t.db,
-				keyring,
-				acme,
-				{ ...spec, clientId: 'shop', type: 'confidential', firstParty: false },
-				actor,
-			),
+			createClient(t.db, keyring, acme, { ...spec, clientId: 'shop' }, actor),
 		);
 		if (!created.ok) throw new Error('not created');
 		expect(created.secret).toMatch(/^[A-Za-z0-9_-]{43}$/);
-		expect(created.client).toMatchObject({
-			clientId: 'shop',
-			type: 'confidential',
-			name: 'Shop',
-		});
+		expect(created.client).toMatchObject({ clientId: 'shop', ...spec });
 		expect(created.client).not.toHaveProperty('secret');
 		const stored = await t.as('vrata_idp', () => findClient(t.db, keyring, acme, 'shop'));
-		expect(stored).toMatchObject({
+		expect(stored).toEqual({
+			client_id: 'shop',
+			client_name: 'Shop',
 			client_secret: created.secret,
-			redirect_uris: spec.redirectUris,
-			response_types: ['code'],
-			token_endpoint_auth_method: 'client_secret_basic',
+			first_party: false,
+			link_pages: true,
 		});
+		// The pages too: whoever owns them gets one-time tokens.
 		expect(await lastAudit(acme)).toMatchObject({
 			action: 'client.created',
 			outcome: 'success',
 			actor_id: actor.adminId,
 			target_id: 'shop',
+			details: {
+				verifyEmailUri: spec.verifyEmailUri,
+				resetPasswordUri: spec.resetPasswordUri,
+			},
 		});
 		expect(JSON.stringify(await lastAudit(acme))).not.toContain(created.secret);
 	});
 
-	it('creates public clients without a secret and refuses a taken client_id from any realm', async () => {
-		const created = await admin(() =>
-			createClient(
-				t.db,
-				keyring,
-				acme,
-				{ ...spec, clientId: 'spa', type: 'public', firstParty: true },
-				actor,
-			),
-		);
-		expect(created).toMatchObject({ ok: true, client: { type: 'public', firstParty: true } });
-		expect(created).not.toHaveProperty('secret');
-		const stored = await t.as('vrata_idp', () => findClient(t.db, keyring, acme, 'spa'));
-		expect(stored).toMatchObject({ token_endpoint_auth_method: 'none' });
-		expect(stored).not.toHaveProperty('client_secret');
-
+	it('refuses a taken client_id from any realm', async () => {
 		const taken = await admin(() =>
-			createClient(
-				t.db,
-				keyring,
-				beta,
-				{ ...spec, clientId: 'shop', type: 'public', firstParty: false },
-				actor,
-			),
+			createClient(t.db, keyring, beta, { ...spec, clientId: 'zoo' }, actor),
 		);
 		expect(taken).toEqual({ ok: false, reason: 'client_id_taken' });
 		expect(await lastAudit(beta)).toMatchObject({
@@ -270,7 +176,7 @@ describe('clients', () => {
 		const first = await admin(() => listClients(t.db, acme, { limit: 1 }));
 		expect(first.map((c) => c.clientId)).toEqual(['shop']);
 		const next = await admin(() => listClients(t.db, acme, { limit: 10, after: 'shop' }));
-		expect(next.map((c) => c.clientId)).toEqual(['spa']);
+		expect(next.map((c) => c.clientId)).toEqual(['zoo']);
 		expect(await admin(() => listClients(t.db, beta, { limit: 10 }))).toEqual([]);
 		expect(await admin(() => getClient(t.db, beta, 'shop'))).toBeUndefined();
 		expect(await admin(() => getClient(t.db, acme, 'shop'))).toMatchObject({
@@ -279,77 +185,86 @@ describe('clients', () => {
 	});
 
 	it('one damaged client document does not hide the others', async () => {
-		const damage = (value: string) =>
-			t.pg.query(
-				`update vrata.oidc_clients
-            set metadata = jsonb_set(metadata, '{redirect_uris}', $1::jsonb) where id = 'spa'`,
-				[value],
-			);
-		await t.pg.exec(`update vrata.oidc_clients
-      set metadata = jsonb_set(metadata, '{grant_types}', '["authorization_code", "future"]')
-      where id = 'spa'`);
-		expect(await admin(() => getClient(t.db, acme, 'spa'))).toMatchObject({
-			grantTypes: ['authorization_code'],
-			redirectUris: spec.redirectUris,
-		});
-		await damage('"not a list"');
+		await t.pg.exec(`update vrata.oidc_clients set metadata = '[]' where id = 'zoo'`);
 		const all = await admin(() => listClients(t.db, acme, { limit: 10 }));
-		expect(all.map((c) => c.clientId)).toEqual(['shop', 'spa']);
-		expect(all[1]?.redirectUris).toEqual([]);
-		await damage(JSON.stringify(spec.redirectUris));
+		expect(all.map((c) => c.name)).toEqual(['Shop', 'zoo']);
 	});
 
-	it('updates the spec, keeps type and secret, and audits which fields changed', async () => {
-		const before = await t.as('vrata_idp', () => findClient(t.db, keyring, acme, 'shop'));
-		const updated = await admin(() =>
-			updateClient(
-				t.db,
-				acme,
-				'shop',
-				{ ...spec, name: 'Shop 2', grantTypes: ['client_credentials'] },
-				actor,
-			),
-		);
-		expect(updated).toMatchObject({
+	it('SEC-API-06: changes name and pages, keeps the secret, audits what is new', async () => {
+		const create = { ...spec, clientId: 'moving' };
+		await admin(() => createClient(t.db, keyring, acme, create, actor));
+		const stored = () => t.as('vrata_idp', () => findClient(t.db, keyring, acme, 'moving'));
+		const forWorker = (realmId: string, clientId: string) =>
+			t.as('vrata_worker', () => findEmailLinkPages(t.db, realmId, clientId));
+		const before = await stored();
+		const change = {
+			...spec,
 			name: 'Shop 2',
-			type: 'confidential',
-			grantTypes: ['client_credentials'],
+			resetPasswordUri: 'https://new.example.test/reset',
+		};
+		expect(await admin(() => updateClient(t.db, acme, 'moving', change, actor))).toMatchObject({
+			ok: true,
+			client: { clientId: 'moving', ...change },
 		});
-		const after = await t.as('vrata_idp', () => findClient(t.db, keyring, acme, 'shop'));
-		expect(after).toMatchObject({ client_secret: before?.client_secret, response_types: [] });
+		expect(await stored()).toEqual({ ...before, client_name: 'Shop 2' });
 		expect(await lastAudit(acme)).toMatchObject({
 			action: 'client.updated',
-			details: { changed: ['name', 'grantTypes'] },
+			outcome: 'success',
+			details: { name: 'Shop 2', resetPasswordUri: change.resetPasswordUri },
 		});
-		expect(await admin(() => updateClient(t.db, beta, 'shop', spec, actor))).toBeUndefined();
+		// The worker reads them when it sends the mail, and only inside the realm.
+		expect(await forWorker(acme, 'moving')).toEqual({
+			verifyEmailUri: spec.verifyEmailUri,
+			resetPasswordUri: change.resetPasswordUri,
+		});
+		expect(await forWorker(beta, 'moving')).toBeUndefined();
+		expect(await forWorker(acme, 'nobody')).toBeUndefined();
+
+		expect(await admin(() => updateClient(t.db, beta, 'moving', spec, actor))).toEqual({
+			ok: false,
+			reason: 'not_found',
+		});
 		expect(await lastAudit(beta)).toMatchObject({
 			action: 'client.updated',
 			outcome: 'failure',
 		});
 	});
 
-	it('rotates the secret of confidential clients only', async () => {
-		const before = await t.as('vrata_idp', () => findClient(t.db, keyring, acme, 'shop'));
-		const rotated = await admin(() => rotateClientSecret(t.db, keyring, acme, 'shop', actor));
-		if (!rotated.ok) throw new Error('not rotated');
-		expect(rotated.secret).not.toBe(before?.client_secret);
+	it('SEC-API-02: saving a client drops protocol settings that an old one still has', async () => {
+		await admin(() =>
+			insertClient(t.db, keyring, {
+				realmId: acme,
+				clientId: 'old',
+				metadata: { client_name: 'Old', grant_types: ['client_credentials'] },
+				secret: randomToken(),
+			}),
+		);
+		await admin(() => updateClient(t.db, acme, 'old', spec, actor));
 		expect(
-			await t.as('vrata_idp', () => findClient(t.db, keyring, acme, 'shop')),
-		).toMatchObject({
-			client_secret: rotated.secret,
-		});
+			await t.as('vrata_idp', () => findClient(t.db, keyring, acme, 'old')),
+		).not.toHaveProperty('grant_types');
+	});
+
+	it('rotates the secret, in its own realm only', async () => {
+		const create = { ...spec, clientId: 'rotating' };
+		await admin(() => createClient(t.db, keyring, acme, create, actor));
+		const stored = async () =>
+			(await t.as('vrata_idp', () => findClient(t.db, keyring, acme, 'rotating')))
+				?.client_secret;
+		const before = await stored();
+		const rotated = await admin(() =>
+			rotateClientSecret(t.db, keyring, acme, 'rotating', actor),
+		);
+		if (!rotated.ok) throw new Error('not rotated');
+		expect(rotated.secret).not.toBe(before);
+		expect(await stored()).toBe(rotated.secret);
 		expect(await lastAudit(acme)).toMatchObject({
 			action: 'client.secret_rotated',
 			outcome: 'success',
 		});
-		expect(await admin(() => rotateClientSecret(t.db, keyring, acme, 'spa', actor))).toEqual({
-			ok: false,
-			reason: 'public_client',
-		});
-		expect(await admin(() => rotateClientSecret(t.db, keyring, beta, 'shop', actor))).toEqual({
-			ok: false,
-			reason: 'not_found',
-		});
+		expect(
+			await admin(() => rotateClientSecret(t.db, keyring, beta, 'rotating', actor)),
+		).toEqual({ ok: false, reason: 'not_found' });
 		expect(await lastAudit(beta)).toMatchObject({
 			action: 'client.secret_rotated',
 			outcome: 'failure',
@@ -519,7 +434,7 @@ describe('queryAuditEvents', () => {
 				limit: 10,
 				action: 'client.secret_rotated',
 				targetType: 'client',
-				targetId: 'shop',
+				targetId: 'rotating',
 			}),
 		);
 		expect(rotations).toHaveLength(1);

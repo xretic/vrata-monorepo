@@ -1,0 +1,133 @@
+{
+	"meta": {
+		"title": "Conectare · Vrata"
+	},
+	"common": {
+		"language": "Limbă",
+		"email": "E-mail",
+		"password": "Parolă",
+		"show": "Afișează",
+		"hide": "Ascunde",
+		"emailInvalid": "Introduceți o adresă de e-mail, de exemplu nume@example.com.",
+		"passwordMissing": "Introduceți parola.",
+		"failed": "Nu a funcționat. Încercați din nou.",
+		"unavailable": "Nu putem contacta serverul. Verificați conexiunea și încercați din nou.",
+		"tooMany": "Prea multe încercări. Așteptați câteva minute și încercați din nou.",
+		"breadcrumb": "Cale de navigare",
+		"signIn": "Conectare",
+		"toConsole": "Deschide consola"
+	},
+	"home": {
+		"title": "Începeți din aplicația dvs.",
+		"text": "Deschideți aplicația pe care vreți să o folosiți și alegeți conectarea. Vă va duce la pagina potrivită."
+	},
+	"notFound": {
+		"title": "Această pagină nu există",
+		"text": "Verificați adresa sau reveniți în aplicație și conectați-vă din nou."
+	},
+	"failedPage": {
+		"title": "Ceva nu a mers bine",
+		"text": "Problema este la noi, nu la dvs. Încercați din nou peste un minut.",
+		"retry": "Încearcă din nou",
+		"reference": "Dacă se repetă, comunicați acest număr serviciului de asistență:"
+	},
+	"signIn": {
+		"title": "Conectare la {app}",
+		"submit": "Conectare",
+		"wrong": "E-mail sau parolă greșită. Verificați limba tastaturii și tasta Caps Lock.",
+		"forgot": "Ați uitat parola?",
+		"create": "Creați un cont"
+	},
+	"code": {
+		"title": "Introduceți codul din aplicație",
+		"text": "Deschideți aplicația de autentificare și găsiți codul pentru Vrata.",
+		"label": "Cod din 6 cifre",
+		"submit": "Confirmă",
+		"wrong": "Codul nu a funcționat. Așteptați următorul cod din aplicație și introduceți-l.",
+		"lockedTitle": "Prea multe coduri greșite",
+		"lockedText": "Așteptați 15 minute, apoi reveniți în aplicație și conectați-vă din nou."
+	},
+	"authenticator": {
+		"title": "Configurați aplicația de autentificare",
+		"text": "Veți avea nevoie de un cod din ea la fiecare conectare.",
+		"start": "Configurează acum",
+		"open": "Deschide aplicația de autentificare",
+		"scan": "Scanați acest cod cu aplicația:",
+		"qr": "Cod QR pentru aplicația de autentificare",
+		"key": "Sau adăugați manual această cheie:",
+		"copy": "Copiază cheia",
+		"copied": "Copiată",
+		"then": "Apoi introduceți codul afișat."
+	},
+	"return": {
+		"title": "V-ați conectat",
+		"text": "Vă ducem înapoi la {app}."
+	},
+	"signUp": {
+		"title": "Creați un cont",
+		"text": "Îl veți folosi pentru a vă conecta la {app}.",
+		"submit": "Creează contul",
+		"have": "Am deja un cont",
+		"closed": "Această aplicație nu acceptă conturi noi în acest moment.",
+		"invited": "Conturile noi se fac doar pe bază de invitație. Folosiți adresa la care v-a fost trimisă invitația."
+	},
+	"newPassword": {
+		"label": "Parolă nouă",
+		"hint": "Cel puțin {count, plural, one {# caracter} few {# caractere} other {# de caractere}}. Câteva cuvinte fără legătură între ele sunt ușor de ținut minte.",
+		"left": "{count, plural, one {Mai trebuie # caracter} few {Mai trebuie # caractere} other {Mai trebuie # de caractere}}",
+		"enough": "Suficient de lungă",
+		"tooShort": "Folosiți cel puțin {count, plural, one {# caracter} few {# caractere} other {# de caractere}}.",
+		"tooLong": "Folosiți cel mult 128 de caractere.",
+		"blocklisted": "Această parolă se află pe o listă de parole uzuale sau divulgate. Alegeți alta.",
+		"sameAsPrevious": "Aceasta este parola actuală. Alegeți alta."
+	},
+	"inbox": {
+		"title": "Verificați-vă e-mailul",
+		"signUp": "Am trimis un mesaj la <mail>{email}</mail>. Urmați pașii din el în cel mult 24 de ore.",
+		"signUpInvited": "Dacă <mail>{email}</mail> are o invitație, am trimis un mesaj la această adresă. Urmați pașii din el în cel mult 24 de ore.",
+		"reset": "Dacă <mail>{email}</mail> are un cont, am trimis un link la această adresă. Funcționează o singură dată, timp de 30 de minute.",
+		"help": "Nu a sosit nimic? Căutați în dosarul de spam sau verificați dacă adresa este scrisă corect.",
+		"other": "Folosește alt e-mail"
+	},
+	"forgot": {
+		"title": "Resetați parola",
+		"text": "Introduceți adresa de e-mail și vă trimitem un link.",
+		"submit": "Trimite linkul"
+	},
+	"reset": {
+		"title": "Alegeți o parolă nouă",
+		"text": "Când o salvați, veți fi deconectat de pe toate dispozitivele.",
+		"submit": "Salvează parola",
+		"doneTitle": "Parola a fost salvată",
+		"doneText": "Ați fost deconectat de pe toate dispozitivele. Conectați-vă cu parola nouă.",
+		"doneMfa": "Dacă folosiți o aplicație de autentificare, veți avea în continuare nevoie de codul din ea."
+	},
+	"verify": {
+		"title": "Confirmați adresa de e-mail",
+		"text": "Introduceți parola aleasă la crearea contului.",
+		"submit": "Confirmă e-mailul",
+		"wrong": "Aceasta nu este parola acestui cont. Dacă nu ați ales-o dvs., setați una nouă.",
+		"unknown": "Nu știu parola",
+		"doneTitle": "E-mail confirmat",
+		"doneText": "Vă puteți conecta acum."
+	},
+	"deadLink": {
+		"title": "Acest link nu mai funcționează",
+		"text": "Este posibil să fi expirat sau să fi fost deja folosit.",
+		"again": "Trimite un link nou",
+		"signIn": "Reveniți în aplicație și încercați să vă conectați."
+	},
+	"signOut": {
+		"title": "Vă deconectați?",
+		"text": "Data viitoare veți avea nevoie de parolă pentru conectare.",
+		"submit": "Deconectare",
+		"stay": "Rămân conectat",
+		"busy": "Un moment…",
+		"expiredTitle": "Această deconectare a expirat",
+		"expiredText": "Reveniți în aplicație și deconectați-vă din nou."
+	},
+	"expired": {
+		"title": "Această conectare a expirat",
+		"text": "Reveniți în aplicație și începeți din nou. Nu s-a pierdut nimic."
+	}
+}

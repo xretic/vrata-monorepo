@@ -2,7 +2,7 @@
 import { auditQuery } from '@vrata/contracts/admin';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Access } from '../auth/sessions';
-import { getAdminApi, openPage } from './index';
+import { getAdminApi, openPage, openRealm } from './index';
 
 const auth = vi.hoisted(() => ({
 	getAccess: vi.fn<() => Promise<Access>>(),
@@ -55,7 +55,7 @@ describe('getAdminApi', () => {
 			code: 'not_found',
 		});
 		await expect(api.listClients('missing')).rejects.toMatchObject({ code: 'not_found' });
-		await expect(api.rotateSecret('default', 'mobile')).rejects.toMatchObject({
+		await expect(api.rotateSecret('system', 'console')).rejects.toMatchObject({
 			code: 'conflict',
 		});
 
@@ -67,6 +67,25 @@ describe('getAdminApi', () => {
 		const times = [...first.items, ...second.items].map(({ occurredAt }) => occurredAt);
 		expect(times).toEqual(times.toSorted().reverse());
 		expect(new Set(times).size).toBe(8);
+	});
+});
+
+describe('openRealm', () => {
+	it('SEC-ORG-01: an organization of somebody else does not exist; rights come from its own list', async () => {
+		vi.stubEnv('NODE_ENV', 'development');
+		await expect(openRealm('somebody-elses')).rejects.toThrow('404');
+		await expect(openRealm('system')).resolves.toMatchObject({
+			realm: { role: null, canWrite: true, canManageMembers: false },
+		});
+		await expect(openRealm('default')).resolves.toMatchObject({
+			realm: { role: 'owner', canWrite: true, canManageMembers: true },
+		});
+	});
+
+	it('SEC-ORG-01: the sample data keeps an owner too', async () => {
+		vi.stubEnv('NODE_ENV', 'development');
+		const api = await getAdminApi();
+		await expect(api.leaveRealm('default')).rejects.toMatchObject({ code: 'conflict' });
 	});
 });
 

@@ -5,8 +5,7 @@
  *   @import 'tailwindcss';
  *   @import '@vrata/ui/theme.css';
  *
- * Every value is a CSS variable named --vrata-*, so realm branding (F1.2) overrides colours by
- * setting variables only. Each colour is a light-dark() pair: the page follows the system
+ * Every value is a CSS variable named --vrata-*. Each colour is a light-dark() pair: the page follows the system
  * setting, and [data-theme] forces one mode.
  */
 
@@ -91,6 +90,14 @@
 	/* Help text. Nothing on a page is smaller. */
 	--text-sm: 15px;
 	--text-sm--line-height: 22px;
+}
+
+/*
+ * Golos Text lacks some Vietnamese letters: one font for all of them, not a mix of two. In no
+ * layer, because the class of next/font is in none and would win.
+ */
+html:lang(vi) {
+	--vrata-font-sans: system-ui;
 }
 
 @layer base {
@@ -196,12 +203,6 @@
 		--leaf-width: 37%;
 	}
 
-	.vrata-leaf[data-open='consent'] {
-		--leaf-height: 64px;
-		--leaf-slant: 16%;
-		--leaf-width: 24%;
-	}
-
 	.vrata-leaf[data-open='return'] {
 		--leaf-height: 32px;
 		--leaf-slant: 24%;
@@ -230,6 +231,11 @@
 			background-repeat: no-repeat;
 		}
 
+		/* The door stands on the other side there, so its hinges do too. */
+		.vrata-leaf:dir(rtl) {
+			scale: -1 1;
+		}
+
 		.vrata-leaf::before {
 			inset: 50% 34px auto auto;
 			width: 12px;
@@ -243,34 +249,6 @@
 			width: 10px;
 			height: auto;
 		}
-	}
-
-	/* The small copy in the console: always a door, never moves. */
-	.vrata-leaf[data-mini] {
-		--leaf-slant: 9%;
-		width: 17%;
-		height: auto;
-		clip-path: polygon(
-			0 0,
-			100% var(--leaf-slant),
-			100% calc(100% - var(--leaf-slant)),
-			0 100%
-		);
-		view-transition-name: none;
-		transition: none;
-	}
-
-	.vrata-leaf[data-mini]::before {
-		inset: 50% 10px auto auto;
-		width: 4px;
-		height: 28px;
-		translate: 0 -50%;
-	}
-
-	.vrata-leaf[data-mini]::after {
-		inset: 0 0 0 auto;
-		width: 4px;
-		height: auto;
 	}
 }
 

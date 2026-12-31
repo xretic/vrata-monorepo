@@ -20,6 +20,8 @@ encrypt(keyring, plaintext: Uint8Array, aad: AadParts): Uint8Array    // envelop
 decrypt(keyring, ciphertext: Uint8Array, aad: AadParts): Uint8Array   // throws DecryptionError
 generateSigningKey(alg: 'RS256' | 'ES256'): Promise<GeneratedSigningKey> // B1.8: kid, private + public JWK
 jwkThumbprint(jwk): string                          // RFC 7638, used as the kid
+createWorkChallenge(keys, context, nowSeconds): WorkChallenge            // proof of work, SEC-AUTH-04
+verifyWorkProof(keys, context, proof, nowSeconds): boolean               // single use is up to the caller
 ```
 
 A `Keyring` exposes ids only; key bytes stay inside the package and `JSON.stringify` shows

@@ -12,8 +12,9 @@ and what the service must **not** do. Why five and not one or fifteen:
 
 - Hosts one `oidc-provider` instance per realm (created lazily, cached, rebuilt when realm
   config or keys change).
-- Interaction API used by the login UI: identify user, verify password, MFA challenges,
-  consent, abort, select account.
+- API for the backends of sites, the only way into a realm other than `system`
+  ([ADR-0023](../adr/0023-sites-use-the-api-only.md)).
+- Interaction API used by the login UI of the `system` realm: verify password, MFA challenges.
 - Registration, e-mail verification, password reset (token issue and redemption).
 - Social login broker: redirects to upstream IdPs and handles callbacks (Phase 2).
 - Account API on the internal listener: profile, sessions, MFA devices, linked accounts
@@ -34,7 +35,7 @@ src/
   broker/                    upstream IdP connectors (openid-client)
   registration/              sign-up, e-mail verification, password reset
   account/                   internal account API
-  security/                  rate limits, CSRF/origin guard, egress guard, ALTCHA
+  security/                  rate limits, CSRF/origin guard, egress guard, proof of work
   audit/                     audit event writer
   health/                    /healthz, /readyz, /metrics (internal listener only)
 ```
@@ -50,8 +51,9 @@ except through the egress guard; log secrets, tokens, codes or passwords.
 
 ## `apps/login` — hosted login and account UI (public)
 
-**Responsibility.** Presentation only. Renders login, registration, consent, MFA, password
-reset, error and logout pages, and the account self-service pages. Applies realm branding.
+**Responsibility.** Presentation only, for the `system` realm: the people who use the console. Renders sign-in, MFA,
+password reset, error and logout pages. Sites build their own
+([ADR-0023](../adr/0023-sites-use-the-api-only.md)).
 
 **Talks to.** The browser calls `idp`'s interaction API directly (same origin). The Next.js
 server calls `idp`'s internal listener to fetch interaction details for server rendering and
@@ -76,7 +78,8 @@ providers, signing keys, webhooks, audit queries. Bootstrap CLI for the first ad
 `admin`; RFC 8707 requires an absolute URI, so the indicator is a URN while the audience keeps
 the short name). The API validates signature (JWKS of the `system` realm, cached),
 `iss`, `aud`, `exp`, and requires `acr` to indicate MFA for any write. Permissions are
-checked per realm (`realm:{id}:clients:write`, …). In Phase 4 the permission checks can be
+checked for the realm of the path: the caller's role as an operator, which counts everywhere, or their
+membership of that organization ([ADR-0024](../adr/0024-self-service-organizations.md)). In Phase 4 the permission checks can be
 delegated to OpenFGA.
 
 **Data.** Database role `vrata_admin`: broad rights on configuration tables, read on audit,
@@ -93,7 +96,7 @@ secrets after creation (client secrets are shown once).
 **Responsibility.** The outbox relay ([ADR-0017](../adr/0017-domain-events-outbox.md)): it
 reads undispatched `domain_events` and hands them to subscribers. The first one sends the e-mails
 (verification and password reset, for which the worker mints the one-time token, taken address,
-password changed, MFA changed) through Resend
+password changed, MFA changed, invitation to an organization) through Resend
 ([ADR-0020](../adr/0020-email-through-resend.md)); the relay repeats what failed. BullMQ queues:
 
 | Queue | Jobs | Phase |

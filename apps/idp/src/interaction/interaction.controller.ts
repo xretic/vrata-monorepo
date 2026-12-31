@@ -19,12 +19,13 @@ import {
 	CLIENT_ADDRESS_HEADER,
 	clientAddress,
 	emptyRequest,
-	passwordLoginRequest,
+	passwordLoginSubmission,
 	passwordResetComplete,
-	passwordResetRequest,
-	registerRequest,
+	passwordResetSubmission,
+	registerSubmission,
 	totpRequest,
 	verifyEmailRequest,
+	type ChallengeRequired,
 	type EmailVerified,
 	type PasswordChanged,
 	type RegisterAccepted,
@@ -34,11 +35,14 @@ import {
 	type InteractionError,
 	type InteractionErrorCode,
 	type InteractionRedirect,
+	type WorkProof,
 } from '@vrata/contracts/interaction';
 import type { RequestContext } from '@vrata/db';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { errors, type InteractionResults } from 'oidc-provider';
 import {
+	askForProof,
+	checkBrowser,
 	checkLimit,
 	checkPassword,
 	PASSWORD_WORK_BUSY,
@@ -99,6 +103,20 @@ async function overLimit(
 	return refusal === undefined ? undefined : refusePassword(reply, refusal);
 }
 
+/** The same for a form that everybody can send: may also ask the browser for a proof of work. */
+async function overLimitOrProof(
+	deps: InteractionDeps,
+	reply: FastifyReply,
+	limit: LimitedAction,
+	realmId: string,
+	{ email, proof }: { readonly email: string; readonly proof?: WorkProof | undefined },
+	client: RequestContext,
+): Promise<InteractionError | ChallengeRequired | undefined> {
+	const refusal = await checkBrowser(deps, limit, email, { realmId, ...client }, proof);
+	if (refusal === undefined) return undefined;
+	return refusal.status === 403 ? askForProof(reply, refusal) : refusePassword(reply, refusal);
+}
+
 /** A request parameter to show, dropped when it is longer than the contract allows. */
 function shown(value: unknown, maxLength: number): string | undefined {
 	return typeof value === 'string' && value.length <= maxLength ? value : undefined;
@@ -123,6 +141,18 @@ async function signedInAt(loaded: Loaded, accountId: string): Promise<number | u
 	return session?.accountId === accountId ? session.loginTs : undefined;
 }
 
+/**
+ * SEC-API-02: the pages of the login app are for administrators. For the users of a site they do not exist, like
+ * those of an unknown realm: its own backend calls the API (headless/).
+ */
+async function realmWithPages(
+	deps: InteractionDeps,
+	realmSlug: string,
+): Promise<RealmProvider | undefined> {
+	const realm = await deps.registry.get(realmSlug);
+	return realm?.signInPages === true ? realm : undefined;
+}
+
 /** Loads the interaction named by the cookie and checks it is the one in the path. */
 async function loadInteraction(
 	deps: InteractionDeps,
@@ -131,7 +161,7 @@ async function loadInteraction(
 	request: FastifyRequest,
 	reply: FastifyReply,
 ): Promise<Loaded | Failure> {
-	const realm = await deps.registry.get(realmSlug);
+	const realm = await realmWithPages(deps, realmSlug);
 	if (realm === undefined) return { status: 404, error: 'not_found' };
 	let details: Details;
 	try {
@@ -181,8 +211,8 @@ export class InteractionController {
 		@Body() body: unknown,
 		@Req() request: FastifyRequest,
 		@Res({ passthrough: true }) reply: FastifyReply,
-	): Promise<InteractionRedirect | InteractionError> {
-		const input = passwordLoginRequest.safeParse(body);
+	): Promise<InteractionRedirect | InteractionError | ChallengeRequired> {
+		const input = passwordLoginSubmission.safeParse(body);
 		if (!input.success) return fail(reply, { status: 400, error: 'invalid_request' });
 		const loaded = await loadInteraction(this.#deps, realm, uid, request, reply);
 		if ('error' in loaded) return fail(reply, loaded);
@@ -195,7 +225,10 @@ export class InteractionController {
 			ip: request.ip,
 			...userAgentOf(request),
 		});
-		if (!result.ok) return refusePassword(reply, result);
+		if (!result.ok)
+			return result.status === 403
+				? askForProof(reply, result)
+				: refusePassword(reply, result);
 		// SEC-AUTH-07: the sign-in counts from before the check. Without `ts` oidc-provider takes the
 		// time the browser comes back, so a password checked before a reset would sign in after it.
 		const login = {
@@ -290,20 +323,34 @@ export class InteractionController {
 		@Body() body: unknown,
 		@Req() request: FastifyRequest,
 		@Res({ passthrough: true }) reply: FastifyReply,
-	): Promise<RegisterAccepted | WeakPassword | InteractionError> {
-		const input = registerRequest.safeParse(body);
+	): Promise<RegisterAccepted | WeakPassword | InteractionError | ChallengeRequired> {
+		const input = registerSubmission.safeParse(body);
 		if (!input.success) return fail(reply, { status: 400, error: 'invalid_request' });
 		const loaded = await loadInteraction(this.#deps, realm, uid, request, reply);
 		if ('error' in loaded) return fail(reply, loaded);
 		if (loaded.details.prompt.name !== 'login')
 			return fail(reply, { status: 400, error: 'invalid_request' });
-		const { realmId, settings } = loaded.realm;
+		const { realmId, settings, invitedOnly } = loaded.realm;
 		const { email, password } = input.data;
 		const client = { ip: request.ip, ...userAgentOf(request) };
-		const refused = await overLimit(this.#deps, reply, 'register', realmId, email, client);
+		const refused = await overLimitOrProof(
+			this.#deps,
+			reply,
+			'register',
+			realmId,
+			input.data,
+			client,
+		);
 		if (refused !== undefined) return refused;
 		const outcome = await withPasswordWork(this.#deps, () =>
-			this.#deps.registration.register({ realmId, settings, email, password, ...client }),
+			this.#deps.registration.register({
+				realmId,
+				settings,
+				invitedOnly,
+				email,
+				password,
+				...client,
+			}),
 		);
 		if (outcome === BUSY) return busy(reply);
 		if (outcome.ok) return { result: 'check_inbox' };
@@ -313,69 +360,6 @@ export class InteractionController {
 		}
 		// Registration closed (or a realm policy an admin must fix): the step does not exist here.
 		return fail(reply, { status: 404, error: 'not_found' });
-	}
-
-	@Post('consent')
-	@HttpCode(200)
-	async consent(
-		@Param('realm') realm: string,
-		@Param('uid') uid: string,
-		@Body() body: unknown,
-		@Req() request: FastifyRequest,
-		@Res({ passthrough: true }) reply: FastifyReply,
-	): Promise<InteractionRedirect | InteractionError> {
-		if (!emptyRequest.safeParse(body).success)
-			return fail(reply, { status: 400, error: 'invalid_request' });
-		const loaded = await loadInteraction(this.#deps, realm, uid, request, reply);
-		if ('error' in loaded) return fail(reply, loaded);
-		const { details } = loaded;
-		const accountId = details.session?.accountId;
-		if (details.prompt.name !== 'consent' || accountId === undefined) {
-			return fail(reply, { status: 400, error: 'invalid_request' });
-		}
-		const { Grant } = loaded.realm.provider;
-		const grant =
-			details.grantId === undefined
-				? new Grant({ accountId, clientId: String(details.params['client_id']) })
-				: await Grant.find(details.grantId);
-		if (grant === undefined) return fail(reply, { status: 400, error: 'interaction_expired' });
-		// Grant exactly what the prompt says is missing, nothing more.
-		const missing = details.prompt.details;
-		const scopes = stringList(missing['missingOIDCScope']);
-		if (scopes.length > 0) grant.addOIDCScope(scopes.join(' '));
-		const claims = stringList(missing['missingOIDCClaims']);
-		if (claims.length > 0) grant.addOIDCClaims(claims);
-		const resources = missing['missingResourceScopes'];
-		if (typeof resources === 'object' && resources !== null) {
-			for (const [indicator, resourceScopes] of Object.entries(resources)) {
-				const list = stringList(resourceScopes);
-				if (list.length > 0) grant.addResourceScope(indicator, list.join(' '));
-			}
-		}
-		const grantId = await grant.save();
-		return finish(loaded, request, reply, { consent: { grantId } }, true);
-	}
-
-	@Post('abort')
-	@HttpCode(200)
-	async abort(
-		@Param('realm') realm: string,
-		@Param('uid') uid: string,
-		@Body() body: unknown,
-		@Req() request: FastifyRequest,
-		@Res({ passthrough: true }) reply: FastifyReply,
-	): Promise<InteractionRedirect | InteractionError> {
-		if (!emptyRequest.safeParse(body).success)
-			return fail(reply, { status: 400, error: 'invalid_request' });
-		const loaded = await loadInteraction(this.#deps, realm, uid, request, reply);
-		if ('error' in loaded) return fail(reply, loaded);
-		return finish(
-			loaded,
-			request,
-			reply,
-			{ error: 'access_denied', error_description: 'End-User aborted interaction' },
-			false,
-		);
 	}
 }
 
@@ -404,15 +388,12 @@ export class InteractionDetailsController {
 		const clientId = String(details.params['client_id']);
 		const client = await loaded.realm.provider.Client.find(clientId);
 		// Longer than the contract: the login app would refuse the whole answer.
-		const scope = shown(details.params['scope'], 2_048);
 		const loginHint = shown(details.params['login_hint'], 254);
 		return {
 			uid: details.uid,
 			prompt: {
 				name: details.prompt.name,
 				reasons: details.prompt.reasons,
-				missingScopes: stringList(details.prompt.details['missingOIDCScope']),
-				missingClaims: stringList(details.prompt.details['missingOIDCClaims']),
 			},
 			client: {
 				clientId,
@@ -420,10 +401,8 @@ export class InteractionDetailsController {
 					? { clientName: client.clientName }
 					: {}),
 			},
-			params: {
-				...(scope === undefined ? {} : { scope }),
-				...(loginHint === undefined ? {} : { loginHint }),
-			},
+			params: loginHint === undefined ? {} : { loginHint },
+			signUp: loaded.realm.invitedOnly ? 'invited' : 'open',
 		};
 	}
 }
@@ -450,7 +429,7 @@ export class AccountController {
 	): Promise<EmailVerified | InteractionError> {
 		const input = verifyEmailRequest.safeParse(body);
 		if (!input.success) return fail(reply, { status: 400, error: 'invalid_request' });
-		const realm = await this.#deps.registry.get(realmSlug);
+		const realm = await realmWithPages(this.#deps, realmSlug);
 		if (realm === undefined) return fail(reply, { status: 404, error: 'not_found' });
 		const { realmId } = realm;
 		const { token, password } = input.data;
@@ -477,15 +456,22 @@ export class AccountController {
 		@Body() body: unknown,
 		@Req() request: FastifyRequest,
 		@Res({ passthrough: true }) reply: FastifyReply,
-	): Promise<RegisterAccepted | InteractionError> {
-		const input = passwordResetRequest.safeParse(body);
+	): Promise<RegisterAccepted | InteractionError | ChallengeRequired> {
+		const input = passwordResetSubmission.safeParse(body);
 		if (!input.success) return fail(reply, { status: 400, error: 'invalid_request' });
-		const realm = await this.#deps.registry.get(realmSlug);
+		const realm = await realmWithPages(this.#deps, realmSlug);
 		if (realm === undefined) return fail(reply, { status: 404, error: 'not_found' });
 		const { realmId } = realm;
 		const { email } = input.data;
 		const client = forwardedClient(request);
-		const refused = await overLimit(this.#deps, reply, 'reset', realmId, email, client);
+		const refused = await overLimitOrProof(
+			this.#deps,
+			reply,
+			'reset',
+			realmId,
+			input.data,
+			client,
+		);
 		if (refused !== undefined) return refused;
 		await this.#deps.passwordReset.request(realmId, email, client);
 		return { result: 'check_inbox' };
@@ -502,7 +488,7 @@ export class AccountController {
 	): Promise<PasswordChanged | WeakPassword | InteractionError> {
 		const input = passwordResetComplete.safeParse(body);
 		if (!input.success) return fail(reply, { status: 400, error: 'invalid_request' });
-		const realm = await this.#deps.registry.get(realmSlug);
+		const realm = await realmWithPages(this.#deps, realmSlug);
 		if (realm === undefined) return fail(reply, { status: 404, error: 'not_found' });
 		const { realmId, settings } = realm;
 		const { token, password } = input.data;

@@ -44,7 +44,7 @@ See [team-workflow.md](team-workflow.md) for zones.
 | ID | Task | Owner | Acceptance criteria | Rules |
 |---|---|---|---|---|
 | B1.6 🔴 | `oidc-provider` adapter on `oidc_payloads` (`upsert`, `find`, `findByUid`, `findByUserCode`, `consume`, `destroy`, `revokeByGrantId`) | M | Adapter contract tests (run the same suite against an in-memory reference) | — |
-| B1.7 🔴 | Provider factory per realm: issuer from config, Keycloak-style `routes`, `responseTypes: ['code']`, PKCE required, TTLs, cookie names/keys, `enabledJWA` allow-list, `clientBasedCORS`, custom `renderError`, `proxy` behind trusted proxy only, dev interactions disabled, DCR disabled; cache + invalidation via Valkey pub/sub | M | Tests: implicit/hybrid rejected; missing PKCE rejected; `plain` PKCE rejected; discovery issuer constant when `Host` changes | SEC-PROT-01..03, 07..10 |
+| B1.7 🔴 | Provider factory per realm: issuer from config, Keycloak-style `routes`, `responseTypes: ['code']`, PKCE required, TTLs, cookie names/keys, `enabledJWA` allow-list, `clientBasedCORS`, custom `renderError`, `proxy` behind trusted proxy only, dev interactions disabled, DCR disabled; cache + invalidation via Valkey pub/sub (done: `realm.changed` through the outbox and the worker) | M | Tests: implicit/hybrid rejected; missing PKCE rejected; `plain` PKCE rejected; discovery issuer constant when `Host` changes | SEC-PROT-01..03, 07..10 |
 | B1.8 🔴 | Signing keys: generate (RS256 + ES256) per realm, store encrypted, load into provider, publish JWKS, rotation state machine (`next → active → retired`), worker job | M | Rotation test: token signed before rotation still verifies; retired key removed after grace | SEC-PROT-08 |
 | B1.9 🔴 | Clients from DB (decrypt secret), `first_party` flag skips consent; `findAccount` + claims (`openid`, `profile`, `email`) | M | Claims test per scope; unknown client → error without detail | — |
 | B1.10 🔴 | Resource indicators: `vrata-admin-api` resource → JWT access tokens with `aud`, TTL 5 min; refresh token rotation and reuse detection verified | M | Test: reusing a rotated refresh token revokes the grant and writes an audit event; reusing an auth code revokes tokens | SEC-PROT-04..06 |
@@ -54,7 +54,7 @@ See [team-workflow.md](team-workflow.md) for zones.
 | ID | Task | Owner | Acceptance criteria | Rules |
 |---|---|---|---|---|
 | B1.11 🔴 | Interaction API: `GET details` (internal listener), `POST password`, `POST abort`, `POST consent`, `POST select-account`; Origin + JSON guard; uniform error codes | M | Enumeration test (status, body, timing within tolerance) for unknown vs known e-mail; CSRF tests | SEC-AUTH-03, SEC-SESS-03 |
-| B1.12 🔴 | Rate limiting (`rate-limiter-flexible` on Valkey): per IP, per account, per pair; exponential backoff; ALTCHA challenge after threshold; argon2 concurrency semaphore + 128-char cap. **Open:** ALTCHA and the load test; the rest is done | M+C | Load test shows 503 + `Retry-After` instead of OOM; limits per [requirements](../security/requirements.md) | SEC-AUTH-04, 05 |
+| B1.12 🔴 | Rate limiting (`rate-limiter-flexible` on Valkey): per IP, per account, per pair; exponential backoff; ALTCHA challenge after threshold; argon2 concurrency semaphore + 128-char cap. Done: the proof of work is our own code after the ALTCHA scheme, and `apps/idp/src/interaction/load.test.ts` is the load test | M+C | Load test shows 503 + `Retry-After` instead of OOM; limits per [requirements](../security/requirements.md) | SEC-AUTH-04, 05 |
 | B1.13 | Password policy in `packages/domain` (NFKC, length 15/8 rule, 128 max, blocklist of 100k common passwords bundled as a sorted file + binary search). Done: `apps/idp/data` | C | Property tests; blocklist lookup < 1 ms | SEC-AUTH-02 |
 | B1.14 🔴 | Registration + e-mail verification (uniform response, "someone tried to register" mail) | M+C | Flow tests; token single use; expired token rejected | SEC-AUTH-03, 06 |
 | B1.15 🔴 | Password reset (30 min token, invalidates previous tokens, revokes sessions + refresh tokens, notification mail) | M+C | Tests for each bullet | SEC-AUTH-06, 07 |
@@ -86,12 +86,14 @@ See [team-workflow.md](team-workflow.md) for zones.
 | ID | Task | Owner | Acceptance criteria | Rules |
 |---|---|---|---|---|
 | B1.26 🔴 | ADR-0022, rules SEC-API-01..07, threats A24–A27 | M | ADR accepted by the maintainer | — |
-| B1.27 🔴 | Create an organization: `POST /v1/realms` and `GET /v1/realms` in admin-api (slug, display name, e-mail language, open registration or not; reserved slugs refused). Editing settings stays B3.1 | M | A new realm serves discovery with its own keys; a duplicate or reserved slug is refused; audit event | SEC-DATA-05 |
+| B1.27 🔴 | Create an organization: `POST /v1/realms` and `GET /v1/realms` in admin-api (slug, display name, e-mail language, open registration or not, session limits; reserved slugs refused). Editing settings stays B3.1 | M | A new realm serves discovery with its own keys; a duplicate or reserved slug is refused; audit event | SEC-DATA-05 |
 | B1.28 🔴 | Client flag `headless` (migration, contracts, admin-api): confidential clients only, never in `system` | M | Tests for each refused combination; off for existing clients | SEC-API-02 |
 | B1.29 🔴 | Client authentication guard (refuses the `system` realm whatever the flag says) and `sign-in` with a password in idp; limits per client | M | Foreign realm, unknown client, wrong secret and missing flag answer the same; the code works only with the right client and verifier; false addresses of one client do not limit another | SEC-API-01, 03, 05, 07 |
 | B1.30 🔴 | Second step: `auth_session`, `sign-in/totp`, `sign-in/totp/enroll` | M | No code without the second factor; `auth_session` of another client, expired, used or revoked is refused | SEC-API-04 |
 | B1.31 🔴 | `register`, `verify-email`, `password-reset/*`; registered link pages per client, used by the worker. Split into B1.31a (endpoints) and B1.31b (links) | M+C | The user lands in the client's realm; uniform answers; a link never leads to an unregistered URL | SEC-API-01, 06, SEC-AUTH-03 |
 | B1.32 | demo-rp shows the headless way next to the redirect; integration guide with CSRF, `iss`/`aud` checks and secret handling | C | e2e: register → verify → sign in → refresh → sign out without visiting a Vrata page | — |
+| B1.33 🔴 | Sites use the API only ([ADR-0023](../adr/0023-sites-use-the-api-only.md)): no browser-facing endpoint outside `system`, no flag, no public clients, no consent, no branding; a client is a name, a secret and two pages | M+C | Every closed endpoint answers 404 in an organization; stored metadata cannot widen a client; the console still signs in | SEC-API-02, SEC-PROT-02, 03, SEC-WEB-04 |
+| B1.34 🔴 | Organizations of customers ([ADR-0024](../adr/0024-self-service-organizations.md)): members and invitations, permission per realm in admin-api, registration for the console by invitation or open, mail with the invitation; the pages for it in the console | M+C | Tests for access to somebody else's organization on every route; the last owner stays; an invitation works for the invited verified address only | SEC-ORG-01, 02, 03 |
 
 ### Epic 1.6 — Quality gate
 
@@ -115,7 +117,7 @@ See [team-workflow.md](team-workflow.md) for zones.
 | B2.6 🔴 | TOTP for all realms, recovery codes, e-mail OTP fallback (realm option) | M+C | Replay, brute force, recovery code single use + alert | SEC-AUTH-08 |
 | B2.7 🔴 | Realm MFA policy (`off/optional/required/phishing-resistant`), forced enrollment step, step-up via `acr_values`/`max_age`, `amr`/`acr` claims | M | Matrix test across policies × factors × requested acr | SEC-AUTH-08 |
 | B2.8 🔴 | Account API (internal listener): profile, change e-mail (verify new address, notify old), change password, sessions list/revoke, factors CRUD, linked accounts, export (JSON), delete account | M+C | Recent-auth enforcement tests; notifications sent | SEC-AUTH-09, SEC-DATA-06 |
-| B2.9 | Security notification e-mails (new sign-in from new device, factor added/removed, password changed, account linked) | C | Templates in 4 languages | SEC-AUTH-09 |
+| B2.9 | Security notification e-mails (new sign-in from new device, factor added/removed, password changed, account linked) | C | Templates in 20 languages | SEC-AUTH-09 |
 | B2.10 | Optional breached-password check (HIBP k-anonymity range API via egress guard, 1 s timeout, fail-open, realm setting) | C | Only the first 5 hex chars of SHA-1 leave the server (test) | SEC-AUTH-02 |
 | B2.11 | Apple connector (ES256 client-secret JWT generation + rotation reminder) | M+C | Works against Apple sandbox once a developer account exists | — |
 | B2.12 | OpenID Conformance Suite in CI (Basic OP, Config OP, RP-initiated logout plans) | M+C | Plans pass; failures triaged in issues | — |
@@ -129,7 +131,7 @@ See [team-workflow.md](team-workflow.md) for zones.
 | B3.1 | Realm CRUD + settings schema (password/MFA policy, TTLs, registration on/off, allowed social providers) | M+C | provider cache invalidation on change |
 | B3.2 🔴 | PostgreSQL row-level security on `realm_id` for `vrata_admin`; `SET LOCAL` per transaction | M | cross-realm leakage test suite |
 | B3.3 | RBAC: realm roles, client roles, groups; claim mappers (roles → token claims, user attributes → claims) | M+C | |
-| B3.4 🔴 | Branding: logo upload (size/type limits, re-encoded by `sharp` to strip metadata, served same-origin), colors, custom CSS sanitised with an allow-list parser | M+C | no external URLs in CSS; SVG uploads rejected |
+| B3.4 | Dropped: branding of hosted pages ([ADR-0023](../adr/0023-sites-use-the-api-only.md)) | — | |
 | B3.5 | Per-realm e-mail templates (texts editable, structure fixed) | C | |
 | B3.6 🔴 | Webhooks: subscriptions, HMAC-SHA256 signatures with timestamp, retries/backoff, dead-letter, delivery log, egress guard | M+C | SSRF test suite |
 | B3.7 | Audit query API with filters, export to OTLP/syslog/HTTP | C | |

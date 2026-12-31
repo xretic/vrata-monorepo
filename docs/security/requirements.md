@@ -16,8 +16,8 @@ Legend: **[P1]** = must hold from Phase 1, **[P2]** = from Phase 2, and so on.
 | ID | Rule |
 |---|---|
 | SEC-PROT-01 [P1] | Only `response_type=code`. Implicit and hybrid flows are disabled. ROPC (password grant) does not exist. |
-| SEC-PROT-02 [P1] | PKCE is required for **all** clients, `S256` only. |
-| SEC-PROT-03 [P1] | `redirect_uri` and `post_logout_redirect_uri` are compared by exact string match. No wildcards. `http` is allowed only for loopback redirect URIs of native clients (RFC 8252) and only in realms flagged as development. |
+| SEC-PROT-02 [P1] | PKCE is required for **all** clients, `S256` only. Every client is confidential: there are no public clients ([ADR-0023](../adr/0023-sites-use-the-api-only.md)). |
+| SEC-PROT-03 [P1] | `redirect_uri` and `post_logout_redirect_uri` are compared by exact string match. No wildcards. Only the console has them; clients of other realms have none and cannot get any. |
 | SEC-PROT-04 [P1] | Authorization codes live ≤ 60 seconds and are single use; reuse revokes tokens issued from that code. |
 | SEC-PROT-05 [P1] | Refresh tokens rotate on every use; presenting a consumed refresh token revokes the whole grant and writes an audit event. |
 | SEC-PROT-06 [P1] | Access tokens are JWT (RFC 9068 profile) with explicit `aud` (resource indicators, RFC 8707) and TTL ≤ 10 minutes. |
@@ -35,7 +35,7 @@ Legend: **[P1]** = must hold from Phase 1, **[P2]** = from Phase 2, and so on.
 | SEC-AUTH-01 [P1] | Passwords hashed with argon2id, parameters at or above `m=64 MiB, t=3, p=1`; PHC string stored; rehash on login when parameters change. |
 | SEC-AUTH-02 [P1] | Password policy follows NIST SP 800-63B-4: minimum 15 characters when the password is the only factor (realms may lower to 8 only if MFA is required); maximum at least 64 (we accept up to 128); all Unicode accepted, NFKC-normalised; no composition rules; checked against a blocklist of common and breached passwords; no periodic expiry. |
 | SEC-AUTH-03 [P1] | Login, registration and reset responses do not reveal whether an account exists: same status, same body, comparable timing (verify against a dummy hash when the user is unknown). |
-| SEC-AUTH-04 [P1] | Rate limits: per IP, per account and per (IP, account). Failed attempts trigger exponential backoff and, after a threshold, a proof-of-work challenge (ALTCHA). Hard account lockout is not used (it enables denial of service against users). |
+| SEC-AUTH-04 [P1] | Rate limits: per IP, per account and per (IP, account). Failed attempts trigger exponential backoff and, after a threshold, a proof-of-work challenge (the ALTCHA scheme; not on the headless API, see SEC-API-05). Hard account lockout is not used (it enables denial of service against users). |
 | SEC-AUTH-05 [P1] | argon2 work is bounded by a per-process concurrency limit; saturation returns 503 with `Retry-After`. Input passwords longer than 128 characters (after normalisation) are rejected before hashing. |
 | SEC-AUTH-06 [P1] | E-mail verification and reset tokens: 256-bit random, stored as SHA-256 hash, single use, TTL 24 h / 30 min. |
 | SEC-AUTH-07 [P1] | Password reset revokes all sessions and refresh tokens of the user and sends a notification e-mail. |
@@ -45,17 +45,25 @@ Legend: **[P1]** = must hold from Phase 1, **[P2]** = from Phase 2, and so on.
 | SEC-AUTH-11 [P1] | The `system` realm requires MFA for all users. No default administrator exists; the first admin is created by a CLI that prints a one-time enrollment link. |
 | SEC-AUTH-12 [P1] | An e-mail address is confirmed only with the link **and** the password of the account, so its owner never confirms an account that somebody else prepared. A password reset of an account whose address was never confirmed also removes its second factors. |
 
-## Headless sign-in API ([ADR-0022](../adr/0022-headless-sign-in-api.md))
+## Headless sign-in API ([ADR-0022](../adr/0022-headless-sign-in-api.md), [ADR-0023](../adr/0023-sites-use-the-api-only.md))
 
 | ID | Rule |
 |---|---|
-| SEC-API-01 [P1] | Every call authenticates a confidential client with its secret. The realm of the call is the realm of that client; an identifier in the request never selects or changes it. A client of another realm, an unknown client, a wrong secret and a client without the headless flag get the same `401 invalid_client`, before any other work. |
-| SEC-API-02 [P1] | The API is off by default, is turned on per client by an administrator, and is impossible for public clients and for the `system` realm. |
+| SEC-API-01 [P1] | Every call authenticates a confidential client with its secret. The realm of the call is the realm of that client; an identifier in the request never selects or changes it. A client of another realm, an unknown client, a wrong secret and a client without a secret get the same `401 invalid_client`, before any other work. |
+| SEC-API-02 [P1] | The API is the only way into a realm other than `system`: such a realm answers `404` at every address meant for a browser (authorization, pushed request, end session, interaction API, account pages) and its clients have no redirect URIs. The `system` realm has pages and no such API, and its clients are not managed through admin-api. |
 | SEC-API-03 [P1] | The API never returns tokens. A finished sign-in gives an authorization code (SEC-PROT-04) bound to the client and to a required `S256` PKCE challenge; only the token endpoint issues tokens. |
 | SEC-API-04 [P1] | A sign-in that needs a second factor gives no code before it is complete. The `auth_session` between the steps is 256-bit random, lives ≤ 10 minutes, is bound to realm, client, account and PKCE challenge, and ends when the user's sign-ins are revoked. |
 | SEC-API-05 [P1] | The user's address sent by a site is used only for limits and the audit log. Limits per address are counted per client, so a site that sends false addresses affects no other client; each client also has a total limit. |
 | SEC-API-06 [P1] | Links in e-mails lead to a site only at an exact `https` URL that an administrator registered for the client, never at one from a request. |
 | SEC-API-07 [P1] | Requests with an `Origin` header are refused and no CORS headers are sent: the client secret does not belong in a browser. |
+
+## Organizations in the console ([ADR-0024](../adr/0024-self-service-organizations.md))
+
+| ID | Rule |
+|---|---|
+| SEC-ORG-01 [P1] | An account in `system` has no rights by itself. Every request is checked for the realm of its path: the caller's role as an operator, or their membership of that organization, read from the database. An organization they have nothing to do with answers `404`. Only an owner manages members and invitations, which is checked again when the change is made. The last active owner cannot be removed or demoted. |
+| SEC-ORG-02 [P1] | An invitation counts only for a signed-in person whose verified address is the invited one, once and for 7 days. It holds no secret, its answer does not say whether the address has an account, and it is worth nothing once its sender may not invite any more: removed, demoted or disabled. |
+| SEC-ORG-03 [P1] | Registration for the console is by invitation, and only operators create organizations, unless the installation sets `VRATA_CONSOLE_REGISTRATION=open`. An address without an invitation gets the uniform answer and no mail. |
 
 ## Sessions, cookies, CSRF
 
@@ -74,7 +82,7 @@ Legend: **[P1]** = must hold from Phase 1, **[P2]** = from Phase 2, and so on.
 | SEC-WEB-01 [P1] | Strict CSP with per-request nonce: `default-src 'self'; script-src 'self' 'nonce-…' 'strict-dynamic'; style-src 'self' 'nonce-…'; img-src 'self' data:; connect-src 'self'; font-src 'self'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'; object-src 'none'`. |
 | SEC-WEB-02 [P1] | Headers: HSTS (2 years, includeSubDomains, preload), `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer` on auth pages, `Cross-Origin-Opener-Policy: same-origin`, `Cross-Origin-Resource-Policy: same-origin`, minimal `Permissions-Policy` (allow `publickey-credentials-get/create` for self). |
 | SEC-WEB-03 [P1] | Auth pages and API responses: `Cache-Control: no-store`. |
-| SEC-WEB-04 [P1] | No `dangerouslySetInnerHTML` (lint rule). Realm branding is data (colors, logo, texts) validated by schema; custom CSS (Phase 3) is sanitised server-side and cannot load external resources; custom JavaScript is never supported. |
+| SEC-WEB-04 [P1] | No `dangerouslySetInnerHTML` (lint rule). Our pages have no branding, custom CSS or custom JavaScript; what they show of an organization is text. |
 | SEC-WEB-05 [P1] | Next.js: no Server Actions or route handlers that make authentication decisions in `login`; `login` has no secrets except as listed in [services.md](../architecture/services.md). Next.js and React are patched within 48 h of a security release. |
 | SEC-WEB-06 [P1] | Open redirect protection: internal `returnTo` accepts only allow-listed relative paths. |
 

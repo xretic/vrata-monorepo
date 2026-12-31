@@ -12,7 +12,7 @@ export const passwordLoginRequest = z.strictObject({
 });
 export type PasswordLoginRequest = z.infer<typeof passwordLoginRequest>;
 
-/** POST …/api/consent and …/api/abort take an empty object. */
+/** POST …/api/totp/enroll takes an empty object. */
 export const emptyRequest = z.strictObject({});
 
 /** Successful steps answer with where the browser goes next (`location.assign`). */
@@ -40,6 +40,40 @@ export type InteractionErrorCode = (typeof INTERACTION_ERRORS)[number];
 export const interactionError = z.strictObject({ error: z.enum(INTERACTION_ERRORS) });
 export type InteractionError = z.infer<typeof interactionError>;
 
+/**
+ * SEC-AUTH-04: asked for with `challenge_required` (403) after many failures. The browser looks for the
+ * `number` from 0 to `maxNumber` for which the SHA-256 of `${salt}.${number}` is `challenge` (hex), and
+ * sends the same request again with the `proof`. The answer does not depend on whether the account exists.
+ */
+const workSalt = z.string().regex(/^[\w-]{16,64}$/);
+const workSignature = z.string().regex(/^[\w-]{16,64}$/);
+const workNumber = z.int().min(0).max(10_000_000);
+export const workChallenge = z.strictObject({
+	salt: workSalt,
+	challenge: z.string().regex(/^[0-9a-f]{64}$/),
+	maxNumber: workNumber,
+	expires: z.int().positive(),
+	signature: workSignature,
+});
+export type WorkChallenge = z.infer<typeof workChallenge>;
+export const challengeRequired = z.strictObject({
+	error: z.literal('challenge_required'),
+	challenge: workChallenge,
+});
+export type ChallengeRequired = z.infer<typeof challengeRequired>;
+
+export const workProof = z.strictObject({
+	salt: workSalt,
+	number: workNumber,
+	expires: z.int().positive(),
+	signature: workSignature,
+});
+export type WorkProof = z.infer<typeof workProof>;
+const withProof = { proof: workProof.optional() };
+
+/** What the endpoints accept. The headless API has no `proof`: a site cannot be asked for one. */
+export const passwordLoginSubmission = passwordLoginRequest.extend(withProof);
+
 /** GET details (internal listener): what the login page needs to render the step. */
 const name = z.string().max(64);
 export const interactionDetails = z.strictObject({
@@ -47,17 +81,14 @@ export const interactionDetails = z.strictObject({
 	prompt: z.strictObject({
 		name,
 		reasons: z.array(name).max(16),
-		missingScopes: z.array(z.string().max(255)).max(64),
-		missingClaims: z.array(z.string().max(255)).max(64),
 	}),
 	client: z.strictObject({
 		clientId: z.string().max(255),
 		clientName: z.string().max(255).optional(),
 	}),
-	params: z.strictObject({
-		scope: z.string().max(2_048).optional(),
-		loginHint: z.string().max(254).optional(),
-	}),
+	params: z.strictObject({ loginHint: z.string().max(254).optional() }),
+	/** Who may create an account: anybody, or people with an invitation (ADR-0024). */
+	signUp: z.enum(['open', 'invited']),
 });
 
 /**
@@ -69,6 +100,7 @@ export const registerRequest = z.strictObject({
 	password: z.string().min(1).max(4_096),
 });
 export type RegisterRequest = z.infer<typeof registerRequest>;
+export const registerSubmission = registerRequest.extend(withProof);
 
 /**
  * The only success answer to a registration, whether the e-mail was new or taken
@@ -110,6 +142,7 @@ export type InteractionDetails = z.infer<typeof interactionDetails>;
 export const passwordResetRequest = z.strictObject({
 	email: storable(z.string().trim().min(1).max(254)),
 });
+export const passwordResetSubmission = passwordResetRequest.extend(withProof);
 
 /** POST /realms/{realm}/account/password-reset/complete (internal listener, B1.15). */
 export const passwordResetComplete = z.strictObject({

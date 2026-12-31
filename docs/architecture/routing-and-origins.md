@@ -28,26 +28,29 @@ issuer = ${VRATA_PUBLIC_AUTH_URL}/realms/{realm}
 The path layout deliberately mirrors Keycloak so that existing clients can migrate by changing
 only the host name.
 
+Rows marked ◆ exist in the `system` realm only and answer `404` in every other one
+([ADR-0023](../adr/0023-sites-use-the-api-only.md)).
+
 | Path (under `/realms/{realm}`) | Served by | Purpose |
 |---|---|---|
 | `/.well-known/openid-configuration` | idp | Discovery |
-| `/protocol/openid-connect/auth` | idp | Authorization endpoint |
+| `/protocol/openid-connect/auth` | idp | ◆ Authorization endpoint |
 | `/protocol/openid-connect/token` | idp | Token endpoint |
 | `/protocol/openid-connect/userinfo` | idp | UserInfo |
 | `/protocol/openid-connect/certs` | idp | JWKS |
-| `/protocol/openid-connect/logout` | idp | RP-initiated logout; continues on the login app's `/account/logout` |
+| `/protocol/openid-connect/logout` | idp | ◆ RP-initiated logout; continues on the login app's `/account/logout` |
 | `/protocol/openid-connect/revoke` | idp | Token revocation |
 | `/protocol/openid-connect/token/introspect` | idp | Introspection (confidential clients only) |
-| `/protocol/openid-connect/ext/par/request` | idp | Pushed Authorization Requests |
+| `/protocol/openid-connect/ext/par/request` | idp | ◆ Pushed Authorization Requests |
 | `/broker/{providerAlias}/endpoint` | idp | Callback from upstream IdPs (social login) |
-| `/interaction/{uid}` | **login** | Login / consent / MFA pages |
-| `/interaction/{uid}/api/*` | idp | JSON API used by those pages |
-| `/api/v1/*` | idp | Headless sign-in API for the backends of sites ([ADR-0022](../adr/0022-headless-sign-in-api.md)): `sign-in`, `sign-in/totp`, `sign-in/totp/enroll`, `register`, `verify-email`, `password-reset/request`, `password-reset/complete` |
-| `/account`, `/account/*` | **login** | Account self-service pages (BFF) |
+| `/interaction/{uid}` | **login** | ◆ Sign-in and MFA pages |
+| `/interaction/{uid}/api/*` | idp | ◆ JSON API used by those pages |
+| `/api/v1/*` | idp | Headless sign-in API for the backends of sites, in every realm but `system` ([ADR-0022](../adr/0022-headless-sign-in-api.md)): `sign-in`, `sign-in/totp`, `sign-in/totp/enroll`, `register`, `verify-email`, `password-reset/request`, `password-reset/complete` |
+| `/account`, `/account/*` | **login** | ◆ Pages for links in e-mails, sign-out |
 
 Everything else on the auth host (`/`, `/_next/*`, static assets, error pages) goes to `login`.
 
-Links with a one-time token (e-mails from the worker, `vrata admin bootstrap`) point at
+Links with a one-time token for an administrator (e-mails from the worker, `vrata admin bootstrap`) point at
 `/realms/{realm}/account/reset-password` or `/realms/{realm}/account/verify-email` and carry the
 token in the fragment: `…#token=<43 base64url characters>` (`accountLink` in
 `@vrata/contracts/links`). Browsers never send a fragment to a server, so the token stays out of
@@ -104,7 +107,7 @@ to one exact host).
 | console BFF session | console | `/` | Lax | `__Host-vrata-console`. Opaque ID; tokens live server-side in Valkey, encrypted. |
 | console sign-in state | console | `/` | Lax | `__Host-vrata-console-sign-in`. Encrypted `state`, `nonce`, PKCE verifier and return path; one hour, deleted by the callback. |
 | CSRF (if double-submit is used) | login, console | `/` | Strict | Not `HttpOnly` (the page must read it). |
-| Language choice | login, console (browser JS) | `/` | Lax | `__Host-vrata-locale`, one of `en`, `de`, `fr`, `cs`, `uk`. Not `HttpOnly` (the language menu sets it); the server accepts only a supported value. Holds nothing secret. |
+| Language choice | login, console (browser JS) | `/` | Lax | `__Host-vrata-locale`, one of the 20 in `packages/ui/src/i18n/locales.ts`. Not `HttpOnly` (the language menu sets it); the server accepts only a supported value. Holds nothing secret. |
 | Light or dark theme | login, console (browser JS) | `/` | Lax | `__Host-vrata-theme`. Not `HttpOnly`; the server accepts only `light` or `dark`. Holds nothing secret. |
 
 Cookie names and options are set explicitly in config; **do not rely on library defaults**.

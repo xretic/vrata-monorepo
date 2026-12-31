@@ -40,7 +40,6 @@ export function clientKey(address: string): string {
 	const parts = groups(plain);
 	const ipv4 = mappedIpv4(parts);
 	if (ipv4 !== undefined) return ipv4;
-	if (plain.includes('.')) return plain;
 	const network = parts.slice(0, 4).map((group) => group.toString(16));
 	return `${network.join(':')}::/64`;
 }

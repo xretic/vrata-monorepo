@@ -4,6 +4,7 @@
 // Options pinned by apps/idp/AGENTS.md (response types, PKCE, dev interactions, registration,
 // algorithms, issuer, cookie names) change only with an ADR.
 
+import type { RealmSettings } from '@vrata/contracts/realm-settings';
 import { errors } from 'oidc-provider';
 import { ACR, interactionPolicyWith, type MfaPolicy } from './mfa.js';
 import type {
@@ -28,13 +29,12 @@ export const SIGNING_ALG_ALLOW_LIST: readonly SigningAlgorithm[] = Object.freeze
 
 /**
  * Client authentication without shared-secret JWTs: `client_secret_jwt` would need HS256,
- * which SEC-PROT-08 excludes. `none` is for public clients, which must use PKCE (SEC-PROT-02).
+ * which SEC-PROT-08 excludes. Without `none` there are no public clients (ADR-0023).
  */
 const CLIENT_AUTH_METHODS: readonly ClientAuthMethod[] = Object.freeze([
 	'client_secret_basic',
 	'client_secret_post',
 	'private_key_jwt',
-	'none',
 ]);
 
 /** Keycloak-compatible paths under the issuer (docs/architecture/routing-and-origins.md). */
@@ -102,6 +102,24 @@ export function remainingSeconds(limits: SessionLimits, ageSeconds: number): num
 	return Math.max(1, Math.floor(Math.min(limits.idleSeconds, limits.absoluteSeconds - age)));
 }
 
+/**
+ * The limits an organization has set. For administrators they can only be stricter than ADMIN_SESSION.
+ * `undefined` when it has set none.
+ */
+export function realmSession(
+	realm: string,
+	session: RealmSettings['session'],
+): SessionLimits | undefined {
+	if (session === undefined) return undefined;
+	const idleSeconds = session.idleMinutes * MINUTE;
+	const absoluteSeconds = session.absoluteMinutes * MINUTE;
+	if (realm !== 'system') return { idleSeconds, absoluteSeconds };
+	return {
+		idleSeconds: Math.min(idleSeconds, ADMIN_SESSION.idleSeconds),
+		absoluteSeconds: Math.min(absoluteSeconds, ADMIN_SESSION.absoluteSeconds),
+	};
+}
+
 const epochSeconds = () => Math.floor(Date.now() / 1000);
 
 /** Cookie names (routing-and-origins.md#cookies). The session cookie is pinned to the host. */
@@ -145,6 +163,15 @@ ${body}
 </html>`;
 }
 
+/** Where mount.ts puts our own ID of the request, the one in the log and in the audit trail. */
+export const REQUEST_ID = Symbol('vrata.request-id');
+
+/** Lets support find the request in the log (F1.8). Never an ID that the client sent. */
+function reference(request: object): string {
+	const id: unknown = Reflect.get(request, REQUEST_ID);
+	return typeof id === 'string' ? `\n<p>Request: <code>${escapeHtml(id)}</code></p>` : '';
+}
+
 /**
  * Error page for browser-facing endpoints: no external resources, no scripts, no description
  * (it may echo request parameters), the error code only when it is a plain OAuth code.
@@ -156,7 +183,7 @@ export function renderError(ctx: KoaContextWithOIDC, out: ErrorOut): void {
 	ctx.body = page(
 		'Sign-in error',
 		`<p>The request could not be completed. Return to the application and try again.</p>
-<p>Error code: <code>${escapeHtml(code)}</code></p>`,
+<p>Error code: <code>${escapeHtml(code)}</code></p>${reference(ctx.req)}`,
 	);
 }
 
@@ -177,31 +204,6 @@ function postLogoutSuccessSource(ctx: KoaContextWithOIDC): void {
 	ctx.body = page('Done', '<p>Your choice was saved. You can close this page.</p>');
 }
 
-/**
- * CORS for browser-based clients (token, userinfo, revocation…): only the exact origins of the
- * client's registered redirect URIs. No wildcard, no prefix match (SEC-PROT-03).
- */
-export function clientBasedCORS(
-	_ctx: KoaContextWithOIDC,
-	origin: string,
-	client: { readonly redirectUris?: readonly string[] | undefined },
-): boolean {
-	for (const uri of client.redirectUris ?? []) {
-		let url: URL;
-		try {
-			url = new URL(uri);
-		} catch {
-			// A redirect URI that is not a URL can never match an origin.
-			continue;
-		}
-		// Custom-scheme URIs (native apps) have the opaque origin "null", which sandboxed frames and
-		// file: pages also send: only web origins can be allowed.
-		if ((url.protocol === 'https:' || url.protocol === 'http:') && url.origin === origin)
-			return true;
-	}
-	return false;
-}
-
 /** Standard claims by scope (OIDC Core §5.4); the provider releases only granted ones. */
 const CLAIMS = Object.freeze({
 	acr: null,
@@ -217,10 +219,10 @@ const CLAIMS = Object.freeze({
 });
 
 /**
- * Flags of `oidc_clients`. First-party clients get an implicit grant: no consent screen. Headless
- * ones may call the sign-in API (ADR-0022).
+ * Columns of `oidc_clients`. The first-party client (the console) gets an implicit grant: no consent screen.
+ * `link_pages`: the site has pages for the links in e-mails (SEC-API-06).
  */
-const CLIENT_FLAGS = ['first_party', 'headless'];
+const CLIENT_FLAGS = ['first_party', 'link_pages'];
 
 export function validateExtraClientMetadata(_ctx: unknown, key: string, value: unknown): void {
 	if (CLIENT_FLAGS.includes(key) && value !== undefined && typeof value !== 'boolean') {
@@ -343,6 +345,11 @@ export interface ProviderEvents {
 export interface RealmProviderInput {
 	/** Realm slug; it is part of the issuer, the routes and the cookie names. */
 	readonly realm: string;
+	/**
+	 * Whether people sign in to this realm in a browser, on the pages of the login app. Only administrators do
+	 * (ADR-0023): realm-loader.ts sets it for `system` and for no other realm.
+	 */
+	readonly signInPages: boolean;
 	/** VRATA_PUBLIC_AUTH_URL (origin, no trailing slash). The issuer never comes from headers. */
 	readonly publicAuthUrl: string;
 	/** Cookie signing keys, newest first. */
@@ -354,8 +361,8 @@ export interface RealmProviderInput {
 	/** Overrides per realm (SEC-SESS-05); defaults to DEFAULT_TTL. */
 	readonly ttl?: Partial<Record<keyof typeof DEFAULT_TTL, number>>;
 	/**
-	 * Idle and absolute limits of sessions (SEC-SESS-05); END_USER_SESSION by default and
-	 * ADMIN_SESSION, which also limits refresh tokens, for the `system` realm.
+	 * Idle and absolute limits of a sign-in (SEC-SESS-05), refresh tokens included. By default
+	 * ADMIN_SESSION for the `system` realm; elsewhere END_USER_SESSION, for sessions only.
 	 */
 	readonly session?: SessionLimits;
 	/** Resource indicator → server; defaults to resourceServersFor(realm). */
@@ -445,6 +452,7 @@ export function buildProviderConfiguration(input: RealmProviderInput): Configura
 	const ttl = { ...DEFAULT_TTL, ...input.ttl };
 	const admin = input.realm === 'system';
 	const session = input.session ?? (admin ? ADMIN_SESSION : END_USER_SESSION);
+	const limitsRefresh = admin || input.session !== undefined;
 	const resourceServers = input.resourceServers ?? resourceServersFor(input.realm);
 	const algorithms = [...SIGNING_ALG_ALLOW_LIST];
 	const cookieOptions = { httpOnly: true, secure: true, sameSite: 'lax' as const };
@@ -489,8 +497,8 @@ export function buildProviderConfiguration(input: RealmProviderInput): Configura
 						session,
 						typeof current.loginTs === 'number' ? epochSeconds() - current.loginTs : 0,
 					)),
-			// Administrators: every refresh restarts the idle period, never the absolute one.
-			...(admin
+			// Every refresh restarts the idle period, never the absolute one.
+			...(limitsRefresh
 				? {
 						// Counted from the sign-in (authTime), so a new code exchange restarts nothing.
 						RefreshToken: (_ctx, token) => {
@@ -523,7 +531,8 @@ export function buildProviderConfiguration(input: RealmProviderInput): Configura
 			dPoPSigningAlgValues: ['ES256', 'EdDSA'],
 			attestSigningAlgValues: ['ES256', 'EdDSA'],
 		},
-		clientBasedCORS,
+		// No browser calls these endpoints: sites and the console use them from their servers (SEC-API-07).
+		clientBasedCORS: () => false,
 		renderError,
 		// B1.16: `amr`/`acr` come from the interaction result and reach the ID token unchanged.
 		acrValues: [ACR.singleFactor, ACR.mfa],
@@ -538,13 +547,12 @@ export function buildProviderConfiguration(input: RealmProviderInput): Configura
 			registration: { enabled: false },
 			registrationManagement: { enabled: false },
 			// SEC-PROT-11: both require client authentication (oidc-provider's default policy).
-			introspection: {
-				enabled: true,
-				// A public client only names itself. By default it could introspect its own tokens.
-				allowedPolicy: (_ctx, client) => client.clientAuthMethod !== 'none',
-			},
+			introspection: { enabled: true },
 			revocation: { enabled: true },
-			rpInitiatedLogout: { enabled: true, logoutSource, postLogoutSuccessSource },
+			rpInitiatedLogout: input.signInPages
+				? { enabled: true, logoutSource, postLogoutSuccessSource }
+				: { enabled: false },
+			pushedAuthorizationRequests: { enabled: input.signInPages },
 			userinfo: { enabled: true },
 			// SEC-PROT-06: access tokens for a resource server are JWTs with its `aud`, 5 minutes.
 			// Without a resource, the access token is opaque and only good for userinfo.

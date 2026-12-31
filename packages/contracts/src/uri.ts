@@ -8,24 +8,24 @@ import { z } from 'zod';
 const URI_CHARACTERS = /^[\x21-\x7e]*$/;
 
 /**
- * The URL parser also takes `https:host/cb` and `https:///host/cb`. A browser that gets such a
- * string in a redirect from another https page resolves it against that page, not to `host`.
+ * The URL parser also takes `https:host/cb` and `https:///host/cb`. A browser that finds such a
+ * string in a link on another https page resolves it against that page, not to `host`. The table has the same
+ * rule (oidc_clients_verify_email_uri_https): lower case, and no `@`, not even an empty one, in the authority.
  */
-const HTTPS_AUTHORITY = /^https:\/\/[^/]/i;
+const HTTPS_AUTHORITY = /^https:\/\/[^/?#@]+([/?]|$)/;
 
 /**
- * SEC-PROT-03: redirect URIs are compared as exact strings by oidc-provider. Here they must be
- * absolute `https:` URLs without fragment, credentials or wildcard. Loopback `http:` and native
- * custom schemes need a realm "development" flag (not in Phase 1), so they are refused.
+ * SEC-API-06: a page of a site that gets one-time tokens. An absolute `https:` URL without fragment,
+ * credentials or wildcard, used exactly as it is stored.
  */
-export const redirectUri = z
+export const pageUri = z
 	.string()
 	.max(2048)
 	.refine(
 		(value) => {
 			if (value.includes('*')) return false;
 			// The URL parser drops tabs, newlines and outer spaces and reads a backslash as `/`, but the
-			// stored string is what a client's redirect_uri is compared with.
+			// stored string is what a link in a mail begins with.
 			if (value.includes('\\') || !URI_CHARACTERS.test(value)) return false;
 			if (!HTTPS_AUTHORITY.test(value)) return false;
 			let url: URL;

@@ -11,7 +11,6 @@ import {
 	BreadcrumbSeparator,
 	Button,
 	buttonClasses,
-	Choice,
 	Field,
 	GateLeaf,
 	Input,
@@ -82,16 +81,15 @@ describe('OtpInput', () => {
 });
 
 describe('Avatar', () => {
-	it('shows initials, hidden from screen readers, in a colour that stays', () => {
+	it('shows initials, hidden from screen readers', () => {
 		expect(initialsOf('Alice Maria Novak')).toBe('AN');
 		expect(initialsOf('alice@example.test')).toBe('A');
 		expect(initialsOf('Žofie')).toBe('Ž');
 		expect(initialsOf('')).toBe('');
-		const html = renderToStaticMarkup(<Avatar id="1" name="Alice Novak" />);
+		const html = renderToStaticMarkup(<Avatar name="Alice Novak" />);
 		expect(html).toContain('aria-hidden="true"');
 		expect(html).not.toContain('style=');
-		const renamed = renderToStaticMarkup(<Avatar id="1" name="Alice Horák" />);
-		expect(renamed.replace('>AH<', '>AN<')).toBe(html);
+		expect(html).toContain('>AN<');
 	});
 });
 
@@ -119,18 +117,15 @@ describe('Breadcrumb', () => {
 
 describe('GateLeaf', () => {
 	it('SEC-WEB-01: uses no style attribute, which the CSP blocks', () => {
-		const html = renderToStaticMarkup(<GateLeaf open="consent" />);
-		expect(html).toContain('data-open="consent"');
+		const html = renderToStaticMarkup(<GateLeaf open="code" />);
+		expect(html).toContain('data-open="code"');
 		expect(html).toContain('aria-hidden="true"');
 		expect(html).not.toContain('style=');
 	});
 });
 
-describe('Choice and LocaleSwitcher', () => {
-	it('put the text inside the label and name each language in itself', () => {
-		expect(
-			renderToStaticMarkup(<Choice type="checkbox" label="Ours" description="No consent" />),
-		).toMatch(/^<label.*Ours.*No consent.*<\/label>$/);
+describe('LocaleSwitcher', () => {
+	it('names each language in itself', () => {
 		const html = renderToStaticMarkup(<LocaleSwitcher current="uk" label="Language" />);
 		expect(html).toContain('Українська');
 		expect(html).toContain('aria-label="Language"');

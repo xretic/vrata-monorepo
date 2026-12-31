@@ -6,7 +6,7 @@ import { AddIcon, buttonClasses } from '@vrata/ui';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
-import { ClientList } from '../../entities/client';
+import { ClientList, isConsoleClient } from '../../entities/client';
 import { newApplicationHref, sectionHref } from '../../shared/lib/links';
 import { SplitView } from '../../shared/ui/split-view';
 import { Trail } from '../../shared/ui/trail';
@@ -34,7 +34,7 @@ export function ApplicationsLayout({
 			trail={<Trail realm={realm} section="applications" />}
 			list={
 				<>
-					{canWrite && (
+					{canWrite && !isConsoleClient(realm) && (
 						<Link
 							href={newApplicationHref(realm)}
 							className={buttonClasses({ className: 'mb-5 w-full' })}

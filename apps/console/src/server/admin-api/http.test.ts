@@ -13,7 +13,13 @@ const api = httpAdminApi({
 const answer = (status: number, body: unknown) => {
 	upstream.mockResolvedValue(Response.json(body, { status }));
 };
-const me = { sub: 'admin-1', roles: ['realm-admin'], permissions: ['read', 'write'], mfa: true };
+const me = {
+	sub: 'admin-1',
+	roles: ['viewer', 'admin'],
+	permissions: ['read', 'write', 'create_realms'],
+	mfa: true,
+	account: null,
+};
 
 beforeEach(() => {
 	vi.resetAllMocks();
@@ -24,17 +30,14 @@ afterEach(() => {
 	vi.unstubAllGlobals();
 });
 
+const PAGES = {
+	verifyEmailUri: 'https://shop.example.test/verify',
+	resetPasswordUri: 'https://shop.example.test/reset',
+};
 const shop = (clientId: string) => ({
 	clientId,
 	name: 'Shop',
-	type: 'public',
-	firstParty: false,
-	headless: false,
-	verifyEmailUri: null,
-	resetPasswordUri: null,
-	redirectUris: [],
-	postLogoutRedirectUris: [],
-	grantTypes: ['authorization_code'],
+	...PAGES,
 	createdAt: '2027-01-01T00:00:00.000Z',
 	updatedAt: '2027-01-01T00:00:00.000Z',
 });
@@ -55,9 +58,23 @@ describe('httpAdminApi', () => {
 		[me, true],
 		[{ ...me, permissions: ['read'] }, false],
 		[{ ...me, mfa: false }, false],
-	])('offers changes only with the permission and a second factor', async (body, canWrite) => {
-		answer(200, body);
-		await expect(api.me()).resolves.toEqual({ subject: 'admin-1', canWrite });
+	])(
+		'offers a new organization only with the permission and a second factor',
+		async (body, may) => {
+			answer(200, body);
+			await expect(api.me()).resolves.toEqual({
+				subject: 'admin-1',
+				mfa: body.mfa,
+				canCreateRealms: may,
+				role: 'admin',
+				account: null,
+			});
+		},
+	);
+
+	it('names no role that it does not know', async () => {
+		answer(200, { ...me, roles: ['auditor'] });
+		await expect(api.me()).resolves.toMatchObject({ role: null });
 	});
 
 	it.each([
@@ -66,6 +83,7 @@ describe('httpAdminApi', () => {
 		[403, 'forbidden'],
 		[404, 'not_found'],
 		[409, 'conflict'],
+		[429, 'too_many'],
 		[500, 'unavailable'],
 		[302, 'unavailable'],
 	])('turns status %i into %s', async (status, code) => {
@@ -83,30 +101,18 @@ describe('httpAdminApi', () => {
 		expect(JSON.stringify(log.mock.calls)).not.toContain('internal');
 	});
 
-	it('reads the answers of a newer and of an older admin-api (ADR-0016)', async () => {
-		const { headless, ...older } = shop('a');
-		expect(headless).toBe(false);
+	it('reads the answers of a newer admin-api (ADR-0016)', async () => {
 		answer(201, {
-			client: { ...older, headless: true, addedLater: 'x' },
+			client: { ...shop('a'), addedLater: 'x' },
 			clientSecret: 'shown-once',
 			alsoNew: 1,
 		});
-		const input = {
-			clientId: 'a',
-			name: 'Shop',
-			type: 'confidential' as const,
-			firstParty: false,
-			redirectUris: ['https://shop.example.test/cb'],
-			postLogoutRedirectUris: [],
-			grantTypes: ['authorization_code' as const],
-		};
 		// Refusing it would lose the secret, which admin-api shows only once.
+		const input = { clientId: 'a', name: 'Shop', ...PAGES };
 		expect(await api.createClient('default', input)).toEqual({
-			client: { ...older, headless: true },
+			client: shop('a'),
 			clientSecret: 'shown-once',
 		});
-		answer(200, older);
-		expect(await api.getClient('default', 'a')).toEqual({ ...older, headless: false });
 	});
 
 	it('reads all pages of the applications, as large as admin-api allows', async () => {
@@ -123,16 +129,23 @@ describe('httpAdminApi', () => {
 		expect(queries).toEqual([{ limit: 100 }, { limit: 100, after: 'a' }]);
 	});
 
-	it('reads the realms and drops what it does not know (ADR-0016)', async () => {
-		const realm = {
-			slug: 'acme',
-			displayName: 'Acme',
+	it('reads all organizations', async () => {
+		const realm = (slug: string) => ({
+			slug,
+			displayName: slug,
 			createdAt: '2027-01-01T00:00:00.000Z',
-		};
-		answer(200, { items: [{ ...realm, addedLater: 'x' }], next: null });
-		expect(await api.listRealms()).toEqual({ items: [realm], next: null });
-		const [url] = upstream.mock.calls[0] ?? [];
-		expect(new URL(url instanceof URL ? url : '').pathname).toBe('/v1/realms');
+			role: null,
+			permissions: ['read'],
+		});
+		upstream
+			.mockResolvedValueOnce(Response.json({ items: [realm('a')], next: 'a' }))
+			.mockResolvedValueOnce(Response.json({ items: [realm('b')], next: null }));
+		await expect(api.listRealms()).resolves.toEqual({
+			items: [realm('a')],
+			next: 'a',
+		});
+		await expect(api.listRealms('a')).resolves.toMatchObject({ next: null });
+		expect(upstream.mock.lastCall?.[0]).toMatchObject({ search: '?limit=100&after=a' });
 	});
 
 	it('treats no answer as unavailable', async () => {

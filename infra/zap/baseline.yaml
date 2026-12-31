@@ -13,7 +13,9 @@ env:
       urls: ['https://auth.localhost/realms/default/.well-known/openid-configuration']
       includePaths: ['https://auth\.localhost.*']
   vars:
+    # An organization has the API only; pages and sign-in exist in the realm of the console (ADR-0023).
     oidc: https://auth.localhost/realms/default/protocol/openid-connect
+    console: https://auth.localhost/realms/system/protocol/openid-connect
   parameters:
     failOnError: true
     continueOnFailure: true # show every finding, not only the first
@@ -33,7 +35,7 @@ jobs:
       - ruleId: 10098
         newRisk: Info
         context: idp
-        url: https://auth\.localhost/realms/default/(\.well-known/openid-configuration|protocol/openid-connect/(certs|userinfo))
+        url: https://auth\.localhost/realms/(default|system)/(\.well-known/openid-configuration|protocol/openid-connect/(certs|userinfo))
         urlRegex: true
       # "Absence of Anti-CSRF Tokens" (medium) on the sign-in page. Its form is never sent as a form:
       # the page posts JSON, and the idp takes it only with our Origin and the interaction cookie of the
@@ -41,7 +43,7 @@ jobs:
       - ruleId: 10202
         newRisk: Info
         context: idp
-        url: https://auth\.localhost/realms/default/interaction/[\w-]+
+        url: https://auth\.localhost/realms/system/interaction/[\w-]+
         urlRegex: true
 
   # One request per kind of answer: JSON, error page, form, refusal, redirect.
@@ -57,12 +59,15 @@ jobs:
         url: https://auth.localhost/realms/nobody/.well-known/openid-configuration
         responseCode: 404
       - name: error page, never a redirect to an unknown client
-        url: ${oidc}/auth?client_id=nobody&response_type=code&redirect_uri=https://evil.example/
+        url: ${console}/auth?client_id=nobody&response_type=code&redirect_uri=https://evil.example/
         responseCode: 400
       - name: start of a sign-in, with its cookies
-        url: ${oidc}/auth?client_id=demo-rp&response_type=code&scope=openid&redirect_uri=https://demo.localhost/auth/callback&code_challenge=E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM&code_challenge_method=S256
+        url: ${console}/auth?client_id=console&response_type=code&scope=openid&redirect_uri=https://console.localhost/auth/callback&code_challenge=E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM&code_challenge_method=S256
       - name: logout page
-        url: ${oidc}/logout
+        url: ${console}/logout
+      - name: no sign-in page in an organization
+        url: ${oidc}/auth?client_id=demo-rp&response_type=code
+        responseCode: 404
       - name: userinfo without a token
         url: ${oidc}/userinfo
       - name: token endpoint without a client
@@ -71,7 +76,7 @@ jobs:
         headers: ['Content-Type:application/x-www-form-urlencoded', 'Origin:https://demo.localhost']
         data: grant_type=authorization_code&code=none
       - name: interaction that does not exist
-        url: https://auth.localhost/realms/default/interaction/none/api/password
+        url: https://auth.localhost/realms/system/interaction/none/api/password
         method: POST
         headers: ['Content-Type:application/json', 'Origin:https://auth.localhost']
         data: '{"email":"nobody@example.test","password":"none"}'

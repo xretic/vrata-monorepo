@@ -66,15 +66,13 @@ export async function seedDevelopment(
 			system,
 			consoleClient({ url: input.consoleUrl, secret: input.consoleSecret }),
 		);
-		// Third-party, like the applications it stands for: signing in shows the consent screen.
+		// Stands for the site of a customer, with pages and a backend of its own.
 		await putClient(tx, keyring, standard, {
 			clientId: 'demo-rp',
 			name: 'Demo app',
 			url: input.demoUrl,
 			secret: input.demoSecret,
-			firstParty: false,
-			// It shows both ways to sign in (B1.32).
-			headless: {
+			pages: {
 				verifyEmail: '/account/verify-email',
 				resetPassword: '/account/reset-password',
 			},

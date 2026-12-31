@@ -24,7 +24,8 @@ function logger() {
 function deps(overrides: Partial<MaintenanceDeps> = {}): MaintenanceDeps {
 	return {
 		relay: () => Promise.resolve({ dispatched: 0, failed: 0, dead: 0 }),
-		purge: () => Promise.resolve({ oidcPayloads: 3, emailTokens: 1, domainEvents: 0 }),
+		purge: () =>
+			Promise.resolve({ oidcPayloads: 3, emailTokens: 1, domainEvents: 0, invitations: 0 }),
 		rotateKeys: () => Promise.resolve([{ actions: ['a', 'b'] }, { actions: [] }]),
 		hasSubscribers: true,
 		relayBatchSize: 10,
@@ -110,6 +111,7 @@ describe('maintenanceJobs', () => {
 			oidcPayloads: 3,
 			emailTokens: 1,
 			domainEvents: 0,
+			invitations: 0,
 		});
 		expect(await rotate?.run(signal)).toEqual({ realms: 2, actions: 2 });
 	});
@@ -124,10 +126,11 @@ describe('maintenanceProcessor', () => {
 			oidcPayloads: 3,
 			emailTokens: 1,
 			domainEvents: 0,
+			invitations: 0,
 		});
 		expect(runs).toEqual([['purge-expired', 'success']]);
 		expect(items).toEqual([
-			['purge-expired', { oidcPayloads: 3, emailTokens: 1, domainEvents: 0 }],
+			['purge-expired', { oidcPayloads: 3, emailTokens: 1, domainEvents: 0, invitations: 0 }],
 		]);
 		expect(log.text()).toContain('maintenance job done');
 	});

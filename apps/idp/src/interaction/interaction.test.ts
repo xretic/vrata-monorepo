@@ -3,8 +3,8 @@
 
 import { Writable } from 'node:stream';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
-import { hashPassword, randomToken, totpCode, totpStep, verifyTotp } from '@vrata/crypto';
-import { interactionDetails } from '@vrata/contracts/interaction';
+import { hashPassword, randomToken, sha256, totpCode, totpStep, verifyTotp } from '@vrata/crypto';
+import { challengeRequired, interactionDetails } from '@vrata/contracts/interaction';
 import { createLogger } from '@vrata/logger';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
@@ -24,9 +24,16 @@ import {
 	type ProviderRegistry,
 	type RealmProvider,
 } from '../oidc/registry.js';
-import { ACCOUNT, PUBLIC_AUTH_URL, REDIRECT_URI, testRealmProvider } from '../oidc/test-support.js';
+import {
+	ACCOUNT,
+	FORM_SECRETS,
+	PUBLIC_AUTH_URL,
+	REDIRECT_URI,
+	testRealmProvider,
+} from '../oidc/test-support.js';
 import { createEmailVerification } from '../registration/verify-email.js';
 import { createAttemptLimits, type AttemptLimits } from '../security/attempt-limits.js';
+import { createChallenges } from '../security/challenge.js';
 import type { LimitEvent, LoginEvent } from './services.js';
 
 const CHALLENGE = 'E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM';
@@ -166,15 +173,18 @@ beforeAll(async () => {
 				},
 				registration: createRegistration({
 					blocklist: createBlocklist([]),
+					isInvited: () => Promise.reject(new Error('open registration')),
+					refused: () => Promise.reject(new Error('open registration')),
 					register: (input) => {
 						registered.push(input);
 						return Promise.resolve();
 					},
 				}),
 				limits: {
-					signIn: (attempt) => limits.signIn(attempt),
-					allow: (action, attempt) => limits.allow(action, attempt),
+					signIn: (...args) => limits.signIn(...args),
+					allow: (...args) => limits.allow(...args),
 				},
+				challenges: createChallenges([randomToken()]),
 				limited: (event) => {
 					limitEvents.push(event);
 					return Promise.resolve();
@@ -427,10 +437,7 @@ describe('POST password', () => {
 		expect((await post(uid, 'password', { email: ACCOUNT.email }, cookie)).json()).toEqual({
 			error: 'invalid_request',
 		});
-		expect((await post(uid, 'consent', {}, cookie)).json()).toEqual({
-			error: 'invalid_request',
-		});
-		expect((await post(uid, 'abort', { extra: 1 }, cookie)).json()).toEqual({
+		expect((await post(uid, 'totp', { code: '123456' }, cookie)).json()).toEqual({
 			error: 'invalid_request',
 		});
 	});
@@ -461,8 +468,8 @@ describe('POST password', () => {
 	});
 });
 
-describe('POST consent and abort', () => {
-	it('a third-party client asks for consent; consenting grants what was missing and yields a code', async () => {
+describe('consent', () => {
+	it('nobody can consent: a client that would need it gets no code (ADR-0023)', async () => {
 		const { uid, cookie } = await start('demo', 'openid email');
 		const login = await post(
 			uid,
@@ -470,45 +477,17 @@ describe('POST consent and abort', () => {
 			{ email: ACCOUNT.email, password: PASSWORD },
 			cookie,
 		);
-		const toConsent = await resume(login.json<{ redirectTo: string }>().redirectTo, cookie);
-		const consentUid =
-			/\/interaction\/([\w-]+)$/.exec(toConsent.headers.location ?? '')?.[1] ?? '';
+		const next = await resume(login.json<{ redirectTo: string }>().redirectTo, cookie);
+		const at = /\/interaction\/([\w-]+)$/.exec(next.headers.location ?? '')?.[1] ?? '';
 		// Like a browser: newer cookies replace older ones of the same name.
-		const consentCookie = mergeCookies(cookie, cookieHeader(toConsent.headers['set-cookie']));
-
+		const jar = mergeCookies(cookie, cookieHeader(next.headers['set-cookie']));
 		const details = await internal.inject({
 			method: 'GET',
-			url: `/realms/acme/interaction/${consentUid}`,
-			headers: { cookie: consentCookie },
+			url: `/realms/acme/interaction/${at}`,
+			headers: { cookie: jar },
 		});
-		expect(details.json()).toEqual({
-			uid: consentUid,
-			prompt: {
-				name: 'consent',
-				reasons: expect.any(Array) as unknown,
-				missingScopes: ['openid', 'email'],
-				missingClaims: [],
-			},
-			client: { clientId: 'demo' },
-			params: { scope: 'openid email' },
-		});
-
-		const consent = await post(consentUid, 'consent', {}, consentCookie);
-		expect(consent.statusCode).toBe(200);
-		const done = await resume(consent.json<{ redirectTo: string }>().redirectTo, consentCookie);
-		expect(new URL(done.headers.location ?? '').searchParams.get('code')).toEqual(
-			expect.any(String),
-		);
-	});
-
-	it('abort returns access_denied to the client', async () => {
-		const { uid, cookie } = await start();
-		const aborted = await post(uid, 'abort', {}, cookie);
-		expect(aborted.statusCode).toBe(200);
-		const done = await resume(aborted.json<{ redirectTo: string }>().redirectTo, cookie);
-		const params = new URL(done.headers.location ?? '').searchParams;
-		expect(params.get('error')).toBe('access_denied');
-		expect(params.has('code')).toBe(false);
+		expect(details.json()).toMatchObject({ prompt: { name: 'consent' } });
+		expect((await post(at, 'consent', {}, jar)).statusCode).toBe(404);
 	});
 });
 
@@ -740,6 +719,80 @@ describe('SEC-AUTH-04: rate limits (B1.12)', () => {
 		expect(JSON.stringify(limitEvents)).not.toContain('@');
 	});
 
+	/** What the page does with the answer. */
+	function proofFor(body: string) {
+		const { salt, challenge, expires, signature } = challengeRequired.parse(
+			JSON.parse(body),
+		).challenge;
+		let number = 0;
+		while (Buffer.from(sha256(`${salt}.${String(number)}`)).toString('hex') !== challenge)
+			number += 1;
+		return { salt, number, expires, signature };
+	}
+
+	it('SEC-AUTH-04: asks for a proof of work after many failures, alike for unknown accounts', async () => {
+		const { uid, cookie } = await start();
+		for (const email of [ACCOUNT.email, 'ghost@example.test']) {
+			limits = createAttemptLimits();
+			// From elsewhere: the page's own address has made no mistake yet.
+			for (let index = 0; index < 10; index += 1) {
+				const attempt = await limits.signIn({
+					realmId: 'acme-id',
+					subject: email,
+					address: `198.51.100.${String(index)}`,
+				});
+				if (attempt.allowed) await attempt.failed();
+			}
+			events.length = 0;
+			const right = { email, password: PASSWORD };
+			const asked = await post(uid, 'password', right, cookie);
+			expect(asked.statusCode).toBe(403);
+			expect(events).toEqual([]);
+			// SEC-DATA-05: what stops at the challenge is in the audit log too.
+			expect(limitEvents.splice(0)).toMatchObject([
+				{ realmId: 'acme-id', limit: 'sign_in', challenged: true },
+			]);
+			// The password is checked only with a proof, and one proof is good for one try.
+			const proof = proofFor(asked.body);
+			const wrong = { ...right, password: 'not the password', proof };
+			expect((await post(uid, 'password', wrong, cookie)).statusCode).toBe(401);
+			const again = await post(uid, 'password', { ...right, proof }, cookie);
+			expect(again.statusCode).toBe(403);
+			const next = await post(
+				uid,
+				'password',
+				{ ...right, proof: proofFor(again.body) },
+				cookie,
+			);
+			expect(next.statusCode).toBe(email === ACCOUNT.email ? 200 : 401);
+		}
+	});
+
+	it('SEC-AUTH-04: asks for one before many registrations and resets too', async () => {
+		const { uid, cookie } = await start();
+		const one = (index: number) => `n${String(index)}@example.test`;
+		for (let index = 0; index < 10; index += 1) {
+			await post(uid, 'register', { email: one(index), password: 'short' }, cookie);
+		}
+		registered.length = 0;
+		const body = { email: one(50), password: 'seven pears sing' };
+		const asked = await post(uid, 'register', body, cookie);
+		expect(asked.statusCode).toBe(403);
+		expect(registered).toEqual([]);
+		const done = await post(uid, 'register', { ...body, proof: proofFor(asked.body) }, cookie);
+		expect([done.statusCode, registered.length]).toEqual([200, 1]);
+
+		const client = { 'x-vrata-client-ip': '203.0.113.7' };
+		const reset = (email: string, proof?: object) =>
+			account('password-reset/request', { email, proof }, client);
+		for (let index = 0; index < 10; index += 1) await reset(one(index));
+		resetRequests.length = 0;
+		const refused = await reset(one(50));
+		expect([refused.statusCode, resetRequests]).toEqual([403, []]);
+		expect((await reset(one(50), proofFor(refused.body))).statusCode).toBe(200);
+		expect(resetRequests).toEqual([one(50)]);
+	});
+
 	it('SEC-AUTH-05: a busy server does not use up the attempts of the user', async () => {
 		const { uid, cookie } = await start();
 		const right = { email: ACCOUNT.email, password: PASSWORD };
@@ -844,6 +897,7 @@ describe('TOTP second factor in the system realm (B1.16)', () => {
 				code,
 				redirect_uri: REDIRECT_URI,
 				client_id: 'web',
+				client_secret: FORM_SECRETS['web'] ?? '',
 				code_verifier: 'dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk',
 			}).toString(),
 		});
@@ -865,7 +919,7 @@ describe('TOTP second factor in the system realm (B1.16)', () => {
 			(await send(uid, 'password', { email: ACCOUNT.email, password: PASSWORD }, cookie))
 				.statusCode,
 		).toBe(400);
-		expect((await send(uid, 'consent', {}, cookie)).statusCode).toBe(400);
+		expect((await send(uid, 'consent', {}, cookie)).statusCode).toBe(404);
 
 		const enrollment = await send(uid, 'totp/enroll', {}, cookie);
 		expect(enrollment.statusCode).toBe(200);

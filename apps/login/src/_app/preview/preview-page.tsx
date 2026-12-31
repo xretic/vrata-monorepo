@@ -23,11 +23,25 @@ export function PreviewPage({ screen }: PreviewPageProps) {
 	const account = demoAccountApi;
 	switch (screen) {
 		case 'reset-password':
-			return <ResetPasswordPage token="demo" minPasswordLength={15} account={account} />;
+			return (
+				<ResetPasswordPage
+					consoleUrl="#"
+					token="demo"
+					minPasswordLength={15}
+					account={account}
+				/>
+			);
 		case 'verify-email':
-			return <VerifyEmailPage token="demo" account={account} />;
+			return <VerifyEmailPage consoleUrl="#" token="demo" account={account} />;
 		case 'dead-link':
-			return <ResetPasswordPage token={null} minPasswordLength={15} account={account} />;
+			return (
+				<ResetPasswordPage
+					consoleUrl="#"
+					token={null}
+					minPasswordLength={15}
+					account={account}
+				/>
+			);
 		case 'logout':
 			return (
 				<LogoutPage
@@ -39,18 +53,16 @@ export function PreviewPage({ screen }: PreviewPageProps) {
 		case 'sign-in':
 		case 'code':
 		case 'authenticator':
-		case 'consent':
 		case 'expired':
 			return (
 				<InteractionPage
 					prompt={screen}
-					appName="Partner reports"
-					scopes={['openid', 'email', 'profile', 'offline_access']}
-					canSignUp
+					appName="Vrata Console"
+					signUp="open"
 					minPasswordLength={15}
 					api={demoInteractionApi}
 					account={account}
-					navigate={screen === 'consent' ? slowly : followRedirect}
+					navigate={screen === 'sign-in' ? followRedirect : slowly}
 				/>
 			);
 	}

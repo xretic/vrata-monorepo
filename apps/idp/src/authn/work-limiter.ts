@@ -5,6 +5,12 @@
 // the rest away at once. The limits per address and account (../security/attempt-limits.ts) come
 // first and keep one client from taking every place.
 
+/**
+ * argon2id at 64 MiB per call: 4 at a time (256 MiB) and 32 waiting per instance; more get 503
+ * (SEC-AUTH-05, A15). ../interaction/load.test.ts shows what that is worth.
+ */
+export const PASSWORD_WORK = Object.freeze({ concurrency: 4, queue: 32 });
+
 export const BUSY: unique symbol = Symbol('busy');
 
 export interface WorkLimiter {

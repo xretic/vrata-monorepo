@@ -37,7 +37,7 @@ export function SplitView({
 			<aside
 				aria-label={label}
 				className={cn(
-					'border-border p-5 lg:block lg:min-h-[calc(100dvh-69px)] lg:border-r',
+					'border-border p-5 lg:block lg:min-h-[calc(100dvh-69px)] lg:border-e',
 					!open && 'hidden',
 				)}
 			>

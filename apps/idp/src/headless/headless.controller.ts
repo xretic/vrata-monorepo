@@ -35,15 +35,6 @@ import {
 	type HeadlessSite,
 } from './client.guard.js';
 
-/** What the authorization endpoint would grant: `scope` of the client, if set, is the limit. */
-function mayAsk(client: HeadlessSite['client'], scope: string): boolean {
-	const asked = scope.split(' ');
-	if (asked.includes('offline_access') && client.grantTypes?.includes('refresh_token') !== true)
-		return false;
-	const allowed = client.scope?.split(' ');
-	return allowed === undefined || asked.every((item) => allowed.includes(item));
-}
-
 @Controller('realms/:realm/api/v1')
 @UseGuards(HeadlessClientGuard)
 @UseFilters(InvalidClientFilter)
@@ -61,25 +52,21 @@ export class HeadlessController {
 		@Body() body: unknown,
 		@Res({ passthrough: true }) reply: FastifyReply,
 	): Promise<HeadlessSignedIn | HeadlessSecondFactor | HeadlessError> {
-		const { realm, client } = site;
-		if (client.grantTypes?.includes('authorization_code') !== true)
-			return fail(reply, 400, 'unauthorized_client');
+		const { realm } = site;
 		const input = headlessSignInRequest.safeParse(body);
-		if (!input.success || !mayAsk(client, input.data.scope))
-			return fail(reply, 400, 'invalid_request');
+		if (!input.success) return fail(reply, 400, 'invalid_request');
 
 		const { scope, code_challenge: codeChallenge, user_ip: ip } = input.data;
 		const result = await checkPassword(this.#deps, input.data, fromSite(site, ip));
-		if (!result.ok) return refusePassword(reply, result);
+		// The limits never ask a site for a proof of work, so this is unreachable; if it ever is, the
+		// answer is a refusal.
+		if (!result.ok)
+			return result.status === 403
+				? fail(reply, 429, 'rate_limited')
+				: refusePassword(reply, result);
 		const { userId: accountId, signedInAt } = result;
 		const signedIn = { accountId, signedInAt, scope, codeChallenge };
-		const secondFactor =
-			realm.mfa &&
-			(await secondFactorDue(
-				realm.mfa,
-				accountId,
-				client.defaultAcrValues?.includes(ACR.mfa) === true,
-			));
+		const secondFactor = realm.mfa && (await secondFactorDue(realm.mfa, accountId));
 		if (secondFactor !== undefined) {
 			const session = await openAuthSession(site, { ...signedIn, secondFactor });
 			void reply.status(403);

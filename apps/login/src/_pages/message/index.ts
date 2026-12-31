@@ -1,2 +1,2 @@
 // SPDX-License-Identifier: Apache-2.0
-export { MessagePage } from './message-page';
+export { FailedPage, MessagePage } from './message-page';

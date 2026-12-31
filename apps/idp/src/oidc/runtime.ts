@@ -18,6 +18,7 @@ import {
 	loadSigningKeys,
 	recordLogin,
 	completePasswordReset,
+	isInvited,
 	registerUser,
 	startTotpEnrollment,
 	attemptTotp,
@@ -30,7 +31,7 @@ import type { Logger } from '@vrata/logger';
 import { dependencyCheck } from '@vrata/server';
 import type { AdapterFactory } from 'oidc-provider';
 import { createPasswordAuthenticator } from '../authn/password.js';
-import { createWorkLimiter } from '../authn/work-limiter.js';
+import { createWorkLimiter, PASSWORD_WORK } from '../authn/work-limiter.js';
 import { AUTH_SESSION_MODEL, refuseLostConsumeRace } from './adapter.js';
 import { createTotpService } from '../authn/totp.js';
 import { loadCommonPasswords } from '../registration/common-passwords.js';
@@ -38,9 +39,11 @@ import { createPasswordReset } from '../registration/password-reset.js';
 import { createRegistration } from '../registration/registration.js';
 import { createEmailVerification } from '../registration/verify-email.js';
 import { createAttemptLimits } from '../security/attempt-limits.js';
+import { createChallenges } from '../security/challenge.js';
 import { connectCounters } from '../security/valkey.js';
 import type { InteractionServices, LimitEvent, LoginEvent } from '../interaction/services.js';
 import type { SignedOut, TokenReuse } from './configuration.js';
+import { connectInvalidations } from './invalidations.js';
 import { createRealmLoader } from './realm-loader.js';
 import { createProviderRegistry, type ProviderRegistry } from './registry.js';
 
@@ -52,19 +55,15 @@ export interface OidcRuntime {
 	close(): Promise<void>;
 }
 
-/**
- * argon2id at 64 MiB per call: 4 at a time (256 MiB) and 32 waiting per instance; more get 503
- * (attempt-limits.ts keeps one client from taking all of them).
- */
-const PASSWORD_WORK = Object.freeze({ concurrency: 4, queue: 32 });
-
 /** How long a realm's provider is reused before it is built again from the database. */
 const REALM_CACHE_MAX_AGE_MS = 60_000;
+/** However many messages come that it changed, a realm is not built again more often than this. */
+const REALM_CACHE_MIN_AGE_MS = 1_000;
 
 /** The configuration the OIDC layer reads. */
 export type OidcRuntimeConfig = Pick<
 	IdpConfig,
-	'publicAuthUrl' | 'kekFile' | 'cookieKeys' | 'database' | 'valkey'
+	'publicAuthUrl' | 'kekFile' | 'cookieKeys' | 'database' | 'valkey' | 'consoleRegistration'
 >;
 
 /** SEC-PROT-04/05: who presented the token is the client; the account is the target. */
@@ -116,6 +115,23 @@ export function loginAudit(event: LoginEvent) {
 	};
 }
 
+/** Registration without an invitation: like the typed e-mail elsewhere, the address is not recorded. */
+function uninvitedAudit(event: {
+	readonly realmId: string;
+	readonly ip?: string;
+	readonly userAgent?: string;
+}) {
+	return {
+		realmId: event.realmId,
+		actorType: 'user' as const,
+		action: 'user.registration_attempted',
+		outcome: 'failure' as const,
+		...(event.ip === undefined ? {} : { ip: event.ip }),
+		...(event.userAgent === undefined ? {} : { userAgent: event.userAgent.slice(0, 512) }),
+		details: { reason: 'not_invited' },
+	};
+}
+
 /** SEC-AUTH-04: an attempt that a limit refused; the typed e-mail is not recorded. */
 export function limitAudit(event: LimitEvent) {
 	return {
@@ -127,6 +143,7 @@ export function limitAudit(event: LimitEvent) {
 		...(event.userAgent === undefined ? {} : { userAgent: event.userAgent.slice(0, 512) }),
 		details: {
 			limit: event.limit,
+			...(event.challenged === undefined ? {} : { challenged: event.challenged }),
 			...(event.clientId === undefined ? {} : { client_id: event.clientId }),
 			...(event.headless === undefined ? {} : { headless: event.headless }),
 		},
@@ -164,12 +181,16 @@ export async function createOidcRuntime(
 				});
 			});
 		};
+	const invalidations = connectInvalidations(config.valkey, logger);
 	const registry = createProviderRegistry({
-		// No invalidation source yet (Valkey pub/sub): changes and key revocations apply within it.
+		invalidations,
+		// The bound for when no message comes: Valkey or the worker is away.
 		maxAgeMs: REALM_CACHE_MAX_AGE_MS,
+		minAgeMs: REALM_CACHE_MIN_AGE_MS,
 		load: createRealmLoader({
 			publicAuthUrl: config.publicAuthUrl,
 			cookieKeys: config.cookieKeys.map((key) => key.reveal()),
+			consoleRegistration: config.consoleRegistration,
 			findRealm: (slug) => findRealmBySlug(db, slug),
 			ensureKeys: (realmId) => ensureSigningKeys(db, keyring, realmId),
 			loadKeys: (realmId) => loadSigningKeys(db, keyring, realmId),
@@ -202,8 +223,14 @@ export async function createOidcRuntime(
 			registration: createRegistration({
 				blocklist,
 				register: (input) => registerUser(db, input),
+				isInvited: (email) => isInvited(db, email),
+				refused: (event) => appendAuditEvent(db, uninvitedAudit(event)),
 			}),
 			limits: createAttemptLimits(counters.counter),
+			challenges: createChallenges(
+				config.cookieKeys.map((key) => key.reveal()),
+				counters.counter,
+			),
 			limited: (event) => appendAuditEvent(db, limitAudit(event)),
 			emailVerification: await createEmailVerification({
 				verify: (realmId, token, checkPassword, request) =>
@@ -234,6 +261,7 @@ export async function createOidcRuntime(
 		},
 		async close() {
 			registry.close();
+			invalidations.close();
 			counters.close();
 			await database.close();
 		},

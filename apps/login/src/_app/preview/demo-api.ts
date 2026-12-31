@@ -26,15 +26,13 @@ export const demoInteractionApi: InteractionApi = {
 	confirmCode: (code) => {
 		if (code === '000000') return fail('invalid_credentials');
 		if (code === '111111') return fail('rate_limited');
-		return ok({ redirectTo: '/dev/consent' });
+		return ok({ redirectTo: '/dev/sign-in' });
 	},
 	startAuthenticator: () =>
 		ok({
 			secret: 'SAMPLEKEYNOTREALSAMPLEKEYNOTREAL',
 			uri: 'otpauth://totp/Vrata:alice?secret=SAMPLEKEYNOTREALSAMPLEKEYNOTREAL&issuer=Vrata',
 		}),
-	consent: () => ok({ redirectTo: '/dev/sign-in' }),
-	abort: () => ok({ redirectTo: '/dev/sign-in' }),
 };
 
 export const demoAccountApi: AccountApi = {
