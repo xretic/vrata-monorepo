@@ -107,6 +107,13 @@ describe('SEC-DATA-03: database errors', () => {
 });
 
 describe('redactDeep', () => {
+	it.each(['authorization_code', 'auth_session'])(
+		'SEC-DATA-03: hides %s, which the headless API answers with',
+		(key) => {
+			expect(redactDeep({ [key]: SENTINEL })).toEqual({ [key]: REDACTED });
+		},
+	);
+
 	for (const key of REDACTED_KEYS) {
 		describe(`SEC-DATA-03: ${key} never appears in output`, () => {
 			it('at the top level', () => {

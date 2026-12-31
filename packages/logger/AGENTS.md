@@ -12,7 +12,7 @@ pino-based structured logging plus OpenTelemetry bootstrap (task B0.3).
   `secret`, `clientSecret`, `token`, `accessToken`, `refreshToken`, `idToken`, `code`,
   `codeVerifier`, `otp`, `authorization`, `cookie`, `set-cookie`, `x-api-key`, `kek`, `privateKey`,
   `secretKey`, `privateJwk`, `passwordHash`, `currentPassword`, `clientAssertion`,
-  `idTokenHint`, `logoutToken`, `cookieKeys`.
+  `idTokenHint`, `logoutToken`, `cookieKeys`, `authorizationCode`, `authSession`.
   Keys match case-insensitively and ignoring `-`/`_` (`client_secret`, `Set-Cookie`). pino's
   built-in `redact` only supports fixed paths, so `redactDeep` runs in `formatters.log` and
   `formatters.bindings`. It also redacts bearer tokens and JWT-shaped strings under any key,
