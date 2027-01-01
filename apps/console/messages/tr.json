@@ -261,7 +261,8 @@
 		"decline": "Reddet",
 		"emptyTitle": "Henüz hiçbir kuruluşta değilsiniz",
 		"emptyText": "Kendi kuruluşunuzu oluşturun veya birinden sizi davet etmesini isteyin.",
-		"emptyInvited": "Kuruluşları yalnızca bu sunucuyu yönetenler oluşturur. Bir sahipten {email} adresini davet etmesini isteyin."
+		"emptyInvited": "Kuruluşları yalnızca bu sunucuyu yönetenler oluşturur. Bir sahipten {email} adresini davet etmesini isteyin.",
+		"emptyUnconfirmed": "Önce {email} adresini onaylayın: oraya gönderdiğimiz e-postadaki bağlantıyı açın ve bu sayfayı yenileyin. E-postayı bulamazsanız çıkış yapıp şifrenizi sıfırlayın."
 	},
 	"newOrganization": {
 		"title": "Yeni kuruluş",

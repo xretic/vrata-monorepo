@@ -18,6 +18,8 @@ export interface OrganizationsPageProps {
 	readonly canCreate: boolean;
 	/** Of the person who is signed in, for whoever is going to invite them. */
 	readonly email: string | undefined;
+	/** Until then they can neither create an organization nor see an invitation. */
+	readonly emailVerified: boolean;
 }
 
 export function OrganizationsPage({
@@ -26,9 +28,11 @@ export function OrganizationsPage({
 	invitations,
 	canCreate,
 	email = '',
+	emailVerified,
 }: OrganizationsPageProps) {
 	const t = useTranslations('organizations');
 	const invitationsId = useId();
+	const why = emailVerified ? 'emptyInvited' : 'emptyUnconfirmed';
 	const create = (
 		<Link href={NEW_ORGANIZATION_HREF} className={buttonClasses()}>
 			<AddIcon className="size-5" />
@@ -61,7 +65,7 @@ export function OrganizationsPage({
 					<OrganizationIcon className="mx-auto size-9 text-muted-foreground" />
 					<h2 className="mt-4">{t('emptyTitle')}</h2>
 					<p className="mx-auto mt-2 mb-6 max-w-[48ch] wrap-anywhere text-muted-foreground">
-						{canCreate ? t('emptyText') : t('emptyInvited', { email })}
+						{canCreate ? t('emptyText') : t(why, { email })}
 					</p>
 					{canCreate && create}
 				</section>

@@ -35,7 +35,7 @@ export interface AdminAuthDeps {
 	verify(token: string): Promise<TokenCheck>;
 	/** Undefined unless it is an active user of the `system` realm. */
 	findAccess(userId: string, realm?: string): Promise<AdminAccess | undefined>;
-	/** Whether anybody with an account may create organizations, not only operators (ADR-0024). */
+	/** Whether anybody with a confirmed address may create organizations, not only operators (ADR-0024). */
 	readonly openRegistration: boolean;
 }
 
@@ -119,8 +119,10 @@ export class AdminGuard implements CanActivate {
 			...claims,
 			access,
 			mfa,
+			// SEC-ORG-03: an owner's address stands in our mails, so it has to be theirs.
 			mayCreateRealms:
-				this.#deps.openRegistration || permissionsOf({ roles: access.roles }).has('write'),
+				(this.#deps.openRegistration && access.emailVerified) ||
+				permissionsOf({ roles: access.roles }).has('write'),
 		});
 		return true;
 	}

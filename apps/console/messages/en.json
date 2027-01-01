@@ -261,7 +261,8 @@
 		"decline": "Decline",
 		"emptyTitle": "You’re not in any organization yet",
 		"emptyText": "Create your own, or ask someone to invite you to theirs.",
-		"emptyInvited": "Only the people who run this server create organizations. Ask an owner to invite {email}."
+		"emptyInvited": "Only the people who run this server create organizations. Ask an owner to invite {email}.",
+		"emptyUnconfirmed": "Confirm {email} first: open the link in the email we sent there, then reload this page. If you can’t find it, sign out and reset your password."
 	},
 	"newOrganization": {
 		"title": "New organization",

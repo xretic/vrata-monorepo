@@ -261,7 +261,8 @@
 		"decline": "Ablehnen",
 		"emptyTitle": "Sie sind noch in keiner Organisation",
 		"emptyText": "Erstellen Sie eine eigene oder lassen Sie sich einladen.",
-		"emptyInvited": "Nur die Betreiber dieses Servers erstellen Organisationen. Bitten Sie einen Inhaber, {email} einzuladen."
+		"emptyInvited": "Nur die Betreiber dieses Servers erstellen Organisationen. Bitten Sie einen Inhaber, {email} einzuladen.",
+		"emptyUnconfirmed": "Bestätigen Sie zuerst {email}: Öffnen Sie den Link in der E-Mail, die wir dorthin gesendet haben, und laden Sie diese Seite neu. Wenn Sie sie nicht finden, melden Sie sich ab und setzen Sie Ihr Passwort zurück."
 	},
 	"newOrganization": {
 		"title": "Neue Organisation",

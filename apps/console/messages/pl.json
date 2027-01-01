@@ -261,7 +261,8 @@
 		"decline": "Odrzuć",
 		"emptyTitle": "Nie należysz jeszcze do żadnej organizacji",
 		"emptyText": "Utwórz własną albo poproś kogoś o zaproszenie.",
-		"emptyInvited": "Organizacje tworzą tylko osoby prowadzące ten serwer. Poproś właściciela, aby zaprosił {email}."
+		"emptyInvited": "Organizacje tworzą tylko osoby prowadzące ten serwer. Poproś właściciela, aby zaprosił {email}.",
+		"emptyUnconfirmed": "Najpierw potwierdź {email}: otwórz link w wiadomości, którą tam wysłaliśmy, i odśwież tę stronę. Jeśli jej nie znajdziesz, wyloguj się i zresetuj hasło."
 	},
 	"newOrganization": {
 		"title": "Nowa organizacja",

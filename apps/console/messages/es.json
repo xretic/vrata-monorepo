@@ -261,7 +261,8 @@
 		"decline": "Rechazar",
 		"emptyTitle": "Aún no estás en ninguna organización",
 		"emptyText": "Crea la tuya o pide a alguien que te invite a la suya.",
-		"emptyInvited": "Solo quienes administran este servidor crean organizaciones. Pide a un propietario que invite a {email}."
+		"emptyInvited": "Solo quienes administran este servidor crean organizaciones. Pide a un propietario que invite a {email}.",
+		"emptyUnconfirmed": "Primero confirma {email}: abre el enlace del correo que enviamos a esa dirección y vuelve a cargar esta página. Si no lo encuentras, cierra sesión y restablece tu contraseña."
 	},
 	"newOrganization": {
 		"title": "Nueva organización",

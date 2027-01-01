@@ -261,7 +261,8 @@
 		"decline": "Rifiuta",
 		"emptyTitle": "Non fai ancora parte di nessuna organizzazione",
 		"emptyText": "Crea la tua o chiedi a qualcuno di invitarti nella sua.",
-		"emptyInvited": "Solo chi gestisce questo server crea organizzazioni. Chiedi a un proprietario di invitare {email}."
+		"emptyInvited": "Solo chi gestisce questo server crea organizzazioni. Chiedi a un proprietario di invitare {email}.",
+		"emptyUnconfirmed": "Conferma prima {email}: apri il link nell’e-mail che abbiamo inviato a quell’indirizzo e ricarica questa pagina. Se non la trovi, esci e reimposta la password."
 	},
 	"newOrganization": {
 		"title": "Nuova organizzazione",

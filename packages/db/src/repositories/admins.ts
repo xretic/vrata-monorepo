@@ -38,6 +38,8 @@ export async function findAdminRoles(db: Database, userId: string): Promise<read
 export interface AdminAccess {
 	/** As an operator: these count for every realm. */
 	readonly roles: readonly AdminRole[];
+	/** False while the account may have been opened with somebody else's address. */
+	readonly emailVerified: boolean;
 	/** As a member of the realm that was asked about. */
 	readonly member?: AdminRole;
 }
@@ -56,19 +58,20 @@ export async function findAccess(
 ): Promise<AdminAccess | undefined> {
 	if (!UUID.test(userId)) return undefined;
 	const [person] = await db
-		.select({ id: users.id })
+		.select({ emailVerifiedAt: users.emailVerifiedAt })
 		.from(users)
 		.innerJoin(realms, eq(realms.id, users.realmId))
 		.where(and(eq(realms.slug, 'system'), eq(users.id, userId), eq(users.status, 'active')));
 	if (person === undefined) return undefined;
-	const granted = await findAdminRoles(db, userId);
-	if (slug === undefined) return { roles: granted };
+	const access = {
+		roles: await findAdminRoles(db, userId),
+		emailVerified: person.emailVerifiedAt !== null,
+	};
+	if (slug === undefined) return access;
 	const [membership] = await db
 		.select({ role: realmMembers.role })
 		.from(realmMembers)
 		.innerJoin(realms, eq(realms.id, realmMembers.realmId))
 		.where(and(eq(realms.slug, slug), eq(realmMembers.userId, userId)));
-	return isAdminRole(membership?.role)
-		? { roles: granted, member: membership.role }
-		: { roles: granted };
+	return isAdminRole(membership?.role) ? { ...access, member: membership.role } : access;
 }

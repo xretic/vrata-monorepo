@@ -261,7 +261,8 @@
 		"decline": "Odmítnout",
 		"emptyTitle": "Zatím nejste v žádné organizaci",
 		"emptyText": "Vytvořte si vlastní, nebo někoho požádejte o pozvánku.",
-		"emptyInvited": "Organizace na tomto serveru vytvářejí jen jeho provozovatelé. Požádejte vlastníka, aby pozval {email}."
+		"emptyInvited": "Organizace na tomto serveru vytvářejí jen jeho provozovatelé. Požádejte vlastníka, aby pozval {email}.",
+		"emptyUnconfirmed": "Nejdřív potvrďte {email}: otevřete odkaz v e-mailu, který jsme tam poslali, a načtěte tuto stránku znovu. Pokud ho nenajdete, odhlaste se a obnovte si heslo."
 	},
 	"newOrganization": {
 		"title": "Nová organizace",

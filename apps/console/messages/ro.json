@@ -261,7 +261,8 @@
 		"decline": "Refuză",
 		"emptyTitle": "Nu faceți încă parte din nicio organizație",
 		"emptyText": "Creați propria organizație sau cereți cuiva să vă invite în a sa.",
-		"emptyInvited": "Doar cei care administrează acest server creează organizații. Rugați un proprietar să invite {email}."
+		"emptyInvited": "Doar cei care administrează acest server creează organizații. Rugați un proprietar să invite {email}.",
+		"emptyUnconfirmed": "Confirmați mai întâi {email}: deschideți linkul din e-mailul trimis acolo și reîncărcați această pagină. Dacă nu îl găsiți, deconectați-vă și resetați-vă parola."
 	},
 	"newOrganization": {
 		"title": "Organizație nouă",

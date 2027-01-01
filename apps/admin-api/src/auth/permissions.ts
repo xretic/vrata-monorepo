@@ -22,7 +22,10 @@ const MEMBER: Readonly<Record<AdminRole, readonly Permission[]>> = Object.freeze
 	owner: ['read', 'write', 'manage_members'],
 });
 
-export function permissionsOf({ roles, member }: AdminAccess): ReadonlySet<Permission> {
+export function permissionsOf({
+	roles,
+	member,
+}: Pick<AdminAccess, 'roles' | 'member'>): ReadonlySet<Permission> {
 	return new Set([
 		...roles.flatMap((role) => OPERATOR[role]),
 		...(member === undefined ? [] : MEMBER[member]),

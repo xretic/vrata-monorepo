@@ -261,7 +261,8 @@
 		"decline": "拒绝",
 		"emptyTitle": "您还不属于任何组织",
 		"emptyText": "创建您自己的组织，或请他人邀请您加入。",
-		"emptyInvited": "只有此服务器的管理人员可以创建组织。请让所有者邀请 {email}。"
+		"emptyInvited": "只有此服务器的管理人员可以创建组织。请让所有者邀请 {email}。",
+		"emptyUnconfirmed": "请先确认 {email}：打开我们发送到该邮箱的邮件中的链接，然后刷新此页面。如果找不到邮件，请退出登录并重置密码。"
 	},
 	"newOrganization": {
 		"title": "新建组织",

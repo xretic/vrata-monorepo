@@ -4,9 +4,13 @@ import { describe, expect, it } from 'vitest';
 import type { AdminPrincipal } from '../auth/admin.guard.js';
 import { realmBody } from './http.js';
 
-function permissions(slug: string, access: AdminAccess, role: 'owner' | 'viewer' | null = null) {
+function permissions(
+	slug: string,
+	access: Omit<AdminAccess, 'emailVerified'>,
+	role: 'owner' | 'viewer' | null = null,
+) {
 	const realm = { slug, displayName: slug, createdAt: new Date(0), role };
-	const admin = { access } as AdminPrincipal;
+	const admin = { access: { ...access, emailVerified: true } } as AdminPrincipal;
 	return realmBody(realm, admin).permissions;
 }
 

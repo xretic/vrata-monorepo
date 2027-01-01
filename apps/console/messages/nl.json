@@ -261,7 +261,8 @@
 		"decline": "Weigeren",
 		"emptyTitle": "Je zit nog niet in een organisatie",
 		"emptyText": "Maak er zelf een of vraag iemand om je uit te nodigen.",
-		"emptyInvited": "Alleen de beheerders van deze server maken organisaties. Vraag een eigenaar om {email} uit te nodigen."
+		"emptyInvited": "Alleen de beheerders van deze server maken organisaties. Vraag een eigenaar om {email} uit te nodigen.",
+		"emptyUnconfirmed": "Bevestig eerst {email}: open de link in de e-mail die we daarheen hebben gestuurd en laad deze pagina opnieuw. Kun je die niet vinden, log dan uit en stel je wachtwoord opnieuw in."
 	},
 	"newOrganization": {
 		"title": "Nieuwe organisatie",

@@ -70,7 +70,7 @@ All under `/v1`, every one with `@AdminRoute`; bodies and queries are the Zod co
 | `GET /v1/capabilities` | read | API version, features, license state, extensions (ADR-0014 §5) |
 | `GET /v1/realms` | signed_in | realms (organizations) of the caller by slug, all for an operator; each with the caller's role and permissions |
 | `GET /v1/realms/{realm}` | read | one of them |
-| `POST /v1/realms` | signed_in | operators with write, or everybody (3 each, ever) when `VRATA_CONSOLE_REGISTRATION=open`; the caller becomes the owner. B1.27: slug (permanent; `system` and similar are reserved), display name, e-mail language, open registration or not (required: nothing else creates users yet), optional session limits (SEC-SESS-05); `409` for a taken slug. Editing comes with B3.1 |
+| `POST /v1/realms` | signed_in | operators with write, or everybody with a confirmed address (3 each, ever) when `VRATA_CONSOLE_REGISTRATION=open`; the caller becomes the owner. B1.27: slug (permanent; `system` and similar are reserved), display name, e-mail language, open registration or not (required: nothing else creates users yet), optional session limits (SEC-SESS-05); `409` for a taken slug. Editing comes with B3.1 |
 | `GET /v1/realms/{realm}/clients` · `GET …/clients/{clientId}` | read | `{ clientId, name, verifyEmailUri, resetPasswordUri, … }`, never a secret |
 | `POST /v1/realms/{realm}/clients` | write | B1.33: `201 { client, clientSecret }`: the secret is generated server-side and shown once; both pages are required (SEC-API-06); `409 conflict` for a taken `client_id` (unique across realms) and in `system` |
 | `PUT …/clients/{clientId}` | write | replaces the name and the two pages, all fields always; the secret stays; `409` in `system` |

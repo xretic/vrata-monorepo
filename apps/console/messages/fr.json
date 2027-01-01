@@ -261,7 +261,8 @@
 		"decline": "Refuser",
 		"emptyTitle": "Vous n’êtes encore dans aucune organisation",
 		"emptyText": "Créez la vôtre ou demandez à quelqu’un de vous inviter.",
-		"emptyInvited": "Seuls les responsables de ce serveur créent des organisations. Demandez à un propriétaire d’inviter {email}."
+		"emptyInvited": "Seuls les responsables de ce serveur créent des organisations. Demandez à un propriétaire d’inviter {email}.",
+		"emptyUnconfirmed": "Confirmez d’abord {email} : ouvrez le lien de l’e-mail que nous y avons envoyé, puis rechargez cette page. Si vous ne le trouvez pas, déconnectez-vous et réinitialisez votre mot de passe."
 	},
 	"newOrganization": {
 		"title": "Nouvelle organisation",

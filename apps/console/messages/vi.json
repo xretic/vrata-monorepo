@@ -261,7 +261,8 @@
 		"decline": "Từ chối",
 		"emptyTitle": "Bạn chưa thuộc tổ chức nào",
 		"emptyText": "Hãy tạo tổ chức của riêng bạn, hoặc nhờ ai đó mời bạn vào tổ chức của họ.",
-		"emptyInvited": "Chỉ những người vận hành máy chủ này mới tạo được tổ chức. Hãy nhờ một chủ sở hữu mời {email}."
+		"emptyInvited": "Chỉ những người vận hành máy chủ này mới tạo được tổ chức. Hãy nhờ một chủ sở hữu mời {email}.",
+		"emptyUnconfirmed": "Trước tiên hãy xác nhận {email}: mở liên kết trong email chúng tôi đã gửi đến đó, rồi tải lại trang này. Nếu không tìm thấy, hãy đăng xuất và đặt lại mật khẩu."
 	},
 	"newOrganization": {
 		"title": "Tổ chức mới",

@@ -261,7 +261,8 @@
 		"decline": "Tolak",
 		"emptyTitle": "Anda belum berada di organisasi mana pun",
 		"emptyText": "Buat organisasi sendiri, atau minta seseorang mengundang Anda.",
-		"emptyInvited": "Hanya pengelola server ini yang membuat organisasi. Minta pemilik untuk mengundang {email}."
+		"emptyInvited": "Hanya pengelola server ini yang membuat organisasi. Minta pemilik untuk mengundang {email}.",
+		"emptyUnconfirmed": "Konfirmasikan {email} terlebih dahulu: buka tautan di email yang kami kirim ke sana, lalu muat ulang halaman ini. Jika tidak menemukannya, keluar dan atur ulang kata sandi Anda."
 	},
 	"newOrganization": {
 		"title": "Organisasi baru",

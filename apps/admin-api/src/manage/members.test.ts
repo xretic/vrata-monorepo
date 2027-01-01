@@ -22,6 +22,7 @@ import { fakeServices, INVITATION_ID, LAST_OWNER_ID, REALM_ID, USER_ID } from '.
 let operator: readonly AdminRole[] = [];
 let member: { readonly realm: string; readonly role: AdminRole } | undefined;
 let active = true;
+let emailVerified = true;
 let key: Awaited<ReturnType<typeof testKey>>;
 let fake: ReturnType<typeof fakeServices>;
 let app: NestFastifyApplication;
@@ -32,6 +33,7 @@ const findAccess = (_id: string, realm?: string): Promise<AdminAccess | undefine
 	if (!active) return Promise.resolve(undefined);
 	return Promise.resolve({
 		roles: operator,
+		emailVerified,
 		...(member !== undefined && member.realm === realm ? { member: member.role } : {}),
 	});
 };
@@ -63,6 +65,7 @@ beforeEach(() => {
 	operator = [];
 	member = { realm: 'acme', role: 'owner' };
 	active = true;
+	emailVerified = true;
 	fake.calls.length = 0;
 });
 
@@ -232,6 +235,19 @@ describe('/v1/realms for people', () => {
 		expect(await status('POST', 'realms', { body, from: closed })).toBe(403);
 		operator = ['admin'];
 		expect(await status('POST', 'realms', { body, from: closed })).toBe(201);
+	});
+
+	it('SEC-ORG-03: a person whose address is not confirmed creates none, where everybody may', async () => {
+		const body = { ...beta, slug: 'delta' };
+		emailVerified = false;
+		expect(await status('POST', 'realms', { body })).toBe(403);
+		expect(fake.calls).toEqual([]);
+		expect((await call('GET', 'me')).json()).toMatchObject({ permissions: [] });
+		operator = ['viewer'];
+		expect(await status('POST', 'realms', { body })).toBe(403);
+		// Whoever runs the server was let in by another operator.
+		operator = ['admin'];
+		expect(await status('POST', 'realms', { body })).toBe(201);
 	});
 });
 
