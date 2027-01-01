@@ -40,6 +40,8 @@ import { SunIcon as Sun } from '@phosphor-icons/react/dist/ssr/Sun';
 import { MoonIcon as Moon } from '@phosphor-icons/react/dist/ssr/Moon';
 import { DesktopIcon as Desktop } from '@phosphor-icons/react/dist/ssr/Desktop';
 import { EnvelopeSimpleOpenIcon as EnvelopeSimpleOpen } from '@phosphor-icons/react/dist/ssr/EnvelopeSimpleOpen';
+import { EyeIcon as Eye } from '@phosphor-icons/react/dist/ssr/Eye';
+import { EyeSlashIcon as EyeSlash } from '@phosphor-icons/react/dist/ssr/EyeSlash';
 import type { ComponentType } from 'react';
 
 export interface IconProps {
@@ -105,4 +107,6 @@ export const MoreIcon = /* @__PURE__ */ decoration(CaretDown);
 export const LightIcon = /* @__PURE__ */ decoration(Sun);
 export const DarkIcon = /* @__PURE__ */ decoration(Moon);
 export const SystemIcon = /* @__PURE__ */ decoration(Desktop);
+export const ShowIcon = /* @__PURE__ */ decoration(Eye);
+export const HideIcon = /* @__PURE__ */ decoration(EyeSlash);
 export const MailSentIcon = /* @__PURE__ */ decoration(EnvelopeSimpleOpen);
