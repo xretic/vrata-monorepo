@@ -26,8 +26,11 @@ export function SettingsPage({
 }: SettingsPageProps) {
 	const t = useTranslations();
 	const format = useFormatter();
-	const memberships = realms.flatMap(({ displayName, role: own }) =>
-		own === null ? [] : [[displayName, <RoleName key="role" role={own} />] as const],
+	const memberships = realms.flatMap(({ slug, displayName, role: own }) =>
+		own === null
+			? []
+			: // Names are not unique; the slug is.
+				[[`${displayName} (${slug})`, <RoleName key="role" role={own} />] as const],
 	);
 	const date = (value: string) =>
 		`${format.dateTime(new Date(value), { dateStyle: 'long', timeStyle: 'short' })} UTC`;

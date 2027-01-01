@@ -125,7 +125,7 @@ export function UserAccess({ realm, user, readOnly }: UserAccessProps) {
 					command.mutate('disable');
 				}}
 			>
-				<table className="mt-5 w-full table-fixed text-start [&_td]:py-2.5 [&_td]:pe-3 [&_th]:py-2.5 [&_th]:pe-3 [&_th]:font-medium">
+				<table className="mt-5 w-full table-fixed [&_td]:py-2.5 [&_td]:pe-3 [&_th]:py-2.5 [&_th]:pe-3 [&_th]:text-start [&_th]:font-medium">
 					<thead className="text-sm text-muted-foreground">
 						<tr>
 							<th scope="col">{t('change')}</th>
