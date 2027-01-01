@@ -15,7 +15,7 @@ export function AuditTable({ events }: AuditTableProps) {
 	const format = useFormatter();
 	if (events.length === 0) return <p className="text-muted-foreground">{t('noEvents')}</p>;
 	return (
-		<table className="w-full table-fixed text-start [&_td]:py-2.5 [&_td]:pe-3 [&_th]:py-2.5 [&_th]:pe-3 [&_th]:font-medium">
+		<table className="w-full table-fixed [&_td]:py-2.5 [&_td]:pe-3 [&_th]:py-2.5 [&_th]:pe-3 [&_th]:text-start [&_th]:font-medium">
 			<thead className="text-sm text-muted-foreground">
 				<tr>
 					<th scope="col">{t('time')}, UTC</th>

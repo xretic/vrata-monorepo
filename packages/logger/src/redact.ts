@@ -33,6 +33,9 @@ export const REDACTED_KEYS = [
 	'idTokenHint',
 	'logoutToken',
 	'cookieKeys',
+	/** Headless API (ADR-0022): a finished sign-in, and one that waits for its second factor. */
+	'authorizationCode',
+	'authSession',
 ] as const;
 
 const normalize = (key: string): string => key.toLowerCase().replace(/[-_]/g, '');

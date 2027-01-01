@@ -52,7 +52,8 @@ beforeAll(async () => {
 		{
 			auth: {
 				verify,
-				findAccess: (id) => Promise.resolve({ roles: roles.get(id) ?? [] }),
+				findAccess: (id) =>
+					Promise.resolve({ roles: roles.get(id) ?? [], emailVerified: true }),
 				openRegistration: false,
 			},
 			services: fake.services,

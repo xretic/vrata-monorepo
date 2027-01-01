@@ -104,6 +104,10 @@ const totp = createTotpService({
 	accountLabel: () => Promise.resolve(ACCOUNT.email),
 });
 
+const challenges = createChallenges([randomToken()]);
+/** The last challenge that the idp made. */
+let issued: ReturnType<typeof challenges.create> | undefined;
+
 let registry: ProviderRegistry;
 
 beforeAll(async () => {
@@ -184,7 +188,10 @@ beforeAll(async () => {
 					signIn: (...args) => limits.signIn(...args),
 					allow: (...args) => limits.allow(...args),
 				},
-				challenges: createChallenges([randomToken()]),
+				challenges: {
+					...challenges,
+					create: (what) => (issued = challenges.create(what)),
+				},
 				limited: (event) => {
 					limitEvents.push(event);
 					return Promise.resolve();
@@ -721,9 +728,11 @@ describe('SEC-AUTH-04: rate limits (B1.12)', () => {
 
 	/** What the page does with the answer. */
 	function proofFor(body: string) {
-		const { salt, challenge, expires, signature } = challengeRequired.parse(
-			JSON.parse(body),
-		).challenge;
+		if (issued === undefined) throw new Error('no challenge was made');
+		// The answer holds it as it was made; the hashes below start from our own copy, or CodeQL takes the
+		// answer to a password for the password.
+		expect(challengeRequired.parse(JSON.parse(body)).challenge).toEqual(issued);
+		const { salt, challenge, expires, signature } = issued;
 		let number = 0;
 		while (Buffer.from(sha256(`${salt}.${String(number)}`)).toString('hex') !== challenge)
 			number += 1;

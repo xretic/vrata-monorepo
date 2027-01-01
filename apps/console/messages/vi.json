@@ -195,6 +195,8 @@
 		},
 		"actions": {
 			"admin_bootstrap": "Đã tạo quản trị viên đầu tiên",
+			"admin_recovered": "Đã khôi phục quyền truy cập quản trị viên",
+			"signing_key_revoked": "Đã thu hồi khóa ký",
 			"realm_created": "Đã tạo tổ chức",
 			"client_created": "Đã tạo ứng dụng",
 			"client_updated": "Đã thay đổi ứng dụng",
@@ -210,6 +212,9 @@
 			"user_disabled": "Đã vô hiệu hóa người dùng",
 			"user_enabled": "Đã kích hoạt người dùng",
 			"user_sessions_revoked": "Đã kết thúc các phiên",
+			"user_logout": "Đăng xuất",
+			"user_mfa_enrolled": "Đã thêm ứng dụng xác thực",
+			"user_mfa_verified": "Kiểm tra yếu tố thứ hai",
 			"member_invited": "Đã mời một người vào nhóm",
 			"member_invitation_withdrawn": "Đã rút lại lời mời",
 			"member_invitation_declined": "Đã từ chối lời mời",
@@ -256,7 +261,8 @@
 		"decline": "Từ chối",
 		"emptyTitle": "Bạn chưa thuộc tổ chức nào",
 		"emptyText": "Hãy tạo tổ chức của riêng bạn, hoặc nhờ ai đó mời bạn vào tổ chức của họ.",
-		"emptyInvited": "Chỉ những người vận hành máy chủ này mới tạo được tổ chức. Hãy nhờ một chủ sở hữu mời {email}."
+		"emptyInvited": "Chỉ những người vận hành máy chủ này mới tạo được tổ chức. Hãy nhờ một chủ sở hữu mời {email}.",
+		"emptyUnconfirmed": "Trước tiên hãy xác nhận {email}: mở liên kết trong email chúng tôi đã gửi đến đó, rồi tải lại trang này. Nếu không tìm thấy, hãy đăng xuất và đặt lại mật khẩu."
 	},
 	"newOrganization": {
 		"title": "Tổ chức mới",

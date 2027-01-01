@@ -49,6 +49,8 @@ const details = async (action: string) =>
 			[action],
 		)
 	).rows.map((row) => row.details);
+/** What `findAccess` says about a confirmed account without any role. */
+const nothing = { roles: [], emailVerified: true };
 const open = async (slug: string, owner: string, maxCreated?: number) =>
 	admin(() =>
 		createRealm(
@@ -93,14 +95,26 @@ beforeEach(async () => {
 });
 
 describe('access', () => {
+	it('SEC-ORG-03: says whether the address of the account is confirmed', async () => {
+		const carol = await person('carol@example.test', system, false);
+		const verified = async () => (await admin(() => findAccess(t.db, carol)))?.emailVerified;
+		expect(await verified()).toBe(false);
+		await t.pg.query(`update vrata.users set email_verified_at = now() where id = $1`, [carol]);
+		expect(await verified()).toBe(true);
+	});
+
 	it('SEC-ORG-01: a member has a role in their organization and in no other', async () => {
 		const access = (id: string, slug?: string) => admin(() => findAccess(t.db, id, slug));
-		expect(await access(ann, 'acme')).toEqual({ roles: [], member: 'owner' });
-		expect(await access(ann, 'other')).toEqual({ roles: [] });
-		expect(await access(ann, 'system')).toEqual({ roles: [] });
-		expect(await access(ann, 'nobody')).toEqual({ roles: [] });
-		expect(await access(ann)).toEqual({ roles: [] });
-		expect(await access(bob, 'acme')).toEqual({ roles: [] });
+		expect(await access(ann, 'acme')).toEqual({
+			roles: [],
+			emailVerified: true,
+			member: 'owner',
+		});
+		expect(await access(ann, 'other')).toEqual(nothing);
+		expect(await access(ann, 'system')).toEqual(nothing);
+		expect(await access(ann, 'nobody')).toEqual(nothing);
+		expect(await access(ann)).toEqual(nothing);
+		expect(await access(bob, 'acme')).toEqual(nothing);
 	});
 
 	it('SEC-ORG-01: nobody outside of the system realm has access, nor a disabled account', async () => {
@@ -339,7 +353,7 @@ describe('invitations', () => {
 			ok: true,
 		});
 		expect(await answer(bob, next)).toEqual({ ok: false });
-		expect(await admin(() => findAccess(t.db, bob, 'acme'))).toEqual({ roles: [] });
+		expect(await admin(() => findAccess(t.db, bob, 'acme'))).toEqual(nothing);
 	});
 
 	it('replaces an open invitation, and refuses a member, whose role stays', async () => {
@@ -369,7 +383,7 @@ describe('invitations', () => {
 		// Past every function that would have withdrawn it.
 		await t.pg.query(`update vrata.realm_members set role = 'admin' where user_id = $1`, [ann]);
 		expect(await answer(bob, id)).toEqual({ ok: false });
-		expect(await admin(() => findAccess(t.db, bob, 'acme'))).toEqual({ roles: [] });
+		expect(await admin(() => findAccess(t.db, bob, 'acme'))).toEqual(nothing);
 		// They can still say no.
 		expect(await admin(() => answerInvitation(t.db, id, 'declined', by(bob)))).toMatchObject({
 			ok: true,

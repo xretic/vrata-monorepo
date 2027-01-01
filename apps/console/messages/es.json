@@ -195,6 +195,8 @@
 		},
 		"actions": {
 			"admin_bootstrap": "Primer administrador creado",
+			"admin_recovered": "Acceso de administrador restablecido",
+			"signing_key_revoked": "Clave de firma revocada",
 			"realm_created": "Organización creada",
 			"client_created": "Aplicación creada",
 			"client_updated": "Aplicación modificada",
@@ -210,6 +212,9 @@
 			"user_disabled": "Usuario desactivado",
 			"user_enabled": "Usuario activado",
 			"user_sessions_revoked": "Sesiones cerradas",
+			"user_logout": "Cierre de sesión",
+			"user_mfa_enrolled": "Aplicación de autenticación añadida",
+			"user_mfa_verified": "Comprobación del segundo factor",
 			"member_invited": "Persona invitada al equipo",
 			"member_invitation_withdrawn": "Invitación retirada",
 			"member_invitation_declined": "Invitación rechazada",
@@ -256,7 +261,8 @@
 		"decline": "Rechazar",
 		"emptyTitle": "Aún no estás en ninguna organización",
 		"emptyText": "Crea la tuya o pide a alguien que te invite a la suya.",
-		"emptyInvited": "Solo quienes administran este servidor crean organizaciones. Pide a un propietario que invite a {email}."
+		"emptyInvited": "Solo quienes administran este servidor crean organizaciones. Pide a un propietario que invite a {email}.",
+		"emptyUnconfirmed": "Primero confirma {email}: abre el enlace del correo que enviamos a esa dirección y vuelve a cargar esta página. Si no lo encuentras, cierra sesión y restablece tu contraseña."
 	},
 	"newOrganization": {
 		"title": "Nueva organización",

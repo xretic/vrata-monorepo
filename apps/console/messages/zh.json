@@ -195,6 +195,8 @@
 		},
 		"actions": {
 			"admin_bootstrap": "已创建首位管理员",
+			"admin_recovered": "已恢复管理员访问权限",
+			"signing_key_revoked": "已撤销签名密钥",
 			"realm_created": "已创建组织",
 			"client_created": "已创建应用",
 			"client_updated": "已更改应用",
@@ -210,6 +212,9 @@
 			"user_disabled": "已停用用户",
 			"user_enabled": "已启用用户",
 			"user_sessions_revoked": "已结束会话",
+			"user_logout": "退出登录",
+			"user_mfa_enrolled": "已添加身份验证器应用",
+			"user_mfa_verified": "第二重验证检查",
 			"member_invited": "已邀请成员加入团队",
 			"member_invitation_withdrawn": "已撤回邀请",
 			"member_invitation_declined": "已拒绝邀请",
@@ -256,7 +261,8 @@
 		"decline": "拒绝",
 		"emptyTitle": "您还不属于任何组织",
 		"emptyText": "创建您自己的组织，或请他人邀请您加入。",
-		"emptyInvited": "只有此服务器的管理人员可以创建组织。请让所有者邀请 {email}。"
+		"emptyInvited": "只有此服务器的管理人员可以创建组织。请让所有者邀请 {email}。",
+		"emptyUnconfirmed": "请先确认 {email}：打开我们发送到该邮箱的邮件中的链接，然后刷新此页面。如果找不到邮件，请退出登录并重置密码。"
 	},
 	"newOrganization": {
 		"title": "新建组织",

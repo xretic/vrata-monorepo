@@ -73,7 +73,7 @@ docker compose -f compose.prod.yaml up -d --force-recreate --no-deps console
 
 By default only people whom an organization invited can open an account there, and only operators create
 organizations: the right choice when a company runs Vrata for itself. With `VRATA_CONSOLE_REGISTRATION=open`
-in `/etc/vrata/vrata.env` anybody registers and creates up to three organizations of their own
+in `/etc/vrata/vrata.env` anybody registers and, once the address is confirmed, creates up to three organizations of their own
 ([ADR-0024](../adr/0024-self-service-organizations.md)). Either way everybody sees only their own ones.
 
 ## E-mail

@@ -250,7 +250,10 @@ export const meResponse = z.strictObject({
 	sub: z.string(),
 	/** May grow. */
 	roles: z.array(z.string()),
-	/** As an operator, in every realm; and `create_realms`, for whoever may do that. May grow. */
+	/**
+	 * As an operator, in every realm; and `create_realms`, for whoever may do that: operators, and
+	 * everybody with a confirmed address where registration is open. May grow.
+	 */
 	permissions: z.array(z.string()),
 	/** Whether the token shows a second factor, which writes need. */
 	mfa: z.boolean(),

@@ -22,12 +22,13 @@ company that runs Vrata for itself does not want strangers in its console; a hos
 | Value | Who can register for the console | Who can create an organization |
 |---|---|---|
 | `invited` | an address with an open invitation | operators with `write` |
-| `open` | anybody | everybody with an account |
+| `open` | anybody | everybody whose address is confirmed |
 
 With `invited` a stranger who registers gets the same answer as everybody and no mail; the attempt is audited.
 
 **3. The way in**: register, confirm the e-mail, set up an authenticator app (SEC-AUTH-11 stays: a second factor for
-everybody in `system`), create an organization.
+everybody in `system`), create an organization. The sign-in works before the address is confirmed, so admin-api
+checks it when somebody creates one: otherwise a stranger could invite people in the name of another person's address.
 
 **4. Membership is a table**: `realm_members (realm_id, user_id, role)`. The user belongs to `system`, the realm is
 any other one. Roles:

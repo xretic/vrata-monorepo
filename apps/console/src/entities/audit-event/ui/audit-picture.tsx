@@ -35,6 +35,9 @@ const PICTURES: Readonly<Record<ActionKey, Icon>> = {
 	user_disabled: DisableIcon,
 	user_enabled: EnableIcon,
 	user_sessions_revoked: SignOutIcon,
+	user_logout: SignOutIcon,
+	user_mfa_enrolled: SecureIcon,
+	user_mfa_verified: SecureIcon,
 	token_reuse_detected: DangerIcon,
 	realm_created: AddIcon,
 	member_invited: MailIcon,
@@ -48,6 +51,8 @@ const PICTURES: Readonly<Record<ActionKey, Icon>> = {
 	client_updated: EditIcon,
 	client_secret_rotated: KeyIcon,
 	admin_bootstrap: SecureIcon,
+	admin_recovered: SecureIcon,
+	signing_key_revoked: KeyIcon,
 };
 
 export function AuditPicture({ action, outcome }: Pick<AuditEvent, 'action' | 'outcome'>) {

@@ -73,7 +73,8 @@ beforeAll(async () => {
 			issuer: ISSUER,
 			loadKeys: () => Promise.resolve([key.publicJwk]),
 		}),
-		findAccess: (userId) => Promise.resolve({ roles: roles.get(userId) ?? [] }),
+		findAccess: (userId) =>
+			Promise.resolve({ roles: roles.get(userId) ?? [], emailVerified: true }),
 		openRegistration: false,
 	};
 	@Module({

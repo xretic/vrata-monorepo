@@ -105,7 +105,7 @@ codes used in parallel, two relays. A new lock or "exactly once" rule needs a te
   the 5-per-15-minutes limit from @vrata/domain, stores the accepted step (no replay) and
   audits the outcome.
 - `loadPublicSigningKeys(db, realmSlug)`, `findAccess(db, userId, slug?)` (B1.19, B1.34, admin-api):
-  public JWKs only; the roles of an active `system` realm user as an operator and in that organization.
+  public JWKs only; the roles of an active `system` realm user as an operator and in that organization, and whether their address is confirmed.
 - Management for admin-api (B1.20, B1.33): `listClients`, `getClient`, `createClient` (secret generated
   and encrypted here, returned once), `updateClient`, `rotateClientSecret`; the three writes refuse the `system`
   realm (SEC-API-02), and the worker reads the pages with `findEmailLinkPages` (SEC-API-06); `searchUsers`,

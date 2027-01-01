@@ -23,6 +23,7 @@ export default async function Page({ searchParams }: PageProps<'/organizations'>
 				invitations={invitations.items}
 				canCreate={me.canCreateRealms}
 				email={me.account?.email}
+				emailVerified={me.account?.emailVerified ?? true}
 			/>
 		</Shell>
 	);

@@ -40,4 +40,14 @@ describe('audit events', () => {
 		);
 		expect(auditActionKey('user.teleported')).toBeUndefined();
 	});
+
+	it.each([
+		'user.logout',
+		'user.mfa_enrolled',
+		'user.mfa_verified',
+		'signing_key.revoked',
+		'admin.recovered',
+	])('has a name for %s, which the server writes', (action) => {
+		expect(auditActionKey(action)).toBeDefined();
+	});
 });

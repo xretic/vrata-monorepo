@@ -195,6 +195,8 @@
 		},
 		"actions": {
 			"admin_bootstrap": "Administrator pertama dibuat",
+			"admin_recovered": "Akses administrator dipulihkan",
+			"signing_key_revoked": "Kunci penandatanganan dicabut",
 			"realm_created": "Organisasi dibuat",
 			"client_created": "Aplikasi dibuat",
 			"client_updated": "Aplikasi diubah",
@@ -210,6 +212,9 @@
 			"user_disabled": "Pengguna dinonaktifkan",
 			"user_enabled": "Pengguna diaktifkan",
 			"user_sessions_revoked": "Sesi diakhiri",
+			"user_logout": "Keluar",
+			"user_mfa_enrolled": "Aplikasi autentikator ditambahkan",
+			"user_mfa_verified": "Pemeriksaan faktor kedua",
 			"member_invited": "Orang diundang ke tim",
 			"member_invitation_withdrawn": "Undangan ditarik",
 			"member_invitation_declined": "Undangan ditolak",
@@ -256,7 +261,8 @@
 		"decline": "Tolak",
 		"emptyTitle": "Anda belum berada di organisasi mana pun",
 		"emptyText": "Buat organisasi sendiri, atau minta seseorang mengundang Anda.",
-		"emptyInvited": "Hanya pengelola server ini yang membuat organisasi. Minta pemilik untuk mengundang {email}."
+		"emptyInvited": "Hanya pengelola server ini yang membuat organisasi. Minta pemilik untuk mengundang {email}.",
+		"emptyUnconfirmed": "Konfirmasikan {email} terlebih dahulu: buka tautan di email yang kami kirim ke sana, lalu muat ulang halaman ini. Jika tidak menemukannya, keluar dan atur ulang kata sandi Anda."
 	},
 	"newOrganization": {
 		"title": "Organisasi baru",
