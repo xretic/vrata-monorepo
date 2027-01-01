@@ -349,12 +349,9 @@ describe('SEC-DATA-02: least-privilege grants', () => {
 		for (const role of ROLES) {
 			expect(await columnPrivilege(role, 'users', 'realm_id', 'UPDATE')).toBe(false);
 			expect(await columnPrivilege(role, 'oidc_clients', 'realm_id', 'UPDATE')).toBe(false);
-			for (const column of ['slug', 'settings', 'display_name'])
+			// `branding` too: nothing uses it since ADR-0023.
+			for (const column of ['slug', 'settings', 'display_name', 'branding', 'updated_at'])
 				expect(await columnPrivilege(role, 'realms', column, 'UPDATE')).toBe(false);
-			// F1.2: admin-api saves how the sign-in pages look, nobody else does.
-			expect(await columnPrivilege(role, 'realms', 'branding', 'UPDATE')).toBe(
-				role === 'vrata_admin',
-			);
 		}
 		expect(await columnPrivilege('vrata_admin', 'users', 'status', 'UPDATE')).toBe(true);
 		expect(await columnPrivilege('vrata_admin', 'users', 'email', 'UPDATE')).toBe(false);
