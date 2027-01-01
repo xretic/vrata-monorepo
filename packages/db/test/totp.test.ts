@@ -247,6 +247,8 @@ describe('attemptTotp', () => {
 		).toEqual({
 			ok: false,
 			reason: 'rate_limited',
+			// The window began with the first wrong code, a minute ago.
+			retryAfterSeconds: 14 * 60,
 		});
 		const after = later(15 * 60_000);
 		expect(
@@ -292,7 +294,32 @@ describe('attemptTotp', () => {
 			await idp(() =>
 				attemptTotp(t.db, keyring, acme, id, '000000', SIGNED_IN, { now: later(10) }),
 			),
-		).toEqual({ ok: false, reason: 'rate_limited' });
+		).toMatchObject({ ok: false, reason: 'rate_limited' });
+	});
+
+	it('SEC-API-05: the audit event names the site that sent the address', async () => {
+		const id = await user('site@example.test');
+		await enrolled(id);
+		const request = { ip: '203.0.113.7', headlessClientId: 'shop' };
+		await idp(() =>
+			attemptTotp(t.db, keyring, acme, id, '000000', SIGNED_IN, { now, request }),
+		);
+		const { rows } = await t.pg.query(
+			`select host(ip) as ip, details from vrata.audit_events
+       where target_id = $1 and action = 'user.mfa_verified'`,
+			[id],
+		);
+		expect(rows).toEqual([
+			{
+				ip: '203.0.113.7',
+				details: {
+					method: 'totp',
+					client_id: 'shop',
+					headless: true,
+					reason: 'invalid_code',
+				},
+			},
+		]);
 	});
 
 	it('refuses users without a factor, of another realm, or disabled', async () => {

@@ -56,7 +56,19 @@ describe('clients', () => {
 			client_id: 'web',
 			client_secret: secret,
 			first_party: true,
+			headless: false,
 		});
+	});
+
+	it('SEC-API-02: tells the idp whether an administrator turned the headless API on', async () => {
+		const client = { realmId: acme, clientId: 'site', metadata, secret: randomToken() };
+		await t.as('vrata_admin', () => insertClient(t.db, keyring, client));
+		const headless = async () =>
+			(await t.as('vrata_idp', () => findClient(t.db, keyring, acme, 'site')))?.headless;
+		await t.pg.query(`update vrata.oidc_clients set headless = true where id = 'site'`);
+		expect(await headless()).toBe(true);
+		await t.pg.query(`update vrata.oidc_clients set headless = false where id = 'site'`);
+		expect(await headless()).toBe(false);
 	});
 
 	it('returns public clients without a secret, and never a client of another realm', async () => {
@@ -78,7 +90,7 @@ describe('clients', () => {
 		).toBeUndefined();
 	});
 
-	it.each(['client_id', 'client_secret', 'first_party'])(
+	it.each(['client_id', 'client_secret', 'first_party', 'headless'])(
 		'refuses metadata that carries %s',
 		async (key) => {
 			await expect(

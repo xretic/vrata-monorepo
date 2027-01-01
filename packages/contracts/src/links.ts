@@ -6,6 +6,7 @@
 // page posts it to the idp in a request body.
 
 import { z } from 'zod';
+import { redirectUri } from './uri.js';
 
 export type AccountLinkPage = 'reset-password' | 'verify-email';
 
@@ -19,6 +20,16 @@ export function accountLink(realmUrl: string, page: AccountLinkPage, token: stri
 		throw new TypeError('realmUrl must be <origin>/realms/<realm>');
 	}
 	return `${base.origin}${base.pathname}/account/${page}#token=${token}`;
+}
+
+/**
+ * SEC-API-06: a link to the page of a site, exactly as an administrator registered it. The token is in
+ * the fragment here too: the page posts it to the site's backend, which sends it to the headless API.
+ */
+export function siteLink(registered: string, token: string): string {
+	if (!TOKEN.test(token)) throw new TypeError('token must be 32 random bytes in base64url');
+	const page = redirectUri.parse(registered);
+	return `${page}#token=${token}`;
 }
 
 /** The session-bound secret oidc-provider makes for one sign-out: 24 bytes in hex or a nanoid. */

@@ -24,6 +24,16 @@ export interface MfaPolicy {
 
 type Due = 'verify' | 'enroll' | undefined;
 
+/** What an account that has only given its password still has to do. */
+export async function secondFactorDue(
+	policy: MfaPolicy,
+	accountId: string,
+	requested = false,
+): Promise<Due> {
+	if (await policy.hasFactor(accountId)) return 'verify';
+	return policy.required || requested ? 'enroll' : undefined;
+}
+
 function requestedMfa(ctx: KoaContextWithOIDC): boolean {
 	const values = ctx.oidc.params?.['acr_values'];
 	return typeof values === 'string' && values.split(' ').includes(ACR.mfa);
@@ -39,8 +49,7 @@ function dueFor(policy: MfaPolicy) {
 				const { accountId, amr } = ctx.oidc.session ?? {};
 				// Without an account the login prompt runs first.
 				if (accountId === undefined || amr?.includes('otp') === true) return undefined;
-				if (await policy.hasFactor(accountId)) return 'verify';
-				return policy.required || requestedMfa(ctx) ? 'enroll' : undefined;
+				return secondFactorDue(policy, accountId, requestedMfa(ctx));
 			})();
 			cache.set(ctx, due);
 		}

@@ -75,7 +75,11 @@ const totp = createTotpService({
 			return Promise.resolve({ ok: false, reason: 'revoked' as const });
 		}
 		if (!mfaAttemptAllowed(mfaFailures.get(userId), now).allowed) {
-			return Promise.resolve({ ok: false, reason: 'rate_limited' as const });
+			return Promise.resolve({
+				ok: false,
+				reason: 'rate_limited' as const,
+				retryAfterSeconds: 840,
+			});
 		}
 		const factor = factors.get(userId);
 		if (factor === undefined)
@@ -917,6 +921,7 @@ describe('TOTP second factor in the system realm (B1.16)', () => {
 		const locked = await send(uid, 'totp', { code: totpCode(factor.secret, now()) }, cookie);
 		expect(locked.statusCode).toBe(429);
 		expect(locked.json()).toEqual({ error: 'rate_limited' });
+		expect(locked.headers['retry-after']).toBe('840');
 		mfaFailures.clear();
 	});
 

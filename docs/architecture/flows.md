@@ -186,7 +186,7 @@ Confidential clients only, authenticated with `private_key_jwt` (preferred) or
 `client_secret_basic`. Access tokens are JWTs with `aud` set through resource indicators
 (RFC 8707), TTL ≤ 10 minutes. No refresh tokens.
 
-## 9. Headless sign-in (planned, B1.26–B1.32)
+## 9. Headless sign-in, registration and password reset (B1.29–B1.31)
 
 The site shows its own forms and its backend calls Vrata
 ([ADR-0022](../adr/0022-headless-sign-in-api.md)). The browser never talks to Vrata.
@@ -204,7 +204,7 @@ sequenceDiagram
     I->>I: client belongs to realm r? secret right? headless on? otherwise 401 invalid_client
     I->>I: limits, argon2id verify (constant work if user missing)
     alt second factor due
-        I-->>S: 403 insufficient_authorization {auth_session}
+        I-->>S: 403 insufficient_authorization {auth_session, second_factor}
         S->>B: ask for the code
         B->>S: code
         S->>I: POST …/sign-in/totp (client credentials) {auth_session, code, user_ip}
@@ -219,3 +219,76 @@ sequenceDiagram
 **Checks:** the realm is the one of the authenticated client (SEC-API-01); no code before the second
 factor (SEC-API-04); the code is bound to the client and to PKCE and only the token endpoint issues
 tokens (SEC-API-03); answers do not reveal whether an account exists (SEC-AUTH-03).
+
+The call, from the site's backend only:
+
+```http
+POST /realms/acme/api/v1/sign-in
+Authorization: Basic base64(client_id:client_secret)
+Content-Type: application/json
+
+{
+  "email": "ada@example.com",
+  "password": "…",
+  "user_ip": "203.0.113.7",
+  "scope": "openid email offline_access",
+  "code_challenge": "<base64url of SHA-256 of the verifier>",
+  "code_challenge_method": "S256"
+}
+```
+
+| Answer | When |
+|---|---|
+| `200 { "authorization_code" }` | Redeem it at the token endpoint within 60 seconds, with `code_verifier` and without `redirect_uri` |
+| `400 invalid_request` | A field is missing, wrong or unknown (a realm or organization in the body is unknown) |
+| `400 unauthorized_client` | The client is not registered for the authorization code grant |
+| `401 invalid_client` | No secret, a wrong one, or one of another organization; the API is off for the client; the realm is unknown or `system` |
+| `401 invalid_credentials` | Unknown e-mail, wrong password or disabled account |
+| `403 insufficient_authorization` | The password was right and a second factor is due, see below |
+| `403 forbidden` | The request has an `Origin` header: it came from a browser |
+| `429`, `503 rate_limited` | A limit, or a busy server; `Retry-After` says when to come back |
+
+**Second factor.** The `403` carries `auth_session`, which stands for this sign-in for ten minutes, and
+`second_factor`:
+
+- `verify`: ask the user for the code of the authenticator app and send
+  `POST …/sign-in/totp { auth_session, code, user_ip }`.
+- `enroll`: the user has none yet, and the realm or the client requires one.
+  `POST …/sign-in/totp/enroll { auth_session, user_ip }` answers `{ secret, uri }`: show `uri` as a QR code
+  and `secret` as text, once. The first valid code at `sign-in/totp` confirms the app.
+
+| Answer of `sign-in/totp` | When |
+|---|---|
+| `200 { "authorization_code" }` | As above, bound to the `code_challenge` sent with the password |
+| `401 invalid_credentials` | Wrong or already used code; the user may try the next one with the same `auth_session` |
+| `400 invalid_session` | The `auth_session` is unknown, expired, used, revoked or of another site: start again with the password |
+| `429 rate_limited` | Five wrong codes in 15 minutes lock the factor for the rest of them |
+
+Keep `auth_session` in the site's own server-side session, next to `code_verifier`.
+
+**Accounts.** All bodies also carry `user_ip`. The account is always one of the realm of the client.
+
+| `POST …/api/v1/…` | Body | Success |
+|---|---|---|
+| `register` | `email`, `password` | `200 { "result": "check_inbox" }`, also when the address is taken: its owner gets another mail |
+| `verify-email` | `token`, `password` | `200 { "result": "email_verified" }` |
+| `password-reset/request` | `email` | `200 { "result": "check_inbox" }`, whether or not there is an account |
+| `password-reset/complete` | `token`, `password` | `200 { "result": "password_changed" }`; every session and token of the user ends |
+
+| Refusal | When |
+|---|---|
+| `400 weak_password` with `reason` | `too_short`, `too_long`, `blocklisted` or, for a reset, `same_as_previous`. The link stays usable |
+| `400 invalid_token` | The token of the link is unknown, used, expired or of another organization |
+| `401 invalid_credentials` | `verify-email`: the password is not the one chosen at registration (SEC-AUTH-12). Offer a password reset |
+| `404 not_found` | `register`: registration is closed in this realm |
+
+**Links in e-mails.** An administrator registers the pages of the site with
+`PUT /v1/realms/{realm}/clients/{clientId}/email-links { verifyEmailUri, resetPasswordUri }`: exact `https`
+URLs or `null` (SEC-API-06). A mail that the site caused then links to `<page>#token=…`; without a page it
+links to ours. The fragment never reaches a server by itself: a script of the page reads it, removes it from
+the address bar and posts it with the password to the site's backend, which calls `verify-email` or
+`password-reset/complete`.
+
+Every client (site) has a secret of its own. An administrator creates the client, turns the API on with
+`PUT /v1/realms/{realm}/clients/{clientId}/headless` and can rotate the secret or turn the API off,
+which works at once.

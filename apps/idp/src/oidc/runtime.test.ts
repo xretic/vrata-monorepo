@@ -126,6 +126,25 @@ describe('limitAudit', () => {
 		});
 		expect(limitAudit({ realmId: 'r1', limit: 'link' })).not.toHaveProperty('ip');
 	});
+
+	it('SEC-API-05: says when a site named the address', () => {
+		const from = {
+			realmId: 'r1',
+			clientId: 'shop',
+			ip: '203.0.113.7',
+			headless: true,
+		} as const;
+		expect(limitAudit({ ...from, limit: 'sign_in' }).details).toEqual({
+			limit: 'sign_in',
+			client_id: 'shop',
+			headless: true,
+		});
+		expect(loginAudit({ ...from, outcome: 'success', userId: 'u1' }).details).toEqual({
+			method: 'password',
+			client_id: 'shop',
+			headless: true,
+		});
+	});
 });
 
 describe('tokenReuseAudit', () => {

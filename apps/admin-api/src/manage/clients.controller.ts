@@ -17,12 +17,14 @@ import {
 } from '@nestjs/common';
 import {
 	clientCreateRequest,
+	clientEmailLinksRequest,
 	clientHeadlessRequest,
 	clientIdParam,
 	clientUpdateRequest,
 	pageQuery,
 	realmSlug,
 } from '@vrata/contracts/admin';
+import type { HeadlessChangeResult } from '@vrata/db';
 import type { FastifyRequest } from 'fastify';
 import { Admin, AdminRoute, type AdminPrincipal } from '../auth/admin.guard.js';
 import { actorOf, clientBody, InjectServices, readPage, parse, realmId } from './http.js';
@@ -35,6 +37,13 @@ import type { AdminServices } from './services.js';
  */
 function refuseUnsupportedGrants(spec: { readonly grantTypes: readonly string[] }): void {
 	if (spec.grantTypes.includes('client_credentials')) throw new BadRequestException();
+}
+
+/** 409: a public client, or a client of the `system` realm. */
+function headlessChange(result: HeadlessChangeResult) {
+	if (result.ok) return clientBody(result.client);
+	if (result.reason === 'not_found') throw new NotFoundException();
+	throw new ConflictException();
 }
 
 @Controller('realms/:realm/clients')
@@ -118,15 +127,27 @@ export class ClientsController {
 		const id = await realmId(this.#services, realm, realmSlug);
 		const target = parse(clientIdParam, clientId);
 		const { enabled } = parse(clientHeadlessRequest, body);
-		const result = await this.#services.setClientHeadless(
-			id,
-			target,
-			enabled,
-			actorOf(admin, request),
+		return headlessChange(
+			await this.#services.setClientHeadless(id, target, enabled, actorOf(admin, request)),
 		);
-		if (result.ok) return clientBody(result.client);
-		if (result.reason === 'not_found') throw new NotFoundException();
-		throw new ConflictException();
+	}
+
+	/** SEC-API-06: the pages of the site for the links in e-mails. */
+	@Put(':clientId/email-links')
+	@AdminRoute('write')
+	async setEmailLinks(
+		@Param('realm') realm: unknown,
+		@Param('clientId') clientId: unknown,
+		@Body() body: unknown,
+		@Admin() admin: AdminPrincipal,
+		@Req() request: FastifyRequest,
+	) {
+		const id = await realmId(this.#services, realm, realmSlug);
+		const target = parse(clientIdParam, clientId);
+		const pages = parse(clientEmailLinksRequest, body);
+		return headlessChange(
+			await this.#services.setClientEmailLinks(id, target, pages, actorOf(admin, request)),
+		);
 	}
 
 	@Post(':clientId/secret')

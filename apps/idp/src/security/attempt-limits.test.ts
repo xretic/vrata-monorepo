@@ -38,6 +38,20 @@ async function fail(attempt: Attempt = ada, times = 1) {
 	}
 }
 
+it('SEC-API-05: second factors count against the totals of the visitor and of the site', async () => {
+	const step = { ...ada, site: 'shop' };
+	const results: boolean[] = [];
+	for (let index = 0; index < 61; index += 1)
+		results.push((await limits.allow('totp', step)).allowed);
+	expect(results.indexOf(false)).toBe(60);
+	for (let index = 0; index < 40; index += 1)
+		expect((await limits.allow('totp', { ...step, address: somewhere(index) })).allowed).toBe(
+			true,
+		);
+	expect((await limits.allow('totp', { ...step, address: '192.0.2.1' })).allowed).toBe(false);
+	expect((await limits.allow('totp', { ...step, site: 'blog' })).allowed).toBe(true);
+});
+
 describe('sign-in', () => {
 	it('SEC-AUTH-04: pauses after five failures, twice as long each time, 15 minutes at most', async () => {
 		for (const seconds of [30, 60, 120, 240, 480, 900, 900]) {
@@ -102,6 +116,98 @@ describe('sign-in', () => {
 		vi.advanceTimersByTime(60_000);
 		expect((await limits.signIn(guess(100))).allowed).toBe(false);
 		expect((await limits.signIn({ ...guess(100), address: somewhere(1) })).allowed).toBe(true);
+	});
+
+	it('SEC-API-05: what a site says about an address counts for that site alone', async () => {
+		const shop = { ...ada, site: 'shop' };
+		await fail(shop, FREE_FAILURES);
+		expect((await limits.signIn(shop)).allowed).toBe(false);
+		// The same address and account, through another site and on the login page.
+		expect((await limits.signIn({ ...ada, site: 'blog' })).allowed).toBe(true);
+		expect((await limits.signIn(ada)).allowed).toBe(true);
+	});
+
+	it('SEC-API-05: a flood of one address through a site leaves the address free elsewhere', async () => {
+		const guess = (index: number, site?: string) => ({
+			...ada,
+			subject: `user${String(index)}@example.test`,
+			...(site === undefined ? {} : { site }),
+		});
+		for (let index = 0; index < 60; index += 1) await fail(guess(index, 'shop'));
+		expect((await limits.signIn(guess(60, 'shop'))).allowed).toBe(false);
+		expect((await limits.signIn(guess(60, 'blog'))).allowed).toBe(true);
+		expect((await limits.signIn(guess(60))).allowed).toBe(true);
+	});
+
+	it('SEC-API-05: a site has a total limit, whatever addresses it names', async () => {
+		const attempt = (index: number, site: string) =>
+			limits.signIn({
+				...ada,
+				site,
+				subject: `user${String(index)}@example.test`,
+				address: somewhere(index),
+			});
+		for (let index = 0; index < 100; index += 1)
+			await open(await attempt(index, 'shop')).succeeded();
+		expect(await attempt(100, 'shop')).toMatchObject({
+			allowed: false,
+			retryAfterSeconds: 10,
+			report: true,
+		});
+		expect((await attempt(100, 'blog')).allowed).toBe(true);
+		vi.advanceTimersByTime(10_000);
+		expect((await attempt(100, 'shop')).allowed).toBe(true);
+	});
+
+	it('SEC-API-05: one visitor cannot use up the total limit of a site', async () => {
+		const flood = (index: number) => ({
+			...ada,
+			site: 'shop',
+			subject: `user${String(index)}@example.test`,
+		});
+		for (let index = 0; index < 200; index += 1) {
+			await limits.signIn(flood(index));
+			await limits.allow('register', flood(index));
+		}
+		const visitor = { ...flood(0), address: somewhere(1) };
+		expect((await limits.signIn(visitor)).allowed).toBe(true);
+		expect((await limits.allow('register', visitor)).allowed).toBe(true);
+	});
+
+	it('SEC-API-05: a flood of the public form does not lock out the users of the site', async () => {
+		const shop = { ...ada, site: 'shop' };
+		await open(await limits.signIn(shop)).succeeded();
+		const stranger = (index: number) => ({
+			...shop,
+			subject: `user${String(index)}@example.test`,
+			address: somewhere(index),
+		});
+		for (let index = 0; index < 200; index += 1) await limits.signIn(stranger(index));
+		expect((await limits.signIn(stranger(200))).allowed).toBe(false);
+		expect((await limits.allow('register', stranger(200))).allowed).toBe(false);
+
+		expect((await limits.signIn(shop)).allowed).toBe(true);
+		expect((await limits.allow('totp', shop)).allowed).toBe(true);
+		expect((await limits.allow('reset', shop)).allowed).toBe(true);
+	});
+
+	it('SEC-API-05: sign-ins from known addresses have a total limit too', async () => {
+		const one = (index: number) => ({ ...ada, site: 'shop', address: somewhere(index) });
+		for (let index = 0; index < 101; index += 1) {
+			await open(await limits.signIn(one(index))).succeeded();
+			vi.advanceTimersByTime(1_000);
+		}
+		vi.advanceTimersByTime(10_000);
+		const results: boolean[] = [];
+		for (let index = 0; index < 101; index += 1)
+			results.push((await limits.signIn(one(index))).allowed);
+		expect(results.indexOf(false)).toBe(100);
+	});
+
+	it('SEC-API-05: guesses at one account through many sites still share its limit', async () => {
+		for (let index = 0; index < 100; index += 1)
+			await fail({ ...ada, site: `site${String(index % 5)}`, address: somewhere(index) });
+		expect((await limits.signIn({ ...ada, address: somewhere(200) })).allowed).toBe(false);
 	});
 
 	it('successful sign-ins from a shared address do not count as failures', async () => {

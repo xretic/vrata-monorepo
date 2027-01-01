@@ -5,6 +5,9 @@
 import { z } from 'zod';
 import { LOCALES } from './realm-settings.js';
 import { storable } from './text.js';
+import { redirectUri } from './uri.js';
+
+export { redirectUri };
 
 const MAX_PAGE = 100;
 
@@ -16,48 +19,6 @@ export const userIdParam = z.uuid();
 const MAX_BIGINT = '9223372036854775807';
 
 const limit = z.coerce.number().int().min(1).max(MAX_PAGE).default(50);
-
-/** Printable ASCII: a URI percent-encodes everything else (RFC 3986). */
-const URI_CHARACTERS = /^[\x21-\x7e]*$/;
-
-/**
- * The URL parser also takes `https:host/cb` and `https:///host/cb`. A browser that gets such a
- * string in a redirect from another https page resolves it against that page, not to `host`.
- */
-const HTTPS_AUTHORITY = /^https:\/\/[^/]/i;
-
-/**
- * SEC-PROT-03: redirect URIs are compared as exact strings by oidc-provider. Here they must be
- * absolute `https:` URLs without fragment, credentials or wildcard. Loopback `http:` and native
- * custom schemes need a realm "development" flag (not in Phase 1), so they are refused.
- */
-export const redirectUri = z
-	.string()
-	.max(2048)
-	.refine(
-		(value) => {
-			if (value.includes('*')) return false;
-			// The URL parser drops tabs, newlines and outer spaces and reads a backslash as `/`, but the
-			// stored string is what a client's redirect_uri is compared with.
-			if (value.includes('\\') || !URI_CHARACTERS.test(value)) return false;
-			if (!HTTPS_AUTHORITY.test(value)) return false;
-			let url: URL;
-			try {
-				url = new URL(value);
-			} catch {
-				return false;
-			}
-			return (
-				url.hash === '' &&
-				!value.includes('#') &&
-				url.username === '' &&
-				url.password === '' &&
-				url.hostname !== ''
-			);
-		},
-		{ error: 'must be an absolute https URL without fragment, credentials or wildcard' },
-	)
-	.meta({ description: 'Absolute https URL without fragment, credentials or wildcard.' });
 
 const uriList = z
 	.array(redirectUri)
@@ -136,6 +97,9 @@ export const clientResponse = z.strictObject({
 	firstParty: z.boolean(),
 	/** May call the headless sign-in API (ADR-0022). */
 	headless: z.boolean(),
+	/** Pages of the site that links in e-mails lead to; null: our own page (SEC-API-06). */
+	verifyEmailUri: z.string().nullable(),
+	resetPasswordUri: z.string().nullable(),
 	redirectUris: z.array(z.string()),
 	postLogoutRedirectUris: z.array(z.string()),
 	grantTypes: z.array(z.string()),
@@ -149,6 +113,17 @@ export type ClientResponse = z.infer<typeof clientResponse>;
  * changes it by accident.
  */
 export const clientHeadlessRequest = z.strictObject({ enabled: z.boolean() });
+
+/**
+ * PUT …/clients/{clientId}/email-links (SEC-API-06): where the links go in the mails that the headless
+ * API causes. Whoever has such a page gets the one-time tokens of the users who open it, so only an
+ * administrator sets it. Both fields always, so that nothing is removed by leaving it out.
+ */
+export const clientEmailLinksRequest = z.strictObject({
+	verifyEmailUri: redirectUri.nullable(),
+	resetPasswordUri: redirectUri.nullable(),
+});
+export type ClientEmailLinksRequest = z.infer<typeof clientEmailLinksRequest>;
 
 /** The only responses that ever carry a client secret; it cannot be read again. */
 export const clientCreatedResponse = z.strictObject({

@@ -30,6 +30,8 @@ const shop = (clientId: string) => ({
 	type: 'public',
 	firstParty: false,
 	headless: false,
+	verifyEmailUri: null,
+	resetPasswordUri: null,
 	redirectUris: [],
 	postLogoutRedirectUris: [],
 	grantTypes: ['authorization_code'],

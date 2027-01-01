@@ -35,6 +35,14 @@ jobs:
         context: idp
         url: https://auth\.localhost/realms/default/(\.well-known/openid-configuration|protocol/openid-connect/(certs|userinfo))
         urlRegex: true
+      # "Absence of Anti-CSRF Tokens" (medium) on the sign-in page. Its form is never sent as a form:
+      # the page posts JSON, and the idp takes it only with our Origin and the interaction cookie of the
+      # same sign-in (SEC-SESS-03, JsonOriginGuard; tested in interaction.test.ts).
+      - ruleId: 10202
+        newRisk: Info
+        context: idp
+        url: https://auth\.localhost/realms/default/interaction/[\w-]+
+        urlRegex: true
 
   # One request per kind of answer: JSON, error page, form, refusal, redirect.
   - type: requestor

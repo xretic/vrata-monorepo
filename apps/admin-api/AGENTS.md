@@ -71,6 +71,7 @@ All under `/v1`, every one with `@AdminRoute`; bodies and queries are the Zod co
 | `POST /v1/realms/{realm}/clients` | write | `201 { client, clientSecret? }`: the secret is generated server-side and shown once; `409 conflict` for a taken `client_id` (unique across realms) |
 | `PUT …/clients/{clientId}` | write | replaces name, redirect URIs, grant types; type and secret stay |
 | `PUT …/clients/{clientId}/headless` | write | B1.28, SEC-API-02: `{ enabled }`, off for new clients; `409` for public clients and in `system`. Not part of the general `PUT`, so saving a client never changes it |
+| `PUT …/clients/{clientId}/email-links` | write | B1.31, SEC-API-06: `{ verifyEmailUri, resetPasswordUri }`, exact `https` URLs or null, both always; `409` for public clients and in `system` |
 | `POST …/clients/{clientId}/secret` | write | `201 { clientSecret }`, the old secret stops working; `409` for public clients |
 | `GET /v1/realms/{realm}/users?email=&after=` · `GET …/users/{id}` | read | e-mail prefix search; details add `hasPassword`, `mfa` |
 | `POST …/users/{id}/disable` · `/enable` · `/revoke-sessions` | write | `{ revoked }`; disabling also revokes every session, grant and token |

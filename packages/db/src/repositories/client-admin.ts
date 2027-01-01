@@ -28,6 +28,8 @@ export interface ClientSummary extends ClientSpec {
 	readonly firstParty: boolean;
 	/** May call the headless sign-in API (ADR-0022). */
 	readonly headless: boolean;
+	readonly verifyEmailUri: string | null;
+	readonly resetPasswordUri: string | null;
 	readonly createdAt: Date;
 	readonly updatedAt: Date;
 }
@@ -88,6 +90,8 @@ const columns = {
 	confidential: sql<boolean>`${oidcClients.secretEnc} is not null`,
 	firstParty: oidcClients.firstParty,
 	headless: oidcClients.headless,
+	verifyEmailUri: oidcClients.verifyEmailUri,
+	resetPasswordUri: oidcClients.resetPasswordUri,
 	createdAt: oidcClients.createdAt,
 	updatedAt: oidcClients.updatedAt,
 };
@@ -98,6 +102,8 @@ interface Row {
 	readonly confidential: boolean;
 	readonly firstParty: boolean;
 	readonly headless: boolean;
+	readonly verifyEmailUri: string | null;
+	readonly resetPasswordUri: string | null;
 	readonly createdAt: Date;
 	readonly updatedAt: Date;
 }
@@ -111,6 +117,8 @@ function summaryOf(row: Row): ClientSummary {
 		type: row.confidential ? 'confidential' : 'public',
 		firstParty: row.firstParty,
 		headless: row.headless,
+		verifyEmailUri: row.verifyEmailUri,
+		resetPasswordUri: row.resetPasswordUri,
 		redirectUris: Object.freeze(metadata.redirect_uris),
 		postLogoutRedirectUris: Object.freeze(metadata.post_logout_redirect_uris),
 		grantTypes: Object.freeze(metadata.grant_types),
@@ -269,25 +277,31 @@ export async function updateClient(
 	});
 }
 
-export type SetHeadlessResult =
+export type HeadlessChangeResult =
 	| { readonly ok: true; readonly client: ClientSummary }
 	| { readonly ok: false; readonly reason: 'not_found' | 'public_client' | 'system_realm' };
 
+/** One change of what a client may do on the headless API; `gives`: it adds something. */
+interface HeadlessChange {
+	readonly action: string;
+	readonly gives: boolean;
+	readonly set: Partial<Pick<ClientSummary, 'headless' | 'verifyEmailUri' | 'resetPasswordUri'>>;
+	readonly details: Record<string, unknown>;
+}
+
 /**
- * SEC-API-02: lets a client call the headless sign-in API, or stops it. Never a public client, which
- * cannot prove who it is, and never in the `system` realm: administrators sign in on Vrata's page.
- * Turning it off is always possible.
+ * Never for a public client, which cannot prove who it is, and never in the `system` realm:
+ * administrators sign in on Vrata's page. Taking something away is always possible.
  */
-export function setClientHeadless(
+function changeHeadless(
 	db: Database,
 	realmId: string,
 	clientId: string,
-	enabled: boolean,
+	{ action, gives, set, details }: HeadlessChange,
 	actor: AdminActor,
-): Promise<SetHeadlessResult> {
-	const action = 'client.headless_changed';
+): Promise<HeadlessChangeResult> {
 	const own = and(eq(oidcClients.realmId, realmId), eq(oidcClients.id, clientId));
-	return withEvents<SetHeadlessResult>(db, async (tx) => {
+	return withEvents<HeadlessChangeResult>(db, async (tx) => {
 		const refuse = (reason: 'not_found' | 'public_client' | 'system_realm') => ({
 			result: { ok: false, reason } as const,
 			audit: { ...notFound(realmId, clientId, action, actor), details: { reason } },
@@ -299,11 +313,11 @@ export function setClientHeadless(
 			.innerJoin(realms, eq(realms.id, oidcClients.realmId))
 			.where(own);
 		if (current === undefined) return refuse('not_found');
-		if (enabled && !current.confidential) return refuse('public_client');
-		if (enabled && current.realm === SYSTEM_REALM.slug) return refuse('system_realm');
+		if (gives && !current.confidential) return refuse('public_client');
+		if (gives && current.realm === SYSTEM_REALM.slug) return refuse('system_realm');
 		const [row] = await tx
 			.update(oidcClients)
-			.set({ headless: enabled, updatedAt: sql`now()` })
+			.set({ ...set, updatedAt: sql`now()` })
 			.where(own)
 			.returning(columns);
 		if (row === undefined) return refuse('not_found');
@@ -317,12 +331,64 @@ export function setClientHeadless(
 				targetType: 'client',
 				targetId: clientId,
 				outcome: 'success',
-				details: { enabled },
+				details,
 				...(actor.requestId === undefined ? {} : { requestId: actor.requestId }),
 			},
 			events: [],
 		};
 	});
+}
+
+/** SEC-API-02: lets a client call the headless sign-in API, or stops it. */
+export function setClientHeadless(
+	db: Database,
+	realmId: string,
+	clientId: string,
+	enabled: boolean,
+	actor: AdminActor,
+): Promise<HeadlessChangeResult> {
+	return changeHeadless(
+		db,
+		realmId,
+		clientId,
+		{
+			action: 'client.headless_changed',
+			gives: enabled,
+			set: { headless: enabled },
+			details: { enabled },
+		},
+		actor,
+	);
+}
+
+/** Where the links of a site go. Exact `https` URLs, checked by the caller and by the table. */
+export interface EmailLinkPages {
+	readonly verifyEmailUri: string | null;
+	readonly resetPasswordUri: string | null;
+}
+
+/** SEC-API-06: the pages of the site that links in e-mails lead to. */
+export function setClientEmailLinks(
+	db: Database,
+	realmId: string,
+	clientId: string,
+	{ verifyEmailUri, resetPasswordUri }: EmailLinkPages,
+	actor: AdminActor,
+): Promise<HeadlessChangeResult> {
+	const pages = { verifyEmailUri, resetPasswordUri };
+	return changeHeadless(
+		db,
+		realmId,
+		clientId,
+		{
+			action: 'client.email_links_changed',
+			gives: verifyEmailUri !== null || resetPasswordUri !== null,
+			set: pages,
+			// The addresses too: whoever owns such a page gets one-time tokens.
+			details: pages,
+		},
+		actor,
+	);
 }
 
 export type RotateSecretResult =

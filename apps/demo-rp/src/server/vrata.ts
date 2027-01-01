@@ -17,7 +17,8 @@ function vrata(): Promise<oidc.Configuration> {
 			clientId,
 			undefined,
 			oidc.ClientSecretBasic(clientSecret.reveal()),
-			{ timeout: 5 },
+			// Also check the signature of ID tokens, not only the connection they came over.
+			{ timeout: 5, execute: [oidc.enableNonRepudiationChecks] },
 		)
 		.catch((error: unknown) => {
 			discovered = undefined;
@@ -61,6 +62,25 @@ export async function finishSignIn(search: string, pending: PendingSignIn): Prom
 			idTokenExpected: true,
 		},
 	);
+	return signedInWith(tokens, 'redirect');
+}
+
+/**
+ * The same for a code from the headless API (headless.ts): nothing was redirected, so there is no
+ * `state` and no `redirect_uri`. The library checks `iss`, `aud`, lifetime and signature of the ID token.
+ */
+export async function redeemCode(code: string, codeVerifier: string): Promise<SignedIn> {
+	const tokens = await oidc.genericGrantRequest(await vrata(), 'authorization_code', {
+		code,
+		code_verifier: codeVerifier,
+	});
+	return signedInWith(tokens, 'form');
+}
+
+function signedInWith(
+	tokens: oidc.TokenEndpointResponse & oidc.TokenEndpointResponseHelpers,
+	via: SignedIn['via'],
+): SignedIn {
 	const claims = tokens.claims();
 	if (claims === undefined) throw new Error('no ID token');
 	return {
@@ -69,6 +89,7 @@ export async function finishSignIn(search: string, pending: PendingSignIn): Prom
 		claims,
 		subject: claims.sub,
 		refreshes: 0,
+		via,
 	};
 }
 
@@ -92,6 +113,11 @@ export async function refresh(session: SignedIn): Promise<SignedIn> {
 		claims: tokens.claims() ?? session.claims,
 		refreshes: session.refreshes + 1,
 	};
+}
+
+/** Signing out after a sign-in with our own form: Vrata has no browser session, only these tokens. */
+export async function revoke({ refreshToken, accessToken }: SignedIn): Promise<void> {
+	await oidc.tokenRevocation(await vrata(), refreshToken ?? accessToken);
 }
 
 /**

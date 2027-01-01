@@ -39,6 +39,7 @@ const PICTURES: Readonly<Record<ActionKey, Picture>> = {
 	client_created: { icon: AddIcon, tone: 'violet' },
 	client_updated: { icon: EditIcon, tone: 'violet' },
 	client_headless_changed: { icon: PasswordIcon, tone: 'amber' },
+	client_email_links_changed: { icon: MailIcon, tone: 'amber' },
 	client_secret_rotated: { icon: KeyIcon, tone: 'amber' },
 	admin_bootstrap: { icon: SecureIcon, tone: 'violet' },
 };

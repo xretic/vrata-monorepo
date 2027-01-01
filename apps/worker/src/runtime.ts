@@ -5,6 +5,7 @@
 import type { WorkerConfig } from '@vrata/config';
 import {
 	createDatabase,
+	findEmailLinkPages,
 	findMailRecipient,
 	mintEmailToken,
 	outboxBacklog,
@@ -64,6 +65,7 @@ export function createWorkerRuntime(
 		logger,
 		publicAuthUrl: config.publicAuthUrl,
 		findRecipient: (realmId, userId) => findMailRecipient(db, realmId, userId),
+		findLinkPages: (realmId, clientId) => findEmailLinkPages(db, realmId, clientId),
 		mintToken: (realmId, userId, purpose) => mintEmailToken(db, realmId, userId, purpose),
 	});
 	const subscribers = [emails, ...extensions];

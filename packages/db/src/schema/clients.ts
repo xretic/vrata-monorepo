@@ -20,6 +20,9 @@ export const oidcClients = vrata.table(
 		firstParty: boolean('first_party').notNull().default(false),
 		/** May call the headless sign-in API (ADR-0022). Never in the `system` realm (client-admin.ts). */
 		headless: boolean('headless').notNull().default(false),
+		/** Pages of the site for the links in e-mails; null: the page of the login app (SEC-API-06). */
+		verifyEmailUri: text('verify_email_uri'),
+		resetPasswordUri: text('reset_password_uri'),
 		createdAt: createdAt(),
 		updatedAt: timestamptz('updated_at').notNull().defaultNow(),
 	},
@@ -27,6 +30,15 @@ export const oidcClients = vrata.table(
 		index('oidc_clients_realm_idx').on(table.realmId),
 		// SEC-API-02: a client without a secret cannot prove which realm it belongs to.
 		check('oidc_clients_headless_confidential', sql`not headless or secret_enc is not null`),
+		// admin-api checks more; this keeps a token away from http and from a fragment of somebody else.
+		check(
+			'oidc_clients_verify_email_uri_https',
+			sql`verify_email_uri ~ '^https://[^/?#@[:space:]]+([/?][^#[:space:]]*)?$'`,
+		),
+		check(
+			'oidc_clients_reset_password_uri_https',
+			sql`reset_password_uri ~ '^https://[^/?#@[:space:]]+([/?][^#[:space:]]*)?$'`,
+		),
 	],
 );
 

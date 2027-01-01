@@ -149,7 +149,8 @@ async function handle(
 			const { clientId, type, ...spec } = clientCreateRequest.parse(body);
 			if (list.has(clientId)) throw new Refused(409, 'conflict');
 			const at = { createdAt: now(), updatedAt: now() };
-			const client = { clientId, type, ...spec, headless: false, ...at };
+			const links = { verifyEmailUri: null, resetPasswordUri: null };
+			const client = { clientId, type, ...spec, headless: false, ...links, ...at };
 			list.set(clientId, client);
 			record(realm, admin, 'client.created', 'client', clientId);
 			return { client, ...(type === 'confidential' ? { clientSecret: newSecret() } : {}) };

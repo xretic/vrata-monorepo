@@ -15,6 +15,8 @@ bodies, error codes, realm settings, branding, interaction step payloads.
 ## Modules
 
 - `@vrata/contracts/events` (B1.25): domain event catalog v1, strict schemas.
+- `@vrata/contracts/headless` (B1.29): bodies and error codes of the API for the backends of sites
+  (ADR-0022). No body may name a realm or an organization.
 - `@vrata/contracts/interaction` (B1.11): interaction API bodies, the `{ redirectTo }` answer,
   the fixed error codes and the details returned to the login app; registration and e-mail
   verification bodies (B1.14); password reset bodies (B1.15).

@@ -5,6 +5,9 @@
 import { Module, type DynamicModule } from '@nestjs/common';
 import type { HealthContributor } from '@vrata/extensions';
 import { HealthModule, type MetricsSource } from '@vrata/server';
+import { HeadlessClientGuard } from './headless/client.guard.js';
+import { HeadlessAccountController } from './headless/account.controller.js';
+import { HeadlessController } from './headless/headless.controller.js';
 import {
 	AccountController,
 	InteractionController,
@@ -13,15 +16,22 @@ import {
 import { JsonOriginGuard } from './interaction/json-origin.guard.js';
 import { INTERACTION_DEPS, type InteractionDeps } from './interaction/services.js';
 
-/** Public listener (:3000): OIDC endpoints (mounted by bootstrap) and the interaction API. */
+/**
+ * Public listener (:3000): OIDC endpoints (mounted by bootstrap), the interaction API for the login
+ * pages and the headless API for the backends of sites.
+ */
 @Module({})
 export class PublicModule {
 	static forRoot(interaction?: InteractionDeps): DynamicModule {
 		if (interaction === undefined) return { module: PublicModule };
 		return {
 			module: PublicModule,
-			controllers: [InteractionController],
-			providers: [{ provide: INTERACTION_DEPS, useValue: interaction }, JsonOriginGuard],
+			controllers: [InteractionController, HeadlessController, HeadlessAccountController],
+			providers: [
+				{ provide: INTERACTION_DEPS, useValue: interaction },
+				JsonOriginGuard,
+				HeadlessClientGuard,
+			],
 		};
 	}
 }

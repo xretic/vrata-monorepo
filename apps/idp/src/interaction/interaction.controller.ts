@@ -38,12 +38,20 @@ import {
 import type { RequestContext } from '@vrata/db';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { errors, type InteractionResults } from 'oidc-provider';
+import {
+	checkLimit,
+	checkPassword,
+	PASSWORD_WORK_BUSY,
+	factorLocked,
+	refusePassword,
+	withPasswordWork,
+} from '../authn/password-step.js';
 import { BUSY } from '../authn/work-limiter.js';
 import { ACR, MFA_REASONS } from '../oidc/mfa.js';
 import type { RealmProvider } from '../oidc/registry.js';
-import type { LimitedAction, Refusal } from '../security/attempt-limits.js';
+import type { LimitedAction } from '../security/attempt-limits.js';
 import { JsonOriginGuard } from './json-origin.guard.js';
-import { INTERACTION_DEPS, type InteractionDeps, type LimitEvent } from './services.js';
+import { INTERACTION_DEPS, type InteractionDeps } from './services.js';
 
 type Details = Awaited<ReturnType<RealmProvider['provider']['interactionDetails']>>;
 interface Loaded {
@@ -60,18 +68,8 @@ function fail(reply: FastifyReply, failure: Failure): InteractionError {
 	return { error: failure.error };
 }
 
-/** Runs argon2 work under the limiter; BUSY when the instance is saturated (A15). */
-function withPasswordWork<T>(
-	deps: InteractionDeps,
-	task: () => Promise<T>,
-): Promise<T | typeof BUSY> {
-	return deps.passwordWork === undefined ? task() : deps.passwordWork.run(task);
-}
-
 function busy(reply: FastifyReply): InteractionError {
-	// SEC-AUTH-05: 503, not 429. The server is busy; this client did nothing wrong.
-	void reply.header('retry-after', '1');
-	return fail(reply, { status: 503, error: 'rate_limited' });
+	return refusePassword(reply, PASSWORD_WORK_BUSY);
 }
 
 function userAgentOf(request: FastifyRequest): Pick<RequestContext, 'userAgent'> {
@@ -88,18 +86,6 @@ function forwardedClient(request: FastifyRequest): RequestContext {
 	return { ...(address.success ? { ip: address.data } : {}), ...userAgentOf(request) };
 }
 
-/** SEC-AUTH-04: the same answer for every limit and account; says when to come back. */
-async function limited(
-	deps: InteractionDeps,
-	reply: FastifyReply,
-	refusal: Refusal,
-	event: LimitEvent,
-): Promise<InteractionError> {
-	if (refusal.report) await deps.limited(event);
-	void reply.header('retry-after', String(refusal.retryAfterSeconds));
-	return fail(reply, { status: 429, error: 'rate_limited' });
-}
-
 /** Undefined when the action may go on, otherwise the answer. */
 async function overLimit(
 	deps: InteractionDeps,
@@ -109,8 +95,8 @@ async function overLimit(
 	subject: string,
 	client: RequestContext,
 ): Promise<InteractionError | undefined> {
-	const result = await deps.limits.allow(limit, { realmId, subject, address: client.ip });
-	return result.allowed ? undefined : limited(deps, reply, result, { realmId, limit, ...client });
+	const refusal = await checkLimit(deps, limit, subject, { realmId, ...client });
+	return refusal === undefined ? undefined : refusePassword(reply, refusal);
 }
 
 /** A request parameter to show, dropped when it is longer than the contract allows. */
@@ -203,41 +189,13 @@ export class InteractionController {
 		if (loaded.details.prompt.name !== 'login')
 			return fail(reply, { status: 400, error: 'invalid_request' });
 
-		const realmId = loaded.realm.realmId;
-		const client = { ip: request.ip, ...userAgentOf(request) };
-		const context = {
-			realmId,
+		const result = await checkPassword(this.#deps, input.data, {
+			realmId: loaded.realm.realmId,
 			clientId: String(loaded.details.params['client_id']),
-			...client,
-		};
-		const attempt = await this.#deps.limits.signIn({
-			realmId,
-			subject: input.data.email,
-			address: request.ip,
+			ip: request.ip,
+			...userAgentOf(request),
 		});
-		if (!attempt.allowed) {
-			return limited(this.#deps, reply, attempt, { realmId, limit: 'sign_in', ...client });
-		}
-		const result = await withPasswordWork(this.#deps, () =>
-			this.#deps.passwords.authenticate(realmId, input.data.email, input.data.password),
-		);
-		if (result === BUSY) {
-			await attempt.cancelled();
-			return busy(reply);
-		}
-		if (!result.ok) {
-			await attempt.failed();
-			await this.#deps.login({
-				...context,
-				outcome: 'failure',
-				reason: result.reason,
-				...(result.userId === undefined ? {} : { userId: result.userId }),
-			});
-			// SEC-AUTH-03: one status and body for every reason.
-			return fail(reply, { status: 401, error: 'invalid_credentials' });
-		}
-		await attempt.succeeded();
-		await this.#deps.login({ ...context, outcome: 'success', userId: result.userId });
+		if (!result.ok) return refusePassword(reply, result);
 		// SEC-AUTH-07: the sign-in counts from before the check. Without `ts` oidc-provider takes the
 		// time the browser comes back, so a password checked before a reset would sign in after it.
 		const login = {
@@ -278,7 +236,7 @@ export class InteractionController {
 			if (result.reason === 'revoked')
 				return fail(reply, { status: 400, error: 'interaction_expired' });
 			if (result.reason === 'rate_limited')
-				return fail(reply, { status: 429, error: 'rate_limited' });
+				return refusePassword(reply, factorLocked(result.retryAfterSeconds));
 			if (result.reason === 'not_enrolled')
 				return fail(reply, { status: 400, error: 'invalid_request' });
 			return fail(reply, { status: 401, error: 'invalid_credentials' });

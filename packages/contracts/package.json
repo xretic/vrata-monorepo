@@ -18,6 +18,10 @@
 			"types": "./dist/events.d.ts",
 			"default": "./dist/events.js"
 		},
+		"./headless": {
+			"types": "./dist/headless.d.ts",
+			"default": "./dist/headless.js"
+		},
 		"./interaction": {
 			"types": "./dist/interaction.d.ts",
 			"default": "./dist/interaction.js"

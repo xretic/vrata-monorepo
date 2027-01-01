@@ -25,6 +25,18 @@ const FIRST_PAUSE = 30;
 const LONGEST_PAUSE = 15 * MINUTE;
 
 const RULES = {
+	/**
+	 * SEC-API-05: everything one site sends to the headless API. A short window, so that a burst
+	 * cannot hold the places for argon2 work that all organizations share for long. Counted after
+	 * `burst`: what one visitor sends beyond that must not use up the limit of the whole site.
+	 */
+	site: { points: 100, duration: 10 },
+	/**
+	 * The same for sign-ins from where the account has signed in before, and for steps without argon2 work.
+	 * Apart, so that strangers who flood the public form of a site do not lock out the users it has.
+	 */
+	siteKnown: { points: 100, duration: 10 },
+	siteLight: { points: 100, duration: 10 },
 	/** Requests of any kind that can cost argon2 work, from one address. */
 	burst: { points: 60, duration: MINUTE },
 	addressFailures: { points: 100, duration: HOUR },
@@ -67,8 +79,11 @@ export interface SignInAttempt {
 	cancelled(): Promise<void>;
 }
 
-/** What else is limited: `link` is a password sent with a token from an e-mail. */
-export type LimitedAction = 'register' | 'reset' | 'link';
+/**
+ * What else is limited: `link` is a password sent with a token from an e-mail. `totp` counts only
+ * against the totals: wrong codes are counted per user, in the database (SEC-AUTH-08).
+ */
+export type LimitedAction = 'register' | 'reset' | 'link' | 'totp';
 
 export interface Attempt {
 	readonly realmId: string;
@@ -76,6 +91,11 @@ export interface Attempt {
 	readonly subject: string;
 	/** Unknown only when a proxy or the login app is set up wrongly: then the rest applies. */
 	readonly address: string | undefined;
+	/**
+	 * The client that named the address on the headless API; absent when we saw the address
+	 * ourselves. SEC-API-05: its addresses are counted apart, because they may be false.
+	 */
+	readonly site?: string;
 }
 
 export interface AttemptLimits {
@@ -88,12 +108,15 @@ function pauseSeconds(pauses: number): number {
 }
 
 /** The same key for an account however its e-mail is typed: the database ignores case too. */
-function keysOf({ realmId, subject, address }: Attempt) {
+function keysOf({ realmId, subject, address, site }: Attempt) {
 	const hash = (...parts: string[]) =>
 		Buffer.from(sha256(JSON.stringify(parts))).toString('base64url');
 	const account = subject.trim().toLowerCase();
-	const client = address === undefined ? undefined : clientKey(address);
+	const network = address === undefined ? undefined : clientKey(address);
+	const client =
+		network === undefined || site === undefined ? network : hash('site', site, network);
 	return {
+		site: site === undefined ? undefined : hash(site),
 		address: client,
 		account: hash(realmId, account),
 		pair: hash(realmId, account, client ?? ''),
@@ -139,15 +162,18 @@ export function createAttemptLimits(counter: CounterFactory = memoryCounter): At
 	return {
 		async signIn(attempt) {
 			const keys = keysOf(attempt);
-			const flood = await spendAll([['burst', keys.address]]);
+			// No lockout: guesses from everywhere stop at the limits of the account and of the site, but its
+			// owner still signs in from an address that has done so before.
+			const known = (await rule('known').get(keys.pair)) !== null;
+			const flood = await spendAll([
+				['burst', keys.address],
+				[known ? 'siteKnown' : 'site', keys.site],
+			]);
 			if (flood !== undefined) return flood;
 			const place = await spend('pairFailures', keys.pair);
 			if (typeof place !== 'number') return place;
 			const spray = await spendAll([['addressFailures', keys.address]]);
 			if (spray !== undefined) return spray;
-			// No lockout: guesses from everywhere stop at the limit of the account, but its owner still
-			// signs in from an address that has done so before.
-			const known = (await rule('known').get(keys.pair)) !== null;
 			if (!known) {
 				const full = await spend('accountFailures', keys.account);
 				if (typeof full !== 'number') return full;
@@ -180,9 +206,14 @@ export function createAttemptLimits(counter: CounterFactory = memoryCounter): At
 			const keys = keysOf(attempt);
 			const refused = await spendAll([
 				['burst', keys.address],
-				[`${action}Pair`, keys.pair],
-				[`${action}Address`, keys.address],
-				[`${action}Account`, keys.account],
+				[action === 'totp' || action === 'reset' ? 'siteLight' : 'site', keys.site],
+				...(action === 'totp'
+					? []
+					: ([
+							[`${action}Pair`, keys.pair],
+							[`${action}Address`, keys.address],
+							[`${action}Account`, keys.account],
+						] as const)),
 			]);
 			return refused ?? { allowed: true };
 		},

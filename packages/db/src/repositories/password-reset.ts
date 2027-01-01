@@ -14,7 +14,7 @@ import {
 import { appendAuditEvent, type Database } from './audit.js';
 import { redeemEmailToken, voidEmailTokens } from './email-tokens.js';
 import { withEvents } from './outbox.js';
-import { context, type RequestContext } from './request-context.js';
+import { context, mailFor, viaSite, type RequestContext } from './request-context.js';
 
 /**
  * Records a reset request. For an active user of the realm it emits
@@ -40,7 +40,10 @@ export async function requestPasswordReset(
 			outcome: 'failure',
 			...(user === undefined ? {} : { targetType: 'user', targetId: user.id }),
 			...context(request),
-			details: { reason: user === undefined ? 'unknown_account' : 'disabled' },
+			details: {
+				reason: user === undefined ? 'unknown_account' : 'disabled',
+				...viaSite(request),
+			},
 		});
 		return;
 	}
@@ -55,9 +58,13 @@ export async function requestPasswordReset(
 				targetId: user.id,
 				outcome: 'success' as const,
 				...context(request),
+				details: viaSite(request),
 			},
 			events: [
-				{ type: 'user.password_reset_requested' as const, payload: { userId: user.id } },
+				{
+					type: 'user.password_reset_requested' as const,
+					payload: mailFor(user.id, request),
+				},
 			],
 		}),
 	);
@@ -163,7 +170,7 @@ export async function completePasswordReset(
 					targetId: user.id,
 					outcome: 'success' as const,
 					...context(request),
-					details: { revoked: revoked.length },
+					details: { revoked: revoked.length, ...viaSite(request) },
 				},
 				events: [
 					{ type: 'user.password_changed' as const, payload: { userId: user.id } },

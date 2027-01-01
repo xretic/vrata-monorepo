@@ -4,13 +4,12 @@
 // database layer under the per-user attempt limit and replay protection.
 
 import { base32Encode, generateTotpSecret, totpUri } from '@vrata/crypto';
+import type { RequestContext } from '@vrata/db';
 
 type AttemptResult =
 	| { readonly ok: true; readonly enrolled: boolean }
-	| {
-			readonly ok: false;
-			readonly reason: 'invalid_code' | 'rate_limited' | 'not_enrolled' | 'revoked';
-	  };
+	| { readonly ok: false; readonly reason: 'invalid_code' | 'not_enrolled' | 'revoked' }
+	| { readonly ok: false; readonly reason: 'rate_limited'; readonly retryAfterSeconds: number };
 
 export interface TotpDeps {
 	/** `signedInAt`: `loginTs` of the session; a revoked sign-in binds no factor (SEC-AUTH-07). */
@@ -25,7 +24,7 @@ export interface TotpDeps {
 		userId: string,
 		code: string,
 		signedInAt: number,
-		request: { readonly ip?: string; readonly userAgent?: string },
+		request: RequestContext,
 	): Promise<AttemptResult>;
 	/** What the authenticator app shows next to the code: the user's e-mail. */
 	accountLabel(realmId: string, userId: string): Promise<string | undefined>;

@@ -388,6 +388,46 @@ describe('SEC-DATA-02: least-privilege grants', () => {
 		);
 	});
 
+	it('SEC-API-06: only admin-api sets the pages for links; the worker reads them and no secret', async () => {
+		for (const column of ['verify_email_uri', 'reset_password_uri']) {
+			expect(await columnPrivilege('vrata_admin', 'oidc_clients', column, 'UPDATE')).toBe(
+				true,
+			);
+			for (const role of ['vrata_idp', 'vrata_worker'] as const)
+				expect(await columnPrivilege(role, 'oidc_clients', column, 'UPDATE')).toBe(false);
+			expect(await columnPrivilege('vrata_worker', 'oidc_clients', column, 'SELECT')).toBe(
+				true,
+			);
+		}
+		for (const column of ['secret_enc', 'metadata'])
+			expect(await columnPrivilege('vrata_worker', 'oidc_clients', column, 'SELECT')).toBe(
+				false,
+			);
+		const realm = await t.scalar<string>(
+			`insert into vrata.realms (slug, display_name) values ('links', 'L') returning id as value`,
+		);
+		for (const column of ['verify_email_uri', 'reset_password_uri']) {
+			const insert = (id: string, uri: string) =>
+				t.pg.query(
+					`insert into vrata.oidc_clients (id, realm_id, metadata, ${column}) values ($1, $2, '{}', $3)`,
+					[id, realm, uri],
+				);
+			await insert(`links-${column}`, 'https://site.example.test/page?x=1');
+			for (const uri of [
+				'http://site.example.test/',
+				'https:///x',
+				'https://site.example.test@evil.example/',
+				'https://site.example.test/a\nb',
+				'https://site.example.test/#x',
+				'/x',
+				'',
+			])
+				await expect(insert('links-wrong', uri)).rejects.toThrow(
+					`oidc_clients_${column}_https`,
+				);
+		}
+	});
+
 	it('idp redeems e-mail tokens but cannot mint them (ADR-0017)', async () => {
 		expect(await columnPrivilege('vrata_idp', 'email_tokens', 'used_at', 'UPDATE')).toBe(true);
 		expect(await columnPrivilege('vrata_idp', 'email_tokens', 'expires_at', 'UPDATE')).toBe(

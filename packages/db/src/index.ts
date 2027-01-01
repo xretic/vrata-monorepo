@@ -52,7 +52,11 @@ export {
 	type ClientMetadata,
 	type NewClient,
 } from './repositories/clients.js';
-export { findMailRecipient, type MailRecipient } from './repositories/mail-recipients.js';
+export {
+	findEmailLinkPages,
+	findMailRecipient,
+	type MailRecipient,
+} from './repositories/mail-recipients.js';
 export { findRealmBySlug, type RealmRef } from './repositories/realms.js';
 export {
 	createRealm,
@@ -104,6 +108,7 @@ export {
 	getClient,
 	listClients,
 	rotateClientSecret,
+	setClientEmailLinks,
 	setClientHeadless,
 	updateClient,
 	type AdminActor,
@@ -112,8 +117,9 @@ export {
 	type ClientSummary,
 	type ClientType,
 	type CreateClientResult,
+	type EmailLinkPages,
+	type HeadlessChangeResult,
 	type RotateSecretResult,
-	type SetHeadlessResult,
 } from './repositories/client-admin.js';
 export {
 	getUser,

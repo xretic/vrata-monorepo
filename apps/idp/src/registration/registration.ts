@@ -5,27 +5,26 @@
 
 import type { RealmSettings } from '@vrata/contracts/realm-settings';
 import { hashPassword } from '@vrata/crypto';
+import type { RequestContext } from '@vrata/db';
 import { checkNewPassword, type PasswordBlocklist } from '@vrata/domain';
 import { realmPasswordPolicy } from './policy.js';
 
-interface RegistrationRequest {
+interface RegistrationRequest extends RequestContext {
 	readonly realmId: string;
 	readonly settings: RealmSettings;
 	readonly email: string;
 	readonly password: string;
-	readonly ip?: string;
-	readonly userAgent?: string;
 }
 
 export interface RegistrationDeps {
 	readonly blocklist: PasswordBlocklist;
-	register(input: {
-		readonly realmId: string;
-		readonly email: string;
-		readonly passwordHash: string;
-		readonly ip?: string;
-		readonly userAgent?: string;
-	}): Promise<unknown>;
+	register(
+		input: RequestContext & {
+			readonly realmId: string;
+			readonly email: string;
+			readonly passwordHash: string;
+		},
+	): Promise<unknown>;
 }
 
 type RegistrationOutcome =
@@ -56,6 +55,9 @@ export function createRegistration(deps: RegistrationDeps): Registration {
 				passwordHash,
 				...(request.ip === undefined ? {} : { ip: request.ip }),
 				...(request.userAgent === undefined ? {} : { userAgent: request.userAgent }),
+				...(request.headlessClientId === undefined
+					? {}
+					: { headlessClientId: request.headlessClientId }),
 			});
 			return { ok: true };
 		},

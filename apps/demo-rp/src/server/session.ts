@@ -19,9 +19,20 @@ export interface SignedIn {
 	readonly subject: string;
 	/** How often the tokens were refreshed. */
 	readonly refreshes: number;
+	/** On Vrata's pages or with our own form; signing out differs. */
+	readonly via: 'redirect' | 'form';
 }
 
-export type Session = { readonly pending: PendingSignIn } | { readonly signedIn: SignedIn };
+/** The password was right, the code of the authenticator app is still missing (headless.ts). */
+interface SecondStep {
+	readonly authSession: string;
+	readonly codeVerifier: string;
+}
+
+export type Session =
+	| { readonly pending: PendingSignIn }
+	| { readonly secondStep: SecondStep }
+	| { readonly signedIn: SignedIn };
 
 const COOKIE = '__Host-demo-session';
 const COOKIE_OPTIONS = { httpOnly: true, secure: true, sameSite: 'lax', path: '/' } as const;

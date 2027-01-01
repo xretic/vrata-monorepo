@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { Writable } from 'node:stream';
 import { randomToken } from '@vrata/crypto';
-import type { MailRecipient } from '@vrata/db';
+import type { EmailLinkPages, MailRecipient } from '@vrata/db';
 import type { DispatchedEvent } from '@vrata/extensions';
 import { createLogger } from '@vrata/logger';
 import { describe, expect, it } from 'vitest';
@@ -13,13 +13,13 @@ const REALM = '0190a1b2-0000-7000-8000-000000000001';
 const NOW = new Date('2026-12-23T18:54:00Z');
 const never = new AbortController().signal;
 
-const event = (type: string, occurredAt = NOW): DispatchedEvent => ({
+const event = (type: string, occurredAt = NOW, extra = {}): DispatchedEvent => ({
 	id: '0190a1b2-c3d4-7e5f-8a9b-00000000000e',
 	realmId: REALM,
 	type,
 	version: 1,
 	occurredAt,
-	payload: { userId: USER },
+	payload: { userId: USER, ...extra },
 });
 
 interface Overrides {
@@ -29,6 +29,7 @@ interface Overrides {
 	readonly allow?: boolean;
 	readonly whileLimiting?: () => void;
 	readonly error?: Error;
+	readonly pages?: EmailLinkPages;
 }
 
 function setup(overrides: Overrides = {}) {
@@ -36,6 +37,7 @@ function setup(overrides: Overrides = {}) {
 	const minted: string[] = [];
 	const asked: string[] = [];
 	const counts: string[] = [];
+	const looked: string[] = [];
 	const log: string[] = [];
 	const subscriber = emailSubscriber({
 		transport: {
@@ -89,9 +91,13 @@ function setup(overrides: Overrides = {}) {
 			minted.push(`${purpose}:${token}`);
 			return Promise.resolve(token);
 		},
+		findLinkPages: (realm, client) => {
+			looked.push(`${realm}:${client}`);
+			return Promise.resolve(overrides.pages);
+		},
 		now: () => NOW,
 	});
-	return { subscriber, mails, minted, asked, counts, log: () => log.join('') };
+	return { looked, subscriber, mails, minted, asked, counts, log: () => log.join('') };
 }
 
 describe('mails with a one-time link', () => {
@@ -115,6 +121,64 @@ describe('mails with a one-time link', () => {
 			expect(counts).toEqual([`${purpose}:sent`]);
 		},
 	);
+
+	const PAGES = {
+		verifyEmailUri: 'https://shop.example.test/verify?lang=en',
+		resetPasswordUri: 'https://shop.example.test/reset',
+	};
+	it.each([
+		['user.verification_requested', PAGES.verifyEmailUri],
+		['user.password_reset_requested', PAGES.resetPasswordUri],
+	])('SEC-API-06: %s of a site leads to the page registered for it', async (type, page) => {
+		const { subscriber, mails, minted, looked, log } = setup({ pages: PAGES });
+		await subscriber.handle(event(type, NOW, { clientId: 'shop' }), never);
+		const token = minted[0]?.split(':')[1] ?? '';
+		expect(looked).toEqual([`${REALM}:shop`]);
+		expect(mails[0]?.text).toContain(`${page}#token=${token}`);
+		expect(mails[0]?.html).toContain(`href="${page}#token=${token}"`);
+		expect(mails[0]?.text).not.toContain('auth.example.test');
+		expect(log()).not.toContain(token);
+	});
+
+	it.each([
+		['the site has no pages', { verifyEmailUri: null, resetPasswordUri: null }],
+		['only the other page is registered', { ...PAGES, resetPasswordUri: null }],
+		['the client is gone or turned off', undefined],
+	])('SEC-API-06: the link is ours when %s', async (_name, pages) => {
+		const { subscriber, mails } = setup(pages === undefined ? {} : { pages });
+		await subscriber.handle(
+			event('user.password_reset_requested', NOW, { clientId: 'shop' }),
+			never,
+		);
+		expect(mails[0]?.text).toContain(
+			'https://auth.example.test/realms/acme/account/reset-password#',
+		);
+	});
+
+	it('SEC-API-06: an address in the event is refused, and a page that is not https sends nothing', async () => {
+		const evil = { resetPasswordUri: 'https://evil.example/' };
+		const first = setup();
+		await expect(
+			first.subscriber.handle(event('user.password_reset_requested', NOW, evil), never),
+		).rejects.toThrow('invalid_payload');
+		const second = setup({
+			pages: { ...PAGES, resetPasswordUri: 'http://shop.example.test/' },
+		});
+		await expect(
+			second.subscriber.handle(
+				event('user.password_reset_requested', NOW, { clientId: 'shop' }),
+				never,
+			),
+		).rejects.toThrow();
+		expect([...first.mails, ...second.mails]).toEqual([]);
+	});
+
+	it('a mail that our own pages asked for never looks for a site', async () => {
+		const { subscriber, looked, mails } = setup({ pages: PAGES });
+		await subscriber.handle(event('user.verification_requested'), never);
+		expect(looked).toEqual([]);
+		expect(mails[0]?.text).toContain('https://auth.example.test/');
+	});
 
 	it('SEC-DATA-03: a failure is logged without address or token, and thrown for the retry', async () => {
 		const error = new MailError('resend', 'bad_status', 500);

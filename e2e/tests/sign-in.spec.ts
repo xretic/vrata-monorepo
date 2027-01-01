@@ -8,9 +8,8 @@ import {
 	PASSWORD,
 	test,
 	title,
+	uniqueEmail,
 } from './helpers.ts';
-
-const uniqueEmail = (name: string) => `${name}-${crypto.randomUUID().slice(0, 8)}@example.test`;
 
 test('signs in through an app, refreshes and signs out', async ({ page }) => {
 	await page.goto(ORIGINS.demo);

@@ -8,6 +8,7 @@ import { bootstrapOwner } from '../src/repositories/bootstrap.js';
 import { findClient } from '../src/repositories/clients.js';
 import { findPasswordLogin } from '../src/repositories/credentials.js';
 import { seedDevelopment, type DevSeedInput } from '../src/repositories/dev-seed.js';
+import { findEmailLinkPages } from '../src/repositories/mail-recipients.js';
 import { findRealmBySlug } from '../src/repositories/realms.js';
 import { testKeyring } from './keyring.js';
 import { createTestDatabase, type TestDatabase } from './pglite.js';
@@ -73,6 +74,14 @@ describe('seedDevelopment', () => {
 			first_party: false,
 			redirect_uris: ['https://demo.localhost/auth/callback'],
 		});
+		// B1.32: only the demo app shows its own forms too.
+		const links = (realmId: string, id: string) =>
+			t.as('vrata_worker', () => findEmailLinkPages(t.db, realmId, id));
+		expect(await links((await realm('default')).id, 'demo-rp')).toEqual({
+			verifyEmailUri: 'https://demo.localhost/account/verify-email',
+			resetPasswordUri: 'https://demo.localhost/account/reset-password',
+		});
+		expect(await links((await realm('system')).id, 'console')).toBeUndefined();
 		expect(await client('default', 'console')).toBeUndefined();
 	});
 

@@ -9,6 +9,7 @@ import {
 	SuccessIcon,
 	type IconTileProps,
 } from '@vrata/ui';
+import Link from 'next/link';
 import { readSession } from '../server/session';
 import { userInfo } from '../server/vrata';
 import { ActionButton } from './action-button';
@@ -31,6 +32,12 @@ export default async function Page({ searchParams }: PageProps<'/'>) {
 					<SignInIcon className="size-5" />
 					Sign in with Vrata
 				</a>
+				<Link
+					href="/account/sign-in"
+					className={buttonClasses({ variant: 'outline', size: 'lg' })}
+				>
+					Use our own form
+				</Link>
 			</>
 		);
 	}

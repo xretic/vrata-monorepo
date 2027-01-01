@@ -31,7 +31,7 @@ import { dependencyCheck } from '@vrata/server';
 import type { AdapterFactory } from 'oidc-provider';
 import { createPasswordAuthenticator } from '../authn/password.js';
 import { createWorkLimiter } from '../authn/work-limiter.js';
-import { refuseLostConsumeRace } from './adapter.js';
+import { AUTH_SESSION_MODEL, refuseLostConsumeRace } from './adapter.js';
 import { createTotpService } from '../authn/totp.js';
 import { loadCommonPasswords } from '../registration/common-passwords.js';
 import { createPasswordReset } from '../registration/password-reset.js';
@@ -111,6 +111,7 @@ export function loginAudit(event: LoginEvent) {
 			method: 'password',
 			...(event.clientId === undefined ? {} : { client_id: event.clientId }),
 			...(event.reason === undefined ? {} : { reason: event.reason }),
+			...(event.headless === undefined ? {} : { headless: event.headless }),
 		},
 	};
 }
@@ -124,7 +125,11 @@ export function limitAudit(event: LimitEvent) {
 		outcome: 'failure' as const,
 		...(event.ip === undefined ? {} : { ip: event.ip }),
 		...(event.userAgent === undefined ? {} : { userAgent: event.userAgent.slice(0, 512) }),
-		details: { limit: event.limit },
+		details: {
+			limit: event.limit,
+			...(event.clientId === undefined ? {} : { client_id: event.clientId }),
+			...(event.headless === undefined ? {} : { headless: event.headless }),
+		},
 	};
 }
 
@@ -143,8 +148,11 @@ export async function createOidcRuntime(
 	const { db } = database;
 	const adapterFor =
 		(realmId: string): AdapterFactory =>
-		(model) =>
-			refuseLostConsumeRace(createOidcPayloadStore(db, keyring, realmId, model), (lost) => {
+		(model) => {
+			const store = createOidcPayloadStore(db, keyring, realmId, model);
+			// Not a grant: a form sent twice is nothing to report (headless/auth-session.ts).
+			if (model === AUTH_SESSION_MODEL) return store;
+			return refuseLostConsumeRace(store, (lost) => {
 				void appendAuditEvent(db, {
 					realmId,
 					actorType: 'system',
@@ -155,6 +163,7 @@ export async function createOidcRuntime(
 					logger.error({ err: error }, 'audit of a parallel token reuse failed');
 				});
 			});
+		};
 	const registry = createProviderRegistry({
 		// No invalidation source yet (Valkey pub/sub): changes and key revocations apply within it.
 		maxAgeMs: REALM_CACHE_MAX_AGE_MS,

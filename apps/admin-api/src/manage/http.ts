@@ -71,6 +71,8 @@ export const clientBody = (client: ClientSummary) => ({
 	type: client.type,
 	firstParty: client.firstParty,
 	headless: client.headless,
+	verifyEmailUri: client.verifyEmailUri,
+	resetPasswordUri: client.resetPasswordUri,
 	redirectUris: [...client.redirectUris],
 	postLogoutRedirectUris: [...client.postLogoutRedirectUris],
 	grantTypes: [...client.grantTypes],

@@ -3,8 +3,9 @@
 // address at the moment it sends: a changed address or a disabled account counts at once.
 
 import { and, eq } from 'drizzle-orm';
-import { realms, users } from '../schema/index.js';
+import { oidcClients, realms, users } from '../schema/index.js';
 import type { Database } from './audit.js';
+import type { EmailLinkPages } from './client-admin.js';
 import type { RealmRef } from './realms.js';
 
 export interface MailRecipient {
@@ -43,4 +44,31 @@ export async function findMailRecipient(
 		active: row.status === 'active',
 		realm: row.realm,
 	};
+}
+
+/**
+ * SEC-API-06: the pages of the site that asked for a mail. Read when the mail is sent, inside the realm
+ * of the event, and only while the site may use the headless API: a client that was turned off or that
+ * belongs to another organization gets no token.
+ */
+export async function findEmailLinkPages(
+	db: Database,
+	realmId: string,
+	clientId: string,
+): Promise<EmailLinkPages | undefined> {
+	const [row] = await db
+		.select({
+			verifyEmailUri: oidcClients.verifyEmailUri,
+			resetPasswordUri: oidcClients.resetPasswordUri,
+		})
+		.from(oidcClients)
+		.where(
+			and(
+				eq(oidcClients.realmId, realmId),
+				eq(oidcClients.id, clientId),
+				eq(oidcClients.headless, true),
+			),
+		)
+		.limit(1);
+	return row;
 }

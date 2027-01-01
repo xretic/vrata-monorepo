@@ -19,6 +19,8 @@ const client = {
 	type: 'confidential',
 	firstParty: false,
 	headless: true,
+	verifyEmailUri: null,
+	resetPasswordUri: null,
 	redirectUris: ['https://shop.example.test/cb'],
 	postLogoutRedirectUris: [],
 	grantTypes: ['authorization_code'],

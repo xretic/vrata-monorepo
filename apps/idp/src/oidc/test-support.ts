@@ -4,6 +4,7 @@
 
 import { realmSettings } from '@vrata/contracts/realm-settings';
 import { generateSigningKey, randomToken } from '@vrata/crypto';
+import { AlreadyConsumedError } from '@vrata/db';
 import type { Adapter, AdapterPayload } from 'oidc-provider';
 import { accountFinder, clientAdapter, type AccountView } from './accounts.js';
 import type { ProviderEvents } from './configuration.js';
@@ -23,7 +24,7 @@ export const ACCOUNT: AccountView = {
 	sessionsRevokedAt: null,
 };
 
-const publicClient = (clientId: string, firstParty: boolean): AdapterPayload => ({
+export const publicClient = (clientId: string, firstParty: boolean): AdapterPayload => ({
 	client_id: clientId,
 	token_endpoint_auth_method: 'none',
 	redirect_uris: [REDIRECT_URI],
@@ -60,6 +61,9 @@ export function memoryAdapter(): Adapter {
 		},
 		consume: (id) => {
 			const payload = store.get(id);
+			// As the real store: only one of two parallel requests wins.
+			if (payload?.consumed !== undefined)
+				return Promise.reject(new AlreadyConsumedError('test'));
 			if (payload !== undefined) store.set(id, { ...payload, consumed: Date.now() });
 			return Promise.resolve();
 		},
@@ -83,11 +87,12 @@ export async function testRealmProvider(
 		: undefined,
 	findAccount: (sub: string) => AccountView | undefined = (sub) =>
 		sub === ACCOUNT.id ? ACCOUNT : undefined,
+	realmClients: Readonly<Record<string, AdapterPayload>> = TEST_CLIENTS,
 ): Promise<RealmProvider> {
 	// Both algorithms, as ensureSigningKeys provides them (B1.8); RS256 is the client default.
 	const keys = await Promise.all([generateSigningKey('RS256'), generateSigningKey('ES256')]);
 	const adapters = new Map<string, Adapter>();
-	const clients = clientAdapter((clientId) => Promise.resolve(TEST_CLIENTS[clientId]));
+	const clients = clientAdapter((clientId) => Promise.resolve(realmClients[clientId]));
 	return createRealmProvider(
 		{
 			realm,

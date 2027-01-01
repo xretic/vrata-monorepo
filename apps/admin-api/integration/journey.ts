@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
-// Three journeys through the running containers (scripts/system-test.mjs), through Caddy and TLS: the
+// Four journeys through the running containers (scripts/system-test.mjs), through Caddy and TLS: the
 // first administrator from the bootstrap link to managing Vrata, the way the console does it, a
-// seeded user signing in to the demo app, and a new user from registration to a new password, with
-// the links from the e-mails.
+// seeded user signing in to the demo app, a new user from registration to a new password, with the links
+// from the e-mails, and a new user of a site that has its own forms.
 //
 // Runs inside the admin-api image (`node integration/journey.ts <bootstrap link> <password>`), so it
 // has that service's configuration, networks and packages. No test runner: the image has none.
@@ -411,12 +411,76 @@ async function join(): Promise<void> {
 	);
 }
 
+/** The backend of the demo app, whose own forms people use (ADR-0022): no page of Vrata, no cookie. */
+async function ownForms(): Promise<void> {
+	const email = 'erin@example.test';
+	const password = randomToken();
+	const demo = basic('demo-rp', clientSecret('demo_client_secret'));
+	const headless = (action: string, body: object, authorization = demo, extra = {}) =>
+		fetch(`${DEFAULT_REALM}/api/v1/${action}`, {
+			method: 'POST',
+			headers: { authorization, 'content-type': 'application/json', ...extra },
+			body: JSON.stringify({ ...body, user_ip: '203.0.113.20' }),
+		});
+	const token = (form: Record<string, string>) =>
+		fetch(`${DEFAULT_REALM}/protocol/openid-connect/token`, {
+			method: 'POST',
+			headers: { authorization: demo },
+			body: new URLSearchParams(form),
+		});
+
+	await step('only the site itself can use the headless API of its organization', async () => {
+		const stranger = basic('console', clientSecret('console_client_secret'));
+		const refused = await headless('register', { email, password }, stranger);
+		deepEqual(await json(refused, 401), { error: 'invalid_client' });
+		// SEC-API-07: not from a browser.
+		const origin = { origin: 'https://demo.localhost' };
+		equal((await headless('register', { email, password }, demo, origin)).status, 403);
+	});
+
+	await step('a site registers a user, and the link in the mail leads to the site', async () => {
+		const accepted = await headless('register', { email, password });
+		deepEqual(await json(accepted), { result: 'check_inbox' });
+		const text = await mailTo(email, /^Confirm your e-mail address/);
+		const link = new URL(/https:\S+/.exec(text)?.[0] ?? '');
+		equal(`${link.origin}${link.pathname}`, 'https://demo.localhost/account/verify-email');
+		const oneTime = new URLSearchParams(link.hash.slice(1)).get('token');
+		const verified = await headless('verify-email', { token: oneTime, password });
+		deepEqual(await json(verified), { result: 'email_verified' });
+	});
+
+	await step('the site signs the user in, refreshes and signs out', async () => {
+		const signedIn = await headless('sign-in', {
+			email,
+			password,
+			scope: 'openid email offline_access',
+			code_challenge: CHALLENGE,
+			code_challenge_method: 'S256',
+		});
+		const { authorization_code: code } = await json<{ authorization_code: string }>(signedIn);
+		const first = await json<Tokens>(
+			await token({ grant_type: 'authorization_code', code, code_verifier: VERIFIER }),
+		);
+		const next = { grant_type: 'refresh_token', refresh_token: first.refresh_token };
+		const second = await json<Tokens>(await token(next));
+		const revoked = await fetch(`${DEFAULT_REALM}/protocol/openid-connect/revoke`, {
+			method: 'POST',
+			headers: { authorization: demo },
+			body: new URLSearchParams({ token: second.refresh_token }),
+		});
+		equal(revoked.status, 200);
+		const after = { grant_type: 'refresh_token', refresh_token: second.refresh_token };
+		equal((await token(after)).status, 400);
+	});
+}
+
 try {
 	await journey(process.argv[2] ?? '');
 	jar.clear();
 	await visit(process.argv[3] ?? '');
 	jar.clear();
 	await join();
+	await ownForms();
 } catch (error) {
 	process.stderr.write(`FAIL  ${steps.at(-1) ?? 'start'}\n`);
 	throw error;

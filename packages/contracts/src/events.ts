@@ -8,6 +8,11 @@ import { z } from 'zod';
 
 const id = z.uuid();
 const userOnly = z.strictObject({ userId: id });
+/**
+ * `clientId`: the site that asked through the headless API. Only its name: the worker reads from the
+ * client where the link goes, so an event cannot send a token anywhere (SEC-API-06).
+ */
+const mailForSite = userOnly.extend({ clientId: z.string().min(1).max(255).optional() });
 
 export const SESSION_REVOKED_REASONS = ['logout', 'password_reset', 'admin', 'user'] as const;
 
@@ -16,10 +21,10 @@ export const EVENT_CATALOG = {
 	/** Someone tried to register an existing e-mail: the owner gets a notice, not a token. */
 	'user.registration_attempted': { version: 1, payload: userOnly },
 	/** The worker mints the verification token and sends the mail (ADR-0017 §4). */
-	'user.verification_requested': { version: 1, payload: userOnly },
+	'user.verification_requested': { version: 1, payload: mailForSite },
 	'user.email_verified': { version: 1, payload: userOnly },
 	/** The worker mints the reset token and sends the mail. */
-	'user.password_reset_requested': { version: 1, payload: userOnly },
+	'user.password_reset_requested': { version: 1, payload: mailForSite },
 	'user.password_changed': { version: 1, payload: userOnly },
 	/** A second factor was confirmed (B1.16): the worker sends the "MFA changed" notice. */
 	'user.mfa_enrolled': { version: 1, payload: userOnly },
