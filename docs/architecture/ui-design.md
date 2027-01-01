@@ -84,6 +84,7 @@ Five soft pairs, `green`, `blue`, `amber`, `violet` and `rose`, each with a `-so
 
 - Icons come from Phosphor (`@phosphor-icons/react`) through `packages/ui/src/icons.tsx`: one thing has one icon
   everywhere. They are decoration, hidden from screen readers, and the text beside them says the same.
+  The eye in a password field is a button without text: its label and tooltip say "Show" or "Hide".
 - One colour, the colour of quiet text, on no background of their own. An icon is there to be found again: in the
   navigation, on buttons, in lists with several kinds of things. Titles, labels and facts have none.
 - The filled variant marks the open one of several (a section, a theme).
