@@ -15,10 +15,10 @@ import {
 	attemptTotp,
 	createClient,
 	createDatabase,
+	mintEmailToken,
 	registerUser,
 	revokeUserSessions,
 	schema,
-	setClientHeadless,
 	startTotpEnrollment,
 } from '@vrata/db';
 import { createLogger } from '@vrata/logger';
@@ -43,6 +43,7 @@ interface Organization {
 
 const config = loadConfigOrExit(idpConfig);
 const admin = connect('vrata_admin');
+const worker = connect('vrata_worker');
 const idp = createDatabase(config.database);
 let runtime: OidcRuntime;
 let apps: IdpApps;
@@ -67,18 +68,13 @@ async function createOrganization(): Promise<Organization> {
 		realm.id,
 		{
 			clientId,
-			type: 'confidential',
-			firstParty: false,
 			name: 'Site',
-			redirectUris: ['https://site.example.test/callback'],
-			postLogoutRedirectUris: [],
-			grantTypes: ['authorization_code', 'refresh_token'],
+			verifyEmailUri: 'https://site.example.test/verify',
+			resetPasswordUri: 'https://site.example.test/reset',
 		},
 		actor,
 	);
-	if (!created.ok || created.secret === undefined) throw new Error('no client');
-	const enabled = await setClientHeadless(admin.db, realm.id, clientId, true, actor);
-	expect(enabled.ok).toBe(true);
+	if (!created.ok) throw new Error('no client');
 	const password = `${randomToken()}-pw`;
 	const { userId } = await registerUser(idp.db, {
 		realmId: realm.id,
@@ -97,14 +93,16 @@ beforeAll(async () => {
 
 afterAll(async () => {
 	await apps.close();
-	await Promise.all([runtime.close(), idp.close(), admin.close()]);
+	await Promise.all([runtime.close(), idp.close(), admin.close(), worker.close()]);
 });
+
+const sleep = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
 
 const basic = ({ clientId, secret }: Organization) =>
 	`Basic ${Buffer.from(`${clientId}:${secret}`).toString('base64')}`;
 
 /** `site` calls the API of `at` for a user who types `password`. */
-function signIn(site: Organization, at: Organization, password: string) {
+function signIn(site: Organization, at: Organization, password: string, address = '203.0.113.7') {
 	return apps.publicApp.inject({
 		method: 'POST',
 		url: `/realms/${at.slug}/api/v1/sign-in`,
@@ -112,7 +110,7 @@ function signIn(site: Organization, at: Organization, password: string) {
 		payload: JSON.stringify({
 			email: EMAIL,
 			password,
-			user_ip: '203.0.113.7',
+			user_ip: address,
 			scope: 'openid offline_access',
 			code_challenge: CHALLENGE,
 			code_challenge_method: 'S256',
@@ -211,11 +209,44 @@ describe('headless sign-in on real storage', () => {
 		expect((await second(revoked, code(1))).json()).toEqual(refused);
 	});
 
-	it('SEC-API-02: turning the API off works at once', async () => {
-		const actor = { adminId: 'integration' };
-		await setClientHeadless(admin.db, beta.realmId, beta.clientId, false, actor);
-		expect((await signIn(beta, beta, beta.password)).json()).toEqual({
-			error: 'invalid_client',
+	it('SEC-API-02: an organization has no sign-in page of ours', async () => {
+		for (const path of ['auth', 'logout', 'ext/par/request']) {
+			const url = `/realms/${acme.slug}/protocol/openid-connect/${path}`;
+			const response = await apps.publicApp.inject({ method: 'GET', url });
+			expect(response.statusCode, path).toBe(404);
+		}
+	});
+
+	it('SEC-AUTH-07: no sign-in with the old password that runs alongside a reset survives', async () => {
+		const link = await mintEmailToken(worker.db, beta.realmId, beta.userId, 'reset_password');
+		const fresh = `${randomToken()}-new`;
+		const running = Array.from({ length: 10 }, async (_, index) => {
+			await sleep(index * 40);
+			// SEC-AUTH-04: from one address they would run into the limits.
+			return signIn(beta, beta, beta.password, `203.0.113.${String(20 + index)}`);
 		});
+		await sleep(120);
+		const reset = await apps.publicApp.inject({
+			method: 'POST',
+			url: `/realms/${beta.slug}/api/v1/password-reset/complete`,
+			headers: { 'content-type': 'application/json', authorization: basic(beta) },
+			payload: JSON.stringify({ token: link, password: fresh, user_ip: '203.0.113.7' }),
+		});
+		expect(reset.json()).toEqual({ result: 'password_changed' });
+		const redeem = (response: Awaited<ReturnType<typeof signIn>>) =>
+			token(beta, beta, {
+				grant_type: 'authorization_code',
+				code: response.json<{ authorization_code: string }>().authorization_code,
+				code_verifier: VERIFIER,
+			});
+		for (const response of await Promise.all(running)) {
+			expect([200, 401]).toContain(response.statusCode);
+			if (response.statusCode === 200) expect((await redeem(response)).statusCode).toBe(400);
+		}
+		// The owner signs in with the new password; the old one is gone.
+		await sleep(1_100);
+		expect((await signIn(beta, beta, beta.password)).statusCode).toBe(401);
+		const owner = await signIn(beta, beta, fresh);
+		expect((await redeem(owner)).statusCode).toBe(200);
 	});
 });

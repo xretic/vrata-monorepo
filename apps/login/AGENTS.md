@@ -1,7 +1,8 @@
 # apps/login — hosted login and account UI 🟢 (server code and proxy.ts 🔴)
 
-Next.js 16 app on the **same origin** as the idp (`auth.example.com`). Renders login,
-registration, consent, MFA, reset, logout, error pages, and (Phase 2) the account portal.
+Next.js 16 app on the **same origin** as the idp (`auth.example.com`). Renders sign-in, MFA, reset,
+logout and error pages **for the `system` realm only**, that is, for the people who use the console
+(ADR-0023). `src/app/realms/[realm]/layout.tsx` answers 404 for every other realm; the idp refuses them too.
 It is a **zero-secret presentation layer**: it makes no authentication decisions and has no
 database access (ADR-0013).
 
@@ -12,8 +13,8 @@ Read first: `docs/adr/0013-nextjs-containment.md`, `docs/architecture/routing-an
 
 ```
 src/proxy.ts                                  🔴 CSP nonce + security headers only
-src/app/realms/[realm]/interaction/[uid]/     login / consent / mfa / error steps
-src/app/realms/[realm]/account/               account portal (Phase 2, BFF)
+src/app/realms/[realm]/interaction/[uid]/     sign-in / mfa / error steps
+src/app/realms/[realm]/account/               pages for links in e-mails, sign-out
 src/app/healthz/route.ts                      health (blocked at Caddy)
 src/server/                                   🔴 calls to idp internal listener, account BFF
 src/_app/ _pages/ features/ shared/           UI in Feature-Sliced Design layers (ADR-0021)
@@ -34,10 +35,6 @@ messages/{en,de,fr,cs,uk}.json                   translations
 - Show only the generic error messages the idp returns. Never reveal whether an e-mail exists.
 - Pages: dynamic rendering (needed for CSP nonces), `Cache-Control: no-store`,
   `Referrer-Policy: no-referrer`.
-- Name, logo and colour of the organization come from the idp's internal listener as validated data
-  (`src/app/realms/[realm]/layout.tsx`). The colour is applied through CSS variables that
-  `src/server/brand-css.ts` builds from its numbers, in a `<style>` with the nonce; the logo is a `data:` URL.
-  Without an answer the pages look like Vrata.
 - `challenge_required`: `shared/api/post-json.ts` does the proof of work and repeats the request once
   (SEC-AUTH-04). Forms know nothing about it.
 - `src/app/error.tsx` shows `error.digest`; the server's log has the same number beside the cause (F1.8).

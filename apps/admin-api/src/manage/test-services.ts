@@ -2,11 +2,11 @@
 // Test helper: an in-memory AdminServices that records every call. Storage semantics are tested
 // against PGlite in @vrata/db (test/admin-management.test.ts); this only drives the HTTP layer.
 
-import type { RealmBrandingRequest } from '@vrata/contracts/branding';
 import type { AdminActor, AuditRecord, ClientSummary, RealmSummary, UserDetails } from '@vrata/db';
 import type { AdminServices } from './services.js';
 
 export const REALM_ID = '0190a1b2-0000-7000-8000-000000000001';
+const SYSTEM_ID = '0190a1b2-0000-7000-8000-000000000002';
 export const USER_ID = '0190a1b2-0000-7000-8000-0000000000aa';
 
 export function fakeServices() {
@@ -16,7 +16,6 @@ export function fakeServices() {
 		readonly args: unknown[];
 	}[] = [];
 	const realms = new Map<string, RealmSummary>();
-	let branding: RealmBrandingRequest = { logo: null, primaryColor: null };
 	const clients = new Map<string, ClientSummary>();
 	const secrets = new Map<string, string>();
 	const at = new Date('2026-12-16T10:00:00Z');
@@ -51,7 +50,14 @@ export function fakeServices() {
 	let counter = 0;
 
 	const services: AdminServices = {
-		findRealm: (slug) => Promise.resolve(slug === 'acme' ? { id: REALM_ID } : undefined),
+		findRealm: (slug) =>
+			Promise.resolve(
+				slug === 'acme'
+					? { id: REALM_ID }
+					: slug === 'system'
+						? { id: SYSTEM_ID }
+						: undefined,
+			),
 		listRealms: (page) => {
 			record('listRealms', [page]);
 			return Promise.resolve([...realms.values()].slice(0, page.limit));
@@ -63,12 +69,6 @@ export function fakeServices() {
 			realms.set(input.slug, realm);
 			return Promise.resolve({ ok: true, realm });
 		},
-		getRealmBranding: () => Promise.resolve(branding),
-		setRealmBranding: (realmId, next, actor) => {
-			record('setRealmBranding', [realmId, next], actor);
-			branding = next;
-			return Promise.resolve(branding);
-		},
 		listClients: (realmId, page) => {
 			record('listClients', [realmId, page]);
 			return Promise.resolve([...clients.values()].slice(0, page.limit));
@@ -76,24 +76,19 @@ export function fakeServices() {
 		getClient: (_realmId, clientId) => Promise.resolve(clients.get(clientId)),
 		createClient: (realmId, input, actor) => {
 			record('createClient', [realmId, input], actor);
+			if (realmId === SYSTEM_ID)
+				return Promise.resolve({ ok: false, reason: 'system_realm' });
 			if (clients.has(input.clientId))
 				return Promise.resolve({ ok: false, reason: 'client_id_taken' });
 			const client: ClientSummary = {
 				clientId: input.clientId,
 				name: input.name,
-				type: input.type,
-				firstParty: input.firstParty,
-				headless: false,
-				verifyEmailUri: null,
-				resetPasswordUri: null,
-				redirectUris: input.redirectUris,
-				postLogoutRedirectUris: input.postLogoutRedirectUris,
-				grantTypes: input.grantTypes,
+				verifyEmailUri: input.verifyEmailUri,
+				resetPasswordUri: input.resetPasswordUri,
 				createdAt: at,
 				updatedAt: at,
 			};
 			clients.set(input.clientId, client);
-			if (input.type === 'public') return Promise.resolve({ ok: true, client });
 			counter += 1;
 			const secret = `secret-${String(counter)}`;
 			secrets.set(input.clientId, secret);
@@ -102,37 +97,18 @@ export function fakeServices() {
 		updateClient: (realmId, clientId, spec, actor) => {
 			record('updateClient', [realmId, clientId, spec], actor);
 			const current = clients.get(clientId);
-			if (current === undefined) return Promise.resolve(undefined);
-			const updated = { ...current, ...spec };
-			clients.set(clientId, updated);
-			return Promise.resolve(updated);
-		},
-		setClientHeadless: (realmId, clientId, enabled, actor) => {
-			record('setClientHeadless', [realmId, clientId, enabled], actor);
-			const current = clients.get(clientId);
+			if (realmId === SYSTEM_ID)
+				return Promise.resolve({ ok: false, reason: 'system_realm' });
 			if (current === undefined) return Promise.resolve({ ok: false, reason: 'not_found' });
-			if (current.type === 'public')
-				return Promise.resolve({ ok: false, reason: 'public_client' });
-			const client = { ...current, headless: enabled };
-			clients.set(clientId, client);
-			return Promise.resolve({ ok: true, client });
-		},
-		setClientEmailLinks: (realmId, clientId, pages, actor) => {
-			record('setClientEmailLinks', [realmId, clientId, pages], actor);
-			const current = clients.get(clientId);
-			if (current === undefined) return Promise.resolve({ ok: false, reason: 'not_found' });
-			if (current.type === 'public')
-				return Promise.resolve({ ok: false, reason: 'public_client' });
-			const client = { ...current, ...pages };
+			const client = { ...current, ...spec };
 			clients.set(clientId, client);
 			return Promise.resolve({ ok: true, client });
 		},
 		rotateClientSecret: (realmId, clientId, actor) => {
 			record('rotateClientSecret', [realmId, clientId], actor);
-			const current = clients.get(clientId);
-			if (current === undefined) return Promise.resolve({ ok: false, reason: 'not_found' });
-			if (current.type === 'public')
-				return Promise.resolve({ ok: false, reason: 'public_client' });
+			if (realmId === SYSTEM_ID)
+				return Promise.resolve({ ok: false, reason: 'system_realm' });
+			if (!clients.has(clientId)) return Promise.resolve({ ok: false, reason: 'not_found' });
 			counter += 1;
 			return Promise.resolve({ ok: true, secret: `secret-${String(counter)}` });
 		},

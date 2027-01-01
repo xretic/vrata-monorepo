@@ -68,14 +68,8 @@ export const realmBody = (realm: RealmSummary) => ({
 export const clientBody = (client: ClientSummary) => ({
 	clientId: client.clientId,
 	name: client.name,
-	type: client.type,
-	firstParty: client.firstParty,
-	headless: client.headless,
 	verifyEmailUri: client.verifyEmailUri,
 	resetPasswordUri: client.resetPasswordUri,
-	redirectUris: [...client.redirectUris],
-	postLogoutRedirectUris: [...client.postLogoutRedirectUris],
-	grantTypes: [...client.grantTypes],
 	createdAt: client.createdAt.toISOString(),
 	updatedAt: client.updatedAt.toISOString(),
 });

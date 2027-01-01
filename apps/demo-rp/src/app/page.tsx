@@ -5,28 +5,24 @@ import { readSession } from '../server/session';
 import { userInfo } from '../server/vrata';
 import { ActionButton } from './action-button';
 
-export default async function Page({ searchParams }: PageProps<'/'>) {
+export default async function Page() {
 	const session = await readSession();
 	if (session === undefined || !('signedIn' in session)) {
 		return (
 			<>
 				<h1>Vrata demo app</h1>
-				{'failed' in (await searchParams) && (
-					<p role="alert">Sign-in didn’t finish. Nothing was changed.</p>
-				)}
 				<p className="text-muted-foreground">
-					An example of an application that uses Vrata.
+					A site with its own forms. Its server signs people in through the API of Vrata.
 				</p>
-				{/* A route handler, not a page: the browser must load it. */}
-				<a href="/auth/login" className={buttonClasses({ size: 'lg' })}>
+				<Link href="/account/sign-in" className={buttonClasses({ size: 'lg' })}>
 					<SignInIcon className="size-5" />
-					Sign in with Vrata
-				</a>
+					Sign in
+				</Link>
 				<Link
-					href="/account/sign-in"
+					href="/account/register"
 					className={buttonClasses({ variant: 'outline', size: 'lg' })}
 				>
-					Use our own form
+					Create an account
 				</Link>
 			</>
 		);

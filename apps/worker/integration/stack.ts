@@ -4,6 +4,7 @@
 
 import {
 	defineConfig,
+	filePath,
 	host,
 	loadConfigOrExit,
 	port,
@@ -12,6 +13,7 @@ import {
 	text,
 	withDefault,
 } from '@vrata/config';
+import { loadKeyringFile } from '@vrata/crypto';
 import { createDatabase } from '@vrata/db';
 
 const password = () => secret(secretText(16));
@@ -25,10 +27,14 @@ const stack = loadConfigOrExit(
 			VRATA_DATABASE_NAME: text(),
 			VRATA_PG_ADMIN_PASSWORD: password(),
 			VRATA_PG_IDP_PASSWORD: password(),
+			VRATA_KEK_FILE: filePath(),
 		},
 		build: (values) => values,
 	}),
 );
+
+/** The keys that the services encrypt with, to write what the idp would write. */
+export const keyring = loadKeyringFile(stack.VRATA_KEK_FILE);
 
 const PASSWORDS = {
 	vrata_admin: stack.VRATA_PG_ADMIN_PASSWORD,

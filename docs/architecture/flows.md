@@ -6,6 +6,10 @@ and must have a test.
 
 ## 1. Authorization code flow with PKCE (password login)
 
+How administrators sign in to the console, in the `system` realm only. Users of a site sign in on the site:
+[section 9](#9-sign-in-registration-and-password-reset-of-a-site-b129b133)
+([ADR-0023](../adr/0023-sites-use-the-api-only.md)).
+
 ```mermaid
 sequenceDiagram
     autonumber
@@ -25,8 +29,6 @@ sequenceDiagram
     C->>L: forward
     L->>I: GET internal /interaction/{uid} details (forwards cookie)
     I-->>L: prompt=login, client display info
-    L->>I: GET internal /branding
-    I-->>L: organization name, logo, main colour
     L-->>B: login page (CSP nonce, no-store)
     B->>C: POST /realms/r/interaction/{uid}/api/password (JSON)
     C->>I: forward
@@ -46,7 +48,7 @@ sequenceDiagram
     RP->>RP: validate id_token: signature, iss, aud, exp, nonce
 ```
 
-**Checks:** PKCE required for every client (public and confidential); only `S256`;
+**Checks:** PKCE required for every client; only `S256`;
 `response_type=code` only; exact `redirect_uri`; authorization code TTL ≤ 60 s and single
 use; `iss` authorization response parameter enabled (mix-up defence); refresh token rotation
 with reuse detection; the login page sets `Cache-Control: no-store` and
@@ -167,32 +169,33 @@ sequenceDiagram
 
 The console asks for `scope=openid offline_access admin` with `resource=urn:vrata:admin-api` and
 `prompt=consent`. oidc-provider issues a refresh token only for `offline_access`, and honours that
-only with `prompt=consent`; a first-party client is not shown the consent screen for it. The token
+only with `prompt=consent`; there is no consent screen, and nobody is asked. The token
 request and every refresh carry the same `resource`, or the access token is opaque and admin-api
 refuses it.
 
 ## 7. Logout
 
+- For the console only. A site ends its own session and revokes the refresh token
+  (`/protocol/openid-connect/revoke`): there is no browser session of its users at Vrata.
 - RP-initiated logout at `/protocol/openid-connect/logout` with `client_id` and an exact
   `post_logout_redirect_uri`. Apps may send `id_token_hint`; ours do not, because the address
   goes through the browser and tokens must not (SEC-SESS-04).
 - The confirmation page is rendered by `login`; the confirm action is a `fetch` call followed
   by `location.assign` (see [routing](routing-and-origins.md#redirects)).
 - Back-channel logout to clients that registered `backchannel_logout_uri` (Phase 3).
-- Console logout: delete the server-side session, then RP-initiated logout. In the `system` realm
-  signing out also revokes refresh tokens; in other realms a grant with `offline_access` outlives
-  the browser session, and the app revokes it itself (`/protocol/openid-connect/revoke`).
+- Console logout: delete the server-side session, then RP-initiated logout. Signing out
+  also revokes the refresh tokens.
 
 ## 8. Machine-to-machine (client credentials)
 
-Confidential clients only, authenticated with `private_key_jwt` (preferred) or
-`client_secret_basic`. Access tokens are JWTs with `aud` set through resource indicators
-(RFC 8707), TTL ≤ 10 minutes. No refresh tokens.
+Not available: a client acts for a user who typed a password, and nothing else
+([ADR-0023](../adr/0023-sites-use-the-api-only.md)). The idp refuses the grant for every client.
 
-## 9. Headless sign-in, registration and password reset (B1.29–B1.31)
+## 9. Sign-in, registration and password reset of a site (B1.29–B1.33)
 
-The site shows its own forms and its backend calls Vrata
-([ADR-0022](../adr/0022-headless-sign-in-api.md)). The browser never talks to Vrata.
+The only way for a site to use Vrata ([ADR-0022](../adr/0022-headless-sign-in-api.md),
+[ADR-0023](../adr/0023-sites-use-the-api-only.md)): it shows its own forms and its backend calls Vrata. The browser
+never talks to Vrata.
 
 ```mermaid
 sequenceDiagram
@@ -204,7 +207,7 @@ sequenceDiagram
     B->>S: e-mail and password (the site's own form)
     S->>S: check CSRF, create code_verifier
     S->>I: POST /realms/r/api/v1/sign-in (client credentials) {email, password, user_ip, code_challenge…}
-    I->>I: client belongs to realm r? secret right? headless on? otherwise 401 invalid_client
+    I->>I: client belongs to realm r? secret right? otherwise 401 invalid_client
     I->>I: limits, argon2id verify (constant work if user missing)
     alt second factor due
         I-->>S: 403 insufficient_authorization {auth_session, second_factor}
@@ -244,8 +247,7 @@ Content-Type: application/json
 |---|---|
 | `200 { "authorization_code" }` | Redeem it at the token endpoint within 60 seconds, with `code_verifier` and without `redirect_uri` |
 | `400 invalid_request` | A field is missing, wrong or unknown (a realm or organization in the body is unknown) |
-| `400 unauthorized_client` | The client is not registered for the authorization code grant |
-| `401 invalid_client` | No secret, a wrong one, or one of another organization; the API is off for the client; the realm is unknown or `system` |
+| `401 invalid_client` | No secret, a wrong one, or one of another organization; the realm is unknown or `system` |
 | `401 invalid_credentials` | Unknown e-mail, wrong password or disabled account |
 | `403 insufficient_authorization` | The password was right and a second factor is due, see below |
 | `403 forbidden` | The request has an `Origin` header: it came from a browser |
@@ -256,7 +258,7 @@ Content-Type: application/json
 
 - `verify`: ask the user for the code of the authenticator app and send
   `POST …/sign-in/totp { auth_session, code, user_ip }`.
-- `enroll`: the user has none yet, and the realm or the client requires one.
+- `enroll`: the user has none yet, and the organization requires one.
   `POST …/sign-in/totp/enroll { auth_session, user_ip }` answers `{ secret, uri }`: show `uri` as a QR code
   and `secret` as text, once. The first valid code at `sign-in/totp` confirms the app.
 
@@ -283,15 +285,13 @@ Keep `auth_session` in the site's own server-side session, next to `code_verifie
 | `400 weak_password` with `reason` | `too_short`, `too_long`, `blocklisted` or, for a reset, `same_as_previous`. The link stays usable |
 | `400 invalid_token` | The token of the link is unknown, used, expired or of another organization |
 | `401 invalid_credentials` | `verify-email`: the password is not the one chosen at registration (SEC-AUTH-12). Offer a password reset |
+| `400 unauthorized_client` | `register`, `password-reset/request`: the site has no page for the link of the mail. Add it in the console |
 | `404 not_found` | `register`: registration is closed in this realm |
 
-**Links in e-mails.** An administrator registers the pages of the site with
-`PUT /v1/realms/{realm}/clients/{clientId}/email-links { verifyEmailUri, resetPasswordUri }`: exact `https`
-URLs or `null` (SEC-API-06). A mail that the site caused then links to `<page>#token=…`; without a page it
-links to ours. The fragment never reaches a server by itself: a script of the page reads it, removes it from
-the address bar and posts it with the password to the site's backend, which calls `verify-email` or
+**Links in e-mails.** The administrator who adds the site names two of its pages, `verifyEmailUri` and
+`resetPasswordUri`: exact `https` URLs (SEC-API-06). A mail that the site caused links to `<page>#token=…`.
+The fragment never reaches a server by itself: a script of the page reads it, removes it from the address bar and posts it with the password to the site's backend, which calls `verify-email` or
 `password-reset/complete`.
 
-Every client (site) has a secret of its own. An administrator creates the client, turns the API on with
-`PUT /v1/realms/{realm}/clients/{clientId}/headless` and can rotate the secret or turn the API off,
-which works at once.
+Every site has a secret of its own. An administrator adds the site in the console or with
+`POST /v1/realms/{realm}/clients`, and can replace the secret there, which works at once.

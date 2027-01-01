@@ -10,7 +10,6 @@ import {
 	clientResponse,
 	clientSecretResponse,
 	pageOf,
-	realmBrandingResponse,
 	realmResponse,
 	userCommandResponse,
 	userDetailsResponse,
@@ -110,12 +109,6 @@ export function httpAdminApi({ baseUrl, accessToken, onUnauthorized }: HttpAdmin
 			};
 		},
 		listRealms: () => everyPage(['realms'], realmResponse),
-		getBranding: (realm) => call(realms(realm, 'branding'), realmBrandingResponse),
-		setBranding: (realm, branding) =>
-			call(realms(realm, 'branding'), realmBrandingResponse, {
-				method: 'PUT',
-				body: branding,
-			}),
 		// The list beside an application shows all of them.
 		listClients: (realm) => everyPage(realms(realm, 'clients'), clientResponse),
 		getClient: (realm, clientId) => call(realms(realm, 'clients', clientId), clientResponse),
@@ -125,16 +118,6 @@ export function httpAdminApi({ baseUrl, accessToken, onUnauthorized }: HttpAdmin
 			call(realms(realm, 'clients', clientId), clientResponse, {
 				method: 'PUT',
 				body: input,
-			}),
-		setClientHeadless: (realm, clientId, enabled) =>
-			call(realms(realm, 'clients', clientId, 'headless'), clientResponse, {
-				method: 'PUT',
-				body: { enabled },
-			}),
-		setClientEmailLinks: (realm, clientId, pages) =>
-			call(realms(realm, 'clients', clientId, 'email-links'), clientResponse, {
-				method: 'PUT',
-				body: pages,
 			}),
 		rotateSecret: (realm, clientId) =>
 			call(realms(realm, 'clients', clientId, 'secret'), clientSecretResponse, {

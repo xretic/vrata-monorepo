@@ -58,17 +58,6 @@
 		"copied": "Kopiert",
 		"then": "Geben Sie dann den angezeigten Code ein."
 	},
-	"consent": {
-		"title": "{app} möchte Zugriff",
-		"text": "Wenn Sie zustimmen, kann diese App:",
-		"email": "Ihre E-Mail-Adresse sehen",
-		"profile": "Ihren Namen sehen",
-		"offline": "den Zugriff behalten, wenn Sie sie nicht nutzen",
-		"openid": "erkennen, dass Sie es sind",
-		"other": "„{scope}“ verwenden",
-		"allow": "Zulassen",
-		"deny": "Ablehnen"
-	},
 	"return": {
 		"title": "Sie sind angemeldet",
 		"text": "Sie werden zu {app} zurückgeleitet."

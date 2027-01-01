@@ -57,7 +57,7 @@ describe('SEC-WEB-05: login decides nothing', () => {
 	});
 });
 
-describe('SEC-WEB-04: what an organization can put on the pages', () => {
+describe('SEC-WEB-04: what comes from outside', () => {
 	it('is never written as HTML', () => {
 		const raw = files.filter((file) =>
 			/dangerouslySetInnerHTML|innerHTML|insertAdjacentHTML|document\.write/.test(read(file)),

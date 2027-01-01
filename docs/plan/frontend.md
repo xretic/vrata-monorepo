@@ -27,7 +27,7 @@ acceptance criteria, 🔴 for security-critical work.
 |---|---|---|---|
 | F0.1 | Create `apps/login`, `apps/console`, `apps/demo-rp`: Next.js 16 App Router, TypeScript strict, `output: 'standalone'`, `outputFileTracingRoot` = repo root; folders per [ADR-0021](../adr/0021-frontend-structure-and-state.md) in `login` and `console` | C | `pnpm dev` runs all three; Docker images build |
 | F0.2 🔴 | `proxy.ts` in each app: per-request CSP nonce + security headers per SEC-WEB-01/02; `/healthz` route handler (blocked at Caddy) | M+C | Header test in Playwright; securityheaders-style assertion list |
-| F0.3 | `packages/ui`: Tailwind CSS 4 preset, design tokens of the [Gate design](../architecture/ui-design.md) as CSS variables (so realm branding can override them), shadcn/ui base: Button, Input, Label, Card, Alert, Form, Dialog, Toast | C | Storybook (or Ladle) for `packages/ui` with a11y addon |
+| F0.3 | `packages/ui`: Tailwind CSS 4 preset, design tokens of the [Gate design](../architecture/ui-design.md) as CSS variables, shadcn/ui base: Button, Input, Label, Card, Alert, Form, Dialog, Toast | C | Storybook (or Ladle) for `packages/ui` with a11y addon |
 | F0.4 | next-intl setup with `en`, `de`, `fr`, `cs`, `uk` message files, locale negotiation from `ui_locales` (OIDC) → cookie → `Accept-Language` | C | Switching locale works on placeholder page |
 | F0.5 | Playwright project in `e2e/` with axe-core, running against stand-ins until B0.6 provides the full stack (`pnpm docker:up`) | C | Smoke test green in CI |
 | F0.6 | Lint rules for React: `@eslint-react` (`dom/no-dangerously-set-innerhtml` = error), `react-hooks`, oxlint `jsx-a11y` rules, no `next/script` with inline content | M | CI enforces |
@@ -41,12 +41,12 @@ acceptance criteria, 🔴 for security-critical work.
 
 | ID | Task | Owner | Acceptance criteria | Rules |
 |---|---|---|---|---|
-| F1.1 🔴 | Interaction shell: route `app/realms/[realm]/interaction/[uid]/page.tsx`; server component fetches interaction details from idp's internal listener (forwarding the interaction cookie), renders the right step (`login`, `consent`, `mfa`, `error`) | M+C | Unknown/expired uid → friendly "session expired, start again" page; `Cache-Control: no-store`; `Referrer-Policy: no-referrer` | SEC-WEB-03 |
-| F1.2 | Realm branding v1: display name, logo, primary color via CSS variables (data only, validated). Done, with a page in the console | C | Two seeded realms look different | SEC-WEB-04 |
+| F1.1 🔴 | Interaction shell: route `app/realms/[realm]/interaction/[uid]/page.tsx`; server component fetches interaction details from idp's internal listener (forwarding the interaction cookie), renders the right step (`login`, `mfa`, `error`) | M+C | Unknown/expired uid → friendly "session expired, start again" page; `Cache-Control: no-store`; `Referrer-Policy: no-referrer` | SEC-WEB-03 |
+| F1.2 | Removed with B1.33: realm branding of the hosted pages ([ADR-0023](../adr/0023-sites-use-the-api-only.md)) | — | | |
 | F1.3 🔴 | Sign-in step: e-mail + password, `autocomplete="username"` / `"current-password"`, submits JSON with `fetch` to `…/api/password`, follows `redirectTo` with `location.assign`; generic error text; proof of work when the server requests it (no widget: `shared/lib/solve-challenge.ts`); disabled double submit | P (R reviews) | Works with password managers; keyboard only; screen reader labels; no password in URL/logs | SEC-AUTH-03 |
 | F1.4 | Sign-up step: e-mail, password (+ show/hide), live strength *hint* (UX only, server enforces), terms checkbox if realm requires | C | Server errors mapped to translated messages | SEC-AUTH-02 |
 | F1.5 | E-mail verification landing page, "check your inbox" page, forgot-password and reset-password pages (`autocomplete="new-password"`) | C | Expired/used token pages; reset success → sign-in | SEC-AUTH-06 |
-| F1.6 | Consent page (third-party clients): client name, logo, requested scopes in plain language, approve/deny | C | Deny returns `access_denied` to client | — |
+| F1.6 | Removed with B1.33: consent page. The console is the only application that uses our pages | — | | |
 | F1.7 🔴 | TOTP enrollment (QR code generated **in the browser** from the `otpauth://` URI with a local library, never via an external service; manual key shown with copy button) and TOTP challenge page | M+C | Secret never leaves our origin; enrollment needs a valid code | SEC-AUTH-11 |
 | F1.8 | Logout confirmation page (fetch + `location.assign`), logged-out page, generic error page with correlation ID (no internals). Done: the login app shows the `digest` that Next.js logs, the idp its request ID | C | | |
 
@@ -56,7 +56,7 @@ acceptance criteria, 🔴 for security-critical work.
 |---|---|---|---|---|
 | F1.9 🔴 | BFF auth: `openid-client` code flow + PKCE against `system` realm, callback handler, encrypted token storage in Valkey, `__Host-vrata-console` cookie, refresh on demand, logout (local + RP-initiated) | M | No token visible in browser devtools (Playwright checks `document.cookie`, storage, network responses) | SEC-SESS-04, SEC-SESS-01 |
 | F1.10 | Layout: top navigation (a menu button on phones), realm switcher, user menu, dark mode | C | | |
-| F1.11 | Clients: list, create (runs on a server / in a browser or on a device / with no user, with safe defaults for each; the API stores `confidential` or `public`, not web/SPA/native), edit redirect URIs (validation: exact URLs, https), redirect URI check (paste the address from an error, see the first character that differs; in the browser, for diagnosis only), rotate secret (shown once, copy button, never retrievable later) | P (R reviews validation) | | SEC-PROT-03 |
+| F1.11 | Clients: list, create (name, client ID, the two pages of the site for links in e-mails: exact `https` URLs), what the server of the site needs to connect, edit, rotate secret (shown once, copy button, never retrievable later) | P (R reviews validation) | | SEC-API-02, SEC-API-06 |
 | F1.12 | Users: search, detail, disable/enable, revoke sessions; audit tab per user | C | | |
 | F1.13 | Audit log page: filter by action, actor and target (what the API offers), details beside the list, under the event on phones | C | | |
 | F1.14 | Admin enrollment page for the bootstrap link (set password + TOTP) — lives in `login` under the `system` realm | M+C | | SEC-AUTH-11 |
@@ -65,7 +65,7 @@ acceptance criteria, 🔴 for security-critical work.
 
 | ID | Task | Owner | Acceptance criteria |
 |---|---|---|---|
-| F1.15 | demo-rp: "Sign in with Vrata" (code + PKCE via `openid-client`), shows ID token claims and userinfo, refresh button, logout | C | Used by e2e tests; README doubles as integration guide |
+| F1.15 | demo-rp: a site with its own sign-in, registration and password pages, whose server calls the API; shows ID token claims and userinfo, refresh button, logout | C | Used by e2e tests; README doubles as integration guide |
 | F1.16 | E-mail templates (done with B1.17, plain TypeScript in `apps/worker/src/email/messages.ts`): verify e-mail, reset password, password changed, someone tried to register — in 4 languages, plain-text alternative, no remote images | C | Every mail tested in every language |
 | F1.17 | e2e suite: register → verify (read mail via Mailpit API) → sign in via demo-rp → refresh → logout; admin bootstrap → TOTP → create client | C | Runs in CI on every PR touching apps |
 
@@ -92,7 +92,7 @@ acceptance criteria, 🔴 for security-critical work.
 | ID | Task | Owner | Notes |
 |---|---|---|---|
 | F3.1 | Realm management: create, settings forms generated from the realm settings Zod schema | C | |
-| F3.2 🔴 | Branding editor with live preview (preview route renders login with sample data in a sandboxed iframe, `sandbox` attribute without `allow-scripts` for CSS-only preview) | M+C | custom CSS sanitised server-side |
+| F3.2 | Dropped: branding editor ([ADR-0023](../adr/0023-sites-use-the-api-only.md)) | — | |
 | F3.3 | E-mail template editor (texts per locale, preview, send test mail to self) | C | |
 | F3.4 | Roles, groups, claim mappers UI | C | |
 | F3.5 | Webhooks UI: endpoints, events, secret rotation, delivery log with replay | C | |

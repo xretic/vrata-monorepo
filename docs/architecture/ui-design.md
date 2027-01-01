@@ -7,14 +7,13 @@ holds what the code needs, so nobody depends on the canvas.
 ## The idea
 
 The sign-in page is a gate. A green leaf stands at the side and opens a little further with each
-step: sign-in, code, consent, return. The console is quiet and puts each setting next to what it
+step: sign-in, code, return. The console is quiet and puts each setting next to what it
 changes.
 
 | Step | Leaf width | Slant (top and bottom) | Height on phones |
 |---|---|---|---|
 | Sign-in, sign-up, reset | 50% | 7% | 132 px |
 | Code, TOTP set-up | 37% | 11% | 96 px |
-| Consent | 24% | 16% | 64 px |
 | Return to the app | 9% | 24% | 32 px |
 
 On phones the leaf is at the top. The change takes 0.7 s; with `prefers-reduced-motion` it is
@@ -44,11 +43,6 @@ Names follow shadcn/ui. `leaf` tokens are ours.
 Five soft pairs, `green`, `blue`, `amber`, `violet` and `rose`, each with a `-soft` background and a
 `-strong` text that has AA contrast on it, colour badges and marks of success or failure.
 
-An organization can have its own logo and main colour (F1.2). The colour replaces `primary`, `ring` and the
-`leaf` colours. Its contrast is checked when it is saved (`packages/contracts/src/branding.ts`: at least
-4.5:1 against `muted` of the light theme). For the dark theme `apps/login/src/server/brand-css.ts` makes it
-lighter until it is as easy to read there. The colour pairs of badges stay as they are.
-
 ## Type and size
 
 - Golos Text, 400/500/600. It covers all four languages. JetBrains Mono for addresses, IDs and
@@ -76,7 +70,6 @@ lighter until it is as easy to read there. The colour pairs of badges stay as th
 | Breadcrumb | every console page (realm, section, page) and the steps beside sign-in |
 | NavigationMenu, Sheet | top navigation, menu on phones |
 | Select, DropdownMenu | realm, language, account, log filter |
-| RadioGroup, Checkbox | new application |
 | AlertDialog | disabling a user, replacing a secret |
 | Table, Sonner | events, result of an action |
 
@@ -85,7 +78,7 @@ lighter until it is as easy to read there. The colour pairs of badges stay as th
 - It is the only place that names the realm, so every page of the console has it, above the title.
 - The last part is the open page and not a link; a long name is cut there and whole in the title.
 - On sign-in it appears only where there is a way back: sign-up and password reset. After the
-  password there is none, so code, set-up and consent have no trail.
+  password there is none, so code and set-up have no trail.
 
 ### Icons and colour accents
 

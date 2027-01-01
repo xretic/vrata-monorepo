@@ -58,17 +58,6 @@
 		"copied": "Copied",
 		"then": "Then enter the code it shows."
 	},
-	"consent": {
-		"title": "{app} wants access",
-		"text": "If you allow it, this app can:",
-		"email": "see your email address",
-		"profile": "see your name",
-		"offline": "keep access when you’re not using it",
-		"openid": "know that it’s you",
-		"other": "use “{scope}”",
-		"allow": "Allow",
-		"deny": "Deny"
-	},
 	"return": {
 		"title": "You’re signed in",
 		"text": "Taking you back to {app}."

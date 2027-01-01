@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// B1.32: the demo app with its own forms (ADR-0022).
+// The demo app: a site with its own forms, whose users never see a page of Vrata (ADR-0023).
 import type { Page } from '@playwright/test';
 import {
 	checkAccessibility,
@@ -35,7 +35,7 @@ test('SEC-API-07: registers, signs in, refreshes and signs out without visiting 
 	const elsewhere = requestsElsewhere(page);
 	const email = uniqueEmail('erin');
 	await page.goto(ORIGINS.demo);
-	await page.getByRole('link', { name: 'Use our own form' }).click();
+	await page.getByRole('link', { name: 'Sign in' }).click();
 	await expect(title(page, 'Sign in to the demo app')).toBeVisible();
 	await checkAccessibility(page);
 
@@ -68,7 +68,7 @@ test('SEC-API-07: registers, signs in, refreshes and signs out without visiting 
 	await page.getByRole('button', { name: 'Refresh tokens' }).click();
 	await expect(page.getByText('Tokens refreshed: 1')).toBeVisible();
 	await page.getByRole('button', { name: 'Sign out' }).click();
-	await expect(page.getByRole('link', { name: 'Use our own form' })).toBeVisible();
+	await expect(title(page, 'Vrata demo app')).toBeVisible();
 	expect(elsewhere).toEqual([]);
 });
 
@@ -114,6 +114,56 @@ test('replaces a forgotten password through the link of the mail, once', async (
 	await page.goto(`${ORIGINS.demo}/account/sign-in`);
 	await enterPassword(page, email, password);
 	await expect(title(page, 'You’re signed in')).toBeVisible();
+});
+
+test('SEC-AUTH-12: the owner of a mailbox takes over an account that a stranger prepared', async ({
+	page,
+}) => {
+	const email = uniqueEmail('squatted');
+	await page.goto(`${ORIGINS.demo}/account/register`);
+	await page.getByLabel('Email').fill(email);
+	await choosePassword(page, 'Create account', `${PASSWORD}-stranger`);
+	await expect(page.getByText('Check your inbox')).toBeVisible();
+
+	// The link alone confirms nothing: the owner does not know the password.
+	const first = await linkFor(email);
+	await page.goto(first);
+	await choosePassword(page, 'Confirm email');
+	await expect(page.getByText('That is not right.')).toBeVisible();
+	await page.goto(`${ORIGINS.demo}/account/forgot-password`);
+	await page.getByLabel('Email').fill(email);
+	await page.getByRole('button', { name: 'Send a link' }).click();
+	await expect(page.getByText('Check your inbox')).toBeVisible();
+	await expect.poll(() => linkFor(email)).not.toBe(first);
+	await page.goto(await linkFor(email));
+	await choosePassword(page, 'Save password');
+	await expect(page.getByText('Your password is changed.')).toBeVisible();
+
+	await page.goto(`${ORIGINS.demo}/account/sign-in`);
+	await enterPassword(page, email, `${PASSWORD}-stranger`);
+	await expect(page.getByText('That is not right.')).toBeVisible();
+	await enterPassword(page, email);
+	await expect(title(page, 'You’re signed in')).toBeVisible();
+});
+
+test('SEC-API-02: an organization has no page of ours', async ({ request }) => {
+	const realm = `${ORIGINS.auth}/realms/default`;
+	for (const path of [
+		'interaction/none',
+		'account/reset-password',
+		'account/verify-email',
+		'account/logout',
+		'protocol/openid-connect/auth',
+		'protocol/openid-connect/logout',
+	]) {
+		const response = await request.get(`${realm}/${path}`, { maxRedirects: 0 });
+		expect(response.status(), path).toBe(404);
+	}
+	const reset = await request.post(`${realm}/account/api/password-reset/request`, {
+		headers: { origin: ORIGINS.auth },
+		data: { email: 'alice@example.test' },
+	});
+	expect(reset.status()).toBe(404);
 });
 
 test('SEC-SESS-03: the forms take nothing from another site', async ({ request }) => {

@@ -2,7 +2,6 @@
 'use client';
 
 import {
-	AppearanceIcon,
 	ApplicationsIcon,
 	AuditIcon,
 	BackIcon,
@@ -25,7 +24,6 @@ const SECTIONS: readonly (readonly [Section, Icon])[] = [
 	['applications', ApplicationsIcon],
 	['users', UsersIcon],
 	['audit', AuditIcon],
-	['appearance', AppearanceIcon],
 ];
 
 export interface ConsoleShellProps extends UserMenuProps {

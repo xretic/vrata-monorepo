@@ -5,7 +5,6 @@ import { BackIcon, Button, FieldError, type GateOpening } from '@vrata/ui';
 import { useState } from 'react';
 import { useTranslations } from 'use-intl';
 import { CodeForm } from '../../features/confirm-code';
-import { ConsentForm } from '../../features/give-consent';
 import { ResetRequestForm } from '../../features/request-password-reset';
 import { AuthenticatorKey } from '../../features/set-up-authenticator';
 import { SignInForm } from '../../features/sign-in';
@@ -20,7 +19,7 @@ import { Screen } from '../../shared/ui/screen';
 import { Trail } from '../../shared/ui/trail';
 
 /** The step the idp asks for. */
-export type InteractionPrompt = 'sign-in' | 'code' | 'authenticator' | 'consent' | 'expired';
+export type InteractionPrompt = 'sign-in' | 'code' | 'authenticator' | 'expired';
 
 type Step =
 	| { readonly name: InteractionPrompt | 'sign-up' | 'forgot' | 'locked' | 'return' }
@@ -36,14 +35,12 @@ const OPENING: Readonly<Record<Step['name'], GateOpening>> = {
 	code: 'code',
 	locked: 'code',
 	authenticator: 'code',
-	consent: 'consent',
 	return: 'return',
 };
 
 export interface InteractionPageProps {
 	readonly prompt: InteractionPrompt;
 	readonly appName: string;
-	readonly scopes: readonly string[];
 	readonly loginHint?: string | undefined;
 	readonly canSignUp: boolean;
 	readonly minPasswordLength: number;
@@ -59,7 +56,6 @@ export interface InteractionPageProps {
 export function InteractionPage({
 	prompt,
 	appName,
-	scopes,
 	loginHint,
 	canSignUp,
 	minPasswordLength,
@@ -85,6 +81,12 @@ export function InteractionPage({
 	const failCode = (failure: ApiFailure) => {
 		if (failure.error === 'rate_limited') go({ name: 'locked' });
 		else fail(failure);
+	};
+
+	/** After the second factor there is nothing left to ask. */
+	const enter = (redirectTo: string) => {
+		go({ name: 'return' });
+		follow(redirectTo);
 	};
 
 	const trail = (current: string) => (
@@ -200,7 +202,7 @@ export function InteractionPage({
 					<Screen announce={moved} title={t('code.title')} text={t('code.text')}>
 						<CodeForm
 							confirmCode={(code) => api.confirmCode(code)}
-							onDone={follow}
+							onDone={enter}
 							onFailure={failCode}
 						/>
 					</Screen>
@@ -219,30 +221,10 @@ export function InteractionPage({
 						<AuthenticatorKey start={() => api.startAuthenticator()} onFailure={fail}>
 							<CodeForm
 								confirmCode={(code) => api.confirmCode(code)}
-								onDone={follow}
+								onDone={enter}
 								onFailure={failCode}
 							/>
 						</AuthenticatorKey>
-					</Screen>
-				);
-			case 'consent':
-				return (
-					<Screen
-						announce={moved}
-						title={t('consent.title', { app: appName })}
-						text={t('consent.text')}
-					>
-						<ConsentForm
-							scopes={scopes}
-							allow={() => api.consent()}
-							deny={() => api.abort()}
-							onAllowed={(redirectTo) => {
-								go({ name: 'return' });
-								follow(redirectTo);
-							}}
-							onDenied={follow}
-							onFailure={fail}
-						/>
 					</Screen>
 				);
 			case 'return':

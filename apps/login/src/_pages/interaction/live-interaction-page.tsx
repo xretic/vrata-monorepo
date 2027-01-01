@@ -8,7 +8,7 @@ import { httpInteractionApi } from '../../shared/api/interaction-api';
 import { MIN_PASSWORD_LENGTH } from '../../shared/lib/password-length';
 import { followRedirect } from '../../shared/lib/navigate';
 import { InteractionPage } from './interaction-page';
-import { promptOf, scopesOf } from './prompt';
+import { promptOf } from './prompt';
 
 export interface LiveInteractionPageProps {
 	readonly realm: string;
@@ -24,11 +24,9 @@ export function LiveInteractionPage({ realm, uid, details }: LiveInteractionPage
 		<InteractionPage
 			prompt={promptOf(details)}
 			appName={details?.client.clientName ?? details?.client.clientId ?? ''}
-			scopes={scopesOf(details)}
 			loginHint={details?.params.loginHint}
-			// Administrators are never self-registered (SEC-AUTH-11). In other realms the idp answers
-			// `not_found` when registration is closed, and the form says so.
-			canSignUp={realm !== 'system'}
+			// Nobody registers for the console yet: ADR-0024 adds it, and the idp refuses it until then.
+			canSignUp={false}
 			minPasswordLength={MIN_PASSWORD_LENGTH}
 			api={api}
 			account={account}

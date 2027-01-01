@@ -17,6 +17,7 @@ import { createProviderRegistry } from './registry.js';
 import {
 	ACCOUNT,
 	API_SECRET,
+	FORM_SECRETS,
 	POST_LOGOUT_URI,
 	PUBLIC_AUTH_URL,
 	REDIRECT_URI,
@@ -402,6 +403,12 @@ async function signIn(clientId: string, scope: string, options: SignInOptions = 
 	});
 }
 
+/** The form parameters with which a client says who it is. */
+const named = (clientId: string) => ({
+	client_id: clientId,
+	client_secret: FORM_SECRETS[clientId] ?? 'made-up',
+});
+
 function tokenRequest(params: Record<string, string>, realm = 'acme') {
 	return app.inject({
 		method: 'POST',
@@ -422,7 +429,7 @@ function tokens(
 			grant_type: 'authorization_code',
 			code,
 			redirect_uri: REDIRECT_URI,
-			client_id: clientId,
+			...named(clientId),
 			code_verifier: VERIFIER,
 			...extra,
 		},
@@ -434,7 +441,7 @@ function refresh(refreshToken: string) {
 	return tokenRequest({
 		grant_type: 'refresh_token',
 		refresh_token: refreshToken,
-		client_id: 'web',
+		...named('web'),
 	});
 }
 
@@ -991,26 +998,28 @@ describe('SEC-PROT-11: introspection and revocation', () => {
 			const wrong = await endpoint(path, { token }, basic('wrong'));
 			expect(wrong.statusCode, path).toBe(401);
 			expect(wrong.json(), path).toMatchObject({ error: 'invalid_client' });
-			// A confidential client cannot get by with its name alone.
-			expect((await endpoint(path, { token, client_id: 'api' })).statusCode, path).toBe(401);
+			// Nobody gets by with a name alone (ADR-0023: there are no public clients).
+			for (const clientId of ['api', 'web'])
+				expect(
+					(await endpoint(path, { token, client_id: clientId })).statusCode,
+					path,
+				).toBe(401);
 		}
 		expect((await userinfo(token)).statusCode).toBe(200);
 	});
 
-	it('introspection is for confidential clients: a public one learns nothing, even of its own', async () => {
+	it('introspection answers a client that proves who it is', async () => {
 		const token = await accessToken();
-		const open = await endpoint('token/introspect', { token, client_id: 'web' });
-		expect(open.json()).toEqual({ active: false });
 		const known = await endpoint('token/introspect', { token }, basic(API_SECRET));
 		expect(known.json()).toMatchObject({ active: true, sub: ACCOUNT.id, client_id: 'web' });
 	});
 
 	it('a client revokes its own tokens only', async () => {
 		const token = await accessToken();
-		await endpoint('revoke', { token, client_id: 'demo' });
+		expect((await endpoint('revoke', { token, ...named('demo') })).statusCode).toBe(400);
 		expect((await endpoint('revoke', { token }, basic(API_SECRET))).statusCode).toBe(400);
 		expect((await userinfo(token)).statusCode).toBe(200);
-		expect((await endpoint('revoke', { token, client_id: 'web' })).statusCode).toBe(200);
+		expect((await endpoint('revoke', { token, ...named('web') })).statusCode).toBe(200);
 		expect((await userinfo(token)).statusCode).toBe(401);
 	});
 });
@@ -1122,7 +1131,7 @@ describe('resource indicators (SEC-PROT-06)', () => {
 			{
 				grant_type: 'refresh_token',
 				refresh_token: first.refresh_token,
-				client_id: 'web',
+				...named('web'),
 				...resource,
 			},
 			'system',
@@ -1151,7 +1160,7 @@ describe('resource indicators (SEC-PROT-06)', () => {
 		const issued = (await tokens(code, 'web', {}, realm)).json<{ refresh_token: string }>();
 		const refreshed = (token: string) =>
 			tokenRequest(
-				{ grant_type: 'refresh_token', refresh_token: token, client_id: 'web' },
+				{ grant_type: 'refresh_token', refresh_token: token, ...named('web') },
 				realm,
 			);
 		const next = await refreshed(issued.refresh_token);

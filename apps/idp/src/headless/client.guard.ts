@@ -80,12 +80,12 @@ async function authenticate(
 	credentials: Credentials,
 ): Promise<HeadlessSite | undefined> {
 	const realm = await registry.get(realmSlug);
-	// SEC-API-02: administrators sign in on our own page only, whatever the flag of a client says.
-	if (realm === undefined || realm.realm === 'system') return undefined;
+	// SEC-API-02: administrators sign in on our own page only.
+	if (realm === undefined || realm.signInPages) return undefined;
 	const client = await findUsable(realm, credentials.clientId);
 	if (client?.clientSecret === undefined) return undefined;
 	const known = await client.compareClientSecret(credentials.secret);
-	return known && client.metadata()['headless'] === true ? { realm, client } : undefined;
+	return known ? { realm, client } : undefined;
 }
 
 class InvalidClientException extends UnauthorizedException {}

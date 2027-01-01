@@ -5,8 +5,7 @@
  *   @import 'tailwindcss';
  *   @import '@vrata/ui/theme.css';
  *
- * Every value is a CSS variable named --vrata-*, so realm branding (F1.2) overrides colours by
- * setting variables only. Each colour is a light-dark() pair: the page follows the system
+ * Every value is a CSS variable named --vrata-*. Each colour is a light-dark() pair: the page follows the system
  * setting, and [data-theme] forces one mode.
  */
 
@@ -196,12 +195,6 @@
 		--leaf-width: 37%;
 	}
 
-	.vrata-leaf[data-open='consent'] {
-		--leaf-height: 64px;
-		--leaf-slant: 16%;
-		--leaf-width: 24%;
-	}
-
 	.vrata-leaf[data-open='return'] {
 		--leaf-height: 32px;
 		--leaf-slant: 24%;
@@ -243,34 +236,6 @@
 			width: 10px;
 			height: auto;
 		}
-	}
-
-	/* The small copy in the console: always a door, never moves. */
-	.vrata-leaf[data-mini] {
-		--leaf-slant: 9%;
-		width: 17%;
-		height: auto;
-		clip-path: polygon(
-			0 0,
-			100% var(--leaf-slant),
-			100% calc(100% - var(--leaf-slant)),
-			0 100%
-		);
-		view-transition-name: none;
-		transition: none;
-	}
-
-	.vrata-leaf[data-mini]::before {
-		inset: 50% 10px auto auto;
-		width: 4px;
-		height: 28px;
-		translate: 0 -50%;
-	}
-
-	.vrata-leaf[data-mini]::after {
-		inset: 0 0 0 auto;
-		width: 4px;
-		height: auto;
 	}
 }
 

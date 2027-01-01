@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Enough people, applications and events to try lists, search and paging by hand.
 import type { ClientResponse } from '@vrata/contracts/admin';
+import { ORIGINS } from './settings.ts';
 
 const FIRST = [
 	'Anna',
@@ -35,41 +36,29 @@ export const SAMPLE_PEOPLE = LAST.flatMap((last, row) =>
 	}),
 );
 
-const WEB = ['authorization_code', 'refresh_token'];
-const client = (
-	clientId: string,
-	name: string,
-	type: ClientResponse['type'],
-	firstParty: boolean,
-	redirectUris: string[],
-	grantTypes = WEB,
-): ClientResponse => ({
+const client = (clientId: string, name: string, site: string): ClientResponse => ({
 	clientId,
 	name,
-	type,
-	firstParty,
-	headless: false,
-	verifyEmailUri: null,
-	resetPasswordUri: null,
-	redirectUris,
-	postLogoutRedirectUris: [],
-	grantTypes,
+	verifyEmailUri: `${site}/account/verify-email`,
+	resetPasswordUri: `${site}/account/reset-password`,
 	createdAt: day(3),
 	updatedAt: day(20),
 });
 
 export const SAMPLE_CLIENTS = [
-	client('billing-sync', 'Invoice export', 'confidential', true, [], ['client_credentials']),
-	client('customer-portal', 'Customer portal', 'public', true, [
-		'https://my.example.com/callback',
-	]),
-	client('mobile', 'Mobile app', 'public', true, ['https://app.example.com/signed-in']),
-	client('partner-reports', 'Partner reports', 'confidential', false, [
-		'https://reports.example.org/oidc/callback',
-		'https://staging.reports.example.org/oidc/callback',
-	]),
-	client('shop', 'Shop', 'confidential', false, ['https://shop.example.com/callback']),
+	client('customer-portal', 'Customer portal', 'https://my.example.com'),
+	client('demo-rp', 'Demo app', ORIGINS.demo),
+	client('partner-reports', 'Partner reports', 'https://reports.example.org'),
+	client('shop', 'Shop', 'https://shop.example.com'),
+	client('warehouse', 'Warehouse', 'https://warehouse.example.com'),
 ];
+
+/** The installation writes it; nobody changes it in the console. */
+export const CONSOLE_CLIENT: ClientResponse = {
+	...client('console', 'Vrata console', ''),
+	verifyEmailUri: null,
+	resetPasswordUri: null,
+};
 
 /** Oldest first; `person` is an index into the people above. */
 export const SAMPLE_EVENTS = Array.from({ length: 120 }, (_, index) => {

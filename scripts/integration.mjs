@@ -32,6 +32,8 @@ const shared = {
 	VRATA_ENV: 'test',
 	LOG_LEVEL: 'info',
 	VRATA_PUBLIC_AUTH_URL: 'https://auth.example.test',
+	VRATA_PUBLIC_CONSOLE_URL: 'https://console.example.test',
+	VRATA_CONSOLE_CLIENT_SECRET_FILE: secret('console_client_secret'),
 	VRATA_DATABASE_HOST: '127.0.0.1',
 	VRATA_DATABASE_PORT: '5432',
 	VRATA_DATABASE_NAME: 'vrata',

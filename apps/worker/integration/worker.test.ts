@@ -4,13 +4,7 @@
 
 import { loadConfigOrExit, workerConfig } from '@vrata/config';
 import { REALM_CHANGED_CHANNEL } from '@vrata/contracts/events';
-import {
-	registerUser,
-	requestPasswordReset,
-	schema,
-	setRealmBranding,
-	verifyEmail,
-} from '@vrata/db';
+import { createClient, registerUser, requestPasswordReset, schema, verifyEmail } from '@vrata/db';
 import {
 	contribute,
 	defineExtension,
@@ -22,7 +16,7 @@ import { Redis } from 'ioredis';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { startWorker, type RunningWorker } from '../src/bootstrap.js';
 import { createWorkerRuntime } from '../src/runtime.js';
-import { connect } from './stack.js';
+import { connect, keyring } from './stack.js';
 
 const config = loadConfigOrExit(workerConfig);
 const logger = createLogger({ service: 'worker-integration', level: 'warn' });
@@ -81,6 +75,8 @@ async function inbox(
 let replicas: RunningWorker[] = [];
 let realmId = '';
 let realmSlug = '';
+/** The site whose page the links in the e-mails open (SEC-API-06). */
+const site = { headlessClientId: `site-${Date.now().toString(36)}` };
 
 beforeAll(async () => {
 	const slug = `wrk-${Date.now().toString(36)}`;
@@ -91,6 +87,19 @@ beforeAll(async () => {
 	if (realm === undefined) throw new Error('no realm');
 	realmId = realm.id;
 	realmSlug = slug;
+	const created = await createClient(
+		admin.db,
+		keyring,
+		realmId,
+		{
+			clientId: site.headlessClientId,
+			name: 'Site',
+			verifyEmailUri: 'https://site.example.test/verify',
+			resetPasswordUri: 'https://site.example.test/reset',
+		},
+		{ adminId: 'integration' },
+	);
+	if (!created.ok) throw new Error('no client');
 	replicas = await Promise.all([start(), start()]);
 });
 
@@ -151,8 +160,12 @@ describe('the worker with two replicas', () => {
 		listener.on('message', (_channel, slug) => heard.push(slug));
 		try {
 			await listener.subscribe(REALM_CHANGED_CHANNEL);
-			const look = { logo: null, primaryColor: '#1f4b8f' };
-			await setRealmBranding(admin.db, realmId, look, { adminId: 'integration' });
+			await admin.db.insert(schema.domainEvents).values({
+				realmId,
+				type: 'realm.changed',
+				version: 1,
+				payload: { slug: realmSlug },
+			});
 			await vi.waitFor(
 				() => {
 					expect(heard).toContain(realmSlug);
@@ -166,7 +179,7 @@ describe('the worker with two replicas', () => {
 
 	it('SEC-AUTH-06: mails a link that verifies the address once', async () => {
 		const email = `ada-${realmId}@example.test`;
-		await registerUser(idp.db, { realmId, email, passwordHash: PASSWORD_HASH });
+		await registerUser(idp.db, { realmId, email, passwordHash: PASSWORD_HASH, ...site });
 		const mails = await vi.waitFor(
 			async () => {
 				const found = await inbox(email);
@@ -177,7 +190,9 @@ describe('the worker with two replicas', () => {
 		);
 		expect(mails[0]?.subject).toBe('Confirm your e-mail address for Worker');
 		const token =
-			/\/account\/verify-email#token=([\w-]{43})/.exec(mails[0]?.text ?? '')?.[1] ?? '';
+			/https:\/\/site\.example\.test\/verify#token=([\w-]{43})/.exec(
+				mails[0]?.text ?? '',
+			)?.[1] ?? '';
 		const knows = () => Promise.resolve(true);
 		expect(await verifyEmail(idp.db, realmId, token, knows)).toMatchObject({ ok: true });
 		expect(await verifyEmail(idp.db, realmId, token, knows)).toEqual({
@@ -190,11 +205,11 @@ describe('the worker with two replicas', () => {
 		const email = `flood-${realmId}@example.test`;
 		await registerUser(idp.db, { realmId, email, passwordHash: PASSWORD_HASH });
 		for (let request = 0; request < 8; request += 1) {
-			await requestPasswordReset(idp.db, realmId, email);
+			await requestPasswordReset(idp.db, realmId, email, site);
 		}
 		// Events are taken oldest first: once this one arrived, the requests above are done.
 		const after = `after-${realmId}@example.test`;
-		await registerUser(idp.db, { realmId, email: after, passwordHash: PASSWORD_HASH });
+		await registerUser(idp.db, { realmId, email: after, passwordHash: PASSWORD_HASH, ...site });
 		await vi.waitFor(
 			async () => {
 				expect(await inbox(after)).toHaveLength(1);

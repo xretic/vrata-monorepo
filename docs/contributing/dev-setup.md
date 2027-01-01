@@ -74,7 +74,7 @@ extension.
 
 | What | Command | Needs |
 |---|---|---|
-| Sign-in screens on sample data | `pnpm --filter @vrata/login dev`, then http://localhost:3100/dev/sign-in | no backend. Also `/dev/code`, `authenticator`, `consent`, `expired`, `reset-password`, `verify-email`, `dead-link`. The password `wrong` and the code `000000` are refused, `111111` locks |
+| Sign-in screens on sample data | `pnpm --filter @vrata/login dev`, then http://localhost:3100/dev/sign-in | no backend. Also `/dev/code`, `authenticator`, `expired`, `reset-password`, `verify-email`, `dead-link`. The password `wrong` and the code `000000` are refused, `111111` locks |
 | Everything on sample data, with real sign-in | `pnpm build`, then `pnpm demo`, then http://localhost:3424 | no Docker and no backend: stand-ins from `e2e/backend/`. The page lists the accounts, their current codes and the mail |
 | Console on sample data | `pnpm --filter @vrata/console dev`, then http://localhost:3200 | no backend; the data resets when the server restarts |
 
@@ -127,7 +127,7 @@ Grafana at https://grafana.localhost with logs, traces and metrics from all serv
 | `system` | none seeded | run `pnpm vrata admin bootstrap --email you@example.test` and open the printed link |
 
 The seed also creates the clients of the apps, with the secrets from `.secrets/`: `console` in
-`system` (first-party) and `demo-rp` in `default` (third-party, so signing in asks for consent).
+`system` and `demo-rp` in `default`, a site with its own forms.
 Registration is open in `default`. If the secrets, `VRATA_PUBLIC_CONSOLE_URL` or
 `VRATA_PUBLIC_DEMO_URL` change, run it again.
 

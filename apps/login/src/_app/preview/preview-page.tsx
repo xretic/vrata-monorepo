@@ -39,18 +39,16 @@ export function PreviewPage({ screen }: PreviewPageProps) {
 		case 'sign-in':
 		case 'code':
 		case 'authenticator':
-		case 'consent':
 		case 'expired':
 			return (
 				<InteractionPage
 					prompt={screen}
-					appName="Partner reports"
-					scopes={['openid', 'email', 'profile', 'offline_access']}
+					appName="Vrata Console"
 					canSignUp
 					minPasswordLength={15}
 					api={demoInteractionApi}
 					account={account}
-					navigate={screen === 'consent' ? slowly : followRedirect}
+					navigate={screen === 'sign-in' ? followRedirect : slowly}
 				/>
 			);
 	}

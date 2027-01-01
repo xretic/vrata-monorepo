@@ -115,7 +115,7 @@ ADR, see the [licensing policy](../legal/licensing.md)).
 | RBAC: realm roles, client roles, groups, claim mappers | core | — | B3.3 |
 | Organizations (B2B), self-service SSO setup | ADR | — | B4.1, B4.2 |
 | Delegated fine-grained admin across many realms | ee candidate | `admin.authorization@1` | Phase 4 |
-| Branding and per-realm e-mail templates | core | — | B3.4, B3.5 |
+| Per-realm e-mail templates | core | — | B3.5 |
 
 ### 7. Lifecycle and support
 

@@ -44,6 +44,9 @@ const SITE_PAGE = {
 	reset_password: 'resetPasswordUri',
 } as const satisfies Record<EmailTokenPurpose, keyof EmailLinkPages>;
 
+/** The realm of the administrators, whose pages are in the login app. */
+const SYSTEM_REALM = 'system';
+
 const isMailEvent = (type: string): type is MailEvent => Object.hasOwn(RULES, type);
 
 /** After an outage this long nobody waits for the link they asked for. */
@@ -97,13 +100,32 @@ export function emailSubscriber(deps: EmailDeps): EventSubscriber {
 		return (await deps.limiter.allow(rule.kind, userId, event.id)) ? undefined : 'limit';
 	}
 
+	/**
+	 * SEC-API-06: the event only names the site; its registered page decides. Our own pages are for
+	 * administrators only (ADR-0023), so a user of a site without a page gets no link at all.
+	 */
+	async function linkFor(
+		{ purpose, page }: NonNullable<MailRule['link']>,
+		realm: MailRecipient['realm'],
+		clientId: string | undefined,
+	): Promise<((token: string) => string) | undefined> {
+		if (realm.slug === SYSTEM_REALM)
+			return (token) =>
+				accountLink(`${deps.publicAuthUrl}/realms/${realm.slug}`, page, token);
+		const pages =
+			clientId === undefined ? undefined : await deps.findLinkPages(realm.id, clientId);
+		const registered = pages?.[SITE_PAGE[purpose]] ?? undefined;
+		return registered === undefined ? undefined : (token) => siteLink(registered, token);
+	}
+
+	/** Undefined when the mail needs a link and there is no page for it. */
 	async function compose(
 		event: DispatchedEvent,
 		rule: MailRule,
 		userId: string,
 		{ realm }: MailRecipient,
 		clientId: string | undefined,
-	): Promise<MailContent> {
+	): Promise<MailContent | undefined> {
 		const { locale } = realmSettings.parse(realm.settings);
 		const language = LANGUAGES[locale];
 		const { action, ...message } = language.messages[rule.kind]({
@@ -112,15 +134,9 @@ export function emailSubscriber(deps: EmailDeps): EventSubscriber {
 		});
 		const content = { ...message, language: locale };
 		if (rule.link === undefined || action === undefined) return content;
-		// SEC-API-06: the event only names the site; without a registered page the link is ours.
-		const pages =
-			clientId === undefined ? undefined : await deps.findLinkPages(realm.id, clientId);
-		const page = pages?.[SITE_PAGE[rule.link.purpose]] ?? undefined;
-		const token = await deps.mintToken(realm.id, userId, rule.link.purpose);
-		const url =
-			page === undefined
-				? accountLink(`${deps.publicAuthUrl}/realms/${realm.slug}`, rule.link.page, token)
-				: siteLink(page, token);
+		const link = await linkFor(rule.link, realm, clientId);
+		if (link === undefined) return undefined;
+		const url = link(await deps.mintToken(realm.id, userId, rule.link.purpose));
 		return { ...content, action: { label: action, url, fallback: language.fallback } };
 	}
 
@@ -142,6 +158,15 @@ export function emailSubscriber(deps: EmailDeps): EventSubscriber {
 		// minted too, because that would void the link the repeated attempt has already sent.
 		signal.throwIfAborted();
 		const content = await compose(event, rule, userId, recipient, clientId);
+		if (content === undefined) {
+			// Nothing that a repeat would change; the idp refuses such requests of a site beforehand.
+			deps.logger.warn(
+				{ event: event.id, mail: rule.kind, clientId },
+				'no page for the link',
+			);
+			deps.metrics.count(rule.kind, 'skipped');
+			return;
+		}
 		signal.throwIfAborted();
 		await deps.transport.send({
 			eventId: event.id,

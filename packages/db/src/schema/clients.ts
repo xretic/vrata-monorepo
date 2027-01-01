@@ -14,13 +14,13 @@ export const oidcClients = vrata.table(
 			.notNull()
 			.references(() => realms.id, { onDelete: 'restrict' }),
 		metadata: jsonb('metadata').notNull(),
-		/** Envelope-encrypted client secret; null for public clients. */
+		/** Envelope-encrypted client secret. */
 		secretEnc: bytea('secret_enc'),
-		/** First-party clients skip the consent screen. */
+		/** The console skips the consent screen; means nothing for the application of a site (ADR-0023). */
 		firstParty: boolean('first_party').notNull().default(false),
-		/** May call the headless sign-in API (ADR-0022). Never in the `system` realm (client-admin.ts). */
+		/** Not used since ADR-0023: every application of an organization may call the API. To be dropped. */
 		headless: boolean('headless').notNull().default(false),
-		/** Pages of the site for the links in e-mails; null: the page of the login app (SEC-API-06). */
+		/** Pages of the site for the links in e-mails (SEC-API-06); null only for the console. */
 		verifyEmailUri: text('verify_email_uri'),
 		resetPasswordUri: text('reset_password_uri'),
 		createdAt: createdAt(),
@@ -28,7 +28,6 @@ export const oidcClients = vrata.table(
 	},
 	(table) => [
 		index('oidc_clients_realm_idx').on(table.realmId),
-		// SEC-API-02: a client without a secret cannot prove which realm it belongs to.
 		check('oidc_clients_headless_confidential', sql`not headless or secret_enc is not null`),
 		// admin-api checks more; this keeps a token away from http and from a fragment of somebody else.
 		check(

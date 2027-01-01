@@ -4,7 +4,6 @@ const PREVIEW_SCREENS = [
 	'sign-in',
 	'code',
 	'authenticator',
-	'consent',
 	'expired',
 	'reset-password',
 	'verify-email',

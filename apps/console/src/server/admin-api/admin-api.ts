@@ -8,7 +8,6 @@ import type {
 	auditQuery,
 	clientCreatedResponse,
 	ClientCreateRequest,
-	ClientEmailLinksRequest,
 	ClientResponse,
 	clientSecretResponse,
 	ClientUpdateRequest,
@@ -18,7 +17,6 @@ import type {
 	userResponse,
 	userSearchQuery,
 } from '@vrata/contracts/admin';
-import type { RealmBrandingRequest } from '@vrata/contracts/branding';
 import type { z } from 'zod';
 import type { AdministratorRole } from '../../shared/lib/administrator';
 
@@ -41,8 +39,6 @@ export interface Administrator {
 export interface AdminApi {
 	me(): Promise<Administrator>;
 	listRealms(): Promise<Page<z.infer<typeof realmResponse>>>;
-	getBranding(realm: string): Promise<RealmBrandingRequest>;
-	setBranding(realm: string, branding: RealmBrandingRequest): Promise<RealmBrandingRequest>;
 	listClients(realm: string): Promise<Page<ClientResponse>>;
 	getClient(realm: string, clientId: string): Promise<ClientResponse>;
 	createClient(
@@ -53,12 +49,6 @@ export interface AdminApi {
 		realm: string,
 		clientId: string,
 		input: ClientUpdateRequest,
-	): Promise<ClientResponse>;
-	setClientHeadless(realm: string, clientId: string, enabled: boolean): Promise<ClientResponse>;
-	setClientEmailLinks(
-		realm: string,
-		clientId: string,
-		pages: ClientEmailLinksRequest,
 	): Promise<ClientResponse>;
 	rotateSecret(realm: string, clientId: string): Promise<z.infer<typeof clientSecretResponse>>;
 	searchUsers(

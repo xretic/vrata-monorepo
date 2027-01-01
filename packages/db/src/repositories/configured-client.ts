@@ -6,17 +6,19 @@ import { encrypt, type Keyring } from '@vrata/crypto';
 import { eq, sql } from 'drizzle-orm';
 import { oidcClients, realms } from '../schema/index.js';
 import type { Database } from './audit.js';
-import { clientMetadata, clientSecretAad } from './client-admin.js';
+import { clientSecretAad } from './client-admin.js';
 
 export interface ConfiguredClient {
 	readonly clientId: string;
 	readonly name: string;
-	/** Origin of the app; all of them use the same paths. */
+	/** Origin of the app. */
 	readonly url: string;
 	readonly secret: string;
-	readonly firstParty: boolean;
-	/** Turns the headless API on (SEC-API-02): the paths of the app that links in e-mails lead to. */
-	readonly headless?: { readonly verifyEmail: string; readonly resetPassword: string };
+	/**
+	 * The paths of its pages for links in e-mails (SEC-API-06), for an application of an organization. Without
+	 * them it is an app of ours that sends people to the sign-in pages: only the console.
+	 */
+	readonly pages?: { readonly verifyEmail: string; readonly resetPassword: string };
 }
 
 export async function realmIdOf(tx: Database, slug: string): Promise<string> {
@@ -27,17 +29,17 @@ export async function realmIdOf(tx: Database, slug: string): Promise<string> {
 
 /** The metadata document of the client as configured. */
 export function configuredMetadata(
-	client: Pick<ConfiguredClient, 'name' | 'url'>,
+	client: Pick<ConfiguredClient, 'name' | 'url' | 'pages'>,
 ): Record<string, unknown> {
-	return clientMetadata(
-		{
-			name: client.name,
-			redirectUris: [`${client.url}/auth/callback`],
-			postLogoutRedirectUris: [`${client.url}/`],
-			grantTypes: ['authorization_code', 'refresh_token'],
-		},
-		'confidential',
-	);
+	if (client.pages !== undefined) return { client_name: client.name };
+	return {
+		client_name: client.name,
+		redirect_uris: [`${client.url}/auth/callback`],
+		post_logout_redirect_uris: [`${client.url}/`],
+		grant_types: ['authorization_code', 'refresh_token'],
+		response_types: ['code'],
+		token_endpoint_auth_method: 'client_secret_basic',
+	};
 }
 
 /** Writes the client as configured, whatever a run with other URLs or secrets left behind. */
@@ -54,11 +56,9 @@ export async function putClient(
 			new TextEncoder().encode(client.secret),
 			clientSecretAad(client.clientId),
 		),
-		firstParty: client.firstParty,
-		// Off unless asked for: the console sends people to the pages of the login app.
-		headless: client.headless !== undefined,
-		verifyEmailUri: client.headless ? `${client.url}${client.headless.verifyEmail}` : null,
-		resetPasswordUri: client.headless ? `${client.url}${client.headless.resetPassword}` : null,
+		firstParty: client.pages === undefined,
+		verifyEmailUri: client.pages ? `${client.url}${client.pages.verifyEmail}` : null,
+		resetPasswordUri: client.pages ? `${client.url}${client.pages.resetPassword}` : null,
 	};
 	const [written] = await tx
 		.insert(oidcClients)

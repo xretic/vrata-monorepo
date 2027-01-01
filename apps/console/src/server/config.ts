@@ -18,6 +18,12 @@ export function isDemo(): boolean {
 	return process.env.NODE_ENV === 'development' && process.env['VRATA_ENV'] === undefined;
 }
 
+/** The API that the server of a site calls (ADR-0023). */
+export function siteApiUrl(realm: string): string {
+	const origin = isDemo() ? 'https://auth.example.test' : new URL(getConfig().issuer).origin;
+	return `${origin}/realms/${encodeURIComponent(realm)}/api/v1`;
+}
+
 /** Where writes must come from (SEC-SESS-03). */
 export function consoleOrigin(): string {
 	return isDemo() ? 'http://localhost:3200' : getConfig().publicConsoleUrl;

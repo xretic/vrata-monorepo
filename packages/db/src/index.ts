@@ -52,8 +52,10 @@ export {
 	type ClientMetadata,
 	type NewClient,
 } from './repositories/clients.js';
+export { CONSOLE_CLIENT_ID } from './repositories/console-client.js';
 export {
 	findEmailLinkPages,
+	type EmailLinkPages,
 	findMailRecipient,
 	type MailRecipient,
 } from './repositories/mail-recipients.js';
@@ -63,8 +65,6 @@ export {
 	listRealms,
 	type CreateRealmResult,
 	type NewRealm,
-	getRealmBranding,
-	setRealmBranding,
 	type RealmSummary,
 } from './repositories/realm-admin.js';
 export {
@@ -110,18 +110,14 @@ export {
 	getClient,
 	listClients,
 	rotateClientSecret,
-	setClientEmailLinks,
-	setClientHeadless,
 	updateClient,
 	type AdminActor,
-	type ClientGrantType,
+	type ClientRefusal,
 	type ClientSpec,
 	type ClientSummary,
-	type ClientType,
 	type CreateClientResult,
-	type EmailLinkPages,
-	type HeadlessChangeResult,
 	type RotateSecretResult,
+	type UpdateClientResult,
 } from './repositories/client-admin.js';
 export {
 	getUser,

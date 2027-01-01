@@ -66,24 +66,18 @@ All under `/v1`, every one with `@AdminRoute`; bodies and queries are the Zod co
 |---|---|---|
 | `GET /v1/capabilities` | read | API version, features, license state, extensions (ADR-0014 §5) |
 | `GET /v1/realms` | read | realms (organizations) by slug |
-| `POST /v1/realms` | write | B1.27: slug (permanent; `system` and similar are reserved), display name, e-mail language, open registration or not (required: nothing else creates users yet), optional session limits (SEC-SESS-05); `409` for a taken slug. Editing comes with B3.1: of `realms` vrata_admin may update `branding` only |
-| `GET /v1/realms/{realm}/branding` · `PUT …` | read · write | F1.2, SEC-WEB-04: `{ logo, primaryColor }`, both always, null for none. PNG, JPEG or WebP of up to 32 KB as a `data:` URL; a colour dark enough for white text |
-| `GET /v1/realms/{realm}/clients` · `GET …/clients/{clientId}` | read | never contains a secret |
-| `POST /v1/realms/{realm}/clients` | write | `201 { client, clientSecret? }`: the secret is generated server-side and shown once; `409 conflict` for a taken `client_id` (unique across realms) |
-| `PUT …/clients/{clientId}` | write | replaces name, redirect URIs, grant types; type and secret stay |
-| `PUT …/clients/{clientId}/headless` | write | B1.28, SEC-API-02: `{ enabled }`, off for new clients; `409` for public clients and in `system`. Not part of the general `PUT`, so saving a client never changes it |
-| `PUT …/clients/{clientId}/email-links` | write | B1.31, SEC-API-06: `{ verifyEmailUri, resetPasswordUri }`, exact `https` URLs or null, both always; `409` for public clients and in `system` |
-| `POST …/clients/{clientId}/secret` | write | `201 { clientSecret }`, the old secret stops working; `409` for public clients |
+| `POST /v1/realms` | write | B1.27: slug (permanent; `system` and similar are reserved), display name, e-mail language, open registration or not (required: nothing else creates users yet), optional session limits (SEC-SESS-05); `409` for a taken slug. Editing comes with B3.1 |
+| `GET /v1/realms/{realm}/clients` · `GET …/clients/{clientId}` | read | `{ clientId, name, verifyEmailUri, resetPasswordUri, … }`, never a secret |
+| `POST /v1/realms/{realm}/clients` | write | B1.33: `201 { client, clientSecret }`: the secret is generated server-side and shown once; both pages are required (SEC-API-06); `409 conflict` for a taken `client_id` (unique across realms) and in `system` |
+| `PUT …/clients/{clientId}` | write | replaces the name and the two pages, all fields always; the secret stays; `409` in `system` |
+| `POST …/clients/{clientId}/secret` | write | `201 { clientSecret }`, the old secret stops working; `409` in `system` |
 | `GET /v1/realms/{realm}/users?email=&after=` · `GET …/users/{id}` | read | e-mail prefix search; details add `hasPassword`, `mfa` |
 | `POST …/users/{id}/disable` · `/enable` · `/revoke-sessions` | write | `{ revoked }`; disabling also revokes every session, grant and token |
 | `GET /v1/realms/{realm}/audit?before=&action=&targetType=&targetId=&actorId=` | read | newest first |
 
-- Clients are built from a spec, not raw metadata: `https` redirect URIs only, exact strings,
-  no fragment, credentials or wildcard (SEC-PROT-03); response type `code` only; public clients
-  use `token_endpoint_auth_method: none` (PKCE is enforced by the idp). Loopback `http` and
-  native schemes wait for a realm "development" flag. The contract knows `client_credentials`,
-  but the API answers 400 to it until the idp enables that grant: oidc-provider would refuse
-  every request of such a client.
+- A client is a name and two pages, nothing else (ADR-0023): exact `https` URLs without fragment, credentials or
+  wildcard. No protocol setting can be sent; the idp derives them (`siteClients` in `apps/idp/src/oidc/accounts.ts`).
+  The client of the console belongs to the configuration of the installation and is only shown.
 - Every write is audited in the target realm with the admin's `sub` and the request id, also
   refusals such as a taken `client_id` (SEC-DATA-05). Revocation goes through the
   `vrata.revoke_user_grants` function: vrata_admin has no access to `oidc_payloads`.

@@ -9,8 +9,6 @@ import {
 	capabilitiesResponse,
 	clientCreatedResponse,
 	clientCreateRequest,
-	clientEmailLinksRequest,
-	clientHeadlessRequest,
 	clientIdParam,
 	clientResponse,
 	clientSecretResponse,
@@ -28,7 +26,6 @@ import {
 	userResponse,
 	userSearchQuery,
 } from '@vrata/contracts/admin';
-import { realmBrandingRequest, realmBrandingResponse } from '@vrata/contracts/branding';
 import { errorBody } from '@vrata/server';
 import { z } from 'zod';
 import type { Permission } from './auth/permissions.js';
@@ -39,15 +36,11 @@ const SCHEMAS = {
 	Client: clientResponse,
 	ClientCreate: clientCreateRequest,
 	ClientCreated: clientCreatedResponse,
-	ClientEmailLinks: clientEmailLinksRequest,
-	ClientHeadless: clientHeadlessRequest,
 	ClientPage: pageOf(clientResponse),
 	ClientSecret: clientSecretResponse,
 	ClientUpdate: clientUpdateRequest,
 	Me: meResponse,
 	Realm: realmResponse,
-	RealmBranding: realmBrandingResponse,
-	RealmBrandingUpdate: realmBrandingRequest,
 	RealmCreate: realmCreateRequest,
 	RealmPage: pageOf(realmResponse),
 	User: userDetailsResponse,
@@ -72,6 +65,7 @@ interface Operation {
 	readonly conflict?: string;
 }
 
+const SYSTEM_CLIENT = 'The client of the console comes from the configuration of the installation.';
 const CLIENTS = '/v1/realms/{realm}/clients';
 const USERS = '/v1/realms/{realm}/users';
 
@@ -116,26 +110,6 @@ export const OPERATIONS: readonly Operation[] = [
 		conflict: 'The slug is taken.',
 	},
 	{
-		id: 'getRealmBranding',
-		method: 'get',
-		path: '/v1/realms/{realm}/branding',
-		permission: 'read',
-		summary:
-			'Logo and main colour of the sign-in pages of a realm; null means the look of Vrata.',
-		status: 200,
-		answer: 'RealmBranding',
-	},
-	{
-		id: 'setRealmBranding',
-		method: 'put',
-		path: '/v1/realms/{realm}/branding',
-		permission: 'write',
-		summary: 'Replaces logo and main colour. The sign-in pages follow within a minute.',
-		body: 'RealmBrandingUpdate',
-		status: 200,
-		answer: 'RealmBranding',
-	},
-	{
 		id: 'listClients',
 		method: 'get',
 		path: CLIENTS,
@@ -151,11 +125,12 @@ export const OPERATIONS: readonly Operation[] = [
 		path: CLIENTS,
 		permission: 'write',
 		summary:
-			'Creates a client. The secret of a confidential client is shown only in this answer.',
+			'Creates an application: the backend of a site. Its secret is shown only in this answer.',
 		body: 'ClientCreate',
 		status: 201,
 		answer: 'ClientCreated',
-		conflict: 'The client ID is taken (client IDs are unique across realms).',
+		conflict:
+			'The client ID is taken (client IDs are unique across realms), or the realm is `system`.',
 	},
 	{
 		id: 'getClient',
@@ -171,35 +146,12 @@ export const OPERATIONS: readonly Operation[] = [
 		method: 'put',
 		path: `${CLIENTS}/{clientId}`,
 		permission: 'write',
-		summary: 'Replaces name, redirect URIs and grant types. Type and secret stay.',
+		summary:
+			'Replaces the name and the pages of the site that links in e-mails lead to. They get one-time tokens in the URL fragment.',
 		body: 'ClientUpdate',
 		status: 200,
 		answer: 'Client',
-	},
-	{
-		id: 'setClientHeadless',
-		method: 'put',
-		path: `${CLIENTS}/{clientId}/headless`,
-		permission: 'write',
-		summary:
-			"Turns the headless sign-in API on or off for a client: the site's backend sends its users' passwords.",
-		body: 'ClientHeadless',
-		status: 200,
-		answer: 'Client',
-		conflict: 'A public client, or a client of the realm `system`, cannot use it.',
-	},
-	{
-		id: 'setClientEmailLinks',
-		method: 'put',
-		path: `${CLIENTS}/{clientId}/email-links`,
-		permission: 'write',
-		summary:
-			'Sets the pages of a site that links in e-mails lead to when it uses the headless API; null means our own page. ' +
-			'The pages receive one-time tokens in the URL fragment.',
-		body: 'ClientEmailLinks',
-		status: 200,
-		answer: 'Client',
-		conflict: 'A public client, or a client of the realm `system`, cannot have them.',
+		conflict: SYSTEM_CLIENT,
 	},
 	{
 		id: 'rotateClientSecret',
@@ -210,7 +162,7 @@ export const OPERATIONS: readonly Operation[] = [
 			'Creates a new secret, shown only in this answer. The old one stops working within a minute.',
 		status: 201,
 		answer: 'ClientSecret',
-		conflict: 'A public client has no secret.',
+		conflict: SYSTEM_CLIENT,
 	},
 	{
 		id: 'searchUsers',

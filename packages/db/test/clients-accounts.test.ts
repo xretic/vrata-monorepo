@@ -56,19 +56,24 @@ describe('clients', () => {
 			client_id: 'web',
 			client_secret: secret,
 			first_party: true,
-			headless: false,
+			link_pages: false,
 		});
 	});
 
-	it('SEC-API-02: tells the idp whether an administrator turned the headless API on', async () => {
+	it('SEC-API-06: tells the idp whether the site has both pages for links', async () => {
 		const client = { realmId: acme, clientId: 'site', metadata, secret: randomToken() };
 		await t.as('vrata_admin', () => insertClient(t.db, keyring, client));
-		const headless = async () =>
-			(await t.as('vrata_idp', () => findClient(t.db, keyring, acme, 'site')))?.headless;
-		await t.pg.query(`update vrata.oidc_clients set headless = true where id = 'site'`);
-		expect(await headless()).toBe(true);
-		await t.pg.query(`update vrata.oidc_clients set headless = false where id = 'site'`);
-		expect(await headless()).toBe(false);
+		const pages = async () =>
+			(await t.as('vrata_idp', () => findClient(t.db, keyring, acme, 'site')))?.link_pages;
+		expect(await pages()).toBe(false);
+		const set = (column: string) =>
+			t.pg.exec(
+				`update vrata.oidc_clients set ${column} = 'https://a.example.test/' where id = 'site'`,
+			);
+		await set('verify_email_uri');
+		expect(await pages()).toBe(false);
+		await set('reset_password_uri');
+		expect(await pages()).toBe(true);
 	});
 
 	it('returns public clients without a secret, and never a client of another realm', async () => {
@@ -90,7 +95,7 @@ describe('clients', () => {
 		).toBeUndefined();
 	});
 
-	it.each(['client_id', 'client_secret', 'first_party', 'headless'])(
+	it.each(['client_id', 'client_secret', 'first_party', 'link_pages'])(
 		'refuses metadata that carries %s',
 		async (key) => {
 			await expect(

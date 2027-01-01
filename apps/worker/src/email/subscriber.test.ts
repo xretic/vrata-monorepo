@@ -29,8 +29,16 @@ interface Overrides {
 	readonly allow?: boolean;
 	readonly whileLimiting?: () => void;
 	readonly error?: Error;
-	readonly pages?: EmailLinkPages;
+	/** Of the site; undefined: there is no such client in the realm. */
+	readonly pages?: EmailLinkPages | undefined;
+	/** `system`: the administrators, the only ones who use our own pages. */
+	readonly slug?: string;
 }
+
+const PAGES = {
+	verifyEmailUri: 'https://shop.example.test/verify?lang=en',
+	resetPasswordUri: 'https://shop.example.test/reset',
+} satisfies EmailLinkPages;
 
 function setup(overrides: Overrides = {}) {
 	const mails: OutgoingMail[] = [];
@@ -79,7 +87,7 @@ function setup(overrides: Overrides = {}) {
 							active: true,
 							realm: {
 								id: REALM,
-								slug: 'acme',
+								slug: overrides.slug ?? 'acme',
 								displayName: overrides.realmName ?? 'Acme',
 								settings: overrides.settings ?? {},
 							},
@@ -107,11 +115,11 @@ describe('mails with a one-time link', () => {
 	])(
 		'SEC-AUTH-06: %s mints a token and puts it only into the mail',
 		async (type, purpose, page) => {
-			const { subscriber, mails, minted, log, counts } = setup();
+			const { subscriber, mails, minted, log, counts } = setup({ slug: 'system' });
 			await subscriber.handle(event(type), never);
 			expect(minted).toHaveLength(1);
 			const token = minted[0]?.replace(`${purpose}:`, '') ?? '';
-			const link = `https://auth.example.test/realms/acme/account/${page}#token=${token}`;
+			const link = `https://auth.example.test/realms/system/account/${page}#token=${token}`;
 			expect(mails).toHaveLength(1);
 			expect(mails[0]?.to).toBe('ada@example.test');
 			expect(mails[0]?.html).toContain(`href="${link}"`);
@@ -122,10 +130,6 @@ describe('mails with a one-time link', () => {
 		},
 	);
 
-	const PAGES = {
-		verifyEmailUri: 'https://shop.example.test/verify?lang=en',
-		resetPasswordUri: 'https://shop.example.test/reset',
-	};
 	it.each([
 		['user.verification_requested', PAGES.verifyEmailUri],
 		['user.password_reset_requested', PAGES.resetPasswordUri],
@@ -141,19 +145,28 @@ describe('mails with a one-time link', () => {
 	});
 
 	it.each([
-		['the site has no pages', { verifyEmailUri: null, resetPasswordUri: null }],
-		['only the other page is registered', { ...PAGES, resetPasswordUri: null }],
-		['the client is gone or turned off', undefined],
-	])('SEC-API-06: the link is ours when %s', async (_name, pages) => {
-		const { subscriber, mails } = setup(pages === undefined ? {} : { pages });
-		await subscriber.handle(
-			event('user.password_reset_requested', NOW, { clientId: 'shop' }),
-			never,
-		);
-		expect(mails[0]?.text).toContain(
-			'https://auth.example.test/realms/acme/account/reset-password#',
-		);
-	});
+		['the site has no pages', { verifyEmailUri: null, resetPasswordUri: null }, 'shop'],
+		['only the other page is registered', { ...PAGES, resetPasswordUri: null }, 'shop'],
+		['the client is gone', undefined, 'shop'],
+		['the event names no site', PAGES, undefined],
+	])(
+		'SEC-API-06: a user of a site never gets a link to our pages: no mail when %s',
+		async (_name, pages, clientId) => {
+			const { subscriber, mails, minted, counts, log } = setup({ pages });
+			await subscriber.handle(
+				event(
+					'user.password_reset_requested',
+					NOW,
+					clientId === undefined ? {} : { clientId },
+				),
+				never,
+			);
+			// No token either: it would void a link that was sent before.
+			expect([mails, minted]).toEqual([[], []]);
+			expect(counts).toEqual(['reset_password:skipped']);
+			expect(log()).toContain('no page for the link');
+		},
+	);
 
 	it('SEC-API-06: an address in the event is refused, and a page that is not https sends nothing', async () => {
 		const evil = { resetPasswordUri: 'https://evil.example/' };
@@ -173,16 +186,19 @@ describe('mails with a one-time link', () => {
 		expect([...first.mails, ...second.mails]).toEqual([]);
 	});
 
-	it('a mail that our own pages asked for never looks for a site', async () => {
-		const { subscriber, looked, mails } = setup({ pages: PAGES });
-		await subscriber.handle(event('user.verification_requested'), never);
+	it('a mail to an administrator never looks for a site', async () => {
+		const { subscriber, looked, mails } = setup({ pages: PAGES, slug: 'system' });
+		await subscriber.handle(
+			event('user.verification_requested', NOW, { clientId: 'shop' }),
+			never,
+		);
 		expect(looked).toEqual([]);
-		expect(mails[0]?.text).toContain('https://auth.example.test/');
+		expect(mails[0]?.text).toContain('https://auth.example.test/realms/system/');
 	});
 
 	it('SEC-DATA-03: a failure is logged without address or token, and thrown for the retry', async () => {
 		const error = new MailError('resend', 'bad_status', 500);
-		const { subscriber, minted, log, counts } = setup({ error });
+		const { subscriber, minted, log, counts } = setup({ error, slug: 'system' });
 		await expect(subscriber.handle(event('user.password_reset_requested'), never)).rejects.toBe(
 			error,
 		);
@@ -213,7 +229,7 @@ describe('mails with a one-time link', () => {
 	});
 
 	it('does not send after the relay gave up waiting', async () => {
-		const { subscriber, mails } = setup();
+		const { subscriber, mails } = setup({ slug: 'system' });
 		const late = AbortSignal.abort();
 		await expect(
 			subscriber.handle(event('user.verification_requested'), late),

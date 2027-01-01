@@ -71,7 +71,7 @@ flowchart TB
     browser -- https://console.example.com --> caddy
     rpapp -- token, userinfo, jwks --> caddy
     caddy -- OIDC endpoints, interaction API, broker --> idp
-    caddy -- login, consent, account pages, assets --> login
+    caddy -- administrators: sign-in, account pages, assets --> login
     caddy -- console host --> console
     console -- server-side only, bearer token --> adminapi
     login -- server-side: interaction details --> idp
