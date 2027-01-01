@@ -32,7 +32,9 @@
 		},
 		"signOut": "Se déconnecter",
 		"breadcrumb": "Fil d’Ariane",
-		"organization": "Organisation"
+		"organization": "Organisation",
+		"backToConsole": "Retour à la console",
+		"accountMenu": "Menu du compte"
 	},
 	"nav": {
 		"applications": "Applications",
@@ -291,5 +293,26 @@
 		"defaultColor": "Utiliser la couleur de Vrata",
 		"save": "Enregistrer l’apparence",
 		"saved": "Apparence enregistrée"
+	},
+	"settings": {
+		"profile": "Profil",
+		"role": "Rôle",
+		"interface": "Interface",
+		"session": "Session",
+		"sessionText": "Vous déconnecte de la console dans ce navigateur."
+	},
+	"roles": {
+		"owner": {
+			"name": "Propriétaire",
+			"text": "Peut tout modifier, y compris les administrateurs et la console elle-même."
+		},
+		"admin": {
+			"name": "Administrateur",
+			"text": "Peut modifier les organisations, leurs applications et leurs utilisateurs, mais pas les autres administrateurs."
+		},
+		"viewer": {
+			"name": "Lecteur",
+			"text": "Peut tout consulter sans rien modifier."
+		}
 	}
 }

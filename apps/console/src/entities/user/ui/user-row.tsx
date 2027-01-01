@@ -20,7 +20,7 @@ export function UserRow({ realm, user }: UserRowProps) {
 	return (
 		<ListLink
 			href={userHref(realm, user.id)}
-			picture={<Avatar id={user.id} name={user.displayName ?? user.email} />}
+			picture={<Avatar name={user.displayName ?? user.email} />}
 		>
 			<span>{user.displayName ?? t('common.noName')}</span>
 			<span className="text-sm font-normal text-muted-foreground">{user.email}</span>

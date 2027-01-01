@@ -16,6 +16,7 @@ import {
 	userDetailsResponse,
 	userResponse,
 } from '../../shared/api/answers';
+import { ADMINISTRATOR_ROLES } from '../../shared/lib/administrator';
 import { AdminApiError, type AdminApi, type AdminApiErrorCode } from './admin-api';
 
 const TIMEOUT_MS = 10_000;
@@ -32,6 +33,7 @@ const CODES: Readonly<Partial<Record<number, AdminApiErrorCode>>> = {
 
 const meResponse = z.object({
 	sub: z.string(),
+	roles: z.array(z.string()),
 	permissions: z.array(z.string()),
 	/** Whether this sign-in used a second factor; admin-api refuses writes without one. */
 	mfa: z.boolean(),
@@ -101,7 +103,11 @@ export function httpAdminApi({ baseUrl, accessToken, onUnauthorized }: HttpAdmin
 	const api: AdminApi = {
 		me: async () => {
 			const me = await call(['me'], meResponse);
-			return { subject: me.sub, canWrite: me.mfa && me.permissions.includes('write') };
+			return {
+				subject: me.sub,
+				canWrite: me.mfa && me.permissions.includes('write'),
+				role: ADMINISTRATOR_ROLES.find((role) => me.roles.includes(role)) ?? null,
+			};
 		},
 		listRealms: () => everyPage(['realms'], realmResponse),
 		getBranding: (realm) => call(realms(realm, 'branding'), realmBrandingResponse),

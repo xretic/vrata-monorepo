@@ -6,6 +6,7 @@ import { cache } from 'react';
 import { dropSession, getAccess, redirectToSignIn } from '../auth';
 import { getConfig, isDemo } from '../config';
 import { AdminApiError, type AdminApi, type Administrator } from './admin-api';
+import type { SignedInAdministrator } from '../../shared/lib/administrator';
 import { httpAdminApi } from './http';
 
 export type { AdminApi } from './admin-api';
@@ -52,16 +53,19 @@ export const openPage = cache(async (): Promise<PageContext> => {
 	}
 });
 
-/** Name and address for the menu; `null` when the role may not read them. */
-export async function describeAdministrator({ api, me }: PageContext) {
-	try {
-		const { displayName, email } = await api.getUser('system', me.subject);
-		return { name: displayName, email };
-	} catch (error) {
-		if (error instanceof AdminApiError) return null;
-		throw error;
-	}
-}
+/** Who is signed in, for the menu and the settings. */
+export const describeAdministrator = cache(
+	async ({ api, me }: PageContext): Promise<SignedInAdministrator> => {
+		try {
+			const user = await api.getUser('system', me.subject);
+			const { displayName: name, email, mfa, lastLoginAt, createdAt } = user;
+			return { role: me.role, profile: { name, email, mfa, lastLoginAt, createdAt } };
+		} catch (error) {
+			if (error instanceof AdminApiError) return { role: me.role, profile: null };
+			throw error;
+		}
+	},
+);
 
 /** For pages: an object that does not exist is a 404 page, anything else an error page. */
 export async function orNotFound<T>(result: Promise<T>): Promise<T> {

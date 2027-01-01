@@ -194,7 +194,7 @@ test('SEC-SESS-04: signs out here and at the idp, with no token in an address', 
 	const seen: string[] = [];
 	page.on('request', (request) => seen.push(request.url()));
 	await openConsole(page, users);
-	await page.getByRole('button', { name: 'Settings' }).click();
+	await page.getByRole('button', { name: /Account menu.*Olena Admin/ }).click();
 	await expect(page.getByText('admin@example.test')).toBeVisible();
 	const before = await context.cookies();
 	await page.getByRole('button', { name: 'Sign out' }).click();
@@ -208,6 +208,23 @@ test('SEC-SESS-04: signs out here and at the idp, with no token in an address', 
 	expect((await page.request.get(`${ORIGINS.console}/api/realms/default/users`)).status()).toBe(
 		401,
 	);
+});
+
+test('the account menu shows who is signed in and leads to the settings', async ({ page }) => {
+	await openConsole(page, users, 'reader@example.test');
+	await page.getByRole('button', { name: /Account menu.*Petr Reader/ }).click();
+	const menu = page.locator('#user-menu');
+	await expect(menu.getByText('Viewer')).toBeVisible();
+	await checkAccessibility(page);
+	await menu.getByRole('link', { name: 'Settings' }).click();
+	await expect(title(page, 'Settings')).toBeVisible();
+	await expect(menu).toBeHidden();
+	await expect(page.getByText('Can look at everything and change nothing.')).toBeVisible();
+	await checkAccessibility(page);
+	await page.getByRole('main').getByRole('button', { name: 'Dark theme' }).click();
+	await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+	await page.getByRole('link', { name: 'Back to the console' }).click();
+	await expect(page.getByRole('navigation', { name: 'Sections' })).toBeVisible();
 });
 
 test('tells someone without a role, and lets them leave', async ({ page }) => {

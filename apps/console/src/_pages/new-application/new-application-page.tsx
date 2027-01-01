@@ -1,16 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 'use client';
 
-import {
-	buttonClasses,
-	IconTile,
-	KeyIcon,
-	SecureIcon,
-	SignInIcon,
-	SuccessIcon,
-	type Icon,
-	type Tone,
-} from '@vrata/ui';
+import { buttonClasses, DoneIcon } from '@vrata/ui';
 import Link from 'next/link';
 import { useState } from 'react';
 import { useTranslations } from 'use-intl';
@@ -60,28 +51,22 @@ function Outcome({ kind, name, ownApp }: Pick<NewApplication, 'kind' | 'name' | 
 				/>
 			</div>
 			<ul className="mt-4.5 flex flex-col gap-3.5">
-				<Fact icon={KeyIcon} tone="amber">
-					{kind === 'public' ? t('noSecret') : t('withSecret')}
-				</Fact>
-				<Fact icon={ownApp ? SignInIcon : SecureIcon} tone="blue">
-					{ownApp ? t('straight') : t('consent')}
-				</Fact>
+				<Fact>{kind === 'public' ? t('noSecret') : t('withSecret')}</Fact>
+				<Fact>{ownApp ? t('straight') : t('consent')}</Fact>
 			</ul>
 		</section>
 	);
 }
 
 interface FactProps {
-	readonly icon: Icon;
-	readonly tone: Tone;
 	readonly children: string;
 }
 
-function Fact({ icon, tone, children }: FactProps) {
+function Fact({ children }: FactProps) {
 	return (
 		<li className="flex gap-3">
-			<IconTile icon={icon} tone={tone} size="sm" />
-			<span className="min-w-0 pt-1">{children}</span>
+			<DoneIcon className="mt-0.5 size-5 flex-none text-muted-foreground" />
+			<span className="min-w-0">{children}</span>
 		</li>
 	);
 }
@@ -97,13 +82,12 @@ function Ready({
 	const { client, clientSecret } = created;
 	return (
 		<div className="mx-auto mt-[6vh] max-w-xl">
-			<IconTile icon={SuccessIcon} size="lg" />
 			<h1
 				ref={(heading) => {
 					heading?.focus();
 				}}
 				tabIndex={-1}
-				className="mt-4 outline-none"
+				className="outline-none"
 			>
 				{t('readyTitle', { app: client.name })}
 			</h1>

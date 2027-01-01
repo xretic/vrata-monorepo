@@ -7,7 +7,6 @@ import {
 	DisableIcon,
 	EditIcon,
 	EnableIcon,
-	IconTile,
 	KeyIcon,
 	MailIcon,
 	MailSentIcon,
@@ -16,39 +15,44 @@ import {
 	SecureIcon,
 	SignInIcon,
 	SignOutIcon,
-	type IconTileProps,
+	cn,
+	type Icon,
 } from '@vrata/ui';
 import { auditActionKey, type AuditEvent } from '../model/actions';
 
-type Picture = Pick<IconTileProps, 'icon' | 'tone'>;
 type ActionKey = NonNullable<ReturnType<typeof auditActionKey>>;
 
-/** Green lets in, blue is about accounts, amber about secrets, rose needs a look. */
-const PICTURES: Readonly<Record<ActionKey, Picture>> = {
-	user_login: { icon: SignInIcon, tone: 'green' },
-	user_rate_limited: { icon: DangerIcon, tone: 'rose' },
-	user_registered: { icon: NewUserIcon, tone: 'blue' },
-	user_registration_attempted: { icon: NewUserIcon, tone: 'neutral' },
-	user_email_verified: { icon: MailSentIcon, tone: 'blue' },
-	user_password_reset_requested: { icon: MailIcon, tone: 'amber' },
-	user_password_reset: { icon: PasswordIcon, tone: 'amber' },
-	user_disabled: { icon: DisableIcon, tone: 'rose' },
-	user_enabled: { icon: EnableIcon, tone: 'green' },
-	user_sessions_revoked: { icon: SignOutIcon, tone: 'rose' },
-	token_reuse_detected: { icon: DangerIcon, tone: 'rose' },
-	realm_created: { icon: AddIcon, tone: 'violet' },
-	realm_branding_changed: { icon: AppearanceIcon, tone: 'violet' },
-	client_created: { icon: AddIcon, tone: 'violet' },
-	client_updated: { icon: EditIcon, tone: 'violet' },
-	client_headless_changed: { icon: PasswordIcon, tone: 'amber' },
-	client_email_links_changed: { icon: MailIcon, tone: 'amber' },
-	client_secret_rotated: { icon: KeyIcon, tone: 'amber' },
-	admin_bootstrap: { icon: SecureIcon, tone: 'violet' },
+const PICTURES: Readonly<Record<ActionKey, Icon>> = {
+	user_login: SignInIcon,
+	user_rate_limited: DangerIcon,
+	user_registered: NewUserIcon,
+	user_registration_attempted: NewUserIcon,
+	user_email_verified: MailSentIcon,
+	user_password_reset_requested: MailIcon,
+	user_password_reset: PasswordIcon,
+	user_disabled: DisableIcon,
+	user_enabled: EnableIcon,
+	user_sessions_revoked: SignOutIcon,
+	token_reuse_detected: DangerIcon,
+	realm_created: AddIcon,
+	realm_branding_changed: AppearanceIcon,
+	client_created: AddIcon,
+	client_updated: EditIcon,
+	client_headless_changed: PasswordIcon,
+	client_email_links_changed: MailIcon,
+	client_secret_rotated: KeyIcon,
+	admin_bootstrap: SecureIcon,
 };
-const UNKNOWN: Picture = { icon: AuditIcon, tone: 'neutral' };
 
 export function AuditPicture({ action, outcome }: Pick<AuditEvent, 'action' | 'outcome'>) {
 	const key = auditActionKey(action);
-	const { icon, tone } = key === undefined ? UNKNOWN : PICTURES[key];
-	return <IconTile icon={icon} tone={outcome === 'failure' ? 'rose' : tone} />;
+	const Picture = key === undefined ? AuditIcon : PICTURES[key];
+	return (
+		<Picture
+			className={cn(
+				'size-5 flex-none',
+				outcome === 'failure' ? 'text-destructive' : 'text-muted-foreground',
+			)}
+		/>
+	);
 }

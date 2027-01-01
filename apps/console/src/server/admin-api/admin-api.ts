@@ -20,6 +20,7 @@ import type {
 } from '@vrata/contracts/admin';
 import type { RealmBrandingRequest } from '@vrata/contracts/branding';
 import type { z } from 'zod';
+import type { AdministratorRole } from '../../shared/lib/administrator';
 
 export interface Page<T> {
 	readonly items: readonly T[];
@@ -33,6 +34,8 @@ export interface Administrator {
 	readonly subject: string;
 	/** Whether their role and this sign-in allow changes. The API checks again on every write. */
 	readonly canWrite: boolean;
+	/** To show, never to decide. `null` for a role that this console does not know. */
+	readonly role: AdministratorRole | null;
 }
 
 export interface AdminApi {

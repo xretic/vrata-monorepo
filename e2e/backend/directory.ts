@@ -16,7 +16,7 @@ export interface Person {
 	disabled: boolean;
 	/** Base32, as in the authenticator app. */
 	totp: string | undefined;
-	readonly role: 'admin' | 'reader' | undefined;
+	readonly role: 'admin' | 'viewer' | undefined;
 	readonly createdAt: string;
 	lastLoginAt: string | null;
 }
@@ -54,7 +54,7 @@ export const people: Person[] = [
 	person('default', 'dana@example.test', 'Dana Horak', { totp: newSecret() }),
 	...SAMPLE_PEOPLE.map(({ email, name, ...extra }) => person('default', email, name, extra)),
 	person('system', 'admin@example.test', 'Olena Admin', { role: 'admin', totp: newSecret() }),
-	person('system', 'reader@example.test', 'Petr Reader', { role: 'reader', totp: newSecret() }),
+	person('system', 'reader@example.test', 'Petr Reader', { role: 'viewer', totp: newSecret() }),
 	person('system', 'nobody@example.test', 'Nina Nobody', { totp: newSecret() }),
 	person('system', 'first@example.test', 'First Admin', { role: 'admin', password: undefined }),
 ];

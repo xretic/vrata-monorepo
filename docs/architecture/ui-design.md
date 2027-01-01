@@ -42,12 +42,12 @@ Names follow shadcn/ui. `leaf` tokens are ours.
 | `brass` | `#d9a441` | `#c9973a` | the handle of the gate, nothing else |
 
 Five soft pairs, `green`, `blue`, `amber`, `violet` and `rose`, each with a `-soft` background and a
-`-strong` text that has AA contrast on it, colour icon tiles, avatars and badges.
+`-strong` text that has AA contrast on it, colour badges and marks of success or failure.
 
 An organization can have its own logo and main colour (F1.2). The colour replaces `primary`, `ring` and the
 `leaf` colours. Its contrast is checked when it is saved (`packages/contracts/src/branding.ts`: at least
 4.5:1 against `muted` of the light theme). For the dark theme `apps/login/src/server/brand-css.ts` makes it
-lighter until it is as easy to read there. The colour pairs of icon tiles stay as they are.
+lighter until it is as easy to read there. The colour pairs of badges stay as they are.
 
 ## Type and size
 
@@ -89,13 +89,20 @@ lighter until it is as easy to read there. The colour pairs of icon tiles stay a
 
 ### Icons and colour accents
 
-- Icons come from `lucide-react` through `packages/ui/src/icons.ts`: one thing has one icon
-  everywhere. They are decoration, and the text beside them says the same.
-- One large tile at the top of a page, small tiles in lists. No icon on every label, and no soft
-  colour on large areas: the page stays white and the main button stays the strongest thing on it.
-- In the audit log green lets in, blue is about accounts, amber about secrets, violet about
-  applications; rose is a failure or something that needs a look.
-- `Avatar` shows initials. No picture of a person is loaded from anywhere.
+- Icons come from Phosphor (`@phosphor-icons/react`) through `packages/ui/src/icons.tsx`: one thing has one icon
+  everywhere. They are decoration, hidden from screen readers, and the text beside them says the same.
+- One colour, the colour of quiet text, on no background of their own. An icon is there to be found again: in the
+  navigation, on buttons, in lists with several kinds of things. Titles, labels and facts have none.
+- The filled variant marks the open one of several (a section, a theme).
+- Colour carries a state only: green for success, rose for a failure, amber for a secret.
+- `Avatar` shows initials, in the main colour for the person who is signed in. No picture of a person is loaded
+  from anywhere.
+
+### Account menu
+
+The badge at the top right shows who is signed in and their role. It opens the account menu: name, address, role,
+settings, theme, language, sign-out. `/settings` shows the same with room to explain it, and belongs to the person,
+not to an organization. The role is there to be seen; admin-api decides what it allows.
 
 ## Not settled yet
 

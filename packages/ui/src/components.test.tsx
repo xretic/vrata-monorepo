@@ -82,16 +82,15 @@ describe('OtpInput', () => {
 });
 
 describe('Avatar', () => {
-	it('shows initials, hidden from screen readers, in a colour that stays', () => {
+	it('shows initials, hidden from screen readers', () => {
 		expect(initialsOf('Alice Maria Novak')).toBe('AN');
 		expect(initialsOf('alice@example.test')).toBe('A');
 		expect(initialsOf('Žofie')).toBe('Ž');
 		expect(initialsOf('')).toBe('');
-		const html = renderToStaticMarkup(<Avatar id="1" name="Alice Novak" />);
+		const html = renderToStaticMarkup(<Avatar name="Alice Novak" />);
 		expect(html).toContain('aria-hidden="true"');
 		expect(html).not.toContain('style=');
-		const renamed = renderToStaticMarkup(<Avatar id="1" name="Alice Horák" />);
-		expect(renamed.replace('>AH<', '>AN<')).toBe(html);
+		expect(html).toContain('>AN<');
 	});
 });
 

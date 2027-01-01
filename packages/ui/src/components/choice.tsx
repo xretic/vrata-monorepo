@@ -2,19 +2,16 @@
 import type { ComponentProps } from 'react';
 import type { Icon } from '../icons.js';
 import { cn } from '../lib/cn.js';
-import { IconTile } from './icon-tile.js';
-import type { Tone } from './tone.js';
 
 export interface ChoiceProps extends Omit<ComponentProps<'input'>, 'type' | 'className'> {
 	readonly type: 'radio' | 'checkbox';
 	readonly label: string;
 	readonly description?: string | undefined;
 	readonly icon?: Icon | undefined;
-	readonly tone?: Tone | undefined;
 }
 
 /** A radio button in a frame, or a plain checkbox; the whole text is the target. */
-export function Choice({ type, label, description, icon, tone, ...props }: ChoiceProps) {
+export function Choice({ type, label, description, icon: Picture, ...props }: ChoiceProps) {
 	return (
 		<label
 			className={cn(
@@ -30,7 +27,9 @@ export function Choice({ type, label, description, icon, tone, ...props }: Choic
 					<span className="block text-sm text-muted-foreground">{description}</span>
 				)}
 			</span>
-			{icon !== undefined && <IconTile icon={icon} tone={tone} />}
+			{Picture !== undefined && (
+				<Picture className="size-5 flex-none text-muted-foreground" />
+			)}
 		</label>
 	);
 }
