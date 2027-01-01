@@ -141,14 +141,18 @@ test('says so when a sign-in has expired or belongs to another browser', async (
 });
 
 test('speaks the language of the browser', async ({ browser }) => {
-	for (const [locale, name] of [
-		['de-DE', 'Bei Vrata console anmelden'],
-		['uk-UA', 'Vrata console'],
+	for (const [locale, name, direction] of [
+		['de-DE', 'Bei Vrata console anmelden', 'ltr'],
+		['uk-UA', 'Vrata console', 'ltr'],
+		['pt-BR', 'Entrar em Vrata console', 'ltr'],
+		['ja-JP', 'Vrata console にログイン', 'ltr'],
+		['ar-EG', 'تسجيل الدخول إلى Vrata console', 'rtl'],
 	] as const) {
 		const context = await browser.newContext({ locale, ignoreHTTPSErrors: true });
 		const page = await context.newPage();
 		await page.goto(users);
 		await expect(page.locator('html')).toHaveAttribute('lang', locale.slice(0, 2));
+		await expect(page.locator('html')).toHaveAttribute('dir', direction);
 		await expect(page.getByRole('heading', { level: 1 })).toContainText(name);
 		await context.close();
 	}

@@ -92,6 +92,14 @@
 	--text-sm--line-height: 22px;
 }
 
+/*
+ * Golos Text lacks some Vietnamese letters: one font for all of them, not a mix of two. In no
+ * layer, because the class of next/font is in none and would win.
+ */
+html:lang(vi) {
+	--vrata-font-sans: system-ui;
+}
+
 @layer base {
 	body {
 		min-height: 100dvh;
@@ -221,6 +229,11 @@
 				88% 0;
 			background-size: 2px 100%;
 			background-repeat: no-repeat;
+		}
+
+		/* The door stands on the other side there, so its hinges do too. */
+		.vrata-leaf:dir(rtl) {
+			scale: -1 1;
 		}
 
 		.vrata-leaf::before {

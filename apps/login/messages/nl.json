@@ -1,0 +1,133 @@
+{
+	"meta": {
+		"title": "Inloggen · Vrata"
+	},
+	"common": {
+		"language": "Taal",
+		"email": "E-mailadres",
+		"password": "Wachtwoord",
+		"show": "Tonen",
+		"hide": "Verbergen",
+		"emailInvalid": "Vul een e-mailadres in, zoals naam@example.com.",
+		"passwordMissing": "Vul je wachtwoord in.",
+		"failed": "Dat is niet gelukt. Probeer het opnieuw.",
+		"unavailable": "We kunnen de server niet bereiken. Controleer je verbinding en probeer het opnieuw.",
+		"tooMany": "Te veel pogingen. Wacht een paar minuten en probeer het opnieuw.",
+		"breadcrumb": "Kruimelpad",
+		"signIn": "Inloggen",
+		"toConsole": "Console openen"
+	},
+	"home": {
+		"title": "Begin bij je app",
+		"text": "Open de app die je wilt gebruiken en kies voor inloggen. Die brengt je naar de juiste pagina."
+	},
+	"notFound": {
+		"title": "Deze pagina bestaat niet",
+		"text": "Controleer het adres, of ga terug naar je app en log opnieuw in."
+	},
+	"failedPage": {
+		"title": "Er ging iets mis",
+		"text": "Het ligt aan ons, niet aan jou. Probeer het over een minuut opnieuw.",
+		"retry": "Opnieuw proberen",
+		"reference": "Blijft het gebeuren? Geef dan dit nummer door aan de helpdesk:"
+	},
+	"signIn": {
+		"title": "Inloggen bij {app}",
+		"submit": "Inloggen",
+		"wrong": "Onjuist e-mailadres of wachtwoord. Controleer je toetsenbordtaal en Caps Lock.",
+		"forgot": "Wachtwoord vergeten?",
+		"create": "Account maken"
+	},
+	"code": {
+		"title": "Vul de code uit je app in",
+		"text": "Open je authenticator-app en zoek de code voor Vrata.",
+		"label": "Code van 6 cijfers",
+		"submit": "Bevestigen",
+		"wrong": "Die code werkte niet. Wacht op de volgende in de app en vul die in.",
+		"lockedTitle": "Te veel onjuiste codes",
+		"lockedText": "Wacht 15 minuten, ga dan terug naar je app en log opnieuw in."
+	},
+	"authenticator": {
+		"title": "Stel je authenticator-app in",
+		"text": "Je hebt er bij elke keer inloggen een code uit nodig.",
+		"start": "Nu instellen",
+		"open": "Authenticator-app openen",
+		"scan": "Scan deze code met de app:",
+		"qr": "QR-code voor de authenticator-app",
+		"key": "Of voeg deze sleutel met de hand toe:",
+		"copy": "Sleutel kopiëren",
+		"copied": "Gekopieerd",
+		"then": "Vul daarna de code in die de app toont."
+	},
+	"return": {
+		"title": "Je bent ingelogd",
+		"text": "We brengen je terug naar {app}."
+	},
+	"signUp": {
+		"title": "Account maken",
+		"text": "Je gebruikt het om in te loggen bij {app}.",
+		"submit": "Account maken",
+		"have": "Ik heb al een account",
+		"closed": "Deze app accepteert op dit moment geen nieuwe accounts.",
+		"invited": "Nieuwe accounts zijn alleen op uitnodiging. Gebruik het adres waar je uitnodiging naartoe is gestuurd."
+	},
+	"newPassword": {
+		"label": "Nieuw wachtwoord",
+		"hint": "Minstens {count, plural, one {# teken} other {# tekens}}. Een paar woorden zonder onderling verband zijn makkelijk te onthouden.",
+		"left": "Nog {count, plural, one {# teken} other {# tekens}}",
+		"enough": "Lang genoeg",
+		"tooShort": "Gebruik minstens {count, plural, one {# teken} other {# tekens}}.",
+		"tooLong": "Gebruik maximaal 128 tekens.",
+		"blocklisted": "Dit wachtwoord staat op een lijst met veelgebruikte of gelekte wachtwoorden. Kies een ander.",
+		"sameAsPrevious": "Dit is je huidige wachtwoord. Kies een ander."
+	},
+	"inbox": {
+		"title": "Bekijk je e-mail",
+		"signUp": "We hebben een bericht gestuurd naar <mail>{email}</mail>. Volg de stappen daarin binnen 24 uur.",
+		"signUpInvited": "Als <mail>{email}</mail> een uitnodiging heeft, hebben we er een bericht naartoe gestuurd. Volg de stappen daarin binnen 24 uur.",
+		"reset": "Als <mail>{email}</mail> een account heeft, hebben we er een link naartoe gestuurd. Die werkt één keer, 30 minuten lang.",
+		"help": "Niets ontvangen? Kijk in de spammap of controleer het adres op typefouten.",
+		"other": "Ander e-mailadres gebruiken"
+	},
+	"forgot": {
+		"title": "Wachtwoord opnieuw instellen",
+		"text": "Vul je e-mailadres in, dan sturen we je een link.",
+		"submit": "Link versturen"
+	},
+	"reset": {
+		"title": "Kies een nieuw wachtwoord",
+		"text": "Als je het opslaat, word je op elk apparaat uitgelogd.",
+		"submit": "Wachtwoord opslaan",
+		"doneTitle": "Wachtwoord opgeslagen",
+		"doneText": "Je bent op elk apparaat uitgelogd. Log in met het nieuwe wachtwoord.",
+		"doneMfa": "Gebruik je een authenticator-app, dan heb je nog steeds de code daaruit nodig."
+	},
+	"verify": {
+		"title": "Bevestig je e-mailadres",
+		"text": "Vul het wachtwoord in dat je koos toen je het account maakte.",
+		"submit": "E-mailadres bevestigen",
+		"wrong": "Dat is niet het wachtwoord van dit account. Heb je het niet zelf gekozen, stel dan een nieuw in.",
+		"unknown": "Ik weet het wachtwoord niet",
+		"doneTitle": "E-mailadres bevestigd",
+		"doneText": "Je kunt nu inloggen."
+	},
+	"deadLink": {
+		"title": "Deze link werkt niet meer",
+		"text": "Hij is misschien verlopen of al gebruikt.",
+		"again": "Nieuwe link versturen",
+		"signIn": "Ga terug naar je app en probeer in te loggen."
+	},
+	"signOut": {
+		"title": "Uitloggen?",
+		"text": "De volgende keer heb je je wachtwoord nodig om in te loggen.",
+		"submit": "Uitloggen",
+		"stay": "Ingelogd blijven",
+		"busy": "Een ogenblik…",
+		"expiredTitle": "Dit uitlogverzoek is verlopen",
+		"expiredText": "Ga terug naar je app en log opnieuw uit."
+	},
+	"expired": {
+		"title": "Deze inlogpoging is verlopen",
+		"text": "Ga terug naar je app en begin opnieuw. Er is niets verloren gegaan."
+	}
+}

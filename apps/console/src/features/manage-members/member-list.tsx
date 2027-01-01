@@ -70,7 +70,7 @@ function MemberRow({ realm, member, isSelf, canManage }: MemberRowProps) {
 					<p className="font-medium wrap-anywhere">
 						{member.displayName ?? email}
 						{isSelf && (
-							<span className="ml-2 font-normal text-muted-foreground">
+							<span className="ms-2 font-normal text-muted-foreground">
 								{t('you')}
 							</span>
 						)}

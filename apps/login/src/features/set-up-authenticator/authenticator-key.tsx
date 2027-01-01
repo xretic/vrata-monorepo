@@ -57,7 +57,7 @@ export function AuthenticatorKey({ start, onFailure, children }: AuthenticatorKe
 			)}
 			<div>
 				<p>{t('key')}</p>
-				<p className="mt-1 font-mono wrap-anywhere">
+				<p dir="ltr" className="mt-1 font-mono wrap-anywhere rtl:text-end">
 					{(key.secret.match(/.{1,4}/g) ?? []).join(' ')}
 				</p>
 				<Button

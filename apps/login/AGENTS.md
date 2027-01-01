@@ -18,7 +18,7 @@ src/app/realms/[realm]/account/               pages for links in e-mails, sign-o
 src/app/healthz/route.ts                      health (blocked at Caddy)
 src/server/                                   🔴 calls to idp internal listener, account BFF
 src/_app/ _pages/ features/ shared/           UI in Feature-Sliced Design layers (ADR-0021)
-messages/{en,de,fr,cs,uk}.json                   translations
+messages/<language>.json                      translations, `LOCALES` in `@vrata/ui` is the list
 ```
 
 ## Local rules
@@ -42,3 +42,4 @@ messages/{en,de,fr,cs,uk}.json                   translations
   `autocomplete="username webauthn"`.
 - QR codes for TOTP are generated in the browser; the secret never goes to another origin.
 - All strings via use-intl (`src/shared/i18n/server.ts`); add keys to every message file.
+- Arabic is written from right to left: use `ms-`, `pe-`, `start-`, `text-start`, never `ml-`, `pr-`, `left-`, `text-left`.

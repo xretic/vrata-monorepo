@@ -1,0 +1,133 @@
+{
+	"meta": {
+		"title": "Đăng nhập · Vrata"
+	},
+	"common": {
+		"language": "Ngôn ngữ",
+		"email": "Email",
+		"password": "Mật khẩu",
+		"show": "Hiện",
+		"hide": "Ẩn",
+		"emailInvalid": "Nhập địa chỉ email, ví dụ ten@example.com.",
+		"passwordMissing": "Nhập mật khẩu của bạn.",
+		"failed": "Không thành công. Hãy thử lại.",
+		"unavailable": "Không thể kết nối với máy chủ. Hãy kiểm tra kết nối và thử lại.",
+		"tooMany": "Quá nhiều lần thử. Hãy đợi vài phút rồi thử lại.",
+		"breadcrumb": "Đường dẫn điều hướng",
+		"signIn": "Đăng nhập",
+		"toConsole": "Mở bảng điều khiển"
+	},
+	"home": {
+		"title": "Bắt đầu từ ứng dụng của bạn",
+		"text": "Mở ứng dụng bạn muốn dùng và chọn đăng nhập. Ứng dụng sẽ đưa bạn đến đúng trang."
+	},
+	"notFound": {
+		"title": "Trang này không tồn tại",
+		"text": "Hãy kiểm tra địa chỉ, hoặc quay lại ứng dụng và đăng nhập lại."
+	},
+	"failedPage": {
+		"title": "Đã xảy ra lỗi",
+		"text": "Lỗi ở phía chúng tôi, không phải ở bạn. Hãy thử lại sau một phút.",
+		"retry": "Thử lại",
+		"reference": "Nếu lỗi vẫn tiếp diễn, hãy báo cho bộ phận hỗ trợ mã số này:"
+	},
+	"signIn": {
+		"title": "Đăng nhập vào {app}",
+		"submit": "Đăng nhập",
+		"wrong": "Sai email hoặc mật khẩu. Hãy kiểm tra ngôn ngữ bàn phím và phím Caps Lock.",
+		"forgot": "Quên mật khẩu?",
+		"create": "Tạo tài khoản"
+	},
+	"code": {
+		"title": "Nhập mã từ ứng dụng của bạn",
+		"text": "Mở ứng dụng xác thực và tìm mã dành cho Vrata.",
+		"label": "Mã 6 chữ số",
+		"submit": "Xác nhận",
+		"wrong": "Mã đó không đúng. Hãy đợi mã tiếp theo trong ứng dụng rồi nhập.",
+		"lockedTitle": "Nhập sai mã quá nhiều lần",
+		"lockedText": "Hãy đợi 15 phút, sau đó quay lại ứng dụng và đăng nhập lại."
+	},
+	"authenticator": {
+		"title": "Thiết lập ứng dụng xác thực",
+		"text": "Bạn sẽ cần một mã từ ứng dụng này mỗi lần đăng nhập.",
+		"start": "Thiết lập ngay",
+		"open": "Mở ứng dụng xác thực",
+		"scan": "Quét mã này bằng ứng dụng:",
+		"qr": "Mã QR cho ứng dụng xác thực",
+		"key": "Hoặc thêm khóa này theo cách thủ công:",
+		"copy": "Sao chép khóa",
+		"copied": "Đã sao chép",
+		"then": "Sau đó nhập mã mà ứng dụng hiển thị."
+	},
+	"return": {
+		"title": "Bạn đã đăng nhập",
+		"text": "Đang đưa bạn trở lại {app}."
+	},
+	"signUp": {
+		"title": "Tạo tài khoản",
+		"text": "Bạn sẽ dùng tài khoản này để đăng nhập vào {app}.",
+		"submit": "Tạo tài khoản",
+		"have": "Tôi đã có tài khoản",
+		"closed": "Hiện ứng dụng này không nhận tài khoản mới.",
+		"invited": "Chỉ có thể tạo tài khoản mới khi được mời. Hãy dùng địa chỉ đã nhận lời mời."
+	},
+	"newPassword": {
+		"label": "Mật khẩu mới",
+		"hint": "Ít nhất {count, plural, other {# ký tự}}. Vài từ không liên quan đến nhau sẽ dễ nhớ.",
+		"left": "Còn thiếu {count, plural, other {# ký tự}}",
+		"enough": "Đủ dài",
+		"tooShort": "Hãy dùng ít nhất {count, plural, other {# ký tự}}.",
+		"tooLong": "Hãy dùng tối đa 128 ký tự.",
+		"blocklisted": "Mật khẩu này nằm trong danh sách mật khẩu phổ biến hoặc đã bị lộ. Hãy chọn mật khẩu khác.",
+		"sameAsPrevious": "Đây là mật khẩu hiện tại của bạn. Hãy chọn mật khẩu khác."
+	},
+	"inbox": {
+		"title": "Kiểm tra email của bạn",
+		"signUp": "Chúng tôi đã gửi thư đến <mail>{email}</mail>. Hãy làm theo các bước trong thư trong vòng 24 giờ.",
+		"signUpInvited": "Nếu <mail>{email}</mail> có lời mời, chúng tôi đã gửi thư đến địa chỉ đó. Hãy làm theo các bước trong thư trong vòng 24 giờ.",
+		"reset": "Nếu <mail>{email}</mail> có tài khoản, chúng tôi đã gửi liên kết đến địa chỉ đó. Liên kết dùng được một lần, trong 30 phút.",
+		"help": "Không thấy thư? Hãy xem thư mục thư rác, hoặc kiểm tra xem địa chỉ có bị gõ sai không.",
+		"other": "Dùng email khác"
+	},
+	"forgot": {
+		"title": "Đặt lại mật khẩu",
+		"text": "Nhập email của bạn, chúng tôi sẽ gửi cho bạn một liên kết.",
+		"submit": "Gửi liên kết"
+	},
+	"reset": {
+		"title": "Chọn mật khẩu mới",
+		"text": "Khi lưu, bạn sẽ bị đăng xuất trên mọi thiết bị.",
+		"submit": "Lưu mật khẩu",
+		"doneTitle": "Đã lưu mật khẩu",
+		"doneText": "Bạn đã được đăng xuất trên mọi thiết bị. Hãy đăng nhập bằng mật khẩu mới.",
+		"doneMfa": "Nếu dùng ứng dụng xác thực, bạn vẫn sẽ cần mã từ ứng dụng."
+	},
+	"verify": {
+		"title": "Xác nhận email của bạn",
+		"text": "Nhập mật khẩu bạn đã chọn khi tạo tài khoản.",
+		"submit": "Xác nhận email",
+		"wrong": "Đó không phải là mật khẩu của tài khoản này. Nếu bạn không phải người chọn mật khẩu, hãy đặt mật khẩu mới.",
+		"unknown": "Tôi không biết mật khẩu",
+		"doneTitle": "Đã xác nhận email",
+		"doneText": "Bây giờ bạn có thể đăng nhập."
+	},
+	"deadLink": {
+		"title": "Liên kết này không còn dùng được",
+		"text": "Có thể liên kết đã hết hạn hoặc đã được sử dụng.",
+		"again": "Gửi liên kết mới",
+		"signIn": "Quay lại ứng dụng của bạn và thử đăng nhập."
+	},
+	"signOut": {
+		"title": "Đăng xuất?",
+		"text": "Lần sau bạn sẽ cần mật khẩu để đăng nhập.",
+		"submit": "Đăng xuất",
+		"stay": "Tiếp tục đăng nhập",
+		"busy": "Xin chờ một chút…",
+		"expiredTitle": "Yêu cầu đăng xuất này đã hết hạn",
+		"expiredText": "Quay lại ứng dụng của bạn và đăng xuất lại."
+	},
+	"expired": {
+		"title": "Phiên đăng nhập này đã hết hạn",
+		"text": "Quay lại ứng dụng của bạn và bắt đầu lại. Không có gì bị mất."
+	}
+}

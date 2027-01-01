@@ -2415,8 +2415,24 @@
             "enum": [
               "en",
               "cs",
+              "de",
+              "es",
+              "fr",
+              "id",
+              "it",
+              "nl",
+              "pl",
+              "pt",
+              "ro",
+              "vi",
+              "tr",
+              "ru",
               "uk",
-              "ru"
+              "ar",
+              "hi",
+              "zh",
+              "ja",
+              "ko"
             ]
           },
           "registrationEnabled": {

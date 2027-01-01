@@ -1,0 +1,133 @@
+{
+	"meta": {
+		"title": "登录 · Vrata"
+	},
+	"common": {
+		"language": "语言",
+		"email": "电子邮箱",
+		"password": "密码",
+		"show": "显示",
+		"hide": "隐藏",
+		"emailInvalid": "请输入电子邮箱地址，例如 name@example.com。",
+		"passwordMissing": "请输入密码。",
+		"failed": "操作未成功，请重试。",
+		"unavailable": "无法连接服务器。请检查网络连接后重试。",
+		"tooMany": "尝试次数过多。请等待几分钟后重试。",
+		"breadcrumb": "页面路径",
+		"signIn": "登录",
+		"toConsole": "打开控制台"
+	},
+	"home": {
+		"title": "请从您的应用开始",
+		"text": "打开您要使用的应用并选择登录，它会带您到正确的页面。"
+	},
+	"notFound": {
+		"title": "此页面不存在",
+		"text": "请检查地址，或返回您的应用重新登录。"
+	},
+	"failedPage": {
+		"title": "出了点问题",
+		"text": "问题出在我们这边，与您无关。请稍后重试。",
+		"retry": "重试",
+		"reference": "如果问题持续出现，请将此编号告知支持人员："
+	},
+	"signIn": {
+		"title": "登录 {app}",
+		"submit": "登录",
+		"wrong": "邮箱或密码错误。请检查键盘语言和大写锁定键。",
+		"forgot": "忘记密码？",
+		"create": "创建账号"
+	},
+	"code": {
+		"title": "输入应用中的验证码",
+		"text": "打开您的身份验证器应用，找到 Vrata 的验证码。",
+		"label": "6 位验证码",
+		"submit": "确认",
+		"wrong": "该验证码无效。请等待应用中的下一个验证码并输入。",
+		"lockedTitle": "错误验证码次数过多",
+		"lockedText": "请等待 15 分钟，然后返回您的应用重新登录。"
+	},
+	"authenticator": {
+		"title": "设置身份验证器应用",
+		"text": "每次登录时都需要其中的验证码。",
+		"start": "立即设置",
+		"open": "打开身份验证器应用",
+		"scan": "用该应用扫描此二维码：",
+		"qr": "身份验证器应用的二维码",
+		"key": "或手动添加此密钥：",
+		"copy": "复制密钥",
+		"copied": "已复制",
+		"then": "然后输入应用显示的验证码。"
+	},
+	"return": {
+		"title": "您已登录",
+		"text": "正在带您返回 {app}。"
+	},
+	"signUp": {
+		"title": "创建账号",
+		"text": "您将用它登录 {app}。",
+		"submit": "创建账号",
+		"have": "我已有账号",
+		"closed": "此应用目前不接受新账号。",
+		"invited": "新账号仅限受邀者创建。请使用收到邀请的邮箱地址。"
+	},
+	"newPassword": {
+		"label": "新密码",
+		"hint": "至少 {count, plural, other {# 个字符}}。几个互不相关的词语很容易记住。",
+		"left": "还差 {count, plural, other {# 个字符}}",
+		"enough": "长度足够",
+		"tooShort": "请至少使用 {count, plural, other {# 个字符}}。",
+		"tooLong": "请不要超过 128 个字符。",
+		"blocklisted": "此密码在常见或已泄露的密码列表中。请换一个。",
+		"sameAsPrevious": "这是您当前的密码。请换一个。"
+	},
+	"inbox": {
+		"title": "请查看您的邮箱",
+		"signUp": "我们已向 <mail>{email}</mail> 发送邮件。请在 24 小时内按照其中的步骤操作。",
+		"signUpInvited": "如果 <mail>{email}</mail> 收到过邀请，我们已向该地址发送邮件。请在 24 小时内按照其中的步骤操作。",
+		"reset": "如果 <mail>{email}</mail> 有账号，我们已向该地址发送链接。链接在 30 分钟内有效，且只能使用一次。",
+		"help": "没有收到？请查看垃圾邮件文件夹，或检查地址是否有误。",
+		"other": "使用其他邮箱"
+	},
+	"forgot": {
+		"title": "重置密码",
+		"text": "输入您的邮箱，我们会向您发送链接。",
+		"submit": "发送链接"
+	},
+	"reset": {
+		"title": "设置新密码",
+		"text": "保存后，您将在所有设备上退出登录。",
+		"submit": "保存密码",
+		"doneTitle": "密码已保存",
+		"doneText": "您已在所有设备上退出登录。请使用新密码登录。",
+		"doneMfa": "如果您使用身份验证器应用，仍需要其中的验证码。"
+	},
+	"verify": {
+		"title": "确认您的邮箱",
+		"text": "请输入创建账号时设置的密码。",
+		"submit": "确认邮箱",
+		"wrong": "这不是此账号的密码。如果密码不是您设置的，请设置新密码。",
+		"unknown": "我不知道密码",
+		"doneTitle": "邮箱已确认",
+		"doneText": "您现在可以登录了。"
+	},
+	"deadLink": {
+		"title": "此链接已失效",
+		"text": "它可能已过期或已被使用。",
+		"again": "发送新链接",
+		"signIn": "请返回您的应用并尝试登录。"
+	},
+	"signOut": {
+		"title": "要退出登录吗？",
+		"text": "下次登录时需要输入密码。",
+		"submit": "退出登录",
+		"stay": "保持登录",
+		"busy": "请稍候…",
+		"expiredTitle": "此退出请求已过期",
+		"expiredText": "请返回您的应用重新退出。"
+	},
+	"expired": {
+		"title": "此次登录已过期",
+		"text": "请返回您的应用重新开始。您没有丢失任何内容。"
+	}
+}

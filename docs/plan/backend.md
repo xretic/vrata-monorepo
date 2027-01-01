@@ -117,7 +117,7 @@ See [team-workflow.md](team-workflow.md) for zones.
 | B2.6 🔴 | TOTP for all realms, recovery codes, e-mail OTP fallback (realm option) | M+C | Replay, brute force, recovery code single use + alert | SEC-AUTH-08 |
 | B2.7 🔴 | Realm MFA policy (`off/optional/required/phishing-resistant`), forced enrollment step, step-up via `acr_values`/`max_age`, `amr`/`acr` claims | M | Matrix test across policies × factors × requested acr | SEC-AUTH-08 |
 | B2.8 🔴 | Account API (internal listener): profile, change e-mail (verify new address, notify old), change password, sessions list/revoke, factors CRUD, linked accounts, export (JSON), delete account | M+C | Recent-auth enforcement tests; notifications sent | SEC-AUTH-09, SEC-DATA-06 |
-| B2.9 | Security notification e-mails (new sign-in from new device, factor added/removed, password changed, account linked) | C | Templates in 4 languages | SEC-AUTH-09 |
+| B2.9 | Security notification e-mails (new sign-in from new device, factor added/removed, password changed, account linked) | C | Templates in 20 languages | SEC-AUTH-09 |
 | B2.10 | Optional breached-password check (HIBP k-anonymity range API via egress guard, 1 s timeout, fail-open, realm setting) | C | Only the first 5 hex chars of SHA-1 leave the server (test) | SEC-AUTH-02 |
 | B2.11 | Apple connector (ES256 client-secret JWT generation + rotation reminder) | M+C | Works against Apple sandbox once a developer account exists | — |
 | B2.12 | OpenID Conformance Suite in CI (Basic OP, Config OP, RP-initiated logout plans) | M+C | Plans pass; failures triaged in issues | — |

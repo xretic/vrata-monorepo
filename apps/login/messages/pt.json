@@ -1,0 +1,133 @@
+{
+	"meta": {
+		"title": "Entrar · Vrata"
+	},
+	"common": {
+		"language": "Idioma",
+		"email": "E-mail",
+		"password": "Senha",
+		"show": "Mostrar",
+		"hide": "Ocultar",
+		"emailInvalid": "Digite um endereço de e-mail, como nome@example.com.",
+		"passwordMissing": "Digite sua senha.",
+		"failed": "Não deu certo. Tente de novo.",
+		"unavailable": "Não conseguimos acessar o servidor. Verifique sua conexão e tente de novo.",
+		"tooMany": "Muitas tentativas. Espere alguns minutos e tente de novo.",
+		"breadcrumb": "Trilha de navegação",
+		"signIn": "Entrar",
+		"toConsole": "Abrir o console"
+	},
+	"home": {
+		"title": "Comece pelo seu aplicativo",
+		"text": "Abra o aplicativo que você quer usar e escolha entrar. Ele levará você à página certa."
+	},
+	"notFound": {
+		"title": "Esta página não existe",
+		"text": "Confira o endereço ou volte ao seu aplicativo e entre de novo."
+	},
+	"failedPage": {
+		"title": "Algo deu errado",
+		"text": "O problema é nosso, não seu. Tente de novo em um minuto.",
+		"retry": "Tentar de novo",
+		"reference": "Se continuar acontecendo, informe este número ao suporte:"
+	},
+	"signIn": {
+		"title": "Entrar em {app}",
+		"submit": "Entrar",
+		"wrong": "E-mail ou senha incorretos. Verifique o idioma do teclado e o Caps Lock.",
+		"forgot": "Esqueceu a senha?",
+		"create": "Criar uma conta"
+	},
+	"code": {
+		"title": "Digite o código do seu aplicativo",
+		"text": "Abra seu aplicativo autenticador e encontre o código da Vrata.",
+		"label": "Código de 6 dígitos",
+		"submit": "Confirmar",
+		"wrong": "Esse código não funcionou. Espere o próximo no aplicativo e digite-o.",
+		"lockedTitle": "Muitos códigos incorretos",
+		"lockedText": "Espere 15 minutos, volte ao seu aplicativo e entre de novo."
+	},
+	"authenticator": {
+		"title": "Configure seu aplicativo autenticador",
+		"text": "Você precisará de um código dele sempre que entrar.",
+		"start": "Configurar agora",
+		"open": "Abrir o aplicativo autenticador",
+		"scan": "Escaneie este código com o aplicativo:",
+		"qr": "Código QR para o aplicativo autenticador",
+		"key": "Ou adicione esta chave manualmente:",
+		"copy": "Copiar chave",
+		"copied": "Copiada",
+		"then": "Depois digite o código que ele mostrar."
+	},
+	"return": {
+		"title": "Você entrou",
+		"text": "Levando você de volta para {app}."
+	},
+	"signUp": {
+		"title": "Criar uma conta",
+		"text": "Você vai usá-la para entrar em {app}.",
+		"submit": "Criar conta",
+		"have": "Já tenho uma conta",
+		"closed": "Este aplicativo não está aceitando novas contas no momento.",
+		"invited": "Novas contas são só por convite. Use o endereço para o qual seu convite foi enviado."
+	},
+	"newPassword": {
+		"label": "Nova senha",
+		"hint": "Pelo menos {count, plural, one {# caractere} other {# caracteres}}. Várias palavras sem relação entre si são fáceis de lembrar.",
+		"left": "{count, plural, one {Falta # caractere} other {Faltam # caracteres}}",
+		"enough": "Tamanho suficiente",
+		"tooShort": "Use pelo menos {count, plural, one {# caractere} other {# caracteres}}.",
+		"tooLong": "Use no máximo 128 caracteres.",
+		"blocklisted": "Esta senha está em uma lista de senhas comuns ou vazadas. Escolha outra.",
+		"sameAsPrevious": "Esta é sua senha atual. Escolha outra."
+	},
+	"inbox": {
+		"title": "Confira seu e-mail",
+		"signUp": "Enviamos uma mensagem para <mail>{email}</mail>. Siga os passos dela em até 24 horas.",
+		"signUpInvited": "Se <mail>{email}</mail> tiver um convite, enviamos uma mensagem para esse endereço. Siga os passos dela em até 24 horas.",
+		"reset": "Se <mail>{email}</mail> tiver uma conta, enviamos um link para esse endereço. Ele funciona uma vez, por 30 minutos.",
+		"help": "Não chegou nada? Veja a pasta de spam ou confira se o endereço está certo.",
+		"other": "Usar outro e-mail"
+	},
+	"forgot": {
+		"title": "Redefinir sua senha",
+		"text": "Digite seu e-mail e enviaremos um link.",
+		"submit": "Enviar link"
+	},
+	"reset": {
+		"title": "Escolha uma nova senha",
+		"text": "Ao salvar, você sairá da conta em todos os dispositivos.",
+		"submit": "Salvar senha",
+		"doneTitle": "Senha salva",
+		"doneText": "Você saiu da conta em todos os dispositivos. Entre com a nova senha.",
+		"doneMfa": "Se você usa um aplicativo autenticador, ainda precisará do código dele."
+	},
+	"verify": {
+		"title": "Confirme seu e-mail",
+		"text": "Digite a senha que você escolheu ao criar a conta.",
+		"submit": "Confirmar e-mail",
+		"wrong": "Essa não é a senha desta conta. Se você não a escolheu, defina uma nova.",
+		"unknown": "Não sei a senha",
+		"doneTitle": "E-mail confirmado",
+		"doneText": "Você já pode entrar."
+	},
+	"deadLink": {
+		"title": "Este link não funciona mais",
+		"text": "Ele pode ter expirado ou já ter sido usado.",
+		"again": "Enviar um novo link",
+		"signIn": "Volte ao seu aplicativo e tente entrar."
+	},
+	"signOut": {
+		"title": "Sair da conta?",
+		"text": "Na próxima vez você precisará da senha para entrar.",
+		"submit": "Sair",
+		"stay": "Continuar conectado",
+		"busy": "Um momento…",
+		"expiredTitle": "Esta saída expirou",
+		"expiredText": "Volte ao seu aplicativo e saia de novo."
+	},
+	"expired": {
+		"title": "Esta tentativa de entrar expirou",
+		"text": "Volte ao seu aplicativo e comece de novo. Nada foi perdido."
+	}
+}

@@ -100,7 +100,7 @@ Links that people asked for more than 24 hours ago are not sent any more; notice
 was changed" are. Metrics to alert on: `vrata_outbox_events{state="dead"}` above 0, and
 `vrata_outbox_oldest_waiting` above a minute.
 
-The language of the mails is the realm setting `locale` (`en`, `cs`, `uk`, `ru`; `en` by default).
+The language of the mails is the realm setting `locale`: one of the 20 in `packages/contracts/src/realm-settings.ts`, `en` by default.
 
 ## Audit log
 

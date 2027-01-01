@@ -65,7 +65,15 @@ describe('PasswordInput', () => {
 		);
 		expect(html).toContain('type="password"');
 		expect(html).toContain('autoComplete="current-password"');
-		expect(html).toContain('Show');
+	});
+
+	it('has an eye that says what it does, as it shows no text', () => {
+		const html = renderToStaticMarkup(
+			<PasswordInput autoComplete="current-password" showLabel="Show" hideLabel="Hide" />,
+		);
+		expect(html).toContain('aria-label="Show"');
+		expect(html).toContain('title="Show"');
+		expect(html).not.toContain('>Show<');
 	});
 });
 

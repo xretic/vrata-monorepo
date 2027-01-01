@@ -27,7 +27,7 @@ describe('every mail in every language', () => {
 				: { action: { label: action, url, fallback: language.fallback } }),
 		};
 		const html = renderHtml(content);
-		expect(html).toContain(`<html lang="${locale}">`);
+		expect(html).toContain(`<html lang="${locale}" dir="${locale === 'ar' ? 'rtl' : 'ltr'}">`);
 		// Nothing is loaded from anywhere, and the only address is the one-time link.
 		expect(html).not.toMatch(/<(img|script|link|iframe)|url\(/i);
 		const addresses = new Set(html.match(/https?:[^"<\s]+/g) ?? []);
@@ -52,6 +52,18 @@ describe('every mail in every language', () => {
 });
 
 describe('renderHtml', () => {
+	it('writes the address from left to right in a mail that is not', () => {
+		const html = renderHtml({
+			language: 'ar',
+			subject: 'S',
+			paragraphs: [],
+			action: { label: 'L', url, fallback: 'F' },
+			closing: 'C',
+			origin: 'O',
+		});
+		expect(html).toContain(`<span dir="ltr">${url}</span>`);
+	});
+
 	it('escapes every text, so a realm name cannot add markup', () => {
 		const evil = `<a href='https://evil.test'>"&</a>`;
 		const html = renderHtml({

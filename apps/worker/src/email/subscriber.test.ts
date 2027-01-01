@@ -288,7 +288,7 @@ describe('notices', () => {
 	it('writes in the language of the realm', async () => {
 		const { subscriber, mails } = setup({ settings: { locale: 'ru' } });
 		await subscriber.handle(event('user.mfa_enrolled'), never);
-		expect(mails[0]?.html).toContain('<html lang="ru">');
+		expect(mails[0]?.html).toContain('<html lang="ru" dir="ltr">');
 		expect(mails[0]?.text).toContain('23 декабря 2026');
 	});
 

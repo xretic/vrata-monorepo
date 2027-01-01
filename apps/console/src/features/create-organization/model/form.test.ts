@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
-import { LOCALES } from '@vrata/contracts/realm-settings';
+import { LOCALES as MAIL_LOCALES } from '@vrata/contracts/realm-settings';
+import { LOCALES } from '@vrata/ui';
 import { describe, expect, it } from 'vitest';
-import { MAIL_LANGUAGES, newOrganizationSchema, suggestSlug } from './form';
+import { newOrganizationSchema, suggestSlug } from './form';
 
 describe('new organization', () => {
 	it.each([
@@ -30,7 +31,7 @@ describe('new organization', () => {
 			expect(newOrganizationSchema.safeParse({ ...valid, ...wrong }).success).toBe(false);
 	});
 
-	it('names every language of the e-mails', () => {
-		expect(Object.keys(MAIL_LANGUAGES).sort()).toEqual([...LOCALES].sort());
+	it('offers e-mails in the languages of the pages', () => {
+		expect(MAIL_LOCALES).toEqual(LOCALES);
 	});
 });

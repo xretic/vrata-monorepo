@@ -14,7 +14,7 @@ acceptance criteria, 🔴 for security-critical work.
    every e2e test.
 4. **Works without third parties**: no external fonts, analytics, CDNs or QR services on auth
    pages (privacy, CSP, and no secret can leak to a third party).
-5. **Every user-facing string is translated** (`en`, `de`, `fr`, `cs`, `uk` from Phase 1).
+5. **Every user-facing string is translated** (20 languages, the list is `LOCALES` in `packages/ui/src/i18n/locales.ts`).
 6. **One structure**: Feature-Sliced Design in `login` and `console`
    ([ADR-0021](../adr/0021-frontend-structure-and-state.md), proposed).
 7. **One look**: the Gate design, described in [UI design](../architecture/ui-design.md).
@@ -28,7 +28,7 @@ acceptance criteria, 🔴 for security-critical work.
 | F0.1 | Create `apps/login`, `apps/console`, `apps/demo-rp`: Next.js 16 App Router, TypeScript strict, `output: 'standalone'`, `outputFileTracingRoot` = repo root; folders per [ADR-0021](../adr/0021-frontend-structure-and-state.md) in `login` and `console` | C | `pnpm dev` runs all three; Docker images build |
 | F0.2 🔴 | `proxy.ts` in each app: per-request CSP nonce + security headers per SEC-WEB-01/02; `/healthz` route handler (blocked at Caddy) | M+C | Header test in Playwright; securityheaders-style assertion list |
 | F0.3 | `packages/ui`: Tailwind CSS 4 preset, design tokens of the [Gate design](../architecture/ui-design.md) as CSS variables, shadcn/ui base: Button, Input, Label, Card, Alert, Form, Dialog, Toast | C | Storybook (or Ladle) for `packages/ui` with a11y addon |
-| F0.4 | next-intl setup with `en`, `de`, `fr`, `cs`, `uk` message files, locale negotiation from `ui_locales` (OIDC) → cookie → `Accept-Language` | C | Switching locale works on placeholder page |
+| F0.4 | next-intl setup with a message file for each of the 20 languages, locale negotiation from `ui_locales` (OIDC) → cookie → `Accept-Language` | C | Switching locale works on placeholder page |
 | F0.5 | Playwright project in `e2e/` with axe-core, running against stand-ins until B0.6 provides the full stack (`pnpm docker:up`) | C | Smoke test green in CI |
 | F0.6 | Lint rules for React: `@eslint-react` (`dom/no-dangerously-set-innerhtml` = error), `react-hooks`, oxlint `jsx-a11y` rules, no `next/script` with inline content | M | CI enforces |
 | F0.7 🔴 | Feature-Sliced Design import rules in `dependency-cruiser`: layers import downwards only, no imports between slices of one layer, slices only through `index.ts`, `src/server/` only from `src/app/` and `_pages` | M | A test import that breaks each rule fails `pnpm depcruise` |
@@ -67,7 +67,7 @@ acceptance criteria, 🔴 for security-critical work.
 | ID | Task | Owner | Acceptance criteria |
 |---|---|---|---|
 | F1.15 | demo-rp: a site with its own sign-in, registration and password pages, whose server calls the API; shows ID token claims and userinfo, refresh button, logout | C | Used by e2e tests; README doubles as integration guide |
-| F1.16 | E-mail templates (done with B1.17, plain TypeScript in `apps/worker/src/email/messages.ts`): verify e-mail, reset password, password changed, someone tried to register — in 4 languages, plain-text alternative, no remote images | C | Every mail tested in every language |
+| F1.16 | E-mail templates (done with B1.17, plain TypeScript in `apps/worker/src/email/languages/`): verify e-mail, reset password, password changed, someone tried to register — in 20 languages, plain-text alternative, no remote images | C | Every mail tested in every language |
 | F1.17 | e2e suite: register → verify (read mail via Mailpit API) → sign in via demo-rp → refresh → logout; admin bootstrap → TOTP → create client | C | Runs in CI on every PR touching apps |
 
 ---

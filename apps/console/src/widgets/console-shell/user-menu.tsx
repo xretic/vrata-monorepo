@@ -50,7 +50,7 @@ export function UserMenu({
 			<button
 				type="button"
 				popoverTarget="user-menu"
-				className="relative flex min-h-11 items-center gap-2.5 rounded-full border border-transparent py-1 pr-2.5 pl-1 text-left hover:bg-muted [&:has(+:popover-open)]:bg-muted"
+				className="relative flex min-h-11 items-center gap-2.5 rounded-full border border-transparent py-1 ps-1 pe-2.5 text-start hover:bg-muted [&:has(+:popover-open)]:bg-muted"
 			>
 				<Avatar name={name} size="sm" tone="primary" />
 				<span className="sr-only">{t('common.accountMenu')}</span>
@@ -67,7 +67,7 @@ export function UserMenu({
 				key={pathname}
 				id="user-menu"
 				popover="auto"
-				className="fixed inset-auto top-[72px] right-5 m-0 w-[min(20rem,calc(100vw-2.5rem))] origin-top-right scale-95 rounded-xl border border-border bg-background p-2 text-foreground opacity-0 shadow-xl transition-[opacity,scale,display,overlay] transition-discrete duration-150 open:scale-100 open:opacity-100 motion-reduce:transition-none lg:right-8 starting:open:scale-95 starting:open:opacity-0"
+				className="fixed inset-auto top-[72px] end-5 m-0 w-[min(20rem,calc(100vw-2.5rem))] origin-top-right rtl:origin-top-left scale-95 rounded-xl border border-border bg-background p-2 text-foreground opacity-0 shadow-xl transition-[opacity,scale,display,overlay] transition-discrete duration-150 open:scale-100 open:opacity-100 motion-reduce:transition-none lg:end-8 starting:open:scale-95 starting:open:opacity-0"
 			>
 				<div className="flex items-start gap-3 px-3 pt-3 pb-4">
 					<Avatar name={name} tone="primary" />
