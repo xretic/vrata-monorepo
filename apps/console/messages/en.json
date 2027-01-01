@@ -31,12 +31,14 @@
 			"signed_out": "Your session has ended. Signing you in again…"
 		},
 		"signOut": "Sign out",
-		"breadcrumb": "Breadcrumb"
+		"breadcrumb": "Breadcrumb",
+		"organization": "Organization"
 	},
 	"nav": {
 		"applications": "Applications",
 		"users": "Users",
-		"audit": "Audit log"
+		"audit": "Audit log",
+		"appearance": "Appearance"
 	},
 	"notFound": {
 		"title": "This page doesn’t exist",
@@ -126,6 +128,24 @@
 		"new": "New client secret",
 		"saveNow": "Save it now. You won’t see it again.",
 		"done": "I’ve saved the secret"
+	},
+	"ownForm": {
+		"title": "Own sign-in form",
+		"text": "Your site shows its own forms, and its server sends what people type to Vrata. The server signs each request with the client ID and secret, so people always end up in this organization.",
+		"on": "On: the server of this application can sign people in.",
+		"off": "Off: people sign in on Vrata’s page.",
+		"turnOn": "Turn on",
+		"turnOff": "Turn off",
+		"askOnTitle": "Let {app} use its own sign-in form?",
+		"askOnText": "Its server will see the passwords that people type. Turn this on only for a site you trust as much as Vrata.",
+		"askOffTitle": "Turn off the own sign-in form of {app}?",
+		"askOffText": "Its form stops working at once. People can still sign in on Vrata’s page.",
+		"linksTitle": "Pages for links in e-mails",
+		"linksText": "Leave a field empty to use Vrata’s page. Whoever controls these addresses gets the one-time links, so enter only your own.",
+		"verifyEmailUri": "Page that confirms an email address",
+		"resetPasswordUri": "Page that sets a new password",
+		"saveLinks": "Save pages",
+		"linksSaved": "Pages saved"
 	},
 	"newApplication": {
 		"title": "New application",
@@ -251,7 +271,25 @@
 			"user_password_reset": "Password reset",
 			"user_disabled": "User disabled",
 			"user_enabled": "User enabled",
-			"user_sessions_revoked": "Sessions ended"
+			"user_sessions_revoked": "Sessions ended",
+			"realm_branding_changed": "Look of the sign-in pages changed"
 		}
+	},
+	"appearance": {
+		"title": "Look of the sign-in pages",
+		"text": "People see your name, logo and colour when they sign in to this organization on Vrata’s pages. Changes show up there within a minute.",
+		"noLogo": "No logo: the pages show only the name.",
+		"logoAlt": "Current logo",
+		"logo": "Logo",
+		"logoHint": "PNG, JPEG or WebP, up to 32 KB.",
+		"logoTooLarge": "This file is too large. Use one of up to 32 KB.",
+		"logoNotPicture": "This is not a PNG, JPEG or WebP picture.",
+		"removeLogo": "Remove the logo",
+		"color": "Main colour",
+		"colorHint": "For buttons, links and the gate. The dark theme gets a lighter shade.",
+		"colorTooLight": "This colour is too light to read. Choose a darker one.",
+		"defaultColor": "Use Vrata’s colour",
+		"save": "Save the look",
+		"saved": "The look is saved"
 	}
 }

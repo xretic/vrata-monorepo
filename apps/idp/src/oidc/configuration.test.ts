@@ -5,11 +5,13 @@ import {
 	ADMIN_SESSION,
 	DEFAULT_TTL,
 	END_USER_SESSION,
+	realmSession,
 	remainingSeconds,
 	buildProviderConfiguration,
 	clientBasedCORS,
 	cookieNames,
 	realmIssuer,
+	REQUEST_ID,
 	renderError,
 	type RealmProviderInput,
 	validateExtraClientMetadata,
@@ -70,6 +72,32 @@ describe('buildProviderConfiguration', () => {
 			expect(remainingSeconds(ADMIN_SESSION, 13 * HOUR)).toBe(1);
 			expect(remainingSeconds(END_USER_SESSION, 13 * 24 * HOUR)).toBe(24 * HOUR);
 			expect(remainingSeconds(END_USER_SESSION, Number.NaN)).toBe(14 * 24 * HOUR);
+		});
+
+		it('takes the limits that an organization has set, for sessions and refresh tokens', () => {
+			const limits = realmSession('acme', { idleMinutes: 60, absoluteMinutes: 480 });
+			const config = buildProviderConfiguration({
+				...input,
+				...(limits === undefined ? {} : { session: limits }),
+			});
+			const ttl = config.ttl as Record<string, TtlFunction>;
+			expect(ttl['Session']?.(ctx, { loginTs: now() })).toBe(HOUR);
+			expect(ttl['Session']?.(ctx, { loginTs: now() - 8 * HOUR + 60 })).toBeLessThanOrEqual(
+				60,
+			);
+			expect(ttl['RefreshToken']?.(ctx, { authTime: now() })).toBe(HOUR);
+			expect(() => ttl['RefreshToken']?.(ctx, { authTime: now() - 8 * HOUR })).toThrow(
+				'invalid_grant',
+			);
+		});
+
+		it('for administrators they can only be stricter', () => {
+			const set = (idleMinutes: number, absoluteMinutes: number) =>
+				realmSession('system', { idleMinutes, absoluteMinutes });
+			expect(set(20_160, 20_160)).toEqual(ADMIN_SESSION);
+			expect(set(10, 60)).toEqual({ idleSeconds: 600, absoluteSeconds: 3_600 });
+			expect(realmSession('system', undefined)).toBeUndefined();
+			expect(realmSession('acme', undefined)).toBeUndefined();
 		});
 
 		it('gives administrators 30 minutes idle and 12 hours at most, refresh tokens included', () => {
@@ -155,8 +183,8 @@ describe('clientBasedCORS', () => {
 });
 
 describe('renderError', () => {
-	function render(error: unknown) {
-		const ctx = { type: '', body: '' };
+	function render(error: unknown, req: object = {}) {
+		const ctx = { type: '', body: '', req };
 		renderError(
 			ctx as unknown as Parameters<typeof renderError>[0],
 			{ error } as Parameters<typeof renderError>[1],
@@ -168,6 +196,13 @@ describe('renderError', () => {
 		const ctx = render('invalid_request');
 		expect(ctx.type).toBe('html');
 		expect(ctx.body).toContain('<code>invalid_request</code>');
+	});
+
+	it('F1.8: names the request, for whoever reads the log', () => {
+		expect(render('server_error', { [REQUEST_ID]: 'abc-123' }).body).toContain(
+			'<p>Request: <code>abc-123</code></p>',
+		);
+		expect(render('server_error').body).not.toContain('Request:');
 	});
 
 	it.each(['<script>', 'Invalid', '', 'x'.repeat(65), 42])(

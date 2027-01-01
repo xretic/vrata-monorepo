@@ -184,6 +184,104 @@
         }
       }
     },
+    "/v1/realms/{realm}/branding": {
+      "get": {
+        "operationId": "getRealmBranding",
+        "summary": "Logo and main colour of the sign-in pages of a realm; null means the look of Vrata.",
+        "x-vrata-permission": "read",
+        "parameters": [
+          {
+            "name": "realm",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,62}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Logo and main colour of the sign-in pages of a realm; null means the look of Vrata.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RealmBranding"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/invalid_request"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/not_found"
+          }
+        }
+      },
+      "put": {
+        "operationId": "setRealmBranding",
+        "summary": "Replaces logo and main colour. The sign-in pages follow within a minute.",
+        "x-vrata-permission": "write",
+        "parameters": [
+          {
+            "name": "realm",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,62}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RealmBrandingUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Replaces logo and main colour. The sign-in pages follow within a minute.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RealmBranding"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/invalid_request"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/not_found"
+          },
+          "413": {
+            "$ref": "#/components/responses/request_too_large"
+          },
+          "415": {
+            "$ref": "#/components/responses/unsupported_media_type"
+          }
+        }
+      }
+    },
     "/v1/realms/{realm}/clients": {
       "get": {
         "operationId": "listClients",
@@ -1829,6 +1927,61 @@
           "createdAt"
         ]
       },
+      "RealmBranding": {
+        "type": "object",
+        "properties": {
+          "logo": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "primaryColor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "logo",
+          "primaryColor"
+        ]
+      },
+      "RealmBrandingUpdate": {
+        "type": "object",
+        "properties": {
+          "logo": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 44000,
+                "description": "PNG, JPEG or WebP of up to 32 KB as a `data:` URL."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "primaryColor": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^#[0-9a-f]{6}$",
+                "description": "Like `#1f4b8f`, lower case, dark enough for white text on it."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "logo",
+          "primaryColor"
+        ],
+        "additionalProperties": false
+      },
       "RealmCreate": {
         "type": "object",
         "properties": {
@@ -1855,6 +2008,27 @@
           "registrationEnabled": {
             "type": "boolean",
             "description": "Whether anybody may register. Permanent for now; without it the organization gets no users."
+          },
+          "session": {
+            "type": "object",
+            "properties": {
+              "idleMinutes": {
+                "type": "integer",
+                "minimum": 5,
+                "maximum": 20160
+              },
+              "absoluteMinutes": {
+                "type": "integer",
+                "minimum": 5,
+                "maximum": 20160
+              }
+            },
+            "required": [
+              "idleMinutes",
+              "absoluteMinutes"
+            ],
+            "additionalProperties": false,
+            "description": "How long a sign-in lasts, without use and at most, from 5 minutes to 14 days. Refresh tokens end with it. When left out a session lasts 14 days, and refresh tokens are not tied to it."
           }
         },
         "required": [

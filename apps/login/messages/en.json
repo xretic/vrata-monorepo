@@ -24,6 +24,12 @@
 		"title": "This page doesn’t exist",
 		"text": "Check the address, or go back to your app and sign in again."
 	},
+	"failedPage": {
+		"title": "Something went wrong",
+		"text": "It’s on our side, not yours. Try again in a minute.",
+		"retry": "Try again",
+		"reference": "If it keeps happening, tell support this number:"
+	},
 	"signIn": {
 		"title": "Sign in to {app}",
 		"submit": "Sign in",

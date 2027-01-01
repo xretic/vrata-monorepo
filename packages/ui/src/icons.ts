@@ -29,6 +29,7 @@ export {
 	Mail as MailIcon,
 	MailCheck as MailSentIcon,
 	MonitorSmartphone as PublicAppIcon,
+	Palette as AppearanceIcon,
 	Pencil as EditIcon,
 	Plus as AddIcon,
 	RefreshCw as RefreshIcon,

@@ -36,7 +36,7 @@ lockfile; Renovate keeps them current. "Why" links to the ADR where the choice w
 | Password hashing | `argon2` (argon2id) | [ADR-0011](adr/0011-password-and-key-crypto.md) |
 | WebAuthn | `@simplewebauthn/server` | passkeys |
 | TOTP | own code in `packages/crypto` (`node:crypto` HMAC) | RFC 6238; no dependency for a dozen lines pinned by the RFC test vectors (B1.16) |
-| Bot protection | ALTCHA (self-hosted proof-of-work) | no third-party tracking |
+| Bot protection | proof of work after the ALTCHA scheme, own code in `packages/crypto` and `apps/login` | no third-party tracking, no dependency, no worker or WebAssembly in the CSP |
 | E-mail | Resend over HTTP through `@vrata/egress`, templates in plain TypeScript | no dependency; Mailpit in dev ([ADR-0020](adr/0020-email-through-resend.md)) |
 | SAML (Phase 4) | `samlify` | |
 | LDAP (Phase 4) | `ldapts` | |

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import {
 	AddIcon,
+	AppearanceIcon,
 	AuditIcon,
 	DangerIcon,
 	DisableIcon,
@@ -36,6 +37,7 @@ const PICTURES: Readonly<Record<ActionKey, Picture>> = {
 	user_sessions_revoked: { icon: SignOutIcon, tone: 'rose' },
 	token_reuse_detected: { icon: DangerIcon, tone: 'rose' },
 	realm_created: { icon: AddIcon, tone: 'violet' },
+	realm_branding_changed: { icon: AppearanceIcon, tone: 'violet' },
 	client_created: { icon: AddIcon, tone: 'violet' },
 	client_updated: { icon: EditIcon, tone: 'violet' },
 	client_headless_changed: { icon: PasswordIcon, tone: 'amber' },

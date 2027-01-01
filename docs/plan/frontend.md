@@ -42,20 +42,20 @@ acceptance criteria, 🔴 for security-critical work.
 | ID | Task | Owner | Acceptance criteria | Rules |
 |---|---|---|---|---|
 | F1.1 🔴 | Interaction shell: route `app/realms/[realm]/interaction/[uid]/page.tsx`; server component fetches interaction details from idp's internal listener (forwarding the interaction cookie), renders the right step (`login`, `consent`, `mfa`, `error`) | M+C | Unknown/expired uid → friendly "session expired, start again" page; `Cache-Control: no-store`; `Referrer-Policy: no-referrer` | SEC-WEB-03 |
-| F1.2 | Realm branding v1: display name, logo, primary color via CSS variables (data only, validated) | C | Two seeded realms look different | SEC-WEB-04 |
-| F1.3 🔴 | Sign-in step: e-mail + password, `autocomplete="username"` / `"current-password"`, submits JSON with `fetch` to `…/api/password`, follows `redirectTo` with `location.assign`; generic error text; ALTCHA widget when server requests it; disabled double submit | P (R reviews) | Works with password managers; keyboard only; screen reader labels; no password in URL/logs | SEC-AUTH-03 |
+| F1.2 | Realm branding v1: display name, logo, primary color via CSS variables (data only, validated). Done, with a page in the console | C | Two seeded realms look different | SEC-WEB-04 |
+| F1.3 🔴 | Sign-in step: e-mail + password, `autocomplete="username"` / `"current-password"`, submits JSON with `fetch` to `…/api/password`, follows `redirectTo` with `location.assign`; generic error text; proof of work when the server requests it (no widget: `shared/lib/solve-challenge.ts`); disabled double submit | P (R reviews) | Works with password managers; keyboard only; screen reader labels; no password in URL/logs | SEC-AUTH-03 |
 | F1.4 | Sign-up step: e-mail, password (+ show/hide), live strength *hint* (UX only, server enforces), terms checkbox if realm requires | C | Server errors mapped to translated messages | SEC-AUTH-02 |
 | F1.5 | E-mail verification landing page, "check your inbox" page, forgot-password and reset-password pages (`autocomplete="new-password"`) | C | Expired/used token pages; reset success → sign-in | SEC-AUTH-06 |
 | F1.6 | Consent page (third-party clients): client name, logo, requested scopes in plain language, approve/deny | C | Deny returns `access_denied` to client | — |
 | F1.7 🔴 | TOTP enrollment (QR code generated **in the browser** from the `otpauth://` URI with a local library, never via an external service; manual key shown with copy button) and TOTP challenge page | M+C | Secret never leaves our origin; enrollment needs a valid code | SEC-AUTH-11 |
-| F1.8 | Logout confirmation page (fetch + `location.assign`), logged-out page, generic error page with correlation ID (no internals). Sign-out pages done | C | | |
+| F1.8 | Logout confirmation page (fetch + `location.assign`), logged-out page, generic error page with correlation ID (no internals). Done: the login app shows the `digest` that Next.js logs, the idp its request ID | C | | |
 
 ### `apps/console`
 
 | ID | Task | Owner | Acceptance criteria | Rules |
 |---|---|---|---|---|
 | F1.9 🔴 | BFF auth: `openid-client` code flow + PKCE against `system` realm, callback handler, encrypted token storage in Valkey, `__Host-vrata-console` cookie, refresh on demand, logout (local + RP-initiated) | M | No token visible in browser devtools (Playwright checks `document.cookie`, storage, network responses) | SEC-SESS-04, SEC-SESS-01 |
-| F1.10 | Layout: top navigation (a menu button on phones), realm switcher (two realms read-only), user menu, dark mode | C | | |
+| F1.10 | Layout: top navigation (a menu button on phones), realm switcher, user menu, dark mode | C | | |
 | F1.11 | Clients: list, create (runs on a server / in a browser or on a device / with no user, with safe defaults for each; the API stores `confidential` or `public`, not web/SPA/native), edit redirect URIs (validation: exact URLs, https), redirect URI check (paste the address from an error, see the first character that differs; in the browser, for diagnosis only), rotate secret (shown once, copy button, never retrievable later) | P (R reviews validation) | | SEC-PROT-03 |
 | F1.12 | Users: search, detail, disable/enable, revoke sessions; audit tab per user | C | | |
 | F1.13 | Audit log page: filter by action, actor and target (what the API offers), details beside the list, under the event on phones | C | | |

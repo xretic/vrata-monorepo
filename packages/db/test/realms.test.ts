@@ -1,7 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 import { realmSettings } from '@vrata/contracts/realm-settings';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createRealm, listRealms } from '../src/repositories/realm-admin.js';
+import {
+	createRealm,
+	getRealmBranding,
+	listRealms,
+	setRealmBranding,
+} from '../src/repositories/realm-admin.js';
 import { findRealmBySlug } from '../src/repositories/realms.js';
 import { ensureSigningKeys, loadSigningKeys } from '../src/repositories/signing-keys.js';
 import { testKeyring } from './keyring.js';
@@ -99,5 +104,61 @@ describe('organizations (B1.27), as vrata_admin', () => {
 		expect((await list({ limit: 10, after: 'acme' })).map((realm) => realm.slug)).toEqual([
 			'beta',
 		]);
+	});
+
+	it('F1.2, SEC-DATA-05: saves how the sign-in pages look, tells the idp and audits it', async () => {
+		const { rows } = await t.pg.query<{ id: string }>(
+			`insert into vrata.realms (slug, display_name) values ('look', 'Look') returning id`,
+		);
+		const id = rows[0]?.id ?? '';
+		const read = () => t.as('vrata_admin', () => getRealmBranding(t.db, id));
+		expect(await read()).toEqual({ logo: null, primaryColor: null });
+		const logo = `data:image/png;base64,${btoa('\x89PNG\r\n\x1a\n and the picture itself')}`;
+		const look = { logo, primaryColor: '#1f4b8f' };
+		await t.as('vrata_admin', () => setRealmBranding(t.db, id, look, actor));
+		expect(await read()).toEqual(look);
+		expect((await t.as('vrata_idp', () => findRealmBySlug(t.db, 'look')))?.branding).toEqual(
+			look,
+		);
+		expect(await audits('look')).toEqual([
+			{
+				action: 'realm.branding_changed',
+				outcome: 'success',
+				actor_id: actor.adminId,
+				target_type: 'realm',
+				target_id: 'look',
+				details: { logo: true, primaryColor: '#1f4b8f' },
+			},
+		]);
+		const events = await t.pg.query(
+			`select type, payload from vrata.domain_events where realm_id = $1`,
+			[id],
+		);
+		expect(events.rows).toEqual([{ type: 'realm.changed', payload: { slug: 'look' } }]);
+		await t.as('vrata_admin', () =>
+			setRealmBranding(t.db, id, { logo: null, primaryColor: null }, actor),
+		);
+		expect(await read()).toEqual({ logo: null, primaryColor: null });
+	});
+
+	it('SEC-WEB-04: what does not match the contract counts as not set', async () => {
+		const { rows } = await t.pg.query<{ id: string }>(
+			`insert into vrata.realms (slug, display_name, branding)
+			 values ('odd', 'Odd', '{"logo":"https://evil.example/x.png"}') returning id`,
+		);
+		expect(await t.as('vrata_admin', () => getRealmBranding(t.db, rows[0]?.id ?? ''))).toEqual({
+			logo: null,
+			primaryColor: null,
+		});
+	});
+
+	it('SEC-SESS-05: keeps the session limits of the organization', async () => {
+		const session = { idleMinutes: 60, absoluteMinutes: 480 };
+		await t.as('vrata_admin', () =>
+			createRealm(t.db, { ...input, slug: 'strict', session }, actor),
+		);
+		const found = await t.as('vrata_idp', () => findRealmBySlug(t.db, 'strict'));
+		expect(realmSettings.parse(found?.settings).session).toEqual(session);
+		expect(await audits('strict')).toMatchObject([{ details: { session } }]);
 	});
 });

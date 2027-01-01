@@ -21,6 +21,7 @@ export const AUDIT_ACTIONS = [
 	['user.sessions_revoked', 'user_sessions_revoked'],
 	['token.reuse_detected', 'token_reuse_detected'],
 	['realm.created', 'realm_created'],
+	['realm.branding_changed', 'realm_branding_changed'],
 	['client.created', 'client_created'],
 	['client.updated', 'client_updated'],
 	['client.headless_changed', 'client_headless_changed'],

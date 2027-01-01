@@ -15,16 +15,18 @@ import {
 	Res,
 	UseGuards,
 } from '@nestjs/common';
+import type { RealmLook } from '@vrata/contracts/branding';
 import {
 	CLIENT_ADDRESS_HEADER,
 	clientAddress,
 	emptyRequest,
-	passwordLoginRequest,
+	passwordLoginSubmission,
 	passwordResetComplete,
-	passwordResetRequest,
-	registerRequest,
+	passwordResetSubmission,
+	registerSubmission,
 	totpRequest,
 	verifyEmailRequest,
+	type ChallengeRequired,
 	type EmailVerified,
 	type PasswordChanged,
 	type RegisterAccepted,
@@ -34,11 +36,14 @@ import {
 	type InteractionError,
 	type InteractionErrorCode,
 	type InteractionRedirect,
+	type WorkProof,
 } from '@vrata/contracts/interaction';
 import type { RequestContext } from '@vrata/db';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { errors, type InteractionResults } from 'oidc-provider';
 import {
+	askForProof,
+	checkBrowser,
 	checkLimit,
 	checkPassword,
 	PASSWORD_WORK_BUSY,
@@ -97,6 +102,20 @@ async function overLimit(
 ): Promise<InteractionError | undefined> {
 	const refusal = await checkLimit(deps, limit, subject, { realmId, ...client });
 	return refusal === undefined ? undefined : refusePassword(reply, refusal);
+}
+
+/** The same for a form that everybody can send: may also ask the browser for a proof of work. */
+async function overLimitOrProof(
+	deps: InteractionDeps,
+	reply: FastifyReply,
+	limit: LimitedAction,
+	realmId: string,
+	{ email, proof }: { readonly email: string; readonly proof?: WorkProof | undefined },
+	client: RequestContext,
+): Promise<InteractionError | ChallengeRequired | undefined> {
+	const refusal = await checkBrowser(deps, limit, email, { realmId, ...client }, proof);
+	if (refusal === undefined) return undefined;
+	return refusal.status === 403 ? askForProof(reply, refusal) : refusePassword(reply, refusal);
 }
 
 /** A request parameter to show, dropped when it is longer than the contract allows. */
@@ -181,8 +200,8 @@ export class InteractionController {
 		@Body() body: unknown,
 		@Req() request: FastifyRequest,
 		@Res({ passthrough: true }) reply: FastifyReply,
-	): Promise<InteractionRedirect | InteractionError> {
-		const input = passwordLoginRequest.safeParse(body);
+	): Promise<InteractionRedirect | InteractionError | ChallengeRequired> {
+		const input = passwordLoginSubmission.safeParse(body);
 		if (!input.success) return fail(reply, { status: 400, error: 'invalid_request' });
 		const loaded = await loadInteraction(this.#deps, realm, uid, request, reply);
 		if ('error' in loaded) return fail(reply, loaded);
@@ -195,7 +214,10 @@ export class InteractionController {
 			ip: request.ip,
 			...userAgentOf(request),
 		});
-		if (!result.ok) return refusePassword(reply, result);
+		if (!result.ok)
+			return result.status === 403
+				? askForProof(reply, result)
+				: refusePassword(reply, result);
 		// SEC-AUTH-07: the sign-in counts from before the check. Without `ts` oidc-provider takes the
 		// time the browser comes back, so a password checked before a reset would sign in after it.
 		const login = {
@@ -290,8 +312,8 @@ export class InteractionController {
 		@Body() body: unknown,
 		@Req() request: FastifyRequest,
 		@Res({ passthrough: true }) reply: FastifyReply,
-	): Promise<RegisterAccepted | WeakPassword | InteractionError> {
-		const input = registerRequest.safeParse(body);
+	): Promise<RegisterAccepted | WeakPassword | InteractionError | ChallengeRequired> {
+		const input = registerSubmission.safeParse(body);
 		if (!input.success) return fail(reply, { status: 400, error: 'invalid_request' });
 		const loaded = await loadInteraction(this.#deps, realm, uid, request, reply);
 		if ('error' in loaded) return fail(reply, loaded);
@@ -300,7 +322,14 @@ export class InteractionController {
 		const { realmId, settings } = loaded.realm;
 		const { email, password } = input.data;
 		const client = { ip: request.ip, ...userAgentOf(request) };
-		const refused = await overLimit(this.#deps, reply, 'register', realmId, email, client);
+		const refused = await overLimitOrProof(
+			this.#deps,
+			reply,
+			'register',
+			realmId,
+			input.data,
+			client,
+		);
 		if (refused !== undefined) return refused;
 		const outcome = await withPasswordWork(this.#deps, () =>
 			this.#deps.registration.register({ realmId, settings, email, password, ...client }),
@@ -428,6 +457,26 @@ export class InteractionDetailsController {
 	}
 }
 
+/** Internal listener: how the pages of a realm look, for the login app's server (F1.2). */
+@Controller('realms/:realm/branding')
+export class BrandingController {
+	readonly #deps: InteractionDeps;
+
+	constructor(@Inject(INTERACTION_DEPS) deps: InteractionDeps) {
+		this.#deps = deps;
+	}
+
+	@Get()
+	async look(
+		@Param('realm') realm: string,
+		@Res({ passthrough: true }) reply: FastifyReply,
+	): Promise<RealmLook | InteractionError> {
+		const loaded = await this.#deps.registry.get(realm);
+		if (loaded === undefined) return fail(reply, { status: 404, error: 'not_found' });
+		return loaded.look;
+	}
+}
+
 /**
  * Internal listener: account actions the login app's server performs for links from e-mails
  * (B1.14). The token arrives in the body, never in a URL this service logs.
@@ -477,15 +526,22 @@ export class AccountController {
 		@Body() body: unknown,
 		@Req() request: FastifyRequest,
 		@Res({ passthrough: true }) reply: FastifyReply,
-	): Promise<RegisterAccepted | InteractionError> {
-		const input = passwordResetRequest.safeParse(body);
+	): Promise<RegisterAccepted | InteractionError | ChallengeRequired> {
+		const input = passwordResetSubmission.safeParse(body);
 		if (!input.success) return fail(reply, { status: 400, error: 'invalid_request' });
 		const realm = await this.#deps.registry.get(realmSlug);
 		if (realm === undefined) return fail(reply, { status: 404, error: 'not_found' });
 		const { realmId } = realm;
 		const { email } = input.data;
 		const client = forwardedClient(request);
-		const refused = await overLimit(this.#deps, reply, 'reset', realmId, email, client);
+		const refused = await overLimitOrProof(
+			this.#deps,
+			reply,
+			'reset',
+			realmId,
+			input.data,
+			client,
+		);
 		if (refused !== undefined) return refused;
 		await this.#deps.passwordReset.request(realmId, email, client);
 		return { result: 'check_inbox' };

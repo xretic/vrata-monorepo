@@ -12,6 +12,7 @@ import {
 	UriList,
 	useDraft,
 } from '../../features/edit-application';
+import { OwnSignInForm } from '../../features/own-sign-in-form';
 import { ClientSecret } from '../../features/rotate-secret';
 import { Trail } from '../../shared/ui/trail';
 import { SignInPreview } from '../../widgets/sign-in-preview';
@@ -65,6 +66,10 @@ function Editor({ realm, canWrite }: Pick<ApplicationPageProps, 'realm' | 'canWr
 								onAdd={canWrite ? addUri : undefined}
 							/>
 							<UriList readOnly={!canWrite} />
+							{/* Administrators sign in on Vrata's page only (SEC-API-02). */}
+							{kind === 'server' && realm !== 'system' && (
+								<OwnSignInForm realm={realm} client={saved} readOnly={!canWrite} />
+							)}
 						</>
 					)}
 				</div>

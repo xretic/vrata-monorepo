@@ -4,6 +4,7 @@
 // may be older than both; answers of v1 may gain fields (ADR-0016). So unknown fields are dropped, not
 // refused: otherwise the answer with a new client's secret, which is shown only once, would be lost.
 import * as contract from '@vrata/contracts/admin';
+import { realmBrandingResponse as brandingContract } from '@vrata/contracts/branding';
 import { z } from 'zod';
 
 export const clientResponse = contract.clientResponse
@@ -13,6 +14,8 @@ export const clientResponse = contract.clientResponse
 		resetPasswordUri: z.string().nullable().default(null),
 	})
 	.strip();
+export const realmResponse = contract.realmResponse.strip();
+export const realmBrandingResponse = brandingContract.strip();
 export const clientCreatedResponse = contract.clientCreatedResponse
 	.extend({ client: clientResponse })
 	.strip();

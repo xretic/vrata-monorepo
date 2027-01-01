@@ -123,6 +123,46 @@ describe('httpAdminApi', () => {
 		expect(queries).toEqual([{ limit: 100 }, { limit: 100, after: 'a' }]);
 	});
 
+	it('sends the switch and the pages of an own sign-in form to their own addresses', async () => {
+		const sent = () => {
+			const [url, init] = upstream.mock.lastCall ?? [];
+			const { pathname } = new URL(url instanceof URL ? url : '');
+			return [init?.method, pathname, init?.body];
+		};
+		answer(200, { ...shop('a'), headless: true });
+		await expect(api.setClientHeadless('default', 'a', true)).resolves.toMatchObject({
+			headless: true,
+		});
+		expect(sent()).toEqual([
+			'PUT',
+			'/v1/realms/default/clients/a/headless',
+			'{"enabled":true}',
+		]);
+		answer(200, shop('a'));
+		const pages = { verifyEmailUri: null, resetPasswordUri: 'https://shop.example.test/reset' };
+		await api.setClientEmailLinks('default', 'a', pages);
+		expect(sent()).toEqual([
+			'PUT',
+			'/v1/realms/default/clients/a/email-links',
+			JSON.stringify(pages),
+		]);
+	});
+
+	it('reads all organizations', async () => {
+		const realm = (slug: string) => ({
+			slug,
+			displayName: slug,
+			createdAt: '2027-01-01T00:00:00.000Z',
+		});
+		upstream
+			.mockResolvedValueOnce(Response.json({ items: [realm('a')], next: 'a' }))
+			.mockResolvedValueOnce(Response.json({ items: [realm('b')], next: null }));
+		await expect(api.listRealms()).resolves.toEqual({
+			items: [realm('a'), realm('b')],
+			next: null,
+		});
+	});
+
 	it('treats no answer as unavailable', async () => {
 		upstream.mockRejectedValue(new TypeError('fetch failed'));
 		await expect(api.me()).rejects.toMatchObject({ code: 'unavailable' });

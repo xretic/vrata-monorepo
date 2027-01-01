@@ -10,6 +10,7 @@ import { HeadlessAccountController } from './headless/account.controller.js';
 import { HeadlessController } from './headless/headless.controller.js';
 import {
 	AccountController,
+	BrandingController,
 	InteractionController,
 	InteractionDetailsController,
 } from './interaction/interaction.controller.js';
@@ -53,7 +54,11 @@ export class InternalModule {
 			...(interaction === undefined
 				? {}
 				: {
-						controllers: [InteractionDetailsController, AccountController],
+						controllers: [
+							InteractionDetailsController,
+							BrandingController,
+							AccountController,
+						],
 						providers: [{ provide: INTERACTION_DEPS, useValue: interaction }],
 					}),
 		};

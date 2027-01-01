@@ -34,7 +34,7 @@ src/
   broker/                    upstream IdP connectors (openid-client)
   registration/              sign-up, e-mail verification, password reset
   account/                   internal account API
-  security/                  rate limits, CSRF/origin guard, egress guard, ALTCHA
+  security/                  rate limits, CSRF/origin guard, egress guard, proof of work
   audit/                     audit event writer
   health/                    /healthz, /readyz, /metrics (internal listener only)
 ```

@@ -34,8 +34,13 @@ messages/{en,de,fr,cs,uk}.json                   translations
 - Show only the generic error messages the idp returns. Never reveal whether an e-mail exists.
 - Pages: dynamic rendering (needed for CSP nonces), `Cache-Control: no-store`,
   `Referrer-Policy: no-referrer`.
-- Branding comes from the idp as validated data (name, logo URL on our origin, colors) and is
-  applied through CSS variables only.
+- Name, logo and colour of the organization come from the idp's internal listener as validated data
+  (`src/app/realms/[realm]/layout.tsx`). The colour is applied through CSS variables that
+  `src/server/brand-css.ts` builds from its numbers, in a `<style>` with the nonce; the logo is a `data:` URL.
+  Without an answer the pages look like Vrata.
+- `challenge_required`: `shared/api/post-json.ts` does the proof of work and repeats the request once
+  (SEC-AUTH-04). Forms know nothing about it.
+- `src/app/error.tsx` shows `error.digest`; the server's log has the same number beside the cause (F1.8).
 - Correct `autocomplete` attributes on every credential field; passkey autofill uses
   `autocomplete="username webauthn"`.
 - QR codes for TOTP are generated in the browser; the secret never goes to another origin.

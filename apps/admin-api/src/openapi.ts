@@ -28,6 +28,7 @@ import {
 	userResponse,
 	userSearchQuery,
 } from '@vrata/contracts/admin';
+import { realmBrandingRequest, realmBrandingResponse } from '@vrata/contracts/branding';
 import { errorBody } from '@vrata/server';
 import { z } from 'zod';
 import type { Permission } from './auth/permissions.js';
@@ -45,6 +46,8 @@ const SCHEMAS = {
 	ClientUpdate: clientUpdateRequest,
 	Me: meResponse,
 	Realm: realmResponse,
+	RealmBranding: realmBrandingResponse,
+	RealmBrandingUpdate: realmBrandingRequest,
 	RealmCreate: realmCreateRequest,
 	RealmPage: pageOf(realmResponse),
 	User: userDetailsResponse,
@@ -111,6 +114,26 @@ export const OPERATIONS: readonly Operation[] = [
 		status: 201,
 		answer: 'Realm',
 		conflict: 'The slug is taken.',
+	},
+	{
+		id: 'getRealmBranding',
+		method: 'get',
+		path: '/v1/realms/{realm}/branding',
+		permission: 'read',
+		summary:
+			'Logo and main colour of the sign-in pages of a realm; null means the look of Vrata.',
+		status: 200,
+		answer: 'RealmBranding',
+	},
+	{
+		id: 'setRealmBranding',
+		method: 'put',
+		path: '/v1/realms/{realm}/branding',
+		permission: 'write',
+		summary: 'Replaces logo and main colour. The sign-in pages follow within a minute.',
+		body: 'RealmBrandingUpdate',
+		status: 200,
+		answer: 'RealmBranding',
 	},
 	{
 		id: 'listClients',

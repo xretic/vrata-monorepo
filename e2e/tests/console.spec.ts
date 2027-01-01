@@ -89,6 +89,73 @@ test('creates an application, shows its secret once, and edits it', async ({ pag
 	await expect(page.getByLabel('Redirect URI 2')).toHaveValue('https://shop.example.com/cb2');
 });
 
+test('SEC-API-02: turns on an own sign-in form and sets the pages for links', async ({ page }) => {
+	await openConsole(page, `${applications}/shop`);
+	const section = page.getByRole('region', { name: 'Own sign-in form' });
+	await expect(section.getByRole('status').first()).toContainText('Off');
+	await section.getByRole('button', { name: 'Turn on' }).click();
+	const dialog = page.getByRole('alertdialog', { name: 'Let Shop use its own sign-in form?' });
+	await checkAccessibility(page);
+	await dialog.getByRole('button', { name: 'Turn on' }).click();
+	const reset = section.getByLabel('Page that sets a new password');
+	await reset.fill('http://shop.example.com/reset');
+	await expect(section.getByText('The address must start with https://')).toBeVisible();
+	await expect(section.getByRole('button', { name: 'Save pages' })).toBeDisabled();
+	await reset.fill('https://shop.example.com/reset');
+	await section.getByRole('button', { name: 'Save pages' }).click();
+	await expect(section.getByText('Pages saved')).toBeVisible();
+	await checkAccessibility(page);
+	await page.reload();
+	await expect(reset).toHaveValue('https://shop.example.com/reset');
+
+	// An application without a secret cannot prove who it is.
+	await page.goto(`${applications}/mobile`);
+	await expect(title(page, 'Mobile app')).toBeVisible();
+	await expect(section).toHaveCount(0);
+});
+
+test('SEC-WEB-04: gives the sign-in pages a colour and a logo of their own', async ({ page }) => {
+	await openConsole(page, `${ORIGINS.console}/realms/system/appearance`);
+	await expect(title(page, 'Look of the sign-in pages')).toBeVisible();
+	const color = page.getByLabel('Main colour');
+	await color.fill('#ffd400');
+	await expect(page.getByText('This colour is too light to read')).toBeVisible();
+	const save = page.getByRole('button', { name: 'Save the look' });
+	await expect(save).toBeDisabled();
+	await color.fill('#7a0012');
+	const logo = page.getByLabel('Logo', { exact: true });
+	const svg = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>');
+	await logo.setInputFiles({ name: 'logo.png', mimeType: 'image/png', buffer: svg });
+	await expect(page.getByText('This is not a PNG, JPEG or WebP picture.')).toBeVisible();
+	// One red pixel.
+	const pixel = Buffer.from(
+		'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==',
+		'base64',
+	);
+	await logo.setInputFiles({ name: 'logo.png', mimeType: 'image/png', buffer: pixel });
+	await expect(page.getByRole('img', { name: 'Current logo' })).toBeVisible();
+	await checkAccessibility(page);
+	await save.click();
+	await expect(page.getByText('The look is saved')).toBeVisible();
+
+	await page.context().clearCookies();
+	await page.goto(`${ORIGINS.console}/realms/system/users`);
+	await expect(page.getByText('Vrata administration')).toBeVisible();
+	await expect(page.locator('main img')).toHaveJSProperty('naturalWidth', 1);
+	await expect(page.getByRole('button', { name: 'Sign in' })).toHaveCSS(
+		'background-color',
+		'rgb(122, 0, 18)',
+	);
+	await checkAccessibility(page);
+});
+
+test('switches to another organization and stays in the section', async ({ page }) => {
+	await openConsole(page, users);
+	await page.getByRole('combobox', { name: 'Organization' }).selectOption('system');
+	await expect(page).toHaveURL(`${ORIGINS.console}/realms/system/users`);
+	await expect(page.getByRole('link', { name: /admin@example\.test/ })).toBeVisible();
+});
+
 test('finds a user, ends their sessions and disables them', async ({ page }) => {
 	await openConsole(page, users);
 	await page.getByRole('searchbox').fill('carol');

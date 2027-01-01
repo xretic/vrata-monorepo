@@ -8,6 +8,7 @@ import type { PasswordReset } from '../registration/password-reset.js';
 import type { Registration } from '../registration/registration.js';
 import type { ProviderRegistry } from '../oidc/registry.js';
 import type { AttemptLimits, LimitedAction } from '../security/attempt-limits.js';
+import type { Challenges } from '../security/challenge.js';
 import type { EmailVerification } from '../registration/verify-email.js';
 
 export interface LoginEvent {
@@ -32,11 +33,15 @@ export interface LimitEvent {
 	readonly userAgent?: string;
 	/** As in `LoginEvent`. */
 	readonly headless?: true;
+	/** Not refused for good: the browser was asked for a proof of work. */
+	readonly challenged?: true;
 }
 
 export interface InteractionServices {
 	/** SEC-AUTH-04: asked before anything that costs argon2 work or sends a mail. */
 	readonly limits: AttemptLimits;
+	/** SEC-AUTH-04: proof of work for browsers, once there were many failures. */
+	readonly challenges: Challenges;
 	/** Audit event for a refused attempt. */
 	limited(event: LimitEvent): Promise<void>;
 	readonly passwords: PasswordAuthenticator;

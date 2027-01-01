@@ -66,7 +66,8 @@ All under `/v1`, every one with `@AdminRoute`; bodies and queries are the Zod co
 |---|---|---|
 | `GET /v1/capabilities` | read | API version, features, license state, extensions (ADR-0014 §5) |
 | `GET /v1/realms` | read | realms (organizations) by slug |
-| `POST /v1/realms` | write | B1.27: slug (permanent; `system` and similar are reserved), display name, e-mail language, open registration or not (required: nothing else creates users yet); `409` for a taken slug. Editing comes with B3.1: vrata_admin has no `UPDATE` on `realms` |
+| `POST /v1/realms` | write | B1.27: slug (permanent; `system` and similar are reserved), display name, e-mail language, open registration or not (required: nothing else creates users yet), optional session limits (SEC-SESS-05); `409` for a taken slug. Editing comes with B3.1: of `realms` vrata_admin may update `branding` only |
+| `GET /v1/realms/{realm}/branding` · `PUT …` | read · write | F1.2, SEC-WEB-04: `{ logo, primaryColor }`, both always, null for none. PNG, JPEG or WebP of up to 32 KB as a `data:` URL; a colour dark enough for white text |
 | `GET /v1/realms/{realm}/clients` · `GET …/clients/{clientId}` | read | never contains a secret |
 | `POST /v1/realms/{realm}/clients` | write | `201 { client, clientSecret? }`: the secret is generated server-side and shown once; `409 conflict` for a taken `client_id` (unique across realms) |
 | `PUT …/clients/{clientId}` | write | replaces name, redirect URIs, grant types; type and secret stay |

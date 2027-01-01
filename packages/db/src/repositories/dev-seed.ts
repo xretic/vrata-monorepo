@@ -33,6 +33,8 @@ const DEFAULT_REALM = {
 	slug: 'default',
 	displayName: 'Default',
 	settings: { registration: { enabled: true } },
+	// Its sign-in pages look different from those of the administrators (F1.2).
+	branding: { primaryColor: '#1f4b8f' },
 };
 
 const DEV_USERS = [

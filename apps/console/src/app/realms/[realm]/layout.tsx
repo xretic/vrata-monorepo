@@ -14,9 +14,19 @@ export default async function Layout({ params, children }: LayoutProps<'/realms/
 		getLocale(),
 		getTheme(),
 	]);
-	const administrator = await describeAdministrator(await openPage());
+	const context = await openPage();
+	const [administrator, { items: realms }] = await Promise.all([
+		describeAdministrator(context),
+		context.api.listRealms(),
+	]);
 	return (
-		<ConsoleShell realm={realm} locale={locale} theme={theme} administrator={administrator}>
+		<ConsoleShell
+			realm={realm}
+			realms={realms}
+			locale={locale}
+			theme={theme}
+			administrator={administrator}
+		>
 			{children}
 		</ConsoleShell>
 	);

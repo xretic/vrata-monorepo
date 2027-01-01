@@ -11,6 +11,8 @@ export interface RealmRef {
 	readonly displayName: string;
 	/** Raw `settings` JSON; parse with `realmSettings` from @vrata/contracts. */
 	readonly settings: unknown;
+	/** Raw `branding` JSON; parse with `realmBranding` from @vrata/contracts. */
+	readonly branding: unknown;
 }
 
 export async function findRealmBySlug(db: Database, slug: string): Promise<RealmRef | undefined> {
@@ -20,6 +22,7 @@ export async function findRealmBySlug(db: Database, slug: string): Promise<Realm
 			slug: realms.slug,
 			displayName: realms.displayName,
 			settings: realms.settings,
+			branding: realms.branding,
 		})
 		.from(realms)
 		.where(eq(realms.slug, slug))

@@ -7,6 +7,7 @@ import {
 	registerRequest,
 	verifyEmailRequest,
 	type InteractionErrorCode,
+	type WorkChallenge,
 } from '@vrata/contracts/interaction';
 import { findPerson, register, sendLink, takeLink } from './directory.ts';
 import type { Realm } from './settings.ts';
@@ -16,6 +17,8 @@ export interface Refusal {
 	readonly status: number;
 	readonly error: InteractionErrorCode | HeadlessErrorCode;
 	readonly reason?: string;
+	/** Only with `challenge_required`. */
+	readonly challenge?: WorkChallenge;
 }
 export const refuse = (status: number, error: Refusal['error']): Refusal => ({ status, error });
 

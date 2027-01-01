@@ -3,7 +3,6 @@
 // may do; this client only attaches the access token and checks the answers.
 import 'server-only';
 
-import type { ClientResponse } from '@vrata/contracts/admin';
 import { z } from 'zod';
 import {
 	auditEventResponse,
@@ -11,6 +10,8 @@ import {
 	clientResponse,
 	clientSecretResponse,
 	pageOf,
+	realmBrandingResponse,
+	realmResponse,
 	userCommandResponse,
 	userDetailsResponse,
 	userResponse,
@@ -82,6 +83,19 @@ export function httpAdminApi({ baseUrl, accessToken, onUnauthorized }: HttpAdmin
 		return parsed.data;
 	}
 
+	/** Reads a list to its end; only for lists of tens, not thousands. */
+	async function everyPage<T extends z.ZodType>(path: readonly string[], item: T) {
+		const items: z.output<T>[] = [];
+		let after: string | null | undefined;
+		do {
+			const part = await call(path, pageOf(item), { query: { limit: PAGE_SIZE, after } });
+			items.push(...part.items);
+			if (part.next === after) throw failed('a page that points to itself');
+			after = part.next;
+		} while (after !== null);
+		return { items, next: null };
+	}
+
 	const realms = (realm: string, ...rest: readonly string[]) => ['realms', realm, ...rest];
 
 	const api: AdminApi = {
@@ -89,21 +103,15 @@ export function httpAdminApi({ baseUrl, accessToken, onUnauthorized }: HttpAdmin
 			const me = await call(['me'], meResponse);
 			return { subject: me.sub, canWrite: me.mfa && me.permissions.includes('write') };
 		},
-		// The list beside an application shows all of them, and a realm has tens, not thousands.
-		listClients: async (realm) => {
-			const items: ClientResponse[] = [];
-			let after: string | null | undefined;
-			do {
-				const query = { limit: PAGE_SIZE, after };
-				const part = await call(realms(realm, 'clients'), pageOf(clientResponse), {
-					query,
-				});
-				items.push(...part.items);
-				if (part.next === after) throw failed('a page that points to itself');
-				after = part.next;
-			} while (after !== null);
-			return { items, next: null };
-		},
+		listRealms: () => everyPage(['realms'], realmResponse),
+		getBranding: (realm) => call(realms(realm, 'branding'), realmBrandingResponse),
+		setBranding: (realm, branding) =>
+			call(realms(realm, 'branding'), realmBrandingResponse, {
+				method: 'PUT',
+				body: branding,
+			}),
+		// The list beside an application shows all of them.
+		listClients: (realm) => everyPage(realms(realm, 'clients'), clientResponse),
 		getClient: (realm, clientId) => call(realms(realm, 'clients', clientId), clientResponse),
 		createClient: (realm, input) =>
 			call(realms(realm, 'clients'), clientCreatedResponse, { method: 'POST', body: input }),
@@ -111,6 +119,16 @@ export function httpAdminApi({ baseUrl, accessToken, onUnauthorized }: HttpAdmin
 			call(realms(realm, 'clients', clientId), clientResponse, {
 				method: 'PUT',
 				body: input,
+			}),
+		setClientHeadless: (realm, clientId, enabled) =>
+			call(realms(realm, 'clients', clientId, 'headless'), clientResponse, {
+				method: 'PUT',
+				body: { enabled },
+			}),
+		setClientEmailLinks: (realm, clientId, pages) =>
+			call(realms(realm, 'clients', clientId, 'email-links'), clientResponse, {
+				method: 'PUT',
+				body: pages,
 			}),
 		rotateSecret: (realm, clientId) =>
 			call(realms(realm, 'clients', clientId, 'secret'), clientSecretResponse, {

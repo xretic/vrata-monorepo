@@ -24,6 +24,12 @@
 		"title": "Cette page n’existe pas",
 		"text": "Vérifiez l’adresse, ou revenez à votre application et reconnectez-vous."
 	},
+	"failedPage": {
+		"title": "Une erreur est survenue",
+		"text": "Le problème vient de nous, pas de vous. Réessayez dans une minute.",
+		"retry": "Réessayer",
+		"reference": "Si cela se reproduit, donnez ce numéro à l’assistance :"
+	},
 	"signIn": {
 		"title": "Connexion à {app}",
 		"submit": "Se connecter",

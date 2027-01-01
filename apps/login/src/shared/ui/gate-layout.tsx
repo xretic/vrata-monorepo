@@ -4,6 +4,7 @@
 import { GateLeaf, LocaleSwitcher, Logo, type GateOpening } from '@vrata/ui';
 import type { ReactNode } from 'react';
 import { useLocale, useTranslations } from 'use-intl';
+import { BrandName } from './brand';
 
 export interface GateLayoutProps {
 	readonly open?: GateOpening | undefined;
@@ -18,6 +19,7 @@ export function GateLayout({ open, children }: GateLayoutProps) {
 			<GateLeaf open={open} />
 			<div className="flex min-w-0 flex-1 flex-col px-6 py-6 lg:px-18">
 				<main className="mx-auto mb-auto w-full max-w-100 py-6 md:my-auto md:py-8">
+					<BrandName />
 					{children}
 				</main>
 				<footer className="flex items-center justify-between gap-4">

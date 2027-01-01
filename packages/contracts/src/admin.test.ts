@@ -20,6 +20,25 @@ const base = {
 };
 
 describe('realmCreateRequest', () => {
+	it('SEC-SESS-05: takes session limits from 5 minutes to 14 days, the idle one not longer', () => {
+		const withLimits = (idleMinutes: number, absoluteMinutes: number) =>
+			realmCreateRequest.safeParse({
+				slug: 'acme',
+				displayName: 'Acme',
+				registrationEnabled: true,
+				session: { idleMinutes, absoluteMinutes },
+			}).success;
+		expect(withLimits(5, 5)).toBe(true);
+		expect(withLimits(60, 20_160)).toBe(true);
+		for (const [idle, absolute] of [
+			[4, 60],
+			[60, 59],
+			[60, 20_161],
+			[60.5, 100],
+		] as const)
+			expect(withLimits(idle, absolute)).toBe(false);
+	});
+
 	const acme = { slug: 'acme', displayName: 'Acme', registrationEnabled: false };
 
 	it('trims the name and writes e-mails in English by default', () => {

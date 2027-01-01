@@ -128,6 +128,7 @@ export function emailSubscriber(deps: EmailDeps): EventSubscriber {
 		const parsed = parseDomainEvent(event.type, event.payload);
 		if (!parsed.ok) throw new Error(`event ${parsed.reason}`);
 		const { payload } = parsed.event;
+		if (!('userId' in payload)) throw new Error('event without a user');
 		const { userId } = payload;
 		const clientId = 'clientId' in payload ? payload.clientId : undefined;
 		const recipient = await deps.findRecipient(event.realmId, userId);

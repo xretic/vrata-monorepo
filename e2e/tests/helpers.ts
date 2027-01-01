@@ -3,11 +3,10 @@ import AxeBuilder from '@axe-core/playwright';
 import { test as base, expect, type Page } from '@playwright/test';
 import { Secret, TOTP } from 'otpauth';
 import { z } from 'zod';
-import { PORTS, readGenerated } from '../backend/settings.ts';
+import { ORIGINS, PORTS, readGenerated } from '../backend/settings.ts';
 
 export const { password: PASSWORD } = readGenerated();
-export { ORIGINS } from '../backend/settings.ts';
-export { expect };
+export { expect, ORIGINS };
 
 /** Every test fails if a page breaks its own Content Security Policy (SEC-WEB-01). */
 export const test = base.extend<{ policy: undefined }>({
@@ -68,10 +67,24 @@ export async function enterPassword(page: Page, email: string, password = PASSWO
 }
 
 /** Signs an administrator in to the console, from the page they asked for back to it. */
+/**
+ * Waits until React has taken over the page of the console: before that a click or a typed value is lost,
+ * and Playwright is faster than any person.
+ */
+export async function started(page: Page) {
+	// Not `waitForFunction`: the CSP forbids the `eval` it uses.
+	await expect(async () => {
+		expect(new URL(page.url()).origin).toBe(ORIGINS.console);
+		const keys = await page.locator('main').evaluate((main) => Object.keys(main));
+		expect(keys.join()).toContain('__react');
+	}).toPass({ intervals: [50], timeout: 10_000 });
+}
+
 export async function openConsole(page: Page, url: string, email = 'admin@example.test') {
 	await page.goto(url);
 	await enterPassword(page, email);
 	await page.getByLabel('6-digit code').fill(await codeFor(email));
 	await page.getByRole('button', { name: 'Confirm' }).click();
 	await page.getByRole('button', { name: 'Allow' }).click();
+	await started(page);
 }

@@ -31,6 +31,18 @@ export const MAX_PASSWORD_BYTES = 4_096;
 /** Random tokens: 32 bytes by default, never fewer than 16 (≥ 80 bits required, 128 kept). */
 export const TOKEN_BYTES = Object.freeze({ default: 32, min: 16, max: 1_024 });
 
+/**
+ * Proof of work for sign-in and other public forms under attack (SEC-AUTH-04), the scheme of ALTCHA. On
+ * average half of `maxNumber` hashes: 0.7 s in Chrome on a desktop (measured), a few seconds on a phone.
+ */
+export const PROOF_OF_WORK = Object.freeze({
+	maxNumber: 300_000,
+	saltBytes: 16,
+	lifetimeSeconds: 300,
+	/** Characters; shorter key material is a configuration error. */
+	minKeyLength: 32,
+});
+
 /** Envelope format v1 (docs/security/cryptography.md#envelope-encryption-format). */
 export const ENVELOPE = Object.freeze({
 	version: 1,

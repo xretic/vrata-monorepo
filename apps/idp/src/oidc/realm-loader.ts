@@ -3,11 +3,12 @@
 // storage adapter (B1.6), clients and accounts of that realm only (B1.9). Dependencies are
 // injected so the wiring stays testable.
 
+import { realmBranding } from '@vrata/contracts/branding';
 import { realmSettings } from '@vrata/contracts/realm-settings';
 import type { AdapterFactory, AdapterPayload } from 'oidc-provider';
 import { refuseNul } from './adapter.js';
 import { accountFinder, clientAdapter, type AccountView } from './accounts.js';
-import type { SignedOut, TokenReuse } from './configuration.js';
+import { realmSession, type SignedOut, type TokenReuse } from './configuration.js';
 import { createRealmProvider, type RealmProvider } from './registry.js';
 
 type Jwk = Readonly<Record<string, string>>;
@@ -15,10 +16,15 @@ type Jwk = Readonly<Record<string, string>>;
 export interface RealmLoaderDeps {
 	readonly publicAuthUrl: string;
 	readonly cookieKeys: readonly string[];
-	findRealm(
-		slug: string,
-	): Promise<
-		{ readonly id: string; readonly slug: string; readonly settings: unknown } | undefined
+	findRealm(slug: string): Promise<
+		| {
+				readonly id: string;
+				readonly slug: string;
+				readonly displayName: string;
+				readonly settings: unknown;
+				readonly branding: unknown;
+		  }
+		| undefined
 	>;
 	ensureKeys(realmId: string): Promise<unknown>;
 	loadKeys(realmId: string): Promise<{ readonly privateJwks: readonly Jwk[] }>;
@@ -47,6 +53,10 @@ export function createRealmLoader(
 		const storage = deps.adapterFor(realm.id);
 		// Invalid stored settings stop the realm from loading rather than opening it by default.
 		const settings = realmSettings.parse(realm.settings);
+		// Unlike them the look is no protection: without it people still sign in (SEC-WEB-04).
+		const branding = realmBranding.safeParse(realm.branding);
+		const look = { displayName: realm.displayName.slice(0, 100), ...branding.data };
+		const session = realmSession(realm.slug, settings.session);
 		const clients = clientAdapter((clientId) => deps.findClient(realm.id, clientId));
 		return createRealmProvider(
 			{
@@ -62,6 +72,7 @@ export function createRealmLoader(
 						deps.reportError(error);
 					},
 				},
+				...(session === undefined ? {} : { session }),
 				findAccount: accountFinder((sub) => deps.findAccount(realm.id, sub)),
 				mfa: {
 					// SEC-AUTH-11: the system realm always requires a second factor.
@@ -71,6 +82,7 @@ export function createRealmLoader(
 			},
 			realm.id,
 			settings,
+			look,
 		);
 	};
 }

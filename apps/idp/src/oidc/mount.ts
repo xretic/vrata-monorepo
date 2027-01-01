@@ -7,7 +7,7 @@
 import { runWithLogContext } from '@vrata/logger';
 import { nameRoute } from '@vrata/server';
 import type { FastifyInstance } from 'fastify';
-import { ROUTES } from './configuration.js';
+import { REQUEST_ID, ROUTES } from './configuration.js';
 import type { ProviderRegistry } from './registry.js';
 
 const PROVIDER_PATH =
@@ -63,7 +63,7 @@ export function mountRealmProviders(fastify: FastifyInstance, options: MountOpti
 		raw.headers['x-forwarded-for'] = request.ip;
 		delete raw.headers.forwarded;
 		// Express-style mount: the provider routes on the rest and rebuilds URLs from originalUrl.
-		Object.assign(raw, { originalUrl: url });
+		Object.assign(raw, { originalUrl: url, [REQUEST_ID]: request.id });
 		raw.url = rest;
 		// SEC-WEB-03; the provider may set its own value for specific responses.
 		reply.raw.setHeader('cache-control', 'no-store');

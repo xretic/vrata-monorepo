@@ -3,8 +3,8 @@
 
 import { Writable } from 'node:stream';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
-import { hashPassword, randomToken, totpCode, totpStep, verifyTotp } from '@vrata/crypto';
-import { interactionDetails } from '@vrata/contracts/interaction';
+import { hashPassword, randomToken, sha256, totpCode, totpStep, verifyTotp } from '@vrata/crypto';
+import { challengeRequired, interactionDetails } from '@vrata/contracts/interaction';
 import { createLogger } from '@vrata/logger';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
@@ -27,6 +27,7 @@ import {
 import { ACCOUNT, PUBLIC_AUTH_URL, REDIRECT_URI, testRealmProvider } from '../oidc/test-support.js';
 import { createEmailVerification } from '../registration/verify-email.js';
 import { createAttemptLimits, type AttemptLimits } from '../security/attempt-limits.js';
+import { createChallenges } from '../security/challenge.js';
 import type { LimitEvent, LoginEvent } from './services.js';
 
 const CHALLENGE = 'E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM';
@@ -172,9 +173,10 @@ beforeAll(async () => {
 					},
 				}),
 				limits: {
-					signIn: (attempt) => limits.signIn(attempt),
-					allow: (action, attempt) => limits.allow(action, attempt),
+					signIn: (...args) => limits.signIn(...args),
+					allow: (...args) => limits.allow(...args),
 				},
+				challenges: createChallenges([randomToken()]),
 				limited: (event) => {
 					limitEvents.push(event);
 					return Promise.resolve();
@@ -738,6 +740,80 @@ describe('SEC-AUTH-04: rate limits (B1.12)', () => {
 		expect(answers[1]).toBe(answers[0]);
 		expect(limitEvents[0]).toMatchObject({ realmId: 'acme-id', limit: 'sign_in' });
 		expect(JSON.stringify(limitEvents)).not.toContain('@');
+	});
+
+	/** What the page does with the answer. */
+	function proofFor(body: string) {
+		const { salt, challenge, expires, signature } = challengeRequired.parse(
+			JSON.parse(body),
+		).challenge;
+		let number = 0;
+		while (Buffer.from(sha256(`${salt}.${String(number)}`)).toString('hex') !== challenge)
+			number += 1;
+		return { salt, number, expires, signature };
+	}
+
+	it('SEC-AUTH-04: asks for a proof of work after many failures, alike for unknown accounts', async () => {
+		const { uid, cookie } = await start();
+		for (const email of [ACCOUNT.email, 'ghost@example.test']) {
+			limits = createAttemptLimits();
+			// From elsewhere: the page's own address has made no mistake yet.
+			for (let index = 0; index < 10; index += 1) {
+				const attempt = await limits.signIn({
+					realmId: 'acme-id',
+					subject: email,
+					address: `198.51.100.${String(index)}`,
+				});
+				if (attempt.allowed) await attempt.failed();
+			}
+			events.length = 0;
+			const right = { email, password: PASSWORD };
+			const asked = await post(uid, 'password', right, cookie);
+			expect(asked.statusCode).toBe(403);
+			expect(events).toEqual([]);
+			// SEC-DATA-05: what stops at the challenge is in the audit log too.
+			expect(limitEvents.splice(0)).toMatchObject([
+				{ realmId: 'acme-id', limit: 'sign_in', challenged: true },
+			]);
+			// The password is checked only with a proof, and one proof is good for one try.
+			const proof = proofFor(asked.body);
+			const wrong = { ...right, password: 'not the password', proof };
+			expect((await post(uid, 'password', wrong, cookie)).statusCode).toBe(401);
+			const again = await post(uid, 'password', { ...right, proof }, cookie);
+			expect(again.statusCode).toBe(403);
+			const next = await post(
+				uid,
+				'password',
+				{ ...right, proof: proofFor(again.body) },
+				cookie,
+			);
+			expect(next.statusCode).toBe(email === ACCOUNT.email ? 200 : 401);
+		}
+	});
+
+	it('SEC-AUTH-04: asks for one before many registrations and resets too', async () => {
+		const { uid, cookie } = await start();
+		const one = (index: number) => `n${String(index)}@example.test`;
+		for (let index = 0; index < 10; index += 1) {
+			await post(uid, 'register', { email: one(index), password: 'short' }, cookie);
+		}
+		registered.length = 0;
+		const body = { email: one(50), password: 'seven pears sing' };
+		const asked = await post(uid, 'register', body, cookie);
+		expect(asked.statusCode).toBe(403);
+		expect(registered).toEqual([]);
+		const done = await post(uid, 'register', { ...body, proof: proofFor(asked.body) }, cookie);
+		expect([done.statusCode, registered.length]).toEqual([200, 1]);
+
+		const client = { 'x-vrata-client-ip': '203.0.113.7' };
+		const reset = (email: string, proof?: object) =>
+			account('password-reset/request', { email, proof }, client);
+		for (let index = 0; index < 10; index += 1) await reset(one(index));
+		resetRequests.length = 0;
+		const refused = await reset(one(50));
+		expect([refused.statusCode, resetRequests]).toEqual([403, []]);
+		expect((await reset(one(50), proofFor(refused.body))).statusCode).toBe(200);
+		expect(resetRequests).toEqual([one(50)]);
 	});
 
 	it('SEC-AUTH-05: a busy server does not use up the attempts of the user', async () => {

@@ -3,7 +3,9 @@
 // passes on what the idp says and decides nothing itself (ADR-0013).
 import 'server-only';
 
+import { realmLook, type RealmLook } from '@vrata/contracts/branding';
 import {
+	challengeRequired,
 	CLIENT_ADDRESS_HEADER,
 	clientAddress,
 	interactionDetails,
@@ -57,6 +59,20 @@ export async function readInteraction(realm: string, uid: string): Promise<Inter
 }
 
 /**
+ * How the pages of a realm look. Never a reason not to show them: without an answer they look like
+ * Vrata, and whatever else is wrong the page itself finds out.
+ */
+export async function readLook(realm: string): Promise<RealmLook | undefined> {
+	try {
+		const { status, body } = await call(`/realms/${encodeURIComponent(realm)}/branding`, {});
+		return status === 200 ? realmLook.parse(body) : undefined;
+	} catch {
+		console.error('idp did not say how the realm looks');
+		return undefined;
+	}
+}
+
+/**
  * Who is asking, for the limits and the audit log of the idp (SEC-AUTH-04, SEC-DATA-05). The proxy
  * adds the address it saw at the end; anything before that is the client's own claim (SEC-NET-04).
  */
@@ -89,7 +105,7 @@ export async function forwardAccountAction(
 			},
 		);
 		if (status === 200) return Response.json(accepted.parse(body), { headers });
-		const refused = weakPassword.or(interactionError).parse(body);
+		const refused = weakPassword.or(challengeRequired).or(interactionError).parse(body);
 		return Response.json(refused, { status, headers });
 	} catch {
 		// Also when the answer breaks the contract; its content is never logged: it may echo input.

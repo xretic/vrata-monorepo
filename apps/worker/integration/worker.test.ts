@@ -3,7 +3,14 @@
 // replicas, and a clean stop. Everything else in this app is tested with faked ports.
 
 import { loadConfigOrExit, workerConfig } from '@vrata/config';
-import { registerUser, requestPasswordReset, schema, verifyEmail } from '@vrata/db';
+import { REALM_CHANGED_CHANNEL } from '@vrata/contracts/events';
+import {
+	registerUser,
+	requestPasswordReset,
+	schema,
+	setRealmBranding,
+	verifyEmail,
+} from '@vrata/db';
 import {
 	contribute,
 	defineExtension,
@@ -73,6 +80,7 @@ async function inbox(
 
 let replicas: RunningWorker[] = [];
 let realmId = '';
+let realmSlug = '';
 
 beforeAll(async () => {
 	const slug = `wrk-${Date.now().toString(36)}`;
@@ -82,6 +90,7 @@ beforeAll(async () => {
 		.returning({ id: schema.realms.id });
 	if (realm === undefined) throw new Error('no realm');
 	realmId = realm.id;
+	realmSlug = slug;
 	replicas = await Promise.all([start(), start()]);
 });
 
@@ -134,6 +143,25 @@ describe('the worker with two replicas', () => {
 			{ timeout: 30_000, interval: 250 },
 		);
 		expect(new Set(delivered).size).toBe(delivered.length);
+	});
+
+	it('B1.7: tells every idp that listens which realm changed', async () => {
+		const listener = valkey.duplicate();
+		const heard: string[] = [];
+		listener.on('message', (_channel, slug) => heard.push(slug));
+		try {
+			await listener.subscribe(REALM_CHANGED_CHANNEL);
+			const look = { logo: null, primaryColor: '#1f4b8f' };
+			await setRealmBranding(admin.db, realmId, look, { adminId: 'integration' });
+			await vi.waitFor(
+				() => {
+					expect(heard).toContain(realmSlug);
+				},
+				{ timeout: 30_000, interval: 250 },
+			);
+		} finally {
+			listener.disconnect();
+		}
 	});
 
 	it('SEC-AUTH-06: mails a link that verifies the address once', async () => {

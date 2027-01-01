@@ -2,6 +2,7 @@
 'use client';
 
 import {
+	AppearanceIcon,
 	ApplicationsIcon,
 	AuditIcon,
 	Avatar,
@@ -24,16 +25,19 @@ import { usePathname } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 import { SignOutButton } from '../../features/sign-out';
+import { RealmSwitcher, type RealmSwitcherProps } from '../../features/switch-realm';
 import { newApplicationHref, sectionHref, type Section } from '../../shared/lib/links';
 
 const SECTIONS: readonly (readonly [Section, Icon])[] = [
 	['applications', ApplicationsIcon],
 	['users', UsersIcon],
 	['audit', AuditIcon],
+	['appearance', AppearanceIcon],
 ];
 
 export interface ConsoleShellProps {
 	readonly realm: string;
+	readonly realms: RealmSwitcherProps['realms'];
 	readonly locale: Locale;
 	readonly theme: Theme;
 	/** Who is signed in; `null` if their role may not read it. */
@@ -41,12 +45,21 @@ export interface ConsoleShellProps {
 	readonly children: ReactNode;
 }
 
-export function ConsoleShell({ realm, locale, theme, administrator, children }: ConsoleShellProps) {
+export function ConsoleShell({
+	realm,
+	realms,
+	locale,
+	theme,
+	administrator,
+	children,
+}: ConsoleShellProps) {
 	const t = useTranslations();
 	const pathname = usePathname();
 	const isOpen = (section: Section) =>
 		pathname.startsWith(sectionHref(realm, section)) ||
 		(section === 'applications' && pathname === newApplicationHref(realm));
+	const openSection = SECTIONS.find(([section]) => isOpen(section))?.[0] ?? 'applications';
+	const switcher = { realms, current: realm, section: openSection };
 	const links = SECTIONS.map(([section, SectionIcon]) => (
 		<Link
 			key={section}
@@ -66,6 +79,7 @@ export function ConsoleShell({ realm, locale, theme, administrator, children }: 
 		<>
 			<header className="flex min-h-[68px] items-center gap-x-6 border-b border-border px-5 py-3 lg:px-8">
 				<Logo />
+				<RealmSwitcher {...switcher} className="w-52 max-md:hidden" />
 				<nav aria-label={t('common.sections')} className="flex gap-1 max-md:hidden">
 					{links}
 				</nav>
@@ -81,6 +95,7 @@ export function ConsoleShell({ realm, locale, theme, administrator, children }: 
 					popover="auto"
 					className="fixed inset-auto top-[68px] right-5 m-0 w-64 rounded-xl border border-border bg-background p-3 text-foreground shadow-lg"
 				>
+					<RealmSwitcher {...switcher} className="mb-3 w-full md:hidden" />
 					<nav
 						aria-label={t('common.sections')}
 						className="mb-3 flex flex-col border-b border-border pb-3 md:hidden"

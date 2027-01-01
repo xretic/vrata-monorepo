@@ -40,6 +40,11 @@ Read first: `docs/architecture/services.md#appsworker--background-jobs-internal`
 - Metric: `vrata.email.messages` (kind; outcome `sent`, `skipped`, `failed`).
 - `src/send-test.ts`: one test mail with the worker's settings (`pnpm mail:test <address>`).
 
+## Realm changes (B1.7)
+
+- `src/realm-changes.ts`: passes `realm.changed` on to the idp instances over Valkey pub/sub. The message is the
+  slug only. While Valkey is away it fails and the relay repeats it.
+
 ## Maintenance queue (B1.18)
 
 - `src/maintenance/jobs.ts`: `outbox-relay` (every 5 s, up to 20 full batches and 60 s per run; an

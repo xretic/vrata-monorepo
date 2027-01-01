@@ -31,12 +31,14 @@
 			"signed_out": "Relace skončila. Přihlašujeme vás znovu…"
 		},
 		"signOut": "Odhlásit se",
-		"breadcrumb": "Drobečková navigace"
+		"breadcrumb": "Drobečková navigace",
+		"organization": "Organizace"
 	},
 	"nav": {
 		"applications": "Aplikace",
 		"users": "Uživatelé",
-		"audit": "Protokol"
+		"audit": "Protokol",
+		"appearance": "Vzhled"
 	},
 	"notFound": {
 		"title": "Tato stránka neexistuje",
@@ -126,6 +128,24 @@
 		"new": "Nový tajný klíč klienta",
 		"saveNow": "Uložte si ho hned. Znovu ho neuvidíte.",
 		"done": "Klíč mám uložený"
+	},
+	"ownForm": {
+		"title": "Vlastní přihlašovací formulář",
+		"text": "Váš web zobrazí vlastní formuláře a jeho server předá Vratům, co lidé zadají. Server každý požadavek potvrdí pomocí Client ID a klíče, takže lidé vždy skončí v této organizaci.",
+		"on": "Zapnuto: server této aplikace může přihlašovat lidi.",
+		"off": "Vypnuto: lidé se přihlašují na stránce Vrat.",
+		"turnOn": "Zapnout",
+		"turnOff": "Vypnout",
+		"askOnTitle": "Povolit aplikaci {app} vlastní přihlašovací formulář?",
+		"askOnText": "Její server uvidí hesla, která lidé zadají. Zapněte to jen pro web, kterému věříte stejně jako Vratům.",
+		"askOffTitle": "Vypnout vlastní přihlašovací formulář aplikace {app}?",
+		"askOffText": "Její formulář ihned přestane fungovat. Na stránce Vrat se lidé přihlásí dál.",
+		"linksTitle": "Stránky pro odkazy v e-mailech",
+		"linksText": "Prázdné pole znamená stránku Vrat. Kdo tyto adresy ovládá, dostane jednorázové odkazy, proto zadejte jen své vlastní.",
+		"verifyEmailUri": "Stránka pro potvrzení e-mailu",
+		"resetPasswordUri": "Stránka pro nastavení nového hesla",
+		"saveLinks": "Uložit stránky",
+		"linksSaved": "Stránky jsou uloženy"
 	},
 	"newApplication": {
 		"title": "Nová aplikace",
@@ -251,7 +271,25 @@
 			"user_password_reset": "Heslo obnoveno",
 			"user_disabled": "Uživatel zakázán",
 			"user_enabled": "Uživatel povolen",
-			"user_sessions_revoked": "Relace ukončeny"
+			"user_sessions_revoked": "Relace ukončeny",
+			"realm_branding_changed": "Vzhled přihlašovacích stránek změněn"
 		}
+	},
+	"appearance": {
+		"title": "Vzhled přihlašovacích stránek",
+		"text": "Při přihlášení do této organizace na stránkách Vrat lidé uvidí váš název, logo a barvu. Změny se tam projeví do minuty.",
+		"noLogo": "Bez loga: stránky ukazují jen název.",
+		"logoAlt": "Současné logo",
+		"logo": "Logo",
+		"logoHint": "PNG, JPEG nebo WebP, nejvýše 32 KB.",
+		"logoTooLarge": "Soubor je příliš velký. Použijte nejvýše 32 KB.",
+		"logoNotPicture": "Toto není obrázek PNG, JPEG ani WebP.",
+		"removeLogo": "Odebrat logo",
+		"color": "Hlavní barva",
+		"colorHint": "Pro tlačítka, odkazy a bránu. Tmavý motiv dostane světlejší odstín.",
+		"colorTooLight": "Tato barva je příliš světlá na čtení. Vyberte tmavší.",
+		"defaultColor": "Použít barvu Vrat",
+		"save": "Uložit vzhled",
+		"saved": "Vzhled je uložen"
 	}
 }

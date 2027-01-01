@@ -48,6 +48,19 @@ test('signs in through an app, refreshes and signs out', async ({ page }) => {
 	await expect(page.getByLabel('Password', { exact: true })).toBeVisible();
 });
 
+test('SEC-AUTH-04: does the work the idp asks for, without a word to the user', async ({
+	page,
+}) => {
+	const answers: number[] = [];
+	page.on('response', (response) => {
+		if (response.url().endsWith('/api/password')) answers.push(response.status());
+	});
+	await page.goto(`${ORIGINS.demo}/auth/login`);
+	await enterPassword(page, 'under-attack@example.test');
+	await expect(page.getByText('Wrong email or password.')).toBeVisible();
+	expect(answers).toEqual([403, 401]);
+});
+
 test('stays signed in when the user changes their mind', async ({ page }) => {
 	await page.goto(`${ORIGINS.demo}/auth/login`);
 	await enterPassword(page, 'alice@example.test');
