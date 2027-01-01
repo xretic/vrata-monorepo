@@ -5,7 +5,7 @@ import { LANGUAGES, type MailKind } from './messages.js';
 import { renderHtml, renderText } from './render.js';
 
 const KINDS = Object.keys(LANGUAGES.en.messages) as MailKind[];
-const LINKS = new Set<MailKind>(['verify_email', 'reset_password']);
+const LINKS = new Set<MailKind>(['verify_email', 'reset_password', 'invitation']);
 const url = 'https://auth.example.test/realms/acme/account/verify-email#token=abc';
 
 describe('every mail in every language', () => {
@@ -20,6 +20,7 @@ describe('every mail in every language', () => {
 		const { action, ...rest } = message;
 		const content = {
 			...rest,
+			origin: language.fromSite('Acme Shop', 'acme'),
 			language: locale,
 			...(action === undefined
 				? {}
@@ -32,6 +33,9 @@ describe('every mail in every language', () => {
 		const addresses = new Set(html.match(/https?:[^"<\s]+/g) ?? []);
 		expect([...addresses]).toEqual(action === undefined ? [] : [url]);
 		expect(renderText(content).includes(url)).toBe(action !== undefined);
+		// A site cannot pass for the console, whatever it calls itself.
+		expect(renderText(content)).toContain('(acme)');
+		expect(html).toContain('(acme)');
 	});
 
 	it('says when a password changed, because the mail may arrive later', () => {
@@ -56,10 +60,11 @@ describe('renderHtml', () => {
 			paragraphs: [evil],
 			action: { label: evil, url, fallback: evil },
 			closing: evil,
+			origin: evil,
 		});
 		expect(html).not.toContain("<a href='https://evil.test");
 		expect(
 			html.match(/&lt;a href=&#39;https:\/\/evil\.test&#39;&gt;&quot;&amp;&lt;\/a&gt;/g),
-		).toHaveLength(6);
+		).toHaveLength(7);
 	});
 });

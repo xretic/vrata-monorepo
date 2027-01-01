@@ -25,7 +25,8 @@ async function realRoutes(): Promise<Route[]> {
 		{
 			auth: {
 				verify: () => Promise.reject(new Error('unused')),
-				findRoles: () => Promise.resolve([]),
+				findAccess: () => Promise.resolve(undefined),
+				openRegistration: false,
 			},
 			services: fakeServices().services,
 		},

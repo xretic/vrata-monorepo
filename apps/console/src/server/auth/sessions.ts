@@ -9,6 +9,9 @@ import type { OidcClient } from './oidc';
 import type { Seal } from './seal';
 import { isSessionId, type Session, type SessionStore } from './session-store';
 
+/** Where a sign-in may lead (SEC-WEB-06); everything else goes to the start page, which knows the way. */
+const RETURN_PATHS = ['/realms/', '/organizations/'] as const;
+
 /** How long a person may take at the idp before starting again. */
 export const SIGN_IN_SECONDS = 60 * 60;
 /** Refresh a little early, so that a token does not expire on its way to admin-api. */
@@ -143,7 +146,7 @@ export function createSessions({
 
 		async startSignIn(returnTo: unknown) {
 			const { url, signIn } = await oidc.start();
-			const state = { ...signIn, returnTo: safeReturnPath(returnTo, ['/realms/']) ?? '/' };
+			const state = { ...signIn, returnTo: safeReturnPath(returnTo, RETURN_PATHS) ?? '/' };
 			const expiresAt = new Date(now() + SIGN_IN_SECONDS * 1_000);
 			return { url, cookie: await seal.seal('sign-in', state, expiresAt) };
 		},
@@ -160,7 +163,7 @@ export function createSessions({
 			if (isSessionId(previousId)) await store.delete(previousId);
 			const id = oidc.newSessionId();
 			await store.create(id, session);
-			return { id, returnTo: safeReturnPath(started.returnTo, ['/realms/']) ?? '/' };
+			return { id, returnTo: safeReturnPath(started.returnTo, RETURN_PATHS) ?? '/' };
 		},
 
 		/**

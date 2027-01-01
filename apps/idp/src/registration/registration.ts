@@ -12,12 +12,17 @@ import { realmPasswordPolicy } from './policy.js';
 interface RegistrationRequest extends RequestContext {
 	readonly realmId: string;
 	readonly settings: RealmSettings;
+	/** Only addresses with an open invitation get an account; the others get the same answer (SEC-ORG-03). */
+	readonly invitedOnly?: boolean;
 	readonly email: string;
 	readonly password: string;
 }
 
 export interface RegistrationDeps {
 	readonly blocklist: PasswordBlocklist;
+	isInvited(email: string): Promise<boolean>;
+	/** Records that somebody without an invitation tried. */
+	refused(input: RequestContext & { readonly realmId: string }): Promise<unknown>;
 	register(
 		input: RequestContext & {
 			readonly realmId: string;
@@ -49,16 +54,17 @@ export function createRegistration(deps: RegistrationDeps): Registration {
 			const check = checkNewPassword(request.password, policy.policy, deps.blocklist);
 			if (!check.ok) return { ok: false, reason: 'weak_password', detail: check.reason };
 			const passwordHash = await hashPassword(check.normalized);
-			await deps.register({
-				realmId: request.realmId,
-				email: request.email,
-				passwordHash,
+			const from = {
 				...(request.ip === undefined ? {} : { ip: request.ip }),
 				...(request.userAgent === undefined ? {} : { userAgent: request.userAgent }),
 				...(request.headlessClientId === undefined
 					? {}
 					: { headlessClientId: request.headlessClientId }),
-			});
+			};
+			const { realmId, email } = request;
+			if (request.invitedOnly === true && !(await deps.isInvited(email)))
+				await deps.refused({ realmId, ...from });
+			else await deps.register({ realmId, email, passwordHash, ...from });
 			return { ok: true };
 		},
 	};

@@ -69,6 +69,13 @@ docker compose -f compose.prod.yaml run --rm console-client
 docker compose -f compose.prod.yaml up -d --force-recreate --no-deps console
 ```
 
+## Who can use the console
+
+By default only people whom an organization invited can open an account there, and only operators create
+organizations: the right choice when a company runs Vrata for itself. With `VRATA_CONSOLE_REGISTRATION=open`
+in `/etc/vrata/vrata.env` anybody registers and creates up to three organizations of their own
+([ADR-0024](../adr/0024-self-service-organizations.md)). Either way everybody sees only their own ones.
+
 ## E-mail
 
 The worker sends through [Resend](https://resend.com) ([ADR-0020](../adr/0020-email-through-resend.md)).
@@ -124,8 +131,8 @@ an authenticator app again. Give the link only to that person, over a channel yo
 used, whoever has it becomes this administrator. Before you run it, make sure who is asking; "I lost my
 phone" is what a thief says too.
 
-- Works for active users of the `system` realm with an administrator role, and is written to the audit
-  log (`admin.recovered`).
+- Works for active users of the `system` realm who are operators or work in an organization, and is written to
+  the audit log (`admin.recovered`). Open invitations that they sent are withdrawn.
 - It runs as `vrata_owner` in a one-off container on the server. No service can do this, and there is no
   API for it.
 - If no active owner is left: `vrata admin bootstrap --email …` creates a new one.

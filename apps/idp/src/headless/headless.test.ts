@@ -189,6 +189,8 @@ beforeAll(async () => {
 				},
 				registration: createRegistration({
 					blocklist: createBlocklist([]),
+					isInvited: () => Promise.reject(new Error('only the console asks')),
+					refused: () => Promise.reject(new Error('only the console refuses')),
 					register: ({ passwordHash, ...input }) => {
 						stored.push({ ...input, hashed: passwordHash.startsWith('$argon2id$') });
 						return Promise.resolve();

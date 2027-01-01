@@ -81,6 +81,17 @@ describe('realmCreateRequest', () => {
 		['an id', { id: '0190a1b2-0000-7000-8000-000000000001' }],
 		['raw settings', { settings: { mfa: { required: false } } }],
 		['an empty name', { displayName: '  ' }],
+		['a name with a link', { displayName: 'Unpaid invoice https://evil.example' }],
+		['a name with a domain', { displayName: 'Pay at evil.example' }],
+		['a name with an address', { displayName: 'me@example' }],
+		['a name with a domain in wide letters', { displayName: 'evil．example' }],
+		['a name with a numeric address', { displayName: 'http 203.0.113.7' }],
+		['our own name', { displayName: 'VRATA' }],
+		['our own name and what it could be', { displayName: 'Vrata Console Support' }],
+		['our own name with a Cyrillic letter', { displayName: 'Vr\u0430ta' }],
+		['a slug like ours', { slug: 'vrata-console' }],
+		['our own name with spaces', { displayName: 'V r a t a — Support' }],
+		['our own name in wide letters', { displayName: 'Ｖｒａｔａ' }],
 		['an unknown language', { locale: 'xx' }],
 	])('refuses %s', (_name, extra) => {
 		expect(realmCreateRequest.safeParse({ ...acme, ...extra }).success).toBe(false);

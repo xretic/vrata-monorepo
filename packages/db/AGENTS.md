@@ -104,16 +104,23 @@ codes used in parallel, two relays. A new lock or "exactly once" rule needs a te
   (`revoked`); each attempt locks the user's `mfa_failures` row and factor, applies
   the 5-per-15-minutes limit from @vrata/domain, stores the accepted step (no replay) and
   audits the outcome.
-- `loadPublicSigningKeys(db, realmSlug)`, `findAdminRoles(db, userId)` (B1.19, admin-api):
-  public JWKs only; the fixed roles `owner`/`admin`/`viewer` of active `system` realm users.
+- `loadPublicSigningKeys(db, realmSlug)`, `findAccess(db, userId, slug?)` (B1.19, B1.34, admin-api):
+  public JWKs only; the roles of an active `system` realm user as an operator and in that organization.
 - Management for admin-api (B1.20, B1.33): `listClients`, `getClient`, `createClient` (secret generated
   and encrypted here, returned once), `updateClient`, `rotateClientSecret`; the three writes refuse the `system`
   realm (SEC-API-02), and the worker reads the pages with `findEmailLinkPages` (SEC-API-06); `searchUsers`,
   `getUser`, `setUserStatus` (disabling revokes), `revokeUserSessions` (through
   `vrata.revoke_user_grants`); `queryAuditEvents`. Every write goes through `withEvents` with
   an `admin` audit event, refusals included.
-- `listRealms`, `createRealm` (B1.27, vrata_admin): organizations; the event `realm.created` goes to the
-  audit log of the new realm, or of the existing one when the slug is taken.
+- `listRealms`, `createRealm` (B1.27, B1.34, vrata_admin): organizations; the event `realm.created` goes to the
+  audit log of the new realm, a refusal to that of `system`. `realms.created_by` marks those that somebody made
+  for themselves: it counts for their limit and limits the mails of the realm.
+- Members and invitations (B1.34, vrata_admin, SEC-ORG-01, 02): `listMembers`, `setMemberRole`, `removeMember`,
+  `createInvitation`, `listInvitations`, `withdrawInvitation`, `listInvitationsFor`, `answerInvitation`. Whatever
+  changes members takes `lockMembers` first, so two owners cannot remove each other, and then asks
+  `mayManageMembers` again: the request may have waited while its sender was removed. An invitation is worth
+  nothing once its sender may not invite; disabling an account and `recoverAdmin` withdraw theirs. `isInvited` (idp) and
+  `findInvitationMail` (worker) read what these services need.
 - `bootstrapOwner(db, email)` (B1.21, vrata_admin): first owner of the `system` realm with a
   one-time 24-hour link; refuses once an owner has a password (SEC-AUTH-11).
 - `createDatabase(config)`: a node-postgres pool for one service role.

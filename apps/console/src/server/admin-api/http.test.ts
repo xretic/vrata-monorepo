@@ -16,8 +16,9 @@ const answer = (status: number, body: unknown) => {
 const me = {
 	sub: 'admin-1',
 	roles: ['viewer', 'admin'],
-	permissions: ['read', 'write'],
+	permissions: ['read', 'write', 'create_realms'],
 	mfa: true,
+	account: null,
 };
 
 beforeEach(() => {
@@ -57,14 +58,19 @@ describe('httpAdminApi', () => {
 		[me, true],
 		[{ ...me, permissions: ['read'] }, false],
 		[{ ...me, mfa: false }, false],
-	])('offers changes only with the permission and a second factor', async (body, canWrite) => {
-		answer(200, body);
-		await expect(api.me()).resolves.toEqual({
-			subject: 'admin-1',
-			canWrite,
-			role: 'admin',
-		});
-	});
+	])(
+		'offers a new organization only with the permission and a second factor',
+		async (body, may) => {
+			answer(200, body);
+			await expect(api.me()).resolves.toEqual({
+				subject: 'admin-1',
+				mfa: body.mfa,
+				canCreateRealms: may,
+				role: 'admin',
+				account: null,
+			});
+		},
+	);
 
 	it('names no role that it does not know', async () => {
 		answer(200, { ...me, roles: ['auditor'] });
@@ -77,6 +83,7 @@ describe('httpAdminApi', () => {
 		[403, 'forbidden'],
 		[404, 'not_found'],
 		[409, 'conflict'],
+		[429, 'too_many'],
 		[500, 'unavailable'],
 		[302, 'unavailable'],
 	])('turns status %i into %s', async (status, code) => {
@@ -127,14 +134,18 @@ describe('httpAdminApi', () => {
 			slug,
 			displayName: slug,
 			createdAt: '2027-01-01T00:00:00.000Z',
+			role: null,
+			permissions: ['read'],
 		});
 		upstream
 			.mockResolvedValueOnce(Response.json({ items: [realm('a')], next: 'a' }))
 			.mockResolvedValueOnce(Response.json({ items: [realm('b')], next: null }));
 		await expect(api.listRealms()).resolves.toEqual({
-			items: [realm('a'), realm('b')],
-			next: null,
+			items: [realm('a')],
+			next: 'a',
 		});
+		await expect(api.listRealms('a')).resolves.toMatchObject({ next: null });
+		expect(upstream.mock.lastCall?.[0]).toMatchObject({ search: '?limit=100&after=a' });
 	});
 
 	it('treats no answer as unavailable', async () => {

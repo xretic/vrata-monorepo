@@ -1,29 +1,34 @@
 // SPDX-License-Identifier: Apache-2.0
 import type { ReactNode } from 'react';
-import { describeAdministrator, openPage } from '../server/admin-api';
+import { describeAdministrator, listOpenRealms, openPage } from '../server/admin-api';
 import { getLocale, getTheme } from '../shared/i18n/server';
+import type { OpenRealm } from '../shared/lib/administrator';
 import { ConsoleShell } from '../widgets/console-shell';
 
 export interface ShellProps {
 	/** Absent on pages that belong to no organization. */
-	readonly realm?: string;
+	readonly realm?: OpenRealm;
 	readonly children: ReactNode;
 }
 
 /** The frame of every page behind the sign-in, with what it needs from the server. */
 export async function Shell({ realm, children }: ShellProps) {
-	const [context, locale, theme] = await Promise.all([openPage(), getLocale(), getTheme()]);
-	const [administrator, { items: realms }] = await Promise.all([
-		describeAdministrator(context),
-		context.api.listRealms(),
+	const [{ me }, { items }, locale, theme] = await Promise.all([
+		openPage(),
+		listOpenRealms(),
+		getLocale(),
+		getTheme(),
 	]);
+	// The open one may be on a later page of an operator's list.
+	const listed = realm === undefined || items.some(({ slug }) => slug === realm.slug);
+	const realms = listed ? items : [realm, ...items];
 	return (
 		<ConsoleShell
-			realm={realm}
+			realm={realm?.slug}
 			realms={realms}
 			locale={locale}
 			theme={theme}
-			administrator={administrator}
+			administrator={describeAdministrator(me)}
 		>
 			{children}
 		</ConsoleShell>

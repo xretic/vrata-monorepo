@@ -48,10 +48,10 @@ for the same protocol depth in one language, from the server to the sign-in page
 - Registration, e-mail confirmation and password reset
 - Sign-in with a password; an authenticator app (TOTP) as the second factor, required for administrators
 - Rate limits, a blocklist of 100,000 common passwords, a tamper-evident audit log
-- A console for applications, users and the audit log
+- A console for organizations with their team, applications, users and the audit log
 - Signing key rotation, and runbooks for a [stolen key](docs/security/signing-key-compromise.md)
 
-Social login, passkeys, more realms from the console, SAML and SCIM are **planned**, not built.
+Social login, passkeys, SAML and SCIM are **planned**, not built.
 
 ## Status and roadmap
 

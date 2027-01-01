@@ -330,7 +330,7 @@ export class InteractionController {
 		if ('error' in loaded) return fail(reply, loaded);
 		if (loaded.details.prompt.name !== 'login')
 			return fail(reply, { status: 400, error: 'invalid_request' });
-		const { realmId, settings } = loaded.realm;
+		const { realmId, settings, invitedOnly } = loaded.realm;
 		const { email, password } = input.data;
 		const client = { ip: request.ip, ...userAgentOf(request) };
 		const refused = await overLimitOrProof(
@@ -343,7 +343,14 @@ export class InteractionController {
 		);
 		if (refused !== undefined) return refused;
 		const outcome = await withPasswordWork(this.#deps, () =>
-			this.#deps.registration.register({ realmId, settings, email, password, ...client }),
+			this.#deps.registration.register({
+				realmId,
+				settings,
+				invitedOnly,
+				email,
+				password,
+				...client,
+			}),
 		);
 		if (outcome === BUSY) return busy(reply);
 		if (outcome.ok) return { result: 'check_inbox' };
@@ -395,6 +402,7 @@ export class InteractionDetailsController {
 					: {}),
 			},
 			params: loginHint === undefined ? {} : { loginHint },
+			signUp: loaded.realm.invitedOnly ? 'invited' : 'open',
 		};
 	}
 }

@@ -40,6 +40,7 @@ function config(): OidcRuntimeConfig {
 		publicAuthUrl: 'https://auth.example.test',
 		kekFile,
 		cookieKeys: [new Secret(randomToken())],
+		consoleRegistration: 'invited' as const,
 		// Port 1 on loopback: nothing listens, so the first query fails fast.
 		database: {
 			host: '127.0.0.1',

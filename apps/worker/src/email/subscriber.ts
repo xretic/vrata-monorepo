@@ -6,10 +6,11 @@
 import { parseDomainEvent, type EventType } from '@vrata/contracts/events';
 import { accountLink, siteLink, type AccountLinkPage } from '@vrata/contracts/links';
 import { realmSettings, type Locale } from '@vrata/contracts/realm-settings';
-import type { EmailLinkPages, EmailTokenPurpose, MailRecipient } from '@vrata/db';
+import { sha256 } from '@vrata/crypto';
+import type { EmailLinkPages, EmailTokenPurpose, InvitationMail, MailRecipient } from '@vrata/db';
 import type { DispatchedEvent, EventSubscriber } from '@vrata/extensions';
 import type { Logger } from '@vrata/logger';
-import type { MailLimiter } from './limit.js';
+import { PER_ADDRESS, PER_SELF_SERVICE_REALM, type MailLimiter } from './limit.js';
 import { LANGUAGES, type MailKind } from './messages.js';
 import type { MailMetrics } from './metrics.js';
 import { renderHtml, renderText, type MailContent } from './render.js';
@@ -37,7 +38,8 @@ const RULES = {
 	'user.password_changed': { kind: 'password_changed', anonymous: false },
 	'user.mfa_enrolled': { kind: 'mfa_enrolled', anonymous: false },
 } as const satisfies Partial<Record<EventType, MailRule>>;
-type MailEvent = keyof typeof RULES;
+const INVITED = 'member.invited' satisfies EventType;
+type MailEvent = keyof typeof RULES | typeof INVITED;
 
 const SITE_PAGE = {
 	verify_email: 'verifyEmailUri',
@@ -47,7 +49,8 @@ const SITE_PAGE = {
 /** The realm of the administrators, whose pages are in the login app. */
 const SYSTEM_REALM = 'system';
 
-const isMailEvent = (type: string): type is MailEvent => Object.hasOwn(RULES, type);
+const isMailEvent = (type: string): type is MailEvent =>
+	type === INVITED || Object.hasOwn(RULES, type);
 
 /** After an outage this long nobody waits for the link they asked for. */
 const MAX_AGE_MS = 24 * 60 * 60 * 1000;
@@ -59,10 +62,14 @@ export interface EmailDeps {
 	readonly logger: Logger;
 	/** VRATA_PUBLIC_AUTH_URL: the base of every link, never taken from an event. */
 	readonly publicAuthUrl: string;
+	/** VRATA_PUBLIC_CONSOLE_URL: where invitations are answered. */
+	readonly publicConsoleUrl: string;
 	findRecipient(realmId: string, userId: string): Promise<MailRecipient | undefined>;
 	mintToken(realmId: string, userId: string, purpose: EmailTokenPurpose): Promise<string>;
 	/** Pages that an administrator registered for a site of the realm (SEC-API-06). */
 	findLinkPages(realmId: string, clientId: string): Promise<EmailLinkPages | undefined>;
+	/** Undefined when the invitation is not open any more. */
+	findInvitation(realmId: string, invitationId: string): Promise<InvitationMail | undefined>;
 	readonly now?: () => Date;
 }
 
@@ -72,6 +79,14 @@ const plainName = (name: string): string =>
 	Array.from(name.replace(/[\p{C}\p{Z}]+/gu, ' ').trim())
 		.slice(0, 100)
 		.join('');
+
+/** An address as a key: Valkey need not hold the address itself. */
+const mailbox = (email: string): string =>
+	Buffer.from(sha256(email.toLowerCase())).toString('base64url');
+
+/** People know the console as Vrata; `system` is a name for operators. */
+const nameOf = (realm: MailRecipient['realm']): string =>
+	realm.slug === SYSTEM_REALM ? 'Vrata' : plainName(realm.displayName);
 
 function writtenTime(at: Date, locale: Locale): string {
 	const format = new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : locale, {
@@ -97,7 +112,25 @@ export function emailSubscriber(deps: EmailDeps): EventSubscriber {
 		if (rule.kind === 'verify_email' && recipient.emailVerified) return 'already_verified';
 		if (!rule.anonymous) return undefined;
 		if (now().getTime() - event.occurredAt.getTime() > MAX_AGE_MS) return 'too_old';
-		return (await deps.limiter.allow(rule.kind, userId, event.id)) ? undefined : 'limit';
+		const { limiter } = deps;
+		if (!(await limiter.allow(rule.kind, userId, event.id))) return 'limit';
+		if (!recipient.selfService) return undefined;
+		if (!(await limiter.allow('realm', recipient.realm.id, event.id, PER_SELF_SERVICE_REALM))) {
+			// Somebody should look: it is a very busy site, or one that writes to strangers.
+			deps.logger.warn(
+				{ realm: recipient.realm.slug },
+				'organization is over its daily mails',
+			);
+			return 'realm_limit';
+		}
+		// Only while the address never agreed to anything there: or a stranger's site could use up the
+		// mails that a user of another site is waiting for.
+		if (
+			!recipient.emailVerified &&
+			!(await limiter.allow('address', mailbox(recipient.email), event.id, PER_ADDRESS))
+		)
+			return 'address_limit';
+		return undefined;
 	}
 
 	/**
@@ -129,10 +162,14 @@ export function emailSubscriber(deps: EmailDeps): EventSubscriber {
 		const { locale } = realmSettings.parse(realm.settings);
 		const language = LANGUAGES[locale];
 		const { action, ...message } = language.messages[rule.kind]({
-			realm: plainName(realm.displayName),
+			realm: nameOf(realm),
 			when: writtenTime(event.occurredAt, locale),
 		});
-		const content = { ...message, language: locale };
+		const origin =
+			realm.slug === SYSTEM_REALM
+				? language.fromConsole
+				: language.fromSite(nameOf(realm), realm.slug);
+		const content = { ...message, origin, language: locale };
 		if (rule.link === undefined || action === undefined) return content;
 		const link = await linkFor(rule.link, realm, clientId);
 		if (link === undefined) return undefined;
@@ -178,18 +215,64 @@ export function emailSubscriber(deps: EmailDeps): EventSubscriber {
 		deps.metrics.count(rule.kind, 'sent');
 	}
 
+	/** ADR-0024: no token. The mail only says where to look; the verified address is what counts. */
+	async function deliverInvitation(event: DispatchedEvent, signal: AbortSignal) {
+		const parsed = parseDomainEvent(event.type, event.payload);
+		if (!parsed.ok) throw new Error(`event ${parsed.reason}`);
+		if (parsed.event.type !== INVITED) throw new Error('not an invitation');
+		const { invitationId } = parsed.event.payload;
+		const invitation = await deps.findInvitation(event.realmId, invitationId);
+		// The address may have no account, so the limit is per address, and many organizations count as one.
+		if (
+			invitation === undefined ||
+			!(await deps.limiter.allow('invitation', mailbox(invitation.email), event.id))
+		) {
+			const reason = invitation === undefined ? 'not_open' : 'limit';
+			deps.logger.info({ event: event.id, mail: 'invitation', reason }, 'e-mail not sent');
+			deps.metrics.count('invitation', 'skipped');
+			return;
+		}
+		signal.throwIfAborted();
+		const { locale } = realmSettings.parse(invitation.realm.settings);
+		const language = LANGUAGES[locale];
+		const { action = '', ...message } = language.messages.invitation({
+			realm: nameOf(invitation.realm),
+			when: writtenTime(event.occurredAt, locale),
+			...(invitation.invitedBy === null ? {} : { inviter: invitation.invitedBy }),
+		});
+		const url = `${deps.publicConsoleUrl}/organizations`;
+		const content = {
+			...message,
+			origin: language.fromConsole,
+			language: locale,
+			action: { label: action, url, fallback: language.fallback },
+		};
+		await deps.transport.send({
+			eventId: event.id,
+			to: invitation.email,
+			subject: content.subject,
+			html: renderHtml(content),
+			text: renderText(content),
+		});
+		deps.metrics.count('invitation', 'sent');
+	}
+
 	return {
 		name: 'email',
-		handles: Object.keys(RULES),
+		handles: [...Object.keys(RULES), INVITED],
 		async handle(event, signal) {
 			if (!isMailEvent(event.type)) return;
-			const rule: MailRule = RULES[event.type];
+			const rule: MailRule | undefined =
+				event.type === INVITED ? undefined : RULES[event.type];
+			const kind = rule?.kind ?? 'invitation';
 			try {
-				await deliver(event, rule, signal);
+				await (rule === undefined
+					? deliverInvitation(event, signal)
+					: deliver(event, rule, signal));
 			} catch (error) {
-				deps.metrics.count(rule.kind, 'failed');
+				deps.metrics.count(kind, 'failed');
 				// The relay only counts failures, so the reason is logged here.
-				const line = { err: error, event: event.id, mail: rule.kind };
+				const line = { err: error, event: event.id, mail: kind };
 				if (error instanceof MailError && error.misconfigured) {
 					deps.logger.error(
 						line,

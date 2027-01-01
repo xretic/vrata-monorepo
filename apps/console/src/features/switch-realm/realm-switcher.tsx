@@ -4,7 +4,7 @@
 import { NativeSelect } from '@vrata/ui';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'use-intl';
-import { sectionHref, type Section } from '../../shared/lib/links';
+import { ORGANIZATIONS_HREF, sectionHref, type Section } from '../../shared/lib/links';
 
 export interface RealmSwitcherProps {
 	readonly realms: readonly { readonly slug: string; readonly displayName: string }[];
@@ -24,7 +24,8 @@ export function RealmSwitcher({ realms, current, section, className }: RealmSwit
 			className={className}
 			value={current}
 			onChange={(event) => {
-				router.push(sectionHref(event.target.value, section));
+				const slug = event.target.value;
+				router.push(slug === '' ? ORGANIZATIONS_HREF : sectionHref(slug, section));
 			}}
 		>
 			{/* An address typed by hand can name one that does not exist. */}
@@ -35,6 +36,7 @@ export function RealmSwitcher({ realms, current, section, className }: RealmSwit
 				// Names are not unique; the slug is.
 				<option key={slug} value={slug}>{`${displayName} (${slug})`}</option>
 			))}
+			<option value="">{t('allOrganizations')}</option>
 		</NativeSelect>
 	);
 }

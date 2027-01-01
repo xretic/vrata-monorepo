@@ -6,11 +6,13 @@ import { useId, type ReactNode } from 'react';
 import { useFormatter, useTranslations } from 'use-intl';
 import { ChooseTheme } from '../../features/choose-theme';
 import { SignOutButton } from '../../features/sign-out';
-import type { SignedInAdministrator } from '../../shared/lib/administrator';
+import { RoleName } from '../../entities/member';
+import type { OpenRealm, SignedInAdministrator } from '../../shared/lib/administrator';
 import { Facts } from '../../shared/ui/facts';
 
 export interface SettingsPageProps {
 	readonly administrator: SignedInAdministrator;
+	readonly realms: readonly OpenRealm[];
 	readonly locale: Locale;
 	readonly theme: Theme;
 }
@@ -18,11 +20,15 @@ export interface SettingsPageProps {
 /** The person who is signed in: what the console knows about them and how it looks for them. */
 export function SettingsPage({
 	administrator: { role, profile },
+	realms,
 	locale,
 	theme,
 }: SettingsPageProps) {
 	const t = useTranslations();
 	const format = useFormatter();
+	const memberships = realms.flatMap(({ displayName, role: own }) =>
+		own === null ? [] : [[displayName, <RoleName key="role" role={own} />] as const],
+	);
 	const date = (value: string) =>
 		`${format.dateTime(new Date(value), { dateStyle: 'long', timeStyle: 'short' })} UTC`;
 	return (
@@ -61,6 +67,11 @@ export function SettingsPage({
 					<Part title={t('settings.role')}>
 						<p className="font-medium">{t(`roles.${role}.name`)}</p>
 						<p className="mt-1 text-muted-foreground">{t(`roles.${role}.text`)}</p>
+					</Part>
+				)}
+				{memberships.length > 0 && (
+					<Part title={t('organizations.title')}>
+						<Facts facts={memberships} />
 					</Part>
 				)}
 				<Part title={t('settings.interface')}>

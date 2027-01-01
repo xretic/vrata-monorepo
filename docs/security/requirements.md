@@ -57,6 +57,14 @@ Legend: **[P1]** = must hold from Phase 1, **[P2]** = from Phase 2, and so on.
 | SEC-API-06 [P1] | Links in e-mails lead to a site only at an exact `https` URL that an administrator registered for the client, never at one from a request. |
 | SEC-API-07 [P1] | Requests with an `Origin` header are refused and no CORS headers are sent: the client secret does not belong in a browser. |
 
+## Organizations in the console ([ADR-0024](../adr/0024-self-service-organizations.md))
+
+| ID | Rule |
+|---|---|
+| SEC-ORG-01 [P1] | An account in `system` has no rights by itself. Every request is checked for the realm of its path: the caller's role as an operator, or their membership of that organization, read from the database. An organization they have nothing to do with answers `404`. Only an owner manages members and invitations, which is checked again when the change is made. The last active owner cannot be removed or demoted. |
+| SEC-ORG-02 [P1] | An invitation counts only for a signed-in person whose verified address is the invited one, once and for 7 days. It holds no secret, its answer does not say whether the address has an account, and it is worth nothing once its sender may not invite any more: removed, demoted or disabled. |
+| SEC-ORG-03 [P1] | Registration for the console is by invitation, and only operators create organizations, unless the installation sets `VRATA_CONSOLE_REGISTRATION=open`. An address without an invitation gets the uniform answer and no mail. |
+
 ## Sessions, cookies, CSRF
 
 | ID | Rule |

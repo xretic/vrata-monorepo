@@ -60,6 +60,7 @@ acceptance criteria, 🔴 for security-critical work.
 | F1.12 | Users: search, detail, disable/enable, revoke sessions; audit tab per user | C | | |
 | F1.13 | Audit log page: filter by action, actor and target (what the API offers), details beside the list, under the event on phones | C | | |
 | F1.14 | Admin enrollment page for the bootstrap link (set password + TOTP) — lives in `login` under the `system` realm | M+C | | SEC-AUTH-11 |
+| F1.18 | Organizations (built with B1.34): list with invitations, creating one, its team with roles and invitations | C | A person registers, creates an organization and invites another one, in a browser | SEC-ORG-01, SEC-ORG-02 |
 
 ### `apps/demo-rp` and e-mails
 

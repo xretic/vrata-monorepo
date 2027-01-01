@@ -16,6 +16,8 @@ type Jwk = Readonly<Record<string, string>>;
 export interface RealmLoaderDeps {
 	readonly publicAuthUrl: string;
 	readonly cookieKeys: readonly string[];
+	/** VRATA_CONSOLE_REGISTRATION: who may create an account for the console. */
+	readonly consoleRegistration: 'invited' | 'open';
 	findRealm(slug: string): Promise<
 		| {
 				readonly id: string;
@@ -50,10 +52,12 @@ export function createRealmLoader(
 		const { privateJwks } = await deps.loadKeys(realm.id);
 		const storage = deps.adapterFor(realm.id);
 		// Invalid stored settings stop the realm from loading rather than opening it by default.
-		const settings = realmSettings.parse(realm.settings);
-		const session = realmSession(realm.slug, settings.session);
+		const stored = realmSettings.parse(realm.settings);
+		const session = realmSession(realm.slug, stored.session);
 		// SEC-API-02: the one place that decides which realm has sign-in pages and which has the API.
 		const signInPages = realm.slug === 'system';
+		// The installation decides about the console, not what is stored for its realm.
+		const settings = signInPages ? { ...stored, registration: { enabled: true } } : stored;
 		const find = (clientId: string) => deps.findClient(realm.id, clientId);
 		// What is stored for another client of the administrators' realm does not count: only the console may
 		// send people to our pages and get tokens for admin-api.
@@ -89,6 +93,7 @@ export function createRealmLoader(
 			},
 			realm.id,
 			settings,
+			signInPages && deps.consoleRegistration !== 'open',
 		);
 	};
 }

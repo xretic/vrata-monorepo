@@ -93,6 +93,7 @@ See [team-workflow.md](team-workflow.md) for zones.
 | B1.31 🔴 | `register`, `verify-email`, `password-reset/*`; registered link pages per client, used by the worker. Split into B1.31a (endpoints) and B1.31b (links) | M+C | The user lands in the client's realm; uniform answers; a link never leads to an unregistered URL | SEC-API-01, 06, SEC-AUTH-03 |
 | B1.32 | demo-rp shows the headless way next to the redirect; integration guide with CSRF, `iss`/`aud` checks and secret handling | C | e2e: register → verify → sign in → refresh → sign out without visiting a Vrata page | — |
 | B1.33 🔴 | Sites use the API only ([ADR-0023](../adr/0023-sites-use-the-api-only.md)): no browser-facing endpoint outside `system`, no flag, no public clients, no consent, no branding; a client is a name, a secret and two pages | M+C | Every closed endpoint answers 404 in an organization; stored metadata cannot widen a client; the console still signs in | SEC-API-02, SEC-PROT-02, 03, SEC-WEB-04 |
+| B1.34 🔴 | Organizations of customers ([ADR-0024](../adr/0024-self-service-organizations.md)): members and invitations, permission per realm in admin-api, registration for the console by invitation or open, mail with the invitation; the pages for it in the console | M+C | Tests for access to somebody else's organization on every route; the last owner stays; an invitation works for the invited verified address only | SEC-ORG-01, 02, 03 |
 
 ### Epic 1.6 — Quality gate
 

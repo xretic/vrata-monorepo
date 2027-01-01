@@ -41,6 +41,7 @@ const details = {
 	prompt: { name: 'login', reasons: ['login_prompt'] },
 	client: { clientId: 'shop' },
 	params: {},
+	signUp: 'invited',
 };
 
 describe('readInteraction', () => {

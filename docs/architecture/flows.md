@@ -173,6 +173,32 @@ only with `prompt=consent`; there is no consent screen, and nobody is asked. The
 request and every refresh carry the same `resource`, or the access token is opaque and admin-api
 refuses it.
 
+### Creating an organization and inviting somebody (B1.34)
+
+A new person registers on the sign-in page of the console, confirms the address, signs in and sets up an
+authenticator app. The console then shows an empty list of organizations with "Create organization".
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant O as Owner (console)
+    participant A as admin-api
+    participant P as PostgreSQL
+    participant W as worker
+    participant G as Invited person
+
+    O->>A: POST /v1/realms {slug, displayName, …}
+    A->>P: one transaction: realm, owner in realm_members, audit
+    O->>A: POST /v1/realms/{realm}/invitations {email, role}
+    A->>P: one transaction: invitation, audit, event member.invited
+    W->>G: mail with a link to /organizations of the console, no secret in it
+    G->>G: registers or signs in with that address (flow 2)
+    G->>A: GET /v1/invitations
+    A->>P: open invitations for the verified address of the caller
+    G->>A: POST /v1/invitations/{id}/accept
+    A->>P: one transaction: membership, invitation used, audit
+```
+
 ## 7. Logout
 
 - For the console only. A site ends its own session and revokes the refresh token

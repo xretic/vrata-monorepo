@@ -1,12 +1,32 @@
 // SPDX-License-Identifier: Apache-2.0
-// /v1/realms (B1.27): the organizations of this installation (ADR-0022).
+// /v1/realms (B1.27, B1.34): the organizations of the caller; an operator sees every one (ADR-0022, ADR-0024).
 
-import { Body, ConflictException, Controller, Get, Post, Query, Req } from '@nestjs/common';
-import { realmCreateRequest, realmPageQuery } from '@vrata/contracts/admin';
+import {
+	Body,
+	ConflictException,
+	Controller,
+	ForbiddenException,
+	Get,
+	HttpException,
+	HttpStatus,
+	NotFoundException,
+	Param,
+	Post,
+	Query,
+	Req,
+} from '@nestjs/common';
+import { realmCreateRequest, realmPageQuery, realmSlug } from '@vrata/contracts/admin';
 import type { FastifyRequest } from 'fastify';
 import { Admin, AdminRoute, type AdminPrincipal } from '../auth/admin.guard.js';
+import { permissionsOf } from '../auth/permissions.js';
 import { actorOf, InjectServices, parse, readPage, realmBody } from './http.js';
 import type { AdminServices } from './services.js';
+
+/** By people who are not operators, ever: nothing deletes an organization, so its name stays taken. */
+const MAX_CREATED = 3;
+
+const operatorMay = ({ access }: AdminPrincipal, permission: 'read' | 'write') =>
+	permissionsOf({ roles: access.roles }).has(permission);
 
 @Controller('realms')
 export class RealmsController {
@@ -17,28 +37,56 @@ export class RealmsController {
 	}
 
 	@Get()
-	@AdminRoute('read')
-	list(@Query() query: unknown) {
+	@AdminRoute('signed_in')
+	list(@Query() query: unknown, @Admin() admin: AdminPrincipal) {
 		const page = parse(realmPageQuery, query);
 		return readPage(
 			page.limit,
-			(limit) => this.#services.listRealms({ ...page, limit }),
+			(limit) =>
+				this.#services.listRealms({
+					...page,
+					limit,
+					memberId: admin.sub,
+					onlyTheirs: !operatorMay(admin, 'read'),
+				}),
 			(realm) => realm.slug,
-			realmBody,
+			(realm) => realmBody(realm, admin),
 		);
 	}
 
-	/** Never the `system` realm: the contract reserves its slug, only the bootstrap CLI creates it. */
+	@Get(':realm')
+	@AdminRoute('read')
+	async get(@Param('realm') realm: unknown, @Admin() admin: AdminPrincipal) {
+		const slug = parse(realmSlug, realm);
+		const [found] = await this.#services.listRealms({
+			limit: 1,
+			slug,
+			memberId: admin.sub,
+			onlyTheirs: !operatorMay(admin, 'read'),
+		});
+		if (found === undefined) throw new NotFoundException();
+		return realmBody(found, admin);
+	}
+
+	/**
+	 * The caller becomes the owner. Never the `system` realm: the contract reserves its slug, only the
+	 * bootstrap CLI creates it.
+	 */
 	@Post()
-	@AdminRoute('write')
+	@AdminRoute('signed_in')
 	async create(
 		@Body() body: unknown,
 		@Admin() admin: AdminPrincipal,
 		@Req() request: FastifyRequest,
 	) {
-		const input = parse(realmCreateRequest, body);
-		const result = await this.#services.createRealm(input, actorOf(admin, request));
-		if (!result.ok) throw new ConflictException();
-		return realmBody(result.realm);
+		if (!admin.mayCreateRealms) throw new ForbiddenException();
+		const result = await this.#services.createRealm(
+			parse(realmCreateRequest, body),
+			actorOf(admin, request),
+			operatorMay(admin, 'write') ? undefined : MAX_CREATED,
+		);
+		if (result.ok) return realmBody({ ...result.realm, role: 'owner' }, admin);
+		if (result.reason === 'slug_taken') throw new ConflictException();
+		throw new HttpException('', HttpStatus.TOO_MANY_REQUESTS);
 	}
 }

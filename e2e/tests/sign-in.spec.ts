@@ -28,8 +28,8 @@ test('signs in with a password and a code, and signs out', async ({ page }) => {
 	const email = 'reader@example.test';
 	await page.goto(users);
 	await expect(title(page, signIn)).toBeVisible();
-	// SEC-AUTH-11: nobody makes an administrator of themselves.
-	await expect(page.getByRole('button', { name: 'Create an account' })).toHaveCount(0);
+	// An account that somebody opens here has no rights: console.spec.ts, and SEC-ORG-01 in admin-api.
+	await expect(page.getByRole('button', { name: 'Create an account' })).toBeVisible();
 	await checkAccessibility(page);
 	await enterPassword(page, email, 'not the password');
 	await expect(page.getByText('Wrong email or password.')).toBeVisible();
@@ -71,7 +71,7 @@ test('stays signed in when the user changes their mind', async ({ page }) => {
 	await signOut(page);
 	await page.getByRole('button', { name: 'Stay signed in' }).click();
 	// Only the session of the console ended: the way back in needs no password.
-	await expect(page).toHaveURL(new RegExp(`^${ORIGINS.console}/realms/`));
+	await expect(page).toHaveURL(`${ORIGINS.console}/organizations`);
 	await expect(page.getByRole('button', { name: /Account menu.*Petr Reader/ })).toBeVisible();
 });
 

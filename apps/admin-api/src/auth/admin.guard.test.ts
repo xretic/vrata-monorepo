@@ -8,6 +8,7 @@ import { createLogger } from '@vrata/logger';
 import { createServiceApp } from '@vrata/server';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createAdminApiApp } from '../bootstrap.js';
+import { ADMIN_SERVICES } from '../manage/http.js';
 import { fakeServices } from '../manage/test-services.js';
 import { MeController } from '../me/me.controller.js';
 import { ADMIN_AUTH, AdminGuard, AdminRoute, type AdminAuthDeps } from './admin.guard.js';
@@ -72,11 +73,16 @@ beforeAll(async () => {
 			issuer: ISSUER,
 			loadKeys: () => Promise.resolve([key.publicJwk]),
 		}),
-		findRoles: (userId) => Promise.resolve(roles.get(userId) ?? []),
+		findAccess: (userId) => Promise.resolve({ roles: roles.get(userId) ?? [] }),
+		openRegistration: false,
 	};
 	@Module({
 		controllers: [ThingsController, MeController],
-		providers: [AdminGuard, { provide: ADMIN_AUTH, useValue: auth }],
+		providers: [
+			AdminGuard,
+			{ provide: ADMIN_AUTH, useValue: auth },
+			{ provide: ADMIN_SERVICES, useValue: fakeServices().services },
+		],
 	})
 	class TestModule {}
 	app = await createServiceApp(TestModule, { trustedProxyCidrs: [], routePrefix: 'v1' }, quiet());
@@ -192,8 +198,19 @@ describe('admin-api permissions (fixed roles)', () => {
 		expect((await call('GET', 'me', await key.sign({ acr: 'vrata:loa:1' }))).json()).toEqual({
 			sub: ADMIN_ID,
 			roles: ['admin'],
-			permissions: ['read', 'write'],
+			permissions: ['read', 'write', 'create_realms'],
 			mfa: false,
+			account: {
+				id: ADMIN_ID,
+				email: 'ann@example.test',
+				emailVerified: true,
+				displayName: null,
+				status: 'active',
+				createdAt: '2026-12-16T10:00:00.000Z',
+				lastLoginAt: null,
+				hasPassword: true,
+				mfa: false,
+			},
 		});
 	});
 });

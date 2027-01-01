@@ -25,8 +25,7 @@ export function LiveInteractionPage({ realm, uid, details }: LiveInteractionPage
 			prompt={promptOf(details)}
 			appName={details?.client.clientName ?? details?.client.clientId ?? ''}
 			loginHint={details?.params.loginHint}
-			// Nobody registers for the console yet: ADR-0024 adds it, and the idp refuses it until then.
-			canSignUp={false}
+			signUp={details?.signUp ?? 'invited'}
 			minPasswordLength={MIN_PASSWORD_LENGTH}
 			api={api}
 			account={account}

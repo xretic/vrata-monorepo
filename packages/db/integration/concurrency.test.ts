@@ -16,13 +16,18 @@ import { appendAuditEvent, verifyAuditChain } from '../src/repositories/audit.js
 import { bootstrapOwner } from '../src/repositories/bootstrap.js';
 import { currentPasswordHash, updatePasswordHash } from '../src/repositories/credentials.js';
 import { mintEmailToken, redeemEmailToken } from '../src/repositories/email-tokens.js';
+import { answerInvitation, createInvitation } from '../src/repositories/invitations.js';
+import { listMembers, removeMember } from '../src/repositories/members.js';
 import { AlreadyConsumedError, createOidcPayloadStore } from '../src/repositories/oidc-payloads.js';
 import { relayOnce } from '../src/repositories/outbox.js';
 import { completePasswordReset } from '../src/repositories/password-reset.js';
+import { createRealm } from '../src/repositories/realm-admin.js';
+import { findRealmBySlug } from '../src/repositories/realms.js';
 import { registerUser } from '../src/repositories/registration.js';
 import { rewrapSecrets } from '../src/repositories/rewrap.js';
 import { ensureSigningKeys, rotateSigningKeys } from '../src/repositories/signing-keys.js';
 import { attemptTotp, startTotpEnrollment } from '../src/repositories/totp.js';
+import { setUserStatus } from '../src/repositories/user-admin.js';
 import { connect, race, rawPool, sleep } from './stack.js';
 
 const idp = connect('vrata_idp');
@@ -80,6 +85,120 @@ describe('the server', () => {
 		);
 		expect(rows).toEqual([{ user: 'vrata_admin', path: 'vrata', timeout: '15s' }]);
 		for (const service of [idp, admin, worker]) await service.ping();
+	});
+});
+
+describe('organizations of people (ADR-0024)', () => {
+	const by = (adminId: string) => ({ adminId, requestId: 'race' });
+	let system: string;
+	beforeAll(async () => {
+		await owner.query(
+			`insert into vrata.realms (slug, display_name) values ('system', 'System') on conflict do nothing`,
+		);
+		const realm = await findRealmBySlug(admin.db, 'system');
+		if (realm === undefined) throw new Error('no system realm');
+		system = realm.id;
+	});
+	const person = async (): Promise<{ id: string; email: string }> => {
+		const email = `person-${randomToken(16)
+			.toLowerCase()
+			.replace(/[^a-z0-9]/g, '')}@example.test`;
+		const id = await scalar<string>(
+			`insert into vrata.users (realm_id, email, email_verified_at) values ($1, $2, now()) returning id as value`,
+			[system, email],
+		);
+		return { id, email };
+	};
+	const own = async (realm: string, people: readonly { id: string }[]) => {
+		for (const { id } of people)
+			await owner.query(
+				`insert into vrata.realm_members (realm_id, user_id, role) values ($1, $2, 'owner')`,
+				[realm, id],
+			);
+	};
+
+	it('SEC-ORG-01: of two owners who remove each other one stays', async () => {
+		for (let round = 0; round < 10; round += 1) {
+			const realm = await newRealm();
+			const [ann, bob] = [await person(), await person()];
+			await own(realm, [ann, bob]);
+			const results = await Promise.all([
+				removeMember(admin.db, realm, bob.id, by(ann.id)),
+				removeMember(admin.db, realm, ann.id, by(bob.id)),
+			]);
+			expect(results.filter(({ ok }) => ok)).toHaveLength(1);
+			expect(await listMembers(admin.db, realm, { limit: 10 })).toHaveLength(1);
+		}
+	});
+
+	it('SEC-ORG-02: a removed owner leaves no invitation, however many requests were on their way', async () => {
+		const realm = await newRealm();
+		const [ann, bob] = [await person(), await person()];
+		await own(realm, [ann, bob]);
+		await race<unknown>(8, (index) =>
+			index === 3
+				? removeMember(admin.db, realm, bob.id, by(ann.id))
+				: createInvitation(
+						admin.db,
+						realm,
+						{ email: `bob-${String(index)}@example.test`, role: 'owner' },
+						by(bob.id),
+					),
+		);
+		const open = `select count(*)::int as value from vrata.realm_invitations where realm_id = $1 and status = 'open'`;
+		expect(await scalar<number>(open, [realm])).toBe(0);
+	});
+
+	it('SEC-ORG-02: disabling who invites closes what they send at that moment', async () => {
+		const realm = await newRealm();
+		const [ann, bob] = [await person(), await person()];
+		await own(realm, [ann, bob]);
+		await race<unknown>(8, (index) =>
+			index === 3
+				? setUserStatus(admin.db, system, bob.id, 'disabled', by(ann.id))
+				: createInvitation(
+						admin.db,
+						realm,
+						{ email: `bob-${String(index)}@example.test`, role: 'owner' },
+						by(bob.id),
+					),
+		);
+		const open = `select count(*)::int as value from vrata.realm_invitations where realm_id = $1 and status = 'open'`;
+		expect(await scalar<number>(open, [realm])).toBe(0);
+	});
+
+	it('SEC-ORG-02: an invitation is used once', async () => {
+		const realm = await newRealm();
+		const [ann, bob] = [await person(), await person()];
+		await own(realm, [ann]);
+		const sent = await createInvitation(
+			admin.db,
+			realm,
+			{ email: bob.email, role: 'viewer' },
+			by(ann.id),
+		);
+		if (!sent.ok) throw new Error(sent.reason);
+		const answers = await race(6, () =>
+			answerInvitation(admin.db, sent.invitation.id, 'accepted', by(bob.id)),
+		);
+		expect(answers.filter(({ ok }) => ok)).toHaveLength(1);
+	});
+
+	it('SEC-ORG-03: nobody creates more than the limit by asking at once', async () => {
+		const { id } = await person();
+		const slug = () =>
+			`o-${randomToken(16)
+				.toLowerCase()
+				.replace(/[^a-z0-9]/g, '')}`.slice(0, 30);
+		const results = await race(8, () =>
+			createRealm(
+				admin.db,
+				{ slug: slug(), displayName: 'Race', locale: 'en', registrationEnabled: true },
+				by(id),
+				3,
+			),
+		);
+		expect(results.filter(({ ok }) => ok)).toHaveLength(3);
 	});
 });
 

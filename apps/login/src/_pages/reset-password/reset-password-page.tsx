@@ -10,6 +10,7 @@ import type { AccountApi } from '../../shared/api/account-api';
 import { CheckInbox } from '../../shared/ui/check-inbox';
 import { GateLayout } from '../../shared/ui/gate-layout';
 import { Screen } from '../../shared/ui/screen';
+import { ToConsole } from '../../shared/ui/to-console';
 
 type Step =
 	| { readonly name: 'form' | 'done' | 'dead' | 'again' }
@@ -20,10 +21,16 @@ export interface ResetPasswordPageProps {
 	readonly token: string | null | undefined;
 	readonly minPasswordLength: number;
 	readonly account: AccountApi;
+	readonly consoleUrl: string;
 }
 
 /** Opened from a reset e-mail, and by the first administrator's link (F1.14). */
-export function ResetPasswordPage({ token, minPasswordLength, account }: ResetPasswordPageProps) {
+export function ResetPasswordPage({
+	token,
+	minPasswordLength,
+	account,
+	consoleUrl,
+}: ResetPasswordPageProps) {
 	const t = useTranslations();
 	const [step, setStep] = useState<Step>({ name: 'form' });
 	const deadLink = (
@@ -66,6 +73,7 @@ export function ResetPasswordPage({ token, minPasswordLength, account }: ResetPa
 				return (
 					<Screen announce title={t('reset.doneTitle')} text={t('reset.doneText')}>
 						<p className="-mt-4 text-muted-foreground">{t('reset.doneMfa')}</p>
+						<ToConsole href={consoleUrl} />
 					</Screen>
 				);
 			case 'dead':

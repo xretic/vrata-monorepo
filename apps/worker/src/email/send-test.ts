@@ -16,6 +16,7 @@ const CONTENT = {
 	subject: 'Vrata can send e-mail',
 	paragraphs: ['This is the test message you asked for.'],
 	closing: 'Nothing else happened, and there is nothing to do.',
+	origin: 'An operator of Vrata sent it from the command line.',
 };
 
 /** Returns the exit code. */

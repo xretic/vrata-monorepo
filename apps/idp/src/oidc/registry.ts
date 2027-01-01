@@ -26,6 +26,8 @@ export interface RealmProvider {
 	readonly settings: RealmSettings;
 	/** The realm has sign-in pages; otherwise it has the API for the backends of sites (ADR-0023). */
 	readonly signInPages: boolean;
+	/** Only invited addresses may register, and nobody is told which those are (ADR-0024). */
+	readonly invitedOnly: boolean;
 	readonly provider: Provider;
 	/** When a second factor is due (B1.16); absent where the realm has none. */
 	readonly mfa?: MfaPolicy;
@@ -67,6 +69,7 @@ export function createRealmProvider(
 	input: RealmProviderInput,
 	realmId: string,
 	settings: RealmSettings = realmSettings.parse({}),
+	invitedOnly = false,
 ): RealmProvider {
 	const provider = new Provider(
 		realmIssuer(input.publicAuthUrl, input.realm),
@@ -99,6 +102,7 @@ export function createRealmProvider(
 		realmId,
 		settings,
 		signInPages: input.signInPages,
+		invitedOnly,
 		provider,
 		authSessions: input.adapter(AUTH_SESSION_MODEL),
 		...(input.mfa === undefined ? {} : { mfa: input.mfa }),

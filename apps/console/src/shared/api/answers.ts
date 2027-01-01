@@ -15,6 +15,16 @@ export const clientSecretResponse = contract.clientSecretResponse.strip();
 export const userResponse = contract.userResponse.strip();
 export const userDetailsResponse = contract.userDetailsResponse.strip();
 export const userCommandResponse = contract.userCommandResponse.strip();
+export const memberResponse = contract.memberResponse.strip();
+export const memberChangedResponse = contract.memberChangedResponse.strip();
+export const invitationResponse = contract.invitationResponse.strip();
+export const receivedInvitationResponse = contract.receivedInvitationResponse
+	.extend({ realm: contract.receivedInvitationResponse.shape.realm.strip() })
+	.strip();
+export const invitationAnsweredResponse = contract.invitationAnsweredResponse.strip();
+export const meResponse = contract.meResponse
+	.extend({ account: userDetailsResponse.nullable() })
+	.strip();
 export const auditEventResponse = contract.auditEventResponse.strip();
 
 export const pageOf = <T extends z.ZodType>(item: T) =>

@@ -13,6 +13,8 @@ export interface MailContent {
 		readonly fallback: string;
 	};
 	readonly closing: string;
+	/** Who sent it: a site can call itself what it likes, and this line is ours. */
+	readonly origin: string;
 }
 
 const ENTITIES: Readonly<Record<string, string>> = {
@@ -32,6 +34,7 @@ const STYLE = {
 	button: 'display:inline-block;padding:10px 20px;background:#1f2328;color:#ffffff;border-radius:6px;text-decoration:none;font-weight:600',
 	small: 'margin:0 0 16px;font-size:13px;color:#59636e;word-break:break-all',
 	closing: 'margin:0;font-size:14px;color:#59636e',
+	origin: 'margin:24px 0 0;padding-top:16px;border-top:1px solid #d1d9e0;font-size:13px;color:#59636e',
 };
 
 export function renderHtml(content: MailContent): string {
@@ -46,6 +49,7 @@ export function renderHtml(content: MailContent): string {
 					`<p style="${STYLE.small}">${escape(action.fallback)}<br>${escape(action.url)}</p>`,
 				]),
 		`<p style="${STYLE.closing}">${escape(content.closing)}</p>`,
+		`<p style="${STYLE.origin}">${escape(content.origin)}</p>`,
 	];
 	return [
 		'<!doctype html>',
@@ -64,5 +68,6 @@ export function renderText(content: MailContent): string {
 		...content.paragraphs,
 		...(action === undefined ? [] : [`${action.label}:\n${action.url}`]),
 		content.closing,
+		`-- \n${content.origin}`,
 	].join('\n\n');
 }

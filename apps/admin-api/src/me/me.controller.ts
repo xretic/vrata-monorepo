@@ -6,17 +6,30 @@ import { Controller, Get } from '@nestjs/common';
 import type { MeResponse } from '@vrata/contracts/admin';
 import { Admin, AdminRoute, type AdminPrincipal } from '../auth/admin.guard.js';
 import { permissionsOf } from '../auth/permissions.js';
+import { InjectServices, userDetailsBody } from '../manage/http.js';
+import type { AdminServices } from '../manage/services.js';
 
 @Controller('me')
 export class MeController {
+	readonly #services: AdminServices;
+
+	constructor(@InjectServices() services: AdminServices) {
+		this.#services = services;
+	}
+
 	@Get()
-	@AdminRoute('read')
-	me(@Admin() admin: AdminPrincipal): MeResponse {
+	@AdminRoute('signed_in')
+	async me(@Admin() admin: AdminPrincipal): Promise<MeResponse> {
+		const account = await this.#services.getOwnAccount(admin.sub);
 		return {
 			sub: admin.sub,
-			roles: [...admin.roles],
-			permissions: [...permissionsOf(admin.roles)],
+			roles: [...admin.access.roles],
+			permissions: [
+				...permissionsOf(admin.access),
+				...(admin.mayCreateRealms ? ['create_realms'] : []),
+			],
 			mfa: admin.mfa,
+			account: account === undefined ? null : userDetailsBody(account),
 		};
 	}
 }

@@ -16,8 +16,15 @@ A person who wants to use Vrata for a site has no way to start.
 session, one client. What someone may do is decided by rows in our database and never by being in that realm: a new
 account can do nothing except create an organization or accept an invitation.
 
-**2. Registration there is a setting of the installation, off by default** (`VRATA_CONSOLE_REGISTRATION`). A company
-that runs Vrata for itself does not want strangers in its console; a hosted Vrata turns it on.
+**2. Registration there is a setting of the installation** (`VRATA_CONSOLE_REGISTRATION`), `invited` by default. A
+company that runs Vrata for itself does not want strangers in its console; a hosted Vrata sets `open`.
+
+| Value | Who can register for the console | Who can create an organization |
+|---|---|---|
+| `invited` | an address with an open invitation | operators with `write` |
+| `open` | anybody | everybody with an account |
+
+With `invited` a stranger who registers gets the same answer as everybody and no mail; the attempt is audited.
 
 **3. The way in**: register, confirm the e-mail, set up an authenticator app (SEC-AUTH-11 stays: a second factor for
 everybody in `system`), create an organization.
@@ -35,13 +42,17 @@ any other one. Roles:
 the permission **in the realm of the path**: the union of the operator's roles and the membership of that realm. A
 realm someone has nothing to do with answers `404`, like one that does not exist.
 
-**6. Whoever creates an organization becomes its owner**, in the same transaction. At most 3 organizations per
-person, counted under a lock. An organization always keeps at least one owner.
+**6. Whoever creates an organization becomes its owner**, in the same transaction. A person creates at
+most 3, ever, counted under a lock: nothing deletes an organization, so its name stays taken. Operators with `write`
+have no limit. Nobody can remove or demote the last owner whose account is active; an operator who disables that
+account can.
 
-**7. Invitations** go by e-mail, from an owner, with a role. The link holds 256 random bits, stored hashed, valid
-for 7 days, once. It counts only for a signed-in person whose **verified** address is the invited one: a forwarded
-link gives nothing. Creating, accepting and withdrawing are audited. The answer to the owner does not say whether
-the address has an account.
+**7. Invitations** go by e-mail, from an owner, with a role. **They hold no secret**: the mail leads to the list of
+organizations in the console, and the invitation is shown there to whoever is signed in with the invited address as
+their **verified** one. It is valid for 7 days, once; a new one replaces the open one; at most 20 per organization in
+24 hours. It is worth nothing once its sender may not invite any more, and is withdrawn when they are removed, get a
+lower role or are disabled. Creating, accepting,
+declining and withdrawing are audited. The answer to the owner does not say whether the address has an account.
 
 ## Alternatives considered
 
@@ -50,6 +61,7 @@ the address has an account.
 | Customers in `system`, membership per realm (chosen) | One console, one sign-in; a person can work in several organizations | Strangers and operators share a realm: rights must never follow from it |
 | A second realm for customers | Operators stay apart | Two issuers for admin-api and two clients for the console, or two consoles; an operator who is also a customer has two accounts |
 | Administrators as users of their own organization | Nothing shared between organizations | Whoever creates the organization has no account to do it with; the users of a site and its staff mix |
+| A secret link in the invitation | Works for somebody who signs in with another address | One more secret to store, expire and leak; who forwards the mail gives the role away |
 | Only operators create organizations | No new attack surface | Nobody can start alone |
 
 ## Consequences
@@ -57,9 +69,15 @@ the address has an account.
 - Threat: an account in `system` that anybody can open. Tests for access to somebody else's organization come first
   and cover every route of admin-api.
 - `GET /v1/realms` lists only the realms of the caller, unless an operator asks.
-- Open registration can be used to send mail to strangers. The limits and the proof of work of the login pages
-  already cover it; invitations get a limit per organization.
-- Losing every owner's second factor needs an operator, as today for administrators.
+- Open registration and invitations can be used to send mail to strangers, and the mail quotes the name of an
+  organization that its owner chose. The limits and the proof of work of the login pages cover the first; invitations
+  have a limit per organization, and only somebody with a second factor can send one.
+- The site of such an organization registers people through the API and so has our sender write to any address, with a
+  link to its own page. Nobody has vouched for it. The worker sends at most 500 such mails a day for an
+  organization that somebody made for themselves, and ten an hour from all of them to an address that is not
+  confirmed. Names with an address in them or close to ours are refused, which stops easy tricks only; the last line of every mail says which site it is from.
+- Short names of organizations and client IDs are unique in the installation, so trying one shows whether it is taken.
+- An owner who lost the second factor needs an operator, as today administrators do: the job `recover-admin` ([deployment](../architecture/deployment.md)).
 - Changes the last point of [ADR-0010](0010-realms-from-day-one.md): realms are created in Phase 1, by the people who
   need them. B4.1 (organizations inside a realm) stays a different feature.
 - Row-level security on `realm_id` (B3.2) becomes more important, and should follow soon.

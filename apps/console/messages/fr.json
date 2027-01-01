@@ -13,7 +13,7 @@
 		"menu": "Menu",
 		"settings": "Réglages",
 		"sections": "Rubriques",
-		"realm": "Realm",
+		"realm": "Organisation",
 		"cancel": "Annuler",
 		"copy": "Copier",
 		"copied": "Copié",
@@ -28,23 +28,27 @@
 			"not_found": "Cet élément n’existe plus. Rechargez la page.",
 			"conflict": "Cela contredit ce qui est déjà enregistré. Rechargez la page.",
 			"invalid_request": "Le serveur a refusé ces données. Vérifiez les champs et réessayez.",
-			"signed_out": "Votre session a pris fin. Reconnexion en cours…"
+			"signed_out": "Votre session a pris fin. Reconnexion en cours…",
+			"too_many": "Trop de requêtes. Patientez un peu et réessayez."
 		},
 		"signOut": "Se déconnecter",
 		"breadcrumb": "Fil d’Ariane",
 		"organization": "Organisation",
 		"backToConsole": "Retour à la console",
-		"accountMenu": "Menu du compte"
+		"accountMenu": "Menu du compte",
+		"allOrganizations": "Toutes les organisations",
+		"email": "E-mail"
 	},
 	"nav": {
 		"applications": "Applications",
 		"users": "Utilisateurs",
+		"members": "Équipe",
 		"audit": "Journal"
 	},
 	"notFound": {
 		"title": "Cette page n’existe pas",
 		"text": "Elle a peut-être été supprimée, ou l’adresse contient une erreur.",
-		"home": "Aller aux applications"
+		"home": "Aller à la console"
 	},
 	"failed": {
 		"title": "La console ne peut pas charger cette page",
@@ -58,7 +62,7 @@
 	},
 	"noAccess": {
 		"title": "Vous n’avez pas accès à cette console",
-		"text": "Votre compte n’a pas de rôle d’administrateur. Demandez-en un à un autre administrateur."
+		"text": "Votre compte ne peut plus utiliser la console. Adressez-vous à ses responsables."
 	},
 	"applications": {
 		"showList": "Toutes les applications",
@@ -199,13 +203,20 @@
 			"user_login": "Connexion",
 			"user_rate_limited": "Trop de tentatives, bloqué",
 			"user_registered": "Compte créé",
-			"user_registration_attempted": "Inscription avec un e-mail déjà pris",
+			"user_registration_attempted": "Inscription sans création de compte",
 			"user_email_verified": "E-mail vérifié",
 			"user_password_reset_requested": "Réinitialisation du mot de passe demandée",
 			"user_password_reset": "Mot de passe réinitialisé",
 			"user_disabled": "Utilisateur désactivé",
 			"user_enabled": "Utilisateur activé",
-			"user_sessions_revoked": "Sessions fermées"
+			"user_sessions_revoked": "Sessions fermées",
+			"member_invited": "Invitation dans l’équipe",
+			"member_invitation_withdrawn": "Invitation retirée",
+			"member_invitation_declined": "Invitation refusée",
+			"member_joined": "Entrée dans l’équipe",
+			"member_role_changed": "Rôle modifié",
+			"member_removed": "Retrait de l’équipe",
+			"member_left": "Départ de l’équipe"
 		}
 	},
 	"settings": {
@@ -218,15 +229,80 @@
 	"roles": {
 		"owner": {
 			"name": "Propriétaire",
-			"text": "Peut tout modifier, y compris les administrateurs et la console elle-même."
+			"text": "Peut tout modifier, y compris les administrateurs et la console elle-même.",
+			"member": "Peut tout modifier ici et décide qui fait partie de l’équipe."
 		},
 		"admin": {
 			"name": "Administrateur",
-			"text": "Peut modifier les organisations, leurs applications et leurs utilisateurs, mais pas les autres administrateurs."
+			"text": "Peut modifier les organisations, leurs applications et leurs utilisateurs, mais pas les autres administrateurs.",
+			"member": "Peut modifier les applications et les utilisateurs, mais pas l’équipe."
 		},
 		"viewer": {
 			"name": "Lecteur",
-			"text": "Peut tout consulter sans rien modifier."
+			"text": "Peut tout consulter sans rien modifier.",
+			"member": "Peut tout consulter sans rien modifier."
 		}
+	},
+	"organizations": {
+		"nextPage": "Page suivante",
+		"title": "Organisations",
+		"text": "Une organisation réunit les applications et les utilisateurs d’un même produit. Chacune a sa propre équipe.",
+		"create": "Créer une organisation",
+		"invitations": "Vos invitations",
+		"invitedBy": "{email} vous invite dans l’équipe. Rôle : {role}.",
+		"invitedAs": "Vous êtes invité dans l’équipe. Rôle : {role}.",
+		"validUntil": "Valable jusqu’au {date}",
+		"accept": "Accepter",
+		"decline": "Refuser",
+		"emptyTitle": "Vous n’êtes encore dans aucune organisation",
+		"emptyText": "Créez la vôtre ou demandez à quelqu’un de vous inviter.",
+		"emptyInvited": "Seuls les responsables de ce serveur créent des organisations. Demandez à un propriétaire d’inviter {email}."
+	},
+	"newOrganization": {
+		"title": "Nouvelle organisation",
+		"name": "Nom",
+		"nameHint": "Vos utilisateurs le voient dans les e-mails. Il n’est pas encore modifiable.",
+		"nameMissing": "Saisissez un nom.",
+		"nameInvalid": "Choisissez un nom sans adresse web ni e-mail. « Vrata » est réservé.",
+		"slug": "Nom court",
+		"slugHint": "Il figure dans l’adresse de l’API et dans chaque jeton. Il ne change jamais.",
+		"slugInvalid": "Utilisez de 2 à 32 lettres minuscules sans accent, chiffres ou tirets, avec une lettre ou un chiffre au début et à la fin. Des noms comme « admin » sont réservés.",
+		"slugTaken": "Ce nom court est déjà pris. Choisissez-en un autre.",
+		"locale": "Langue des e-mails",
+		"registration": "Chacun peut s’inscrire",
+		"registrationHint": "Laissez cette option si votre site a un formulaire d’inscription. Sans elle, l’organisation n’aura pas d’utilisateurs, et ce choix n’est pas encore modifiable.",
+		"submit": "Créer l’organisation",
+		"tooMany": "Vous avez déjà créé autant d’organisations qu’une personne peut en créer.",
+		"next": "Et ensuite",
+		"nextOwner": "Vous en devenez propriétaire et pouvez tout y modifier.",
+		"nextApplication": "Ajoutez une application : votre serveur reçoit un identifiant et un secret pour l’API.",
+		"nextTeam": "Invitez vos collègues dans l’équipe par e-mail."
+	},
+	"members": {
+		"title": "Équipe",
+		"text": "Les personnes qui gèrent cette organisation dans la console. Les utilisateurs de votre site sont sur la page Utilisateurs.",
+		"people": "Personnes",
+		"you": "Vous",
+		"role": "Rôle",
+		"roleOf": "Rôle de {email}",
+		"remove": "Retirer",
+		"removeOne": "Retirer {email}",
+		"askTitle": "Retirer {email} de l’équipe ?",
+		"askText": "Cette personne perd aussitôt l’accès à l’organisation. Vous pourrez l’inviter de nouveau.",
+		"lastOwner": "Une organisation a besoin d’un propriétaire. Nommez d’abord quelqu’un d’autre.",
+		"open": "Invitations en attente",
+		"waiting": "{role}, valable jusqu’au {date}",
+		"withdraw": "Retirer",
+		"withdrawOne": "Retirer l’invitation de {email}",
+		"inviteTitle": "Inviter une personne",
+		"emailHint": "Elle accepte dans la console, connectée avec cette adresse.",
+		"emailInvalid": "Saisissez une adresse e-mail, par exemple nom@example.com.",
+		"invite": "Envoyer l’invitation",
+		"sent": "Invitation envoyée à {email}.",
+		"alreadyMember": "Cette personne fait déjà partie de l’équipe.",
+		"tooMany": "Cette organisation a envoyé trop d’invitations aujourd’hui. Réessayez demain.",
+		"leave": "Quitter l’organisation",
+		"leaveTitle": "Quitter {name} ?",
+		"leaveText": "Vous perdez aussitôt l’accès. Seul un propriétaire peut vous réinviter."
 	}
 }

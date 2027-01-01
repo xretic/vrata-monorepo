@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import type { Request } from '@playwright/test';
+import type { Page, Request } from '@playwright/test';
 import {
 	checkAccessibility,
 	codeFrom,
@@ -9,8 +9,10 @@ import {
 	openConsole,
 	ORIGINS,
 	PASSWORD,
+	started,
 	test,
 	title,
+	uniqueEmail,
 } from './helpers.ts';
 
 const users = `${ORIGINS.console}/realms/default/users`;
@@ -128,7 +130,7 @@ test('finds a user, ends their sessions and disables them', async ({ page }) => 
 	await page.getByRole('link', { name: /carol@example\.test/ }).click();
 	await expect(page.getByText('Active, can sign in')).toBeVisible();
 	const trail = page.getByRole('navigation', { name: 'Breadcrumb' });
-	await expect(trail).toContainText('Realm: default');
+	await expect(trail).toContainText('Organization: default');
 	await trail.getByRole('link', { name: 'Users' }).click();
 	await expect(title(page, 'Choose a user')).toBeVisible();
 	await expect(trail.getByRole('link')).toHaveCount(0);
@@ -190,15 +192,106 @@ test('the account menu shows who is signed in and leads to the settings', async 
 	await page.getByRole('main').getByRole('button', { name: 'Dark theme' }).click();
 	await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
 	await page.getByRole('link', { name: 'Back to the console' }).click();
-	await expect(page.getByRole('navigation', { name: 'Sections' })).toBeVisible();
+	// To the applications of the only organization, or to the list when other tests have made more.
+	await expect(page).toHaveURL(/\/(realms\/default\/applications.*|organizations)$/);
 });
 
-test('tells someone without a role, and lets them leave', async ({ page }) => {
-	await openConsole(page, users, 'nobody@example.test');
-	await expect(title(page, 'You can’t use this console')).toBeVisible();
+/** Creates an account for the console, up to the first page behind the sign-in. */
+async function signUp(page: Page, email: string, start = `${ORIGINS.console}/`) {
+	await page.goto(start);
+	await page.getByRole('button', { name: 'Create an account' }).click();
+	await page.getByLabel('Email').fill(email);
+	await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
+	await page.getByRole('button', { name: 'Create account' }).click();
+	await expect(title(page, 'Check your email')).toBeVisible();
+	await page.goto(await linkFor(email));
+	await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
+	await page.getByRole('button', { name: 'Confirm email' }).click();
+	await expect(title(page, 'Email confirmed')).toBeVisible();
+	await page.getByRole('link', { name: 'Open the console' }).click();
+	await enterPassword(page, email);
+	await page.getByRole('button', { name: 'Set up now' }).click();
+	const key = await page.getByText(/^([A-Z2-7]{4} ){7}[A-Z2-7]{4}$/).innerText();
+	await page.getByLabel('6-digit code').fill(codeFrom(key.replaceAll(' ', '')));
+	await page.getByRole('button', { name: 'Confirm' }).click();
+	await started(page);
+}
+
+test('a new account has no rights until it creates its own organization', async ({ page }) => {
+	const slug = `shop-${crypto.randomUUID().slice(0, 8)}`;
+	await signUp(page, uniqueEmail('founder'));
+	await expect(title(page, 'Organizations')).toBeVisible();
+	await expect(page.getByText('You’re not in any organization yet')).toBeVisible();
 	await checkAccessibility(page);
-	await page.getByRole('button', { name: 'Sign out' }).click();
-	await expect(title(page, 'Sign out?')).toBeVisible();
+	// Organizations of others do not exist for them, whatever address they type.
+	for (const path of ['default/users', 'system/users', 'default/members', 'default/audit']) {
+		await page.goto(`${ORIGINS.console}/realms/${path}`);
+		await expect(title(page, 'This page doesn’t exist')).toBeVisible();
+	}
+	const read = await page.request.get(`${ORIGINS.console}/api/realms/default/users`);
+	expect(read.status()).toBe(404);
+
+	await page.getByRole('link', { name: 'Go to the console' }).click();
+	await page.getByRole('link', { name: 'Create organization' }).click();
+	const shortName = page.getByLabel('Short name');
+	await started(page);
+	await page.getByRole('textbox', { name: 'Name', exact: true }).fill('My Šhop');
+	await expect(shortName).toHaveValue('my-shop');
+	await shortName.fill('admin');
+	const submit = page.getByRole('button', { name: 'Create organization' });
+	await submit.click();
+	await expect(page.getByText('Names such as “admin” are reserved.')).toBeVisible();
+	await checkAccessibility(page);
+	await shortName.fill(slug);
+	await submit.click();
+	await expect(page).toHaveURL(`${ORIGINS.console}/realms/${slug}/applications`);
+	await expect(page.getByRole('link', { name: 'Add application' })).toBeVisible();
+	await page.getByRole('button', { name: /Account menu/ }).click();
+	await expect(page.locator('#user-menu').getByText('Owner')).toBeVisible();
+});
+
+test('an owner invites a person, who joins, and removes them again', async ({ page, browser }) => {
+	const slug = `team-${crypto.randomUUID().slice(0, 8)}`;
+	const guest = uniqueEmail('guest');
+	await openConsole(page, `${ORIGINS.console}/organizations/new`);
+	await page.getByRole('textbox', { name: 'Name', exact: true }).fill('Team');
+	await page.getByLabel('Short name').fill(slug);
+	await page.getByRole('button', { name: 'Create organization' }).click();
+	await page.getByRole('link', { name: 'Team', exact: true }).click();
+	await expect(title(page, 'Team')).toBeVisible();
+	await page.getByLabel('Email').fill(guest);
+	await page.getByRole('button', { name: 'Send invitation' }).click();
+	await expect(page.getByText(`Invitation sent to ${guest}.`)).toBeVisible();
+	await expect(page.getByRole('button', { name: /Withdraw the invitation/ })).toBeVisible();
+	await checkAccessibility(page);
+	// The only owner stays.
+	await page.getByRole('button', { name: 'Leave the organization' }).click();
+	await page.getByRole('alertdialog').getByRole('button', { name: /Leave/ }).click();
+	await expect(page.getByText('An organization needs an owner.')).toBeVisible();
+
+	const context = await browser.newContext({ ignoreHTTPSErrors: true });
+	const theirs = await context.newPage();
+	await signUp(theirs, guest, await linkFor(guest));
+	await expect(theirs.getByText(/admin@example\.test invites you/)).toBeVisible();
+	await checkAccessibility(theirs);
+	await theirs.getByRole('button', { name: 'Accept' }).click();
+	await expect(theirs).toHaveURL(`${ORIGINS.console}/realms/${slug}/applications`);
+	await expect(theirs.getByRole('link', { name: 'Add application' })).toBeHidden();
+	await theirs.goto(`${ORIGINS.console}/realms/${slug}/members`);
+	await expect(theirs.getByRole('main').getByText(guest)).toBeVisible();
+	await expect(theirs.getByRole('button', { name: 'Send invitation' })).toBeHidden();
+
+	await page.reload();
+	await page.getByRole('combobox', { name: `Role of ${guest}` }).selectOption('admin');
+	await theirs.goto(`${ORIGINS.console}/realms/${slug}/applications`);
+	await expect(theirs.getByRole('link', { name: 'Add application' })).toBeVisible();
+	await page.getByRole('button', { name: `Remove ${guest}` }).click();
+	await checkAccessibility(page);
+	await page.getByRole('alertdialog').getByRole('button', { name: 'Remove' }).click();
+	await expect(page.getByText(guest)).toHaveCount(0);
+	await theirs.reload();
+	await expect(title(theirs, 'This page doesn’t exist')).toBeVisible();
+	await context.close();
 });
 
 test('the first administrator sets a password and an authenticator app', async ({ page }) => {

@@ -14,7 +14,8 @@
 		"unavailable": "We can’t reach the server. Check your connection and try again.",
 		"tooMany": "Too many attempts. Wait a few minutes and try again.",
 		"breadcrumb": "Breadcrumb",
-		"signIn": "Sign in"
+		"signIn": "Sign in",
+		"toConsole": "Open the console"
 	},
 	"home": {
 		"title": "Start from your app",
@@ -67,7 +68,8 @@
 		"text": "You’ll use it to sign in to {app}.",
 		"submit": "Create account",
 		"have": "I already have an account",
-		"closed": "This app isn’t accepting new accounts right now."
+		"closed": "This app isn’t accepting new accounts right now.",
+		"invited": "New accounts are by invitation. Use the address your invitation was sent to."
 	},
 	"newPassword": {
 		"label": "New password",
@@ -82,6 +84,7 @@
 	"inbox": {
 		"title": "Check your email",
 		"signUp": "We sent a message to <mail>{email}</mail>. Follow the steps in it within 24 hours.",
+		"signUpInvited": "If <mail>{email}</mail> has an invitation, we sent a message to it. Follow the steps in it within 24 hours.",
 		"reset": "If <mail>{email}</mail> has an account, we sent a link to it. It works once, for 30 minutes.",
 		"help": "Nothing there? Look in the spam folder, or check the address for typos.",
 		"other": "Use a different email"
@@ -96,7 +99,7 @@
 		"text": "Saving it signs you out on every device.",
 		"submit": "Save password",
 		"doneTitle": "Password saved",
-		"doneText": "You’re signed out on every device. Go back to your app and sign in with the new password.",
+		"doneText": "You’re signed out on every device. Sign in with the new password.",
 		"doneMfa": "If you use an authenticator app, you’ll still need its code."
 	},
 	"verify": {
@@ -106,7 +109,7 @@
 		"wrong": "That isn’t the password of this account. If you didn’t choose it, set a new one.",
 		"unknown": "I don’t know the password",
 		"doneTitle": "Email confirmed",
-		"doneText": "Go back to your app and sign in. You can close this page."
+		"doneText": "You can sign in now."
 	},
 	"deadLink": {
 		"title": "This link no longer works",

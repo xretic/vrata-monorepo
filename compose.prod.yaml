@@ -30,6 +30,8 @@ x-common-env: &common-env
   NODE_ENV: production
   VRATA_PUBLIC_AUTH_URL: https://${VRATA_AUTH_HOST:?set VRATA_AUTH_HOST}
   VRATA_PUBLIC_CONSOLE_URL: https://${VRATA_CONSOLE_HOST:?set VRATA_CONSOLE_HOST}
+  # Who may open an account for the console: `invited` or `open` (ADR-0024).
+  VRATA_CONSOLE_REGISTRATION: ${VRATA_CONSOLE_REGISTRATION:-invited}
   VRATA_DATABASE_HOST: postgres
   VRATA_DATABASE_PORT: '5432'
   VRATA_DATABASE_NAME: vrata

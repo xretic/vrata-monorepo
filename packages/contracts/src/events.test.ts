@@ -15,6 +15,7 @@ describe('domain event catalog', () => {
 
 	it('contains the v1 events of ADR-0017 and later tasks', () => {
 		expect([...EVENT_TYPES].sort()).toEqual([
+			'member.invited',
 			'realm.changed',
 			'session.revoked',
 			'user.created',
@@ -33,7 +34,9 @@ describe('domain event catalog', () => {
 				? { slug: 'acme' }
 				: type === 'session.revoked'
 					? { userId, reason: 'logout' }
-					: { userId };
+					: type === 'member.invited'
+						? { invitationId: userId }
+						: { userId };
 		expect(parseDomainEvent(type, valid)).toEqual({
 			ok: true,
 			event: { type, payload: valid },

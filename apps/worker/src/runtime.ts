@@ -6,6 +6,7 @@ import type { WorkerConfig } from '@vrata/config';
 import {
 	createDatabase,
 	findEmailLinkPages,
+	findInvitationMail,
 	findMailRecipient,
 	mintEmailToken,
 	outboxBacklog,
@@ -36,7 +37,10 @@ export interface WorkerRuntime {
 }
 
 export function createWorkerRuntime(
-	config: Pick<WorkerConfig, 'database' | 'mail' | 'publicAuthUrl' | 'valkey' | 'vrataEnv'>,
+	config: Pick<
+		WorkerConfig,
+		'database' | 'mail' | 'publicAuthUrl' | 'publicConsoleUrl' | 'valkey' | 'vrataEnv'
+	>,
 	/** From extensions; our own are always there. */
 	extensions: readonly EventSubscriber[],
 	logger: Logger,
@@ -65,6 +69,8 @@ export function createWorkerRuntime(
 		metrics: otelMailMetrics(),
 		logger,
 		publicAuthUrl: config.publicAuthUrl,
+		publicConsoleUrl: config.publicConsoleUrl,
+		findInvitation: (realmId, invitationId) => findInvitationMail(db, realmId, invitationId),
 		findRecipient: (realmId, userId) => findMailRecipient(db, realmId, userId),
 		findLinkPages: (realmId, clientId) => findEmailLinkPages(db, realmId, clientId),
 		mintToken: (realmId, userId, purpose) => mintEmailToken(db, realmId, userId, purpose),

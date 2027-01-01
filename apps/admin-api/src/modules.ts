@@ -11,8 +11,10 @@ import { AuditController } from './manage/audit.controller.js';
 import { CAPABILITIES, CapabilitiesController } from './manage/capabilities.controller.js';
 import { ClientsController } from './manage/clients.controller.js';
 import { ADMIN_SERVICES } from './manage/http.js';
+import { MembersController } from './manage/members.controller.js';
 import { RealmsController } from './manage/realms.controller.js';
 import { UsersController } from './manage/users.controller.js';
+import { InvitationsController } from './me/invitations.controller.js';
 import { MeController } from './me/me.controller.js';
 import type { AdminApiDeps } from './runtime.js';
 
@@ -29,6 +31,8 @@ class V1Module {
 				ClientsController,
 				UsersController,
 				AuditController,
+				MembersController,
+				InvitationsController,
 			],
 			providers: [
 				AdminGuard,
