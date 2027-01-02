@@ -76,6 +76,20 @@ organizations: the right choice when a company runs Vrata for itself. With `VRAT
 in `/etc/vrata/vrata.env` anybody registers and, once the address is confirmed, creates up to three organizations of their own
 ([ADR-0024](../adr/0024-self-service-organizations.md)). Either way everybody sees only their own ones.
 
+## Legal pages
+
+The sign-in app has three pages in all 20 languages: `/legal/cookies`, which lists every cookie, `/legal/privacy` and
+`/legal/terms`. Vrata sets only cookies that are needed or that keep a choice of the visitor, so the short notice about
+them asks for nothing. **If you add anything that tracks people, this is no longer true and you need their consent first.**
+
+The texts say what the software does with the accounts of the console. They name nobody: not who runs the installation,
+nor how to reach them, nor the hosting company, nor Resend, which sends the e-mails. **Once people outside your own team
+can open an account, the law usually wants them to know all that** (in the EU, Art. 13 GDPR). Then write pages of your
+own, have a lawyer read them, and set `VRATA_PRIVACY_URL` and `VRATA_TERMS_URL` in `/etc/vrata/vrata.env`: the links
+lead there, and the built-in pages are gone.
+
+The users of your sites never see these pages. Each site needs its own.
+
 ## E-mail
 
 The worker sends through [Resend](https://resend.com) ([ADR-0020](../adr/0020-email-through-resend.md)).
