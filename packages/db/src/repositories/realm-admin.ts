@@ -21,9 +21,16 @@ export interface RealmSummary {
 }
 
 /** What an owner may change about it, besides the name and the picture. */
-export interface RealmProfile {
+interface RealmProfile {
 	readonly locale: RealmSettings['locale'];
 	readonly registrationEnabled: boolean;
+}
+
+/** What is left out stays as it is at the moment of the change. */
+export interface RealmChange {
+	readonly displayName?: string | undefined;
+	readonly locale?: RealmProfile['locale'] | undefined;
+	readonly registrationEnabled?: boolean | undefined;
 }
 
 export interface RealmListItem extends RealmSummary {
@@ -182,12 +189,24 @@ export function updateRealm(
 	db: Database,
 	realmId: string,
 	slug: string,
-	input: RealmProfile & { readonly displayName: string },
+	change: RealmChange,
 	actor: AdminActor,
 ): Promise<boolean> {
-	const { displayName, locale, registrationEnabled } = input;
 	return withEvents(db, async (tx) => {
 		const allowed = await mayChange(tx, realmId, actor.adminId, 'manage_organization');
+		const [current] = await tx
+			.select({ displayName: realms.displayName, settings: realms.settings })
+			.from(realms)
+			.where(eq(realms.id, realmId))
+			// Two changes of different fields must not undo each other (avatars.ts says why not `update`).
+			.for('no key update');
+		if (current === undefined) throw new Error('updateRealm: no such realm');
+		const before = profileOf(current.settings);
+		const {
+			displayName = current.displayName,
+			locale = before.locale,
+			registrationEnabled = before.registrationEnabled,
+		} = change;
 		const [row] = await tx
 			.select({
 				changed: sql<boolean>`vrata.set_realm_profile(${realms.id}, ${displayName}, ${locale}, ${registrationEnabled})`,
@@ -205,7 +224,7 @@ export function updateRealm(
 				targetType: 'realm',
 				targetId: slug,
 				outcome: changed ? 'success' : 'failure',
-				details: changed ? { displayName, locale, registrationEnabled } : {},
+				details: changed ? { ...change } : {},
 				...(actor.requestId === undefined ? {} : { requestId: actor.requestId }),
 			},
 			// The idp keeps the settings in memory.

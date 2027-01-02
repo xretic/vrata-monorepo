@@ -3338,11 +3338,6 @@
             "description": "Absolute https URL without fragment, credentials or wildcard."
           }
         },
-        "required": [
-          "name",
-          "verifyEmailUri",
-          "resetPasswordUri"
-        ],
         "additionalProperties": false
       },
       "Invitation": {
@@ -4114,11 +4109,6 @@
             ]
           }
         },
-        "required": [
-          "displayName",
-          "registrationEnabled",
-          "locale"
-        ],
         "additionalProperties": false
       },
       "ReceivedInvitationPage": {
@@ -4426,7 +4416,24 @@
               }
             ]
           },
-          "permissions": {
+          "grant": {
+            "maxItems": 8,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "view_users",
+                "view_audit",
+                "manage_applications",
+                "manage_users",
+                "manage_credentials",
+                "manage_members",
+                "manage_roles",
+                "manage_organization"
+              ]
+            }
+          },
+          "revoke": {
             "maxItems": 8,
             "type": "array",
             "items": {
@@ -4444,11 +4451,6 @@
             }
           }
         },
-        "required": [
-          "name",
-          "color",
-          "permissions"
-        ],
         "additionalProperties": false
       },
       "RolesUpdate": {

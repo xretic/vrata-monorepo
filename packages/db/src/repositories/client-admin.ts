@@ -21,6 +21,9 @@ export interface ClientSpec {
 	readonly resetPasswordUri: string;
 }
 
+/** What is left out stays as it is at the moment of the change. */
+export type ClientChange = { readonly [Key in keyof ClientSpec]?: ClientSpec[Key] | undefined };
+
 export interface ClientSummary {
 	readonly clientId: string;
 	readonly name: string;
@@ -187,7 +190,7 @@ export async function updateClient(
 	db: Database,
 	realmId: string,
 	clientId: string,
-	{ name, verifyEmailUri, resetPasswordUri }: ClientSpec,
+	change: ClientChange,
 	actor: AdminActor,
 ): Promise<UpdateClientResult> {
 	const audit = auditOf(realmId, clientId, 'client.updated', actor);
@@ -206,6 +209,12 @@ export async function updateClient(
 		if (await isSystem(tx, realmId)) return refuse('system_realm');
 		if (!(await mayChange(tx, realmId, actor.adminId, 'manage_applications')))
 			return refuse('forbidden');
+		const before = summaryOf(current);
+		const {
+			name = before.name,
+			verifyEmailUri = before.verifyEmailUri,
+			resetPasswordUri = before.resetPasswordUri,
+		} = change;
 		const [row] = await tx
 			.update(oidcClients)
 			.set({
@@ -217,7 +226,6 @@ export async function updateClient(
 			.where(own(realmId, clientId))
 			.returning(columns);
 		if (row === undefined) return refuse('not_found');
-		const before = summaryOf(current);
 		return {
 			result: { ok: true, client: summaryOf(row) },
 			audit: audit('success', {

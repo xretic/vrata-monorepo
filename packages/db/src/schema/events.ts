@@ -33,6 +33,10 @@ export const domainEvents = vrata.table(
 		index('domain_events_undispatched_idx')
 			.on(table.occurredAt, table.id)
 			.where(sql`dispatched_at is null`),
+		// The purge looks for the old ones of these.
+		index('domain_events_dispatched_idx')
+			.on(table.dispatchedAt)
+			.where(sql`dispatched_at is not null`),
 		index('domain_events_realm_idx').on(table.realmId, table.occurredAt),
 		check('domain_events_type_format', sql`type ~ '^[a-z]+\\.[a-z_]+$'`),
 		check('domain_events_version_positive', sql`version > 0`),

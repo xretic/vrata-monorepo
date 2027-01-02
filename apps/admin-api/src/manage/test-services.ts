@@ -186,13 +186,18 @@ export function fakeServices() {
 			secrets.set(input.clientId, secret);
 			return Promise.resolve({ ok: true, client, secret });
 		},
-		updateClient: (realmId, clientId, spec, actor) => {
-			record('updateClient', [realmId, clientId, spec], actor);
+		updateClient: (realmId, clientId, change, actor) => {
+			record('updateClient', [realmId, clientId, change], actor);
 			const current = clients.get(clientId);
 			if (realmId === SYSTEM_ID)
 				return Promise.resolve({ ok: false, reason: 'system_realm' });
 			if (current === undefined) return Promise.resolve({ ok: false, reason: 'not_found' });
-			const client = { ...current, ...spec };
+			const client = {
+				...current,
+				name: change.name ?? current.name,
+				verifyEmailUri: change.verifyEmailUri ?? current.verifyEmailUri,
+				resetPasswordUri: change.resetPasswordUri ?? current.resetPasswordUri,
+			};
 			clients.set(clientId, client);
 			return Promise.resolve({ ok: true, client });
 		},

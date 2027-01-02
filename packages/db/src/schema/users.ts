@@ -58,6 +58,7 @@ export const users = vrata.table(
 		uniqueIndex('users_realm_email_key').on(table.realmId, table.email),
 		// Target of composite foreign keys that keep related rows inside one realm.
 		unique('users_realm_id_id_key').on(table.realmId, table.id),
+		index('users_email_prefix_idx').on(table.realmId, sql`lower(email::text) text_pattern_ops`),
 		index('users_avatar_idx')
 			.on(table.realmId, table.avatar)
 			.where(sql`avatar is not null`),
