@@ -24,12 +24,12 @@ import { relayOnce } from '../src/repositories/outbox.js';
 import { completePasswordReset } from '../src/repositories/password-reset.js';
 import { createRealm } from '../src/repositories/realm-admin.js';
 import { findRealmBySlug } from '../src/repositories/realms.js';
-import { registerUser } from '../src/repositories/registration.js';
+import { registerUser, verifyEmail } from '../src/repositories/registration.js';
 import { rewrapSecrets } from '../src/repositories/rewrap.js';
 import { setUserRoles } from '../src/repositories/roles.js';
 import { ensureSigningKeys, rotateSigningKeys } from '../src/repositories/signing-keys.js';
 import { attemptTotp, startTotpEnrollment } from '../src/repositories/totp.js';
-import { setUserStatus } from '../src/repositories/user-admin.js';
+import { setUserPassword, setUserStatus } from '../src/repositories/user-admin.js';
 import { connect, race, rawPool, sleep } from './stack.js';
 
 const idp = connect('vrata_idp');
@@ -246,6 +246,56 @@ describe('organizations of people (ADR-0024)', () => {
 			});
 			expect(results.every(({ ok }) => ok)).toBe(true);
 		}
+	});
+
+	it('SEC-AUTH-06: a link from a mail and an administrator change one user in turn', async () => {
+		const realm = await newRealm();
+		const ann = await person();
+		await own(realm, [ann]);
+		for (const purpose of ['reset_password', 'verify_email'] as const) {
+			const email = `${purpose}@example.test`;
+			const { userId } = await registerUser(idp.db, {
+				realmId: realm,
+				email,
+				passwordHash: OLD,
+			});
+			const token = await mintEmailToken(worker.db, realm, { userId, email }, purpose);
+			let started = (): void => undefined;
+			const isStarted = new Promise<void>((done) => (started = done));
+			// A password is hashed while the transaction is open: long enough for somebody to press a button.
+			const work = async () => {
+				started();
+				await sleep(500);
+			};
+			const link =
+				purpose === 'reset_password'
+					? completePasswordReset(idp.db, realm, token, async () => {
+							await work();
+							return { ok: true, hash: NEW };
+						})
+					: verifyEmail(idp.db, realm, token, async () => {
+							await work();
+							return true;
+						});
+			const change = isStarted.then(() =>
+				setUserPassword(admin.db, realm, userId, NEW, by(ann.id)),
+			);
+			expect(await Promise.all([link, change])).toMatchObject([{ ok: true }, { ok: true }]);
+		}
+	});
+
+	it('a new link and an administrator do not block each other', async () => {
+		const realm = await newRealm();
+		const ann = await person();
+		await own(realm, [ann]);
+		const email = 'links@example.test';
+		const { userId } = await registerUser(idp.db, { realmId: realm, email, passwordHash: OLD });
+		for (let round = 0; round < 10; round += 1)
+			await race<unknown>(8, (index) =>
+				index % 2
+					? mintEmailToken(worker.db, realm, { userId, email }, 'reset_password')
+					: setUserPassword(admin.db, realm, userId, NEW, by(ann.id)),
+			);
 	});
 
 	it('SEC-ORG-02: an invitation is used once', async () => {
