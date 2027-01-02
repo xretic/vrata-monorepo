@@ -69,7 +69,9 @@
 		"submit": "Konto erstellen",
 		"have": "Ich habe schon ein Konto",
 		"closed": "Für diese App können gerade keine neuen Konten erstellt werden.",
-		"invited": "Neue Konten gibt es nur auf Einladung. Verwenden Sie die Adresse, an die Ihre Einladung ging."
+		"invited": "Neue Konten gibt es nur auf Einladung. Verwenden Sie die Adresse, an die Ihre Einladung ging.",
+		"terms": "Mit dem Erstellen eines Kontos akzeptieren Sie die <link>Nutzungsbedingungen</link>.",
+		"privacy": "Was wir speichern, steht in der <link>Datenschutzerklärung</link>."
 	},
 	"newPassword": {
 		"label": "Neues Passwort",
@@ -129,5 +131,46 @@
 	"expired": {
 		"title": "Diese Anmeldung ist abgelaufen",
 		"text": "Gehen Sie zurück zu Ihrer App und beginnen Sie neu. Es ist nichts verloren."
+	},
+	"legal": {
+		"cookies": "Cookies",
+		"privacy": "Datenschutz",
+		"terms": "Nutzungsbedingungen",
+		"newTab": "(öffnet in einem neuen Tab)",
+		"bannerText": "Wir verwenden nur notwendige Cookies: für die Anmeldung und Ihre Sprache. Kein Tracking, keine Werbung.",
+		"bannerMore": "Welche?",
+		"bannerOk": "Verstanden",
+		"cookiesText": "Vrata setzt nur Cookies, die für den Betrieb nötig sind oder Ihre Auswahl speichern. Keines verfolgt Sie, und kein anderes Unternehmen setzt hier Cookies. Sie können sie jederzeit im Browser löschen: Dann werden Sie abgemeldet, und Sprache und Design werden zurückgesetzt.",
+		"cookieName": "Name",
+		"cookiePurpose": "Zweck",
+		"cookieTime": "Höchstens gespeichert",
+		"cookieSession": "Hält Sie angemeldet.",
+		"cookieSteps": "Verbindet die Schritte einer Anmeldung.",
+		"cookieLocale": "Merkt sich Ihre Sprache.",
+		"cookieTheme": "Merkt sich das helle oder dunkle Design.",
+		"cookieNotice": "Merkt sich, dass Sie den Cookie-Hinweis geschlossen haben.",
+		"privacyText": "Hier geht es um Konten der Vrata-Konsole und ihre Anmeldeseiten. Wenn Sie ein Konto bei einer Website haben, die Vrata nutzt, ist diese Website für Ihre Daten verantwortlich.",
+		"dataTitle": "Was wir speichern",
+		"dataAccount": "Ihr Konto: E-Mail-Adresse, Name, Rolle, Organisationen und den Zeitpunkt der letzten Anmeldung. Das Passwort wird nur als Hash gespeichert, der Schlüssel Ihrer Authenticator-App verschlüsselt.",
+		"dataLog": "Ein Protokoll: Anmeldungen und Änderungen mit Zeitpunkt, IP-Adresse und Browser.",
+		"whyTitle": "Warum",
+		"whyText": "E-Mail-Adresse und Passwort brauchen wir für Ihr Konto (Art. 6 Abs. 1 lit. b DSGVO); ohne sie gibt es kein Konto. Das Protokoll schützt Konten vor Missbrauch, das ist unser berechtigtes Interesse (Art. 6 Abs. 1 lit. f DSGVO).",
+		"shareTitle": "Wer die Daten sieht",
+		"shareText": "Andere Personen im Team Ihrer Organisation sehen Ihren Namen, Ihre E-Mail-Adresse und Ihre Rolle. Unsere Anbieter für Hosting und E-Mail verarbeiten die Daten in unserem Auftrag. Wir verkaufen sie nicht und nutzen sie nicht für Werbung.",
+		"keepTitle": "Wie lange wir sie speichern",
+		"keepText": "Ihr Konto bleibt, bis es gelöscht wird. Einträge im Protokoll bewahren wir länger auf, weil sie zur Aufklärung von Vorfällen nötig sind. Abgelaufene Anmeldungen, Links und Einladungen werden automatisch gelöscht.",
+		"rightsTitle": "Ihre Rechte",
+		"rightsText": "Sie können Auskunft über Ihre Daten verlangen, sie berichtigen, löschen, einschränken oder sich übertragen lassen und ihrer Nutzung widersprechen. Sie können sich auch bei einer Datenschutzbehörde beschweren.",
+		"termsText": "Mit der Vrata-Konsole verwalten Sie die Anwendungen Ihrer Organisation, deren Nutzer und ihre Anmeldung. Mit dem Erstellen eines Kontos akzeptieren Sie diese Bedingungen.",
+		"accountTitle": "Ihr Konto",
+		"accountText": "Verwenden Sie Ihre eigene E-Mail-Adresse. Geben Sie Ihr Passwort und Ihre Authenticator-App nicht weiter. Wenn jemand anderes in Ihr Konto gelangt ist, ändern Sie sofort Ihr Passwort.",
+		"rulesTitle": "Was nicht erlaubt ist",
+		"rulesText": "Greifen Sie den Dienst nicht an, überlasten Sie ihn nicht, versenden Sie damit keinen Spam und nutzen Sie ihn nicht für Rechtswidriges.",
+		"usersTitle": "Daten Ihrer Nutzer",
+		"usersText": "Ihre Organisation entscheidet, welche Daten ihrer Nutzer hier gespeichert werden, und ist dafür verantwortlich. Wir verarbeiten sie nur, um den Dienst zu betreiben.",
+		"uptimeTitle": "Verfügbarkeit",
+		"uptimeText": "Wir halten den Dienst so gut wie möglich am Laufen, versprechen aber nicht, dass er immer verfügbar ist. Ihre gesetzlichen Rechte bleiben unberührt.",
+		"endTitle": "Beendigung",
+		"endText": "Sie können jederzeit aufhören und die Löschung Ihres Kontos verlangen. Konten, die gegen diese Bedingungen verstoßen, dürfen wir schließen."
 	}
 }

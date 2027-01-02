@@ -20,7 +20,7 @@ export function QrCode({ value, label }: { readonly value: string; readonly labe
 			aria-label={label}
 			viewBox={`0 0 ${String(size)} ${String(size)}`}
 			shapeRendering="crispEdges"
-			className="w-48 rounded-md"
+			className="w-48 rounded-ui border border-border"
 		>
 			<path fill="#fff" d={`M0 0h${String(size)}v${String(size)}H0z`} />
 			<path fill="#000" d={path} />

@@ -37,7 +37,8 @@
 		"backToConsole": "Terug naar de console",
 		"accountMenu": "Accountmenu",
 		"allOrganizations": "Alle organisaties",
-		"email": "E-mailadres"
+		"email": "E-mailadres",
+		"legal": "Privacy en cookies"
 	},
 	"nav": {
 		"applications": "Applicaties",
@@ -72,6 +73,7 @@
 		"emptyText": "Voeg de eerste toe, zodat mensen erop kunnen inloggen."
 	},
 	"application": {
+		"generalTitle": "Algemeen",
 		"name": "Naam",
 		"nameMissing": "Vul een naam in.",
 		"clientId": "Client-ID",
@@ -86,7 +88,9 @@
 		"unsaved": "Je hebt niet-opgeslagen wijzigingen",
 		"discard": "Verwerpen",
 		"save": "Wijzigingen opslaan",
-		"saved": "Wijzigingen opgeslagen"
+		"saved": "Wijzigingen opgeslagen",
+		"exampleTitle": "Voorbeeld: een account registreren",
+		"exampleText": "Voer dit uit op je server, met het clientgeheim in plaats van CLIENT_SECRET."
 	},
 	"uriProblem": {
 		"missing": "Vul het adres in. Zonder adres kan niemand zich registreren of een wachtwoord opnieuw instellen.",
@@ -169,7 +173,8 @@
 		"passwordOn": "Ingesteld",
 		"passwordOff": "Niet ingesteld",
 		"created": "Gemaakt",
-		"id": "ID"
+		"id": "ID",
+		"details": "Details"
 	},
 	"audit": {
 		"title": "Auditlog",

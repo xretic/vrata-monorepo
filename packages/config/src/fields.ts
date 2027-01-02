@@ -221,6 +221,19 @@ export function issuerUrl(): Field<string> {
 	);
 }
 
+/** A page people open in the browser: an https address, also with a query, without credentials. */
+export function pageUrl(): Field<string> {
+	return field(
+		'an https address of a page (http://localhost forms only in development)',
+		(raw, { vrataEnv }) => {
+			const url = parseUrl(raw);
+			if (url === undefined || !hasSafeScheme(url, vrataEnv)) return undefined;
+			return url.username === '' && url.password === '' ? url.href : undefined;
+		},
+		true,
+	);
+}
+
 /**
  * A URL of an internal service (Valkey, OTLP collector) with one of the given schemes.
  * Credentials in the URL are refused: they belong in a `*_FILE` secret.

@@ -23,7 +23,9 @@ export function UserRow({ realm, user }: UserRowProps) {
 			picture={<Avatar name={user.displayName ?? user.email} />}
 		>
 			<span>{user.displayName ?? t('common.noName')}</span>
-			<span className="text-sm font-normal text-muted-foreground">{user.email}</span>
+			<span title={user.email} className="truncate text-sm text-muted-foreground">
+				{user.email}
+			</span>
 			{user.status === 'disabled' && (
 				<span className="mt-1">
 					<Badge tone="rose" icon={DisableIcon}>

@@ -4,6 +4,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
 	Button,
+	Card,
 	ConfirmDialog,
 	DisableIcon,
 	EnableIcon,
@@ -12,7 +13,7 @@ import {
 	SuccessIcon,
 } from '@vrata/ui';
 import { useRouter } from 'next/navigation';
-import { useId, useState } from 'react';
+import { useState } from 'react';
 import { useTranslations } from 'use-intl';
 import type { UserDetails } from '../../../entities/user';
 import { userCommandResponse } from '../../../shared/api/answers';
@@ -30,7 +31,6 @@ export interface UserAccessProps {
 export function UserAccess({ realm, user, readOnly }: UserAccessProps) {
 	const t = useTranslations('user');
 	const cancel = useTranslations('common')('cancel');
-	const id = useId();
 	const router = useRouter();
 	const queryClient = useQueryClient();
 	const [asking, setAsking] = useState(false);
@@ -63,17 +63,20 @@ export function UserAccess({ realm, user, readOnly }: UserAccessProps) {
 		[t('data'), t('kept'), t('kept')],
 	] as const;
 	return (
-		<section aria-labelledby={id}>
-			<h2 id={id} className="flex items-center gap-2">
-				{user.status === 'active' ? (
-					<SuccessIcon className="size-6 flex-none text-green-strong" />
-				) : (
-					<FailureIcon className="size-6 flex-none text-rose-strong" />
-				)}
-				{user.status === 'active' ? t('active') : t('disabled')}
-			</h2>
+		<Card
+			title={
+				<span className="flex items-center gap-2">
+					{user.status === 'active' ? (
+						<SuccessIcon className="size-5 flex-none text-green-strong" />
+					) : (
+						<FailureIcon className="size-5 flex-none text-rose-strong" />
+					)}
+					{user.status === 'active' ? t('active') : t('disabled')}
+				</span>
+			}
+		>
 			{!readOnly && (
-				<div className="mt-4 flex flex-wrap gap-2">
+				<div className="flex flex-wrap gap-2">
 					{user.status === 'active' ? (
 						<>
 							<Button
@@ -110,7 +113,7 @@ export function UserAccess({ realm, user, readOnly }: UserAccessProps) {
 					)}
 				</div>
 			)}
-			<p role="status" className="mt-3.5 font-medium text-primary">
+			<p role="status" className="font-medium text-primary not-empty:mt-3">
 				{done()}
 			</p>
 			<Failure error={command.error} />
@@ -144,6 +147,6 @@ export function UserAccess({ realm, user, readOnly }: UserAccessProps) {
 					</tbody>
 				</table>
 			</ConfirmDialog>
-		</section>
+		</Card>
 	);
 }

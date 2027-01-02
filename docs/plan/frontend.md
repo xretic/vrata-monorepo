@@ -55,7 +55,7 @@ acceptance criteria, 🔴 for security-critical work.
 | ID | Task | Owner | Acceptance criteria | Rules |
 |---|---|---|---|---|
 | F1.9 🔴 | BFF auth: `openid-client` code flow + PKCE against `system` realm, callback handler, encrypted token storage in Valkey, `__Host-vrata-console` cookie, refresh on demand, logout (local + RP-initiated) | M | No token visible in browser devtools (Playwright checks `document.cookie`, storage, network responses) | SEC-SESS-04, SEC-SESS-01 |
-| F1.10 | Layout: top navigation (a menu button on phones), realm switcher, user menu, dark mode | C | | |
+| F1.10 | Layout: sidebar with realm switcher, sections and user menu (a top bar with a menu button on phones), dark mode | C | | |
 | F1.11 | Clients: list, create (name, client ID, the two pages of the site for links in e-mails: exact `https` URLs), what the server of the site needs to connect, edit, rotate secret (shown once, copy button, never retrievable later) | P (R reviews validation) | | SEC-API-02, SEC-API-06 |
 | F1.12 | Users: search, detail, disable/enable, revoke sessions; audit tab per user | C | | |
 | F1.13 | Audit log page: filter by action, actor and target (what the API offers), details beside the list, under the event on phones | C | | |

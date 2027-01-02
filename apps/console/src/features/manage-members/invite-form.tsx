@@ -98,7 +98,7 @@ export function InviteForm({ realm }: { readonly realm: string }) {
 					{t('invite')}
 				</Button>
 			</div>
-			<p role="status" className="font-medium text-primary">
+			<p role="status" className="font-medium text-primary empty:-mt-5">
 				{sentTo !== undefined && t('sent', { email: sentTo })}
 			</p>
 		</form>

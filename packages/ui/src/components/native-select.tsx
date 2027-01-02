@@ -15,8 +15,11 @@ export function NativeSelect({ bordered = false, className, ...props }: NativeSe
 			<select
 				{...props}
 				className={cn(
-					'min-h-11 w-full appearance-none rounded-ui border bg-background ps-3 pe-9 hover:bg-muted',
-					bordered ? 'border-input' : 'border-transparent',
+					'min-h-11 w-full appearance-none rounded-ui border bg-background ps-3 pe-9 transition-colors duration-150 hover:bg-surface pointer-fine:min-h-10 pointer-fine:text-[15px] motion-reduce:transition-none',
+					// Without a frame, the arrow belongs right behind the word.
+					bordered
+						? 'border-input'
+						: 'field-sizing-content border-transparent hover:bg-muted',
 				)}
 			/>
 			<svg

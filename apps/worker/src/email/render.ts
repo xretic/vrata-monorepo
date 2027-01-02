@@ -29,15 +29,16 @@ const escape = (text: string): string => text.replace(/[&<>"']/g, (char) => ENTI
 /** Some mail programs drop the attributes of <html>, so the card has the direction too. */
 const directionOf = (language: string): 'ltr' | 'rtl' => (language === 'ar' ? 'rtl' : 'ltr');
 
+/** The colours of docs/architecture/ui-design.md, written out: mail programs know no variables. */
 const STYLE = {
-	body: 'margin:0;padding:24px;background:#f6f8fa;color:#1f2328;font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;font-size:16px;line-height:1.5',
-	card: 'max-width:520px;margin:0 auto;padding:32px;background:#ffffff;border:1px solid #d1d9e0;border-radius:8px',
-	heading: 'margin:0 0 16px;font-size:20px;line-height:1.3',
+	body: 'margin:0;padding:32px 16px;background:#f1f4f2;color:#14201b;font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;font-size:16px;line-height:1.5',
+	card: 'max-width:520px;margin:0 auto;padding:32px;background:#ffffff;border:1px solid #dbe2de;border-radius:12px',
+	heading: 'margin:0 0 16px;font-size:22px;line-height:1.3;letter-spacing:-0.01em',
 	paragraph: 'margin:0 0 16px',
-	button: 'display:inline-block;padding:10px 20px;background:#1f2328;color:#ffffff;border-radius:6px;text-decoration:none;font-weight:600',
-	small: 'margin:0 0 16px;font-size:13px;color:#59636e;word-break:break-all',
-	closing: 'margin:0;font-size:14px;color:#59636e',
-	origin: 'margin:24px 0 0;padding-top:16px;border-top:1px solid #d1d9e0;font-size:13px;color:#59636e',
+	button: 'display:inline-block;margin:8px 0;padding:12px 22px;background:#14533f;color:#ffffff;border-radius:8px;text-decoration:none;font-weight:600',
+	small: 'margin:0 0 16px;font-size:13px;color:#55625c;word-break:break-all',
+	closing: 'margin:0;font-size:14px;color:#55625c',
+	origin: 'margin:24px 0 0;padding-top:16px;border-top:1px solid #dbe2de;font-size:13px;color:#55625c',
 };
 
 export function renderHtml(content: MailContent): string {

@@ -5,6 +5,7 @@ import {
 	Avatar,
 	Badge,
 	buttonClasses,
+	cn,
 	LocaleSwitcher,
 	MoreIcon,
 	OrganizationIcon,
@@ -31,6 +32,9 @@ export interface UserMenuProps {
 	readonly memberRole: AdministratorRole | null;
 	readonly locale: Locale;
 	readonly theme: Theme;
+	readonly legalUrl: string;
+	/** Below the sections on a wide screen; otherwise at the end of the bar on top. */
+	readonly beside?: boolean | undefined;
 }
 
 /** Who is signed in; opens their role, settings and the way out. */
@@ -39,6 +43,8 @@ export function UserMenu({
 	memberRole,
 	locale,
 	theme,
+	legalUrl,
+	beside = false,
 }: UserMenuProps) {
 	const t = useTranslations();
 	const pathname = usePathname();
@@ -50,11 +56,19 @@ export function UserMenu({
 			<button
 				type="button"
 				popoverTarget="user-menu"
-				className="relative flex min-h-11 items-center gap-2.5 rounded-full border border-transparent py-1 ps-1 pe-2.5 text-start hover:bg-muted [&:has(+:popover-open)]:bg-muted"
+				className={cn(
+					'relative flex min-h-11 items-center gap-2.5 rounded-full border border-transparent py-1 ps-1 pe-2.5 text-start transition-colors duration-150 hover:bg-muted motion-reduce:transition-none [&:has(+:popover-open)]:bg-muted',
+					beside && 'lg:w-full lg:rounded-ui lg:px-2.5 lg:py-2',
+				)}
 			>
 				<Avatar name={name} size="sm" tone="primary" />
 				<span className="sr-only">{t('common.accountMenu')}</span>
-				<span className="flex max-w-44 flex-col leading-tight max-xl:sr-only">
+				<span
+					className={cn(
+						'flex min-w-0 flex-col',
+						beside ? 'flex-1 max-lg:sr-only' : 'max-w-44 max-sm:sr-only',
+					)}
+				>
 					<span className="truncate text-sm font-medium">{name}</span>
 					{roleName !== undefined && (
 						<span className="truncate text-sm text-muted-foreground">{roleName}</span>
@@ -67,7 +81,11 @@ export function UserMenu({
 				key={pathname}
 				id="user-menu"
 				popover="auto"
-				className="fixed inset-auto top-[72px] end-5 m-0 w-[min(20rem,calc(100vw-2.5rem))] origin-top-right rtl:origin-top-left scale-95 rounded-xl border border-border bg-background p-2 text-foreground opacity-0 shadow-xl transition-[opacity,scale,display,overlay] transition-discrete duration-150 open:scale-100 open:opacity-100 motion-reduce:transition-none lg:end-8 starting:open:scale-95 starting:open:opacity-0"
+				className={cn(
+					'fixed inset-auto top-[68px] end-4 m-0 w-[min(20rem,calc(100vw-2rem))] origin-top-right scale-97 rounded-xl border border-border bg-background p-2 text-foreground opacity-0 shadow-floating transition-[opacity,scale,display,overlay] transition-discrete duration-150 open:scale-100 open:opacity-100 motion-reduce:transition-none sm:end-6 rtl:origin-top-left starting:open:scale-97 starting:open:opacity-0',
+					beside &&
+						'lg:start-3 lg:end-auto lg:top-auto lg:bottom-19 lg:origin-bottom-left lg:rtl:origin-bottom-right',
+				)}
 			>
 				<div className="flex items-start gap-3 px-3 pt-3 pb-4">
 					<Avatar name={name} tone="primary" />
@@ -109,6 +127,11 @@ export function UserMenu({
 				<div className="border-t border-border pt-2">
 					<SignOutButton inMenu />
 				</div>
+				<p className="px-3 pt-2 pb-2 text-sm text-muted-foreground">
+					<a href={legalUrl} className="underline-offset-3 hover:underline">
+						{t('common.legal')}
+					</a>
+				</p>
 			</div>
 		</>
 	);

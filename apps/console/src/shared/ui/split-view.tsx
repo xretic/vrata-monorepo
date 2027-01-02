@@ -33,21 +33,21 @@ export function SplitView({
 	const atIndex = pathname === indexHref;
 	const open = atIndex || openAt === pathname;
 	return (
-		<div className="flex flex-col lg:grid lg:grid-cols-[320px_minmax(0,1fr)]">
+		<div className="flex flex-col lg:grid lg:min-h-[calc(100dvh-1.125rem)] lg:grid-cols-[19rem_minmax(0,1fr)]">
 			<aside
 				aria-label={label}
-				className={cn(
-					'border-border p-5 lg:block lg:min-h-[calc(100dvh-69px)] lg:border-e',
-					!open && 'hidden',
-				)}
+				className={cn('border-border bg-surface lg:block lg:border-e', !open && 'hidden')}
 			>
-				{/* On a phone the list comes first, so the trail goes above it. */}
-				{atIndex && <div className="lg:hidden">{trail}</div>}
-				{list}
+				{/* The list stays in sight while the page beside it scrolls. */}
+				<div className="p-4 sm:px-6 lg:sticky lg:top-0 lg:max-h-dvh lg:overflow-y-auto lg:px-4 lg:py-5">
+					{/* On a phone the list comes first, so the trail goes above it. */}
+					{atIndex && <div className="lg:hidden">{trail}</div>}
+					{list}
+				</div>
 			</aside>
 			<main
 				className={cn(
-					'min-w-0 px-5 py-8 lg:px-12 lg:py-10',
+					'min-w-0 px-4 py-6 sm:px-6 lg:px-10 lg:py-8',
 					open && 'border-t border-border lg:border-t-0',
 				)}
 			>

@@ -69,7 +69,9 @@
 		"submit": "Créer le compte",
 		"have": "J’ai déjà un compte",
 		"closed": "Cette application n’accepte pas de nouveaux comptes pour le moment.",
-		"invited": "Les nouveaux comptes sont réservés aux personnes invitées. Utilisez l’adresse qui a reçu l’invitation."
+		"invited": "Les nouveaux comptes sont réservés aux personnes invitées. Utilisez l’adresse qui a reçu l’invitation.",
+		"terms": "En créant un compte, vous acceptez les <link>conditions</link>.",
+		"privacy": "Notre <link>politique de confidentialité</link> indique ce que nous conservons."
 	},
 	"newPassword": {
 		"label": "Nouveau mot de passe",
@@ -129,5 +131,46 @@
 	"expired": {
 		"title": "Cette connexion a expiré",
 		"text": "Revenez à votre application et recommencez. Rien n’est perdu."
+	},
+	"legal": {
+		"cookies": "Cookies",
+		"privacy": "Confidentialité",
+		"terms": "Conditions",
+		"newTab": "(s’ouvre dans un nouvel onglet)",
+		"bannerText": "Nous utilisons uniquement les cookies nécessaires : pour la connexion et votre langue. Aucun suivi, aucune publicité.",
+		"bannerMore": "Lesquels",
+		"bannerOk": "Compris",
+		"cookiesText": "Vrata dépose uniquement les cookies nécessaires à son fonctionnement ou qui retiennent un choix de votre part. Aucun ne vous suit, et aucune autre entreprise ne dépose de cookies ici. Vous pouvez les supprimer à tout moment dans votre navigateur : vous serez déconnecté, et la langue et le thème seront réinitialisés.",
+		"cookieName": "Nom",
+		"cookiePurpose": "À quoi il sert",
+		"cookieTime": "Durée maximale",
+		"cookieSession": "Maintient votre connexion.",
+		"cookieSteps": "Relie les étapes d’une même connexion.",
+		"cookieLocale": "Retient votre langue.",
+		"cookieTheme": "Retient le thème clair ou sombre.",
+		"cookieNotice": "Retient que vous avez fermé l’avis sur les cookies.",
+		"privacyText": "Cette page concerne les comptes de la console Vrata et ses pages de connexion. Si vous avez un compte sur un site qui utilise Vrata, c’est ce site qui répond de vos données.",
+		"dataTitle": "Ce que nous conservons",
+		"dataAccount": "Votre compte : adresse e-mail, nom, rôle, organisations et date de la dernière connexion. Le mot de passe n’est conservé que sous forme de hachage, et la clé de votre application d’authentification est chiffrée.",
+		"dataLog": "Un journal : connexions et modifications, avec l’heure, l’adresse IP et le navigateur.",
+		"whyTitle": "Pourquoi",
+		"whyText": "L’adresse e-mail et le mot de passe sont nécessaires au fonctionnement du compte (art. 6, § 1, b) du RGPD) ; sans eux, il n’y a pas de compte. Le journal protège les comptes contre les abus, ce qui est notre intérêt légitime (art. 6, § 1, f) du RGPD).",
+		"shareTitle": "Qui les voit",
+		"shareText": "Les autres membres de l’équipe de votre organisation voient votre nom, votre adresse e-mail et votre rôle. Nos prestataires d’hébergement et d’e-mail traitent les données pour nous. Nous ne les vendons pas et ne les utilisons pas pour la publicité.",
+		"keepTitle": "Combien de temps",
+		"keepText": "Votre compte est conservé jusqu’à sa suppression. Les entrées du journal sont gardées plus longtemps, car elles servent à analyser les incidents. Les connexions, liens et invitations expirés sont supprimés automatiquement.",
+		"rightsTitle": "Vos droits",
+		"rightsText": "Vous pouvez demander une copie de vos données, leur rectification, leur effacement, leur limitation ou leur transfert, et vous opposer à leur utilisation. Vous pouvez aussi déposer une plainte auprès d’une autorité de protection des données.",
+		"termsText": "La console Vrata vous permet de gérer les applications de votre organisation, ses utilisateurs et leur connexion. En créant un compte, vous acceptez ces conditions.",
+		"accountTitle": "Votre compte",
+		"accountText": "Utilisez votre propre adresse e-mail. Ne partagez ni votre mot de passe ni votre application d’authentification. Si quelqu’un d’autre a accédé à votre compte, changez immédiatement votre mot de passe.",
+		"rulesTitle": "Ce qui est interdit",
+		"rulesText": "N’attaquez pas le service, ne le surchargez pas, ne l’utilisez pas pour envoyer du spam ni pour quoi que ce soit d’illégal.",
+		"usersTitle": "Données de vos utilisateurs",
+		"usersText": "Votre organisation décide des données de ses utilisateurs conservées ici et en est responsable. Nous les traitons uniquement pour faire fonctionner le service.",
+		"uptimeTitle": "Disponibilité",
+		"uptimeText": "Nous faisons de notre mieux pour que le service fonctionne, mais ne promettons pas qu’il soit toujours disponible. Les droits que la loi vous accorde restent intacts.",
+		"endTitle": "Fin",
+		"endText": "Vous pouvez arrêter à tout moment et nous demander de supprimer votre compte. Nous pouvons fermer les comptes qui enfreignent ces conditions."
 	}
 }

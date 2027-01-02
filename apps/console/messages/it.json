@@ -37,7 +37,8 @@
 		"backToConsole": "Torna alla console",
 		"accountMenu": "Menu dell’account",
 		"allOrganizations": "Tutte le organizzazioni",
-		"email": "Email"
+		"email": "Email",
+		"legal": "Privacy e cookie"
 	},
 	"nav": {
 		"applications": "Applicazioni",
@@ -72,6 +73,7 @@
 		"emptyText": "Aggiungi la prima per permettere alle persone di accedervi."
 	},
 	"application": {
+		"generalTitle": "Generale",
 		"name": "Nome",
 		"nameMissing": "Inserisci un nome.",
 		"clientId": "ID client",
@@ -86,7 +88,9 @@
 		"unsaved": "Hai modifiche non salvate",
 		"discard": "Scarta",
 		"save": "Salva modifiche",
-		"saved": "Modifiche salvate"
+		"saved": "Modifiche salvate",
+		"exampleTitle": "Esempio: registrare un account",
+		"exampleText": "Da eseguire sul tuo server, con il segreto del client al posto di CLIENT_SECRET."
 	},
 	"uriProblem": {
 		"missing": "Inserisci l’indirizzo. Senza, nessuno può registrarsi o reimpostare la password.",
@@ -169,7 +173,8 @@
 		"passwordOn": "Impostata",
 		"passwordOff": "Non impostata",
 		"created": "Creato",
-		"id": "ID"
+		"id": "ID",
+		"details": "Dettagli"
 	},
 	"audit": {
 		"title": "Registro di controllo",

@@ -13,10 +13,11 @@ export interface AuditTableProps {
 export function AuditTable({ events }: AuditTableProps) {
 	const t = useTranslations('user');
 	const format = useFormatter();
-	if (events.length === 0) return <p className="text-muted-foreground">{t('noEvents')}</p>;
+	if (events.length === 0)
+		return <p className="px-5 py-5 text-muted-foreground sm:px-6">{t('noEvents')}</p>;
 	return (
-		<table className="w-full table-fixed [&_td]:py-2.5 [&_td]:pe-3 [&_th]:py-2.5 [&_th]:pe-3 [&_th]:text-start [&_th]:font-medium">
-			<thead className="text-sm text-muted-foreground">
+		<table className="w-full table-fixed [&_:is(td,th)]:px-2 [&_:is(td,th)]:py-3 [&_:is(td,th):first-child]:ps-5 [&_:is(td,th):last-child]:pe-5 [&_th]:text-start [&_th]:font-medium sm:[&_:is(td,th):first-child]:ps-6 sm:[&_:is(td,th):last-child]:pe-6">
+			<thead className="bg-surface text-sm text-muted-foreground [&_th]:py-2!">
 				<tr>
 					<th scope="col">{t('time')}, UTC</th>
 					<th scope="col">{t('event')}</th>
@@ -26,7 +27,7 @@ export function AuditTable({ events }: AuditTableProps) {
 					<th scope="col">{t('result')}</th>
 				</tr>
 			</thead>
-			<tbody className="[&_tr]:border-t [&_tr]:border-border [&_tr]:align-baseline">
+			<tbody className="[&_tr]:border-t [&_tr]:border-border [&_tr]:align-middle">
 				{events.map((event) => (
 					<tr key={event.id}>
 						<td className="text-muted-foreground">

@@ -37,7 +37,8 @@
 		"backToConsole": "Zpět do konzole",
 		"accountMenu": "Nabídka účtu",
 		"allOrganizations": "Všechny organizace",
-		"email": "E-mail"
+		"email": "E-mail",
+		"legal": "Soukromí a cookies"
 	},
 	"nav": {
 		"applications": "Aplikace",
@@ -72,6 +73,7 @@
 		"emptyText": "Přidejte první, aby se do ní dalo přihlašovat."
 	},
 	"application": {
+		"generalTitle": "Obecné",
 		"name": "Název",
 		"nameMissing": "Zadejte název.",
 		"clientId": "Client ID",
@@ -86,7 +88,9 @@
 		"unsaved": "Máte neuložené změny",
 		"discard": "Zahodit",
 		"save": "Uložit změny",
-		"saved": "Změny jsou uloženy"
+		"saved": "Změny jsou uloženy",
+		"exampleTitle": "Příklad: registrace účtu",
+		"exampleText": "Spusťte na svém serveru a místo CLIENT_SECRET použijte tajný klíč klienta."
 	},
 	"uriProblem": {
 		"missing": "Zadejte adresu. Bez ní se nikdo nezaregistruje ani si neobnoví heslo.",
@@ -169,7 +173,8 @@
 		"passwordOn": "Nastaveno",
 		"passwordOff": "Nenastaveno",
 		"created": "Vytvořen",
-		"id": "ID"
+		"id": "ID",
+		"details": "Podrobnosti"
 	},
 	"audit": {
 		"title": "Protokol",

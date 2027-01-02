@@ -37,7 +37,8 @@
 		"backToConsole": "Retour à la console",
 		"accountMenu": "Menu du compte",
 		"allOrganizations": "Toutes les organisations",
-		"email": "E-mail"
+		"email": "E-mail",
+		"legal": "Confidentialité et cookies"
 	},
 	"nav": {
 		"applications": "Applications",
@@ -72,6 +73,7 @@
 		"emptyText": "Ajoutez la première pour que l’on puisse s’y connecter."
 	},
 	"application": {
+		"generalTitle": "Général",
 		"name": "Nom",
 		"nameMissing": "Saisissez un nom.",
 		"clientId": "ID client",
@@ -86,7 +88,9 @@
 		"unsaved": "Des modifications ne sont pas enregistrées",
 		"discard": "Abandonner",
 		"save": "Enregistrer",
-		"saved": "Modifications enregistrées"
+		"saved": "Modifications enregistrées",
+		"exampleTitle": "Exemple : créer un compte",
+		"exampleText": "À exécuter sur votre serveur, avec le secret client à la place de CLIENT_SECRET."
 	},
 	"uriProblem": {
 		"missing": "Saisissez l’adresse. Sans elle, personne ne peut s’inscrire ni réinitialiser un mot de passe.",
@@ -169,7 +173,8 @@
 		"passwordOn": "Défini",
 		"passwordOff": "Non défini",
 		"created": "Créé",
-		"id": "ID"
+		"id": "ID",
+		"details": "Détails"
 	},
 	"audit": {
 		"title": "Journal",

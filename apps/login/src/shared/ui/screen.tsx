@@ -23,12 +23,12 @@ export function Screen({ trail, title, text, announce = false, children }: Scree
 			<h1
 				ref={announce ? focusHeading : undefined}
 				tabIndex={-1}
-				className="outline-none md:text-[34px]/10"
+				className="text-[28px]/9 outline-none md:text-[32px]/10"
 			>
 				{title}
 			</h1>
-			{text !== undefined && <p className="mt-3 text-muted-foreground">{text}</p>}
-			{children !== undefined && <div className="mt-7 flex flex-col gap-5">{children}</div>}
+			{text !== undefined && <p className="mt-3 text-base text-muted-foreground">{text}</p>}
+			{children !== undefined && <div className="mt-8 flex flex-col gap-5">{children}</div>}
 		</>
 	);
 }

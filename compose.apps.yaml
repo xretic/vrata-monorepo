@@ -223,6 +223,9 @@ services:
       PORT: '3100'
       HOSTNAME: 0.0.0.0
       VRATA_IDP_INTERNAL_URL: http://idp:3010
+      # Terms and a privacy policy of your own instead of the built-in pages.
+      VRATA_TERMS_URL: ${VRATA_TERMS_URL:-}
+      VRATA_PRIVACY_URL: ${VRATA_PRIVACY_URL:-}
     # Next.js writes its cache under .next/cache; everything else is read-only.
     tmpfs: [/tmp, /app/apps/login/.next/cache]
     networks: [app]

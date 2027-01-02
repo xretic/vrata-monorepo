@@ -69,7 +69,9 @@
 		"submit": "Tạo tài khoản",
 		"have": "Tôi đã có tài khoản",
 		"closed": "Hiện ứng dụng này không nhận tài khoản mới.",
-		"invited": "Chỉ có thể tạo tài khoản mới khi được mời. Hãy dùng địa chỉ đã nhận lời mời."
+		"invited": "Chỉ có thể tạo tài khoản mới khi được mời. Hãy dùng địa chỉ đã nhận lời mời.",
+		"terms": "Khi tạo tài khoản, bạn chấp nhận <link>điều khoản</link>.",
+		"privacy": "<link>Chính sách quyền riêng tư</link> cho biết chúng tôi lưu những gì."
 	},
 	"newPassword": {
 		"label": "Mật khẩu mới",
@@ -129,5 +131,46 @@
 	"expired": {
 		"title": "Phiên đăng nhập này đã hết hạn",
 		"text": "Quay lại ứng dụng của bạn và bắt đầu lại. Không có gì bị mất."
+	},
+	"legal": {
+		"cookies": "Cookie",
+		"privacy": "Quyền riêng tư",
+		"terms": "Điều khoản",
+		"newTab": "(mở trong thẻ mới)",
+		"bannerText": "Chúng tôi chỉ dùng cookie cần thiết: để đăng nhập và ghi nhớ ngôn ngữ của bạn. Không theo dõi, không quảng cáo.",
+		"bannerMore": "Gồm những gì",
+		"bannerOk": "Đã hiểu",
+		"cookiesText": "Vrata chỉ lưu những cookie cần để hoạt động hoặc ghi nhớ lựa chọn của bạn. Không cookie nào theo dõi bạn và không công ty nào khác lưu cookie ở đây. Bạn có thể xóa chúng trong trình duyệt bất cứ lúc nào: bạn sẽ bị đăng xuất, ngôn ngữ và giao diện trở về ban đầu.",
+		"cookieName": "Tên",
+		"cookiePurpose": "Dùng để làm gì",
+		"cookieTime": "Lưu tối đa",
+		"cookieSession": "Giữ cho bạn luôn đăng nhập.",
+		"cookieSteps": "Nối các bước của một lần đăng nhập.",
+		"cookieLocale": "Ghi nhớ ngôn ngữ của bạn.",
+		"cookieTheme": "Ghi nhớ giao diện sáng hoặc tối.",
+		"cookieNotice": "Ghi nhớ rằng bạn đã đóng thông báo về cookie.",
+		"privacyText": "Trang này nói về tài khoản của bảng điều khiển Vrata và các trang đăng nhập của nó. Nếu bạn có tài khoản trên một trang web dùng Vrata, trang web đó chịu trách nhiệm về dữ liệu của bạn.",
+		"dataTitle": "Chúng tôi lưu những gì",
+		"dataAccount": "Tài khoản của bạn: địa chỉ email, tên, vai trò, tổ chức và thời điểm đăng nhập gần nhất. Mật khẩu chỉ được lưu dưới dạng băm, khóa của ứng dụng xác thực được mã hóa.",
+		"dataLog": "Nhật ký: các lần đăng nhập và thay đổi, kèm thời gian, địa chỉ IP và trình duyệt.",
+		"whyTitle": "Vì sao",
+		"whyText": "Chúng tôi cần địa chỉ email và mật khẩu để vận hành tài khoản (Điều 6(1)(b) GDPR); thiếu chúng thì không có tài khoản. Nhật ký bảo vệ tài khoản khỏi bị lạm dụng, đó là lợi ích chính đáng của chúng tôi (Điều 6(1)(f) GDPR).",
+		"shareTitle": "Ai xem được",
+		"shareText": "Những người khác trong nhóm của tổ chức thấy tên, địa chỉ email và vai trò của bạn. Nhà cung cấp máy chủ và email xử lý dữ liệu thay chúng tôi. Chúng tôi không bán dữ liệu và không dùng cho quảng cáo.",
+		"keepTitle": "Lưu trong bao lâu",
+		"keepText": "Tài khoản được lưu cho đến khi bị xóa. Nhật ký được giữ lâu hơn vì cần để điều tra sự cố. Phiên đăng nhập, liên kết và lời mời hết hạn được xóa tự động.",
+		"rightsTitle": "Quyền của bạn",
+		"rightsText": "Bạn có thể yêu cầu bản sao dữ liệu của mình, yêu cầu sửa, xóa, hạn chế hoặc chuyển dữ liệu cho bạn, và phản đối việc sử dụng. Bạn cũng có thể khiếu nại với cơ quan bảo vệ dữ liệu.",
+		"termsText": "Với bảng điều khiển Vrata, bạn quản lý các ứng dụng của tổ chức, người dùng và việc đăng nhập của họ. Khi tạo tài khoản, bạn chấp nhận các điều khoản này.",
+		"accountTitle": "Tài khoản của bạn",
+		"accountText": "Hãy dùng địa chỉ email của chính bạn. Không đưa mật khẩu và ứng dụng xác thực cho ai. Nếu người khác đã vào tài khoản của bạn, hãy đổi mật khẩu ngay.",
+		"rulesTitle": "Những điều không được làm",
+		"rulesText": "Không tấn công hay làm quá tải dịch vụ, không gửi thư rác và không dùng dịch vụ cho việc trái pháp luật.",
+		"usersTitle": "Dữ liệu người dùng của bạn",
+		"usersText": "Tổ chức của bạn quyết định dữ liệu nào của người dùng được lưu ở đây và chịu trách nhiệm về dữ liệu đó. Chúng tôi chỉ xử lý để vận hành dịch vụ.",
+		"uptimeTitle": "Tính sẵn sàng",
+		"uptimeText": "Chúng tôi cố gắng để dịch vụ hoạt động tốt nhất có thể, nhưng không hứa dịch vụ luôn sẵn sàng. Các quyền pháp luật trao cho bạn vẫn được giữ nguyên.",
+		"endTitle": "Chấm dứt",
+		"endText": "Bạn có thể ngừng bất cứ lúc nào và yêu cầu chúng tôi xóa tài khoản. Chúng tôi có thể đóng các tài khoản vi phạm điều khoản này."
 	}
 }

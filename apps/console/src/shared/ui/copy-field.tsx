@@ -17,17 +17,18 @@ export function CopyField({ label, value }: CopyFieldProps) {
 	return (
 		<Field label={label}>
 			{(control) => (
-				<div className="flex flex-wrap gap-2">
+				<div className="flex gap-2">
 					<Input
 						{...control}
 						mono
 						readOnly
 						autoComplete="off"
 						value={value}
-						className="flex-1 basis-56"
+						className="min-w-0 flex-1"
 					/>
 					<Button
 						variant="outline"
+						className="flex-none"
 						onClick={() => {
 							navigator.clipboard.writeText(value).then(
 								() => {

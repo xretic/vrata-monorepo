@@ -37,7 +37,8 @@
 		"backToConsole": "Kembali ke konsol",
 		"accountMenu": "Menu akun",
 		"allOrganizations": "Semua organisasi",
-		"email": "Email"
+		"email": "Email",
+		"legal": "Privasi dan cookie"
 	},
 	"nav": {
 		"applications": "Aplikasi",
@@ -72,6 +73,7 @@
 		"emptyText": "Tambahkan yang pertama agar orang dapat masuk ke sana."
 	},
 	"application": {
+		"generalTitle": "Umum",
 		"name": "Nama",
 		"nameMissing": "Masukkan nama.",
 		"clientId": "ID klien",
@@ -86,7 +88,9 @@
 		"unsaved": "Ada perubahan yang belum disimpan",
 		"discard": "Buang",
 		"save": "Simpan perubahan",
-		"saved": "Perubahan disimpan"
+		"saved": "Perubahan disimpan",
+		"exampleTitle": "Contoh: mendaftarkan akun",
+		"exampleText": "Jalankan di server Anda, dengan rahasia klien sebagai ganti CLIENT_SECRET."
 	},
 	"uriProblem": {
 		"missing": "Masukkan alamatnya. Tanpa itu, tidak ada yang dapat mendaftar atau mengatur ulang kata sandi.",
@@ -169,7 +173,8 @@
 		"passwordOn": "Sudah ditetapkan",
 		"passwordOff": "Belum ditetapkan",
 		"created": "Dibuat",
-		"id": "ID"
+		"id": "ID",
+		"details": "Detail"
 	},
 	"audit": {
 		"title": "Log audit",

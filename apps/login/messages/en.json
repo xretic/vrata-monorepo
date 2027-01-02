@@ -69,7 +69,9 @@
 		"submit": "Create account",
 		"have": "I already have an account",
 		"closed": "This app isn’t accepting new accounts right now.",
-		"invited": "New accounts are by invitation. Use the address your invitation was sent to."
+		"invited": "New accounts are by invitation. Use the address your invitation was sent to.",
+		"terms": "By creating an account you accept the <link>terms</link>.",
+		"privacy": "Our <link>privacy policy</link> says what we store."
 	},
 	"newPassword": {
 		"label": "New password",
@@ -129,5 +131,46 @@
 	"expired": {
 		"title": "This sign-in has expired",
 		"text": "Go back to your app and start again. Nothing is lost."
+	},
+	"legal": {
+		"cookies": "Cookies",
+		"privacy": "Privacy",
+		"terms": "Terms",
+		"newTab": "(opens in a new tab)",
+		"bannerText": "We only use cookies that are needed: for signing in and for your language. No tracking, no ads.",
+		"bannerMore": "Which ones",
+		"bannerOk": "Got it",
+		"cookiesText": "Vrata sets only cookies that it needs to work or that keep a choice you made. None of them track you, and no other company sets cookies here. You can delete them in your browser at any time: you will be signed out, and your language and theme start over.",
+		"cookieName": "Name",
+		"cookiePurpose": "What it is for",
+		"cookieTime": "Kept for up to",
+		"cookieSession": "Keeps you signed in.",
+		"cookieSteps": "Connects the steps of one sign-in.",
+		"cookieLocale": "Remembers your language.",
+		"cookieTheme": "Remembers the light or dark theme.",
+		"cookieNotice": "Remembers that you closed the notice about cookies.",
+		"privacyText": "This is about accounts of the Vrata console and its sign-in pages. If you have an account with a site that uses Vrata, that site answers for your data.",
+		"dataTitle": "What we store",
+		"dataAccount": "Your account: email address, name, role, organizations and the time of your last sign-in. The password is stored only as a hash, the key of your authenticator app encrypted.",
+		"dataLog": "A log: sign-ins and changes, with the time, IP address and browser.",
+		"whyTitle": "Why",
+		"whyText": "We need the email address and the password to run your account (Art. 6(1)(b) GDPR); without them there is no account. The log protects accounts from abuse, which is our legitimate interest (Art. 6(1)(f) GDPR).",
+		"shareTitle": "Who sees it",
+		"shareText": "Other people in the team of your organization see your name, email address and role. Our hosting and mail providers process the data for us. We don’t sell it and don’t use it for ads.",
+		"keepTitle": "How long we keep it",
+		"keepText": "Your account stays until it is deleted. Entries of the log are kept longer, because they are needed to look into incidents. Expired sign-ins, links and invitations are deleted automatically.",
+		"rightsTitle": "Your rights",
+		"rightsText": "You can ask us for a copy of your data, have it corrected, deleted, restricted or handed over to you, and object to its use. You can also complain to a data protection authority.",
+		"termsText": "With the Vrata console you manage the applications of your organization, its users and their sign-in. By creating an account you accept these terms.",
+		"accountTitle": "Your account",
+		"accountText": "Use your own email address. Keep your password and your authenticator app to yourself. If somebody else got into your account, change your password at once.",
+		"rulesTitle": "What is not allowed",
+		"rulesText": "Don’t attack or overload the service, don’t send spam with it, and don’t use it for anything illegal.",
+		"usersTitle": "Data of your users",
+		"usersText": "Your organization decides what data of its users is stored here and answers for it. We process it only to run the service.",
+		"uptimeTitle": "Availability",
+		"uptimeText": "We keep the service running as well as we can, but don’t promise that it is always available. Rights that the law gives you stay untouched.",
+		"endTitle": "Ending",
+		"endText": "You can stop at any time and ask us to delete your account. We may close accounts that break these terms."
 	}
 }

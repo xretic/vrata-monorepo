@@ -15,7 +15,7 @@ export function Badge({ tone = 'neutral', icon: Picture, children }: BadgeProps)
 	return (
 		<span
 			className={cn(
-				'inline-flex w-fit items-center gap-1.5 rounded-full px-2.5 py-0.5 text-sm font-medium',
+				'inline-flex w-fit flex-none items-center gap-1.5 rounded-full px-2.5 py-0.5 text-sm font-medium',
 				TONES[tone],
 			)}
 		>

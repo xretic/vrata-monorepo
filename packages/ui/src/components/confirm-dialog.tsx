@@ -32,9 +32,11 @@ export function ConfirmDialog({
 	return (
 		<AlertDialog.Root open={open} onOpenChange={onOpenChange}>
 			<AlertDialog.Portal>
-				<AlertDialog.Overlay className="fixed inset-0 z-40 bg-black/45" />
-				<AlertDialog.Content className="fixed top-1/2 left-1/2 z-50 max-h-[90dvh] w-[calc(100%-2rem)] max-w-xl -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-xl border border-border bg-background p-6">
-					<AlertDialog.Title className="wrap-anywhere">{title}</AlertDialog.Title>
+				<AlertDialog.Overlay className="fixed inset-0 z-40 bg-black/45 backdrop-blur-[2px]" />
+				<AlertDialog.Content className="fixed top-1/2 left-1/2 z-50 max-h-[90dvh] w-[calc(100%-2rem)] max-w-xl -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl border border-border bg-background p-6 shadow-floating">
+					<AlertDialog.Title className="text-xl/7 wrap-anywhere">
+						{title}
+					</AlertDialog.Title>
 					<AlertDialog.Description className="mt-2 text-muted-foreground">
 						{description}
 					</AlertDialog.Description>

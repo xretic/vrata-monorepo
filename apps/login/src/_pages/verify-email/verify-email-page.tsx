@@ -96,5 +96,10 @@ export function VerifyEmailPage({ token, account, consoleUrl }: VerifyEmailPageP
 				);
 		}
 	};
-	return <GateLayout>{content()}</GateLayout>;
+	const opening = () => {
+		if (step.name === 'done') return 'return';
+		const dead = step.name === 'dead' || (step.name === 'ask' && token === null);
+		return dead ? 'shut' : 'enter';
+	};
+	return <GateLayout open={opening()}>{content()}</GateLayout>;
 }

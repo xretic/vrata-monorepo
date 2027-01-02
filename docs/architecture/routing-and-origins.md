@@ -48,7 +48,7 @@ Rows marked ◆ exist in the `system` realm only and answer `404` in every other
 | `/api/v1/*` | idp | Headless sign-in API for the backends of sites, in every realm but `system` ([ADR-0022](../adr/0022-headless-sign-in-api.md)): `sign-in`, `sign-in/totp`, `sign-in/totp/enroll`, `register`, `verify-email`, `password-reset/request`, `password-reset/complete` |
 | `/account`, `/account/*` | **login** | ◆ Pages for links in e-mails, sign-out |
 
-Everything else on the auth host (`/`, `/_next/*`, static assets, error pages) goes to `login`.
+Everything else on the auth host (`/`, `/legal/*`, `/_next/*`, static assets, error pages) goes to `login`.
 
 Links with a one-time token for an administrator (e-mails from the worker, `vrata admin bootstrap`) point at
 `/realms/{realm}/account/reset-password` or `/realms/{realm}/account/verify-email` and carry the
@@ -109,6 +109,11 @@ to one exact host).
 | CSRF (if double-submit is used) | login, console | `/` | Strict | Not `HttpOnly` (the page must read it). |
 | Language choice | login, console (browser JS) | `/` | Lax | `__Host-vrata-locale`, one of the 20 in `packages/ui/src/i18n/locales.ts`. Not `HttpOnly` (the language menu sets it); the server accepts only a supported value. Holds nothing secret. |
 | Light or dark theme | login, console (browser JS) | `/` | Lax | `__Host-vrata-theme`. Not `HttpOnly`; the server accepts only `light` or `dark`. Holds nothing secret. |
+| Cookie notice closed | login (browser JS) | `/` | Lax | `__Host-vrata-cookie-notice`. Not `HttpOnly`. Holds nothing secret. |
+
+Every cookie of `login`, `console` and the `system` realm is listed for visitors on `/legal/cookies`
+(`apps/login/src/_pages/legal/legal-page.tsx`). Add a new one there too; `e2e/tests/legal.spec.ts` compares the list with
+what a browser really has.
 
 Cookie names and options are set explicitly in config; **do not rely on library defaults**.
 Cookie signing keys are a rotating key list (newest first) loaded from secrets.

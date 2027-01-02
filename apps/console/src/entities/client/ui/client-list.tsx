@@ -14,7 +14,7 @@ export function ClientList({ realm, clients }: ClientListProps) {
 			{clients.map((client) => (
 				<ListLink key={client.clientId} href={applicationHref(realm, client.clientId)}>
 					<span>{client.name}</span>
-					<span className="font-mono text-sm font-normal text-muted-foreground">
+					<span className="font-mono text-sm text-muted-foreground">
 						{client.clientId}
 					</span>
 				</ListLink>

@@ -20,10 +20,12 @@ export function ListLink({ href, picture, children }: ListLinkProps) {
 			<Link
 				href={href}
 				aria-current={current ? 'page' : undefined}
-				className="flex min-h-11 items-center gap-3 rounded-ui px-3 py-2.5 wrap-anywhere hover:bg-muted aria-[current]:bg-muted aria-[current]:font-medium"
+				className="flex min-h-11 items-center gap-3 rounded-ui border border-transparent px-3 py-2 wrap-anywhere transition-colors duration-150 hover:bg-muted motion-reduce:transition-none aria-[current]:border-border aria-[current]:bg-background aria-[current]:shadow-raised"
 			>
 				{picture}
-				<span className="flex min-w-0 flex-1 flex-col">{children}</span>
+				<span className="flex min-w-0 flex-1 flex-col font-medium *:not-first:font-normal">
+					{children}
+				</span>
 			</Link>
 		</li>
 	);

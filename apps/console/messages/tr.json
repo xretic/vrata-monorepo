@@ -37,7 +37,8 @@
 		"backToConsole": "Konsola dön",
 		"accountMenu": "Hesap menüsü",
 		"allOrganizations": "Tüm kuruluşlar",
-		"email": "E-posta"
+		"email": "E-posta",
+		"legal": "Gizlilik ve çerezler"
 	},
 	"nav": {
 		"applications": "Uygulamalar",
@@ -72,6 +73,7 @@
 		"emptyText": "İnsanların giriş yapabilmesi için ilk uygulamayı ekleyin."
 	},
 	"application": {
+		"generalTitle": "Genel",
 		"name": "Ad",
 		"nameMissing": "Bir ad girin.",
 		"clientId": "İstemci kimliği",
@@ -86,7 +88,9 @@
 		"unsaved": "Kaydedilmemiş değişiklikleriniz var",
 		"discard": "Vazgeç",
 		"save": "Değişiklikleri kaydet",
-		"saved": "Değişiklikler kaydedildi"
+		"saved": "Değişiklikler kaydedildi",
+		"exampleTitle": "Örnek: hesap kaydetme",
+		"exampleText": "CLIENT_SECRET yerine istemci gizli anahtarını yazıp kendi sunucunuzda çalıştırın."
 	},
 	"uriProblem": {
 		"missing": "Adresi girin. Adres olmadan kimse kaydolamaz veya şifresini sıfırlayamaz.",
@@ -169,7 +173,8 @@
 		"passwordOn": "Belirlendi",
 		"passwordOff": "Belirlenmedi",
 		"created": "Oluşturuldu",
-		"id": "Kimlik"
+		"id": "Kimlik",
+		"details": "Ayrıntılar"
 	},
 	"audit": {
 		"title": "Denetim günlüğü",

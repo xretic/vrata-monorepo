@@ -15,6 +15,7 @@ Read first: `docs/adr/0013-nextjs-containment.md`, `docs/architecture/routing-an
 src/proxy.ts                                  🔴 CSP nonce + security headers only
 src/app/realms/[realm]/interaction/[uid]/     sign-in / mfa / error steps
 src/app/realms/[realm]/account/               pages for links in e-mails, sign-out
+src/app/legal/[document]/                     cookies, privacy, terms
 src/app/healthz/route.ts                      health (blocked at Caddy)
 src/server/                                   🔴 calls to idp internal listener, account BFF
 src/_app/ _pages/ features/ shared/           UI in Feature-Sliced Design layers (ADR-0021)
@@ -41,5 +42,7 @@ messages/<language>.json                      translations, `LOCALES` in `@vrata
 - Correct `autocomplete` attributes on every credential field; passkey autofill uses
   `autocomplete="username webauthn"`.
 - QR codes for TOTP are generated in the browser; the secret never goes to another origin.
+- A new cookie goes onto the page about cookies too (`_pages/legal/legal-page.tsx`). The legal pages say only what the
+  software does; everything else is up to the operator (`docs/architecture/deployment.md`).
 - All strings via use-intl (`src/shared/i18n/server.ts`); add keys to every message file.
 - Arabic is written from right to left: use `ms-`, `pe-`, `start-`, `text-start`, never `ml-`, `pr-`, `left-`, `text-left`.

@@ -1,8 +1,11 @@
 <div align="center">
 
+<img src="docs/assets/logo.svg" alt="" width="72" height="72">
+
 # Vrata
 
-**An open-source identity provider in TypeScript: OpenID Connect and OAuth 2.1.**
+**Accounts and sign-in for your applications, on your own server.**<br>
+An open-source identity provider in TypeScript, built on OpenID Connect and OAuth 2.1.
 
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 [![Status: pre-alpha](https://img.shields.io/badge/status-pre--alpha-orange.svg)](#status-and-roadmap)
@@ -11,16 +14,39 @@
 
 </div>
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/sign-in-dark.png">
+  <img src="docs/assets/sign-in.png" alt="The sign-in page of the console: a form, and beside it a stone gate standing ajar">
+</picture>
+
 > [!WARNING]
 > **Pre-alpha: do not use it in production.** There is no release yet, and no external security
 > review. Report vulnerabilities privately, see [SECURITY.md](SECURITY.md).
 
-Vrata signs users in to your applications: it hosts the sign-in pages, issues the tokens and gives
-administrators a console. The name means "gate" in Czech.
+You build the forms, Vrata keeps the accounts: passwords, second factors, e-mails, tokens and the audit log. Your
+server talks to one API, and your team looks after applications and users in a console. The name means "gate" in Czech.
 
-|                 Hosted sign-in                 |                    Admin console                     |
-| :--------------------------------------------: | :--------------------------------------------------: |
-| ![Sign-in page of Vrata](docs/assets/sign-in.png) | ![An application in the admin console](docs/assets/console.png) |
+## One request to start
+
+```bash
+curl https://auth.localhost/realms/default/api/v1/register \
+  --user 'my-site:CLIENT_SECRET' \
+  --json '{"email": "alice@example.com", "password": "a long password of yours", "user_ip": "203.0.113.7"}'
+```
+
+Vrata checks the password against a list of common ones, hashes it and sends the e-mail that confirms the address. It
+answers the same whether or not the address has an account. Sign-in, a second factor and password reset work the same
+way: the [integration guide](apps/demo-rp/README.md) goes through all of them with a working example.
+
+## The console
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/console-dark.png">
+  <img src="docs/assets/console.png" alt="An application in the console: the address of the API, the client ID and a request to copy">
+</picture>
+
+Organizations with their team, applications, users and an audit log that shows if somebody changed it. In 20
+languages, in a light and a dark theme, on a phone too.
 
 ## Why
 
@@ -34,7 +60,7 @@ for the same protocol depth in one language, from the server to the sign-in page
   secrets encrypted at rest, a strict Content Security Policy. Every
   [security rule](docs/security/requirements.md) has an ID, and the tests of the rules built so far
   are named after it.
-- **No tokens in the browser.** The console is a backend-for-frontend; the sign-in app holds no secrets
+- **No tokens in the browser.** The console is a backend-for-frontend; its sign-in page holds no secrets
   and makes no decisions.
 - **Written down.** [Threat model](docs/security/threat-model.md),
   [architecture](docs/architecture/overview.md) and [decisions](docs/adr/README.md) are part of the
@@ -91,9 +117,9 @@ pnpm vrata admin bootstrap --email you@example.test   # in a second terminal: th
 
 | URL | What |
 |---|---|
-| https://auth.localhost | Hosted login + OIDC endpoints |
+| https://auth.localhost | API, OpenID Connect endpoints and the sign-in page of the console |
 | https://console.localhost | Admin console |
-| https://demo.localhost | Demo relying party (test app) |
+| https://demo.localhost | Demo site with its own forms |
 | https://mail.localhost | Mailpit (catches all dev e-mail) |
 
 Full guide: [docs/contributing/dev-setup.md](docs/contributing/dev-setup.md).
@@ -105,7 +131,7 @@ apps/
   idp/          OIDC/OAuth server and interaction API       (NestJS, oidc-provider)
   admin-api/    Management API, internal network only       (NestJS)
   worker/       Background jobs: e-mail, maintenance        (NestJS, BullMQ)
-  login/        Hosted sign-in and account pages            (Next.js)
+  login/        Sign-in and account pages of the console    (Next.js)
   console/      Admin console, backend-for-frontend         (Next.js)
   demo-rp/      Example relying party                       (Next.js)
 packages/
