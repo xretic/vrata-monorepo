@@ -3,7 +3,7 @@
 // stays: without one nobody could invite anybody, and only an operator could help.
 
 import { mayGrant, outranks } from '@vrata/domain';
-import { and, asc, eq, gt, inArray, ne, or, type SQL } from 'drizzle-orm';
+import { and, asc, eq, gt, inArray, or, type SQL } from 'drizzle-orm';
 import { memberRoles, realmInvitations, realmMembers, users } from '../schema/index.js';
 import type { AuditEventInput, Database } from './audit.js';
 import type { AdminActor } from './client-admin.js';
@@ -12,6 +12,7 @@ import {
 	labelsOf,
 	loadRoleTree,
 	lockMembers,
+	lockUsers,
 	rolesOfPeople,
 	rolesOfPerson,
 	standingFor,
@@ -115,16 +116,26 @@ export const legacyRole = (isOwner: boolean) => (isOwner ? 'owner' : 'viewer');
 function changeMember(
 	db: Database,
 	realmId: string,
-	userId: string,
+	memberId: string,
 	actor: AdminActor,
 	action: string,
 	/** The roles they have afterwards; null takes them out. */
 	roleIds: readonly string[] | null,
 ): Promise<MemberResult> {
+	// As PostgreSQL writes it: it is compared with IDs from there.
+	const userId = memberId.toLowerCase();
 	const target = { type: 'member', id: userId } as const;
 	return withEvents<MemberResult>(db, async (tx) => {
 		await lockMembers(tx, realmId);
 		const them = and(eq(realmMembers.realmId, realmId), eq(realmMembers.userId, userId));
+		const tree = await loadRoleTree(tx, realmId);
+		const ownerRole = tree.order[0]?.id ?? '';
+		const owners = await tx
+			.select({ userId: memberRoles.userId })
+			.from(memberRoles)
+			.where(and(eq(memberRoles.realmId, realmId), eq(memberRoles.roleId, ownerRole)));
+		// Everybody whom this asks about, at once: somebody may be disabling one of them at this moment.
+		await lockUsers(tx, actor.adminId, userId, ...owners.map((owner) => owner.userId));
 		const [member] = await tx
 			.select({ userId: realmMembers.userId })
 			.from(realmMembers)
@@ -134,8 +145,7 @@ function changeMember(
 			audit: memberAudit(realmId, actor, action, target, { reason }, 'failure'),
 			events: [],
 		});
-		const tree = await loadRoleTree(tx, realmId);
-		const isSelf = userId.toLowerCase() === actor.adminId.toLowerCase();
+		const isSelf = userId === actor.adminId.toLowerCase();
 		const leaving = roleIds === null && isSelf;
 		const standing = await standingFor(tx, realmId, tree, actor.adminId, 'manage_members');
 		if (!leaving && standing === undefined) return refuse('forbidden');
@@ -153,26 +163,19 @@ function changeMember(
 				!added.every((id) => mayGrant(standing, tree, id)))
 		)
 			return refuse('forbidden');
-		const ownerRole = tree.order[0]?.id ?? '';
 		if (removed.includes(ownerRole)) {
-			const otherOwners = tx
-				.select({ id: memberRoles.userId })
-				.from(memberRoles)
-				.where(
-					and(
-						eq(memberRoles.realmId, realmId),
-						eq(memberRoles.roleId, ownerRole),
-						ne(memberRoles.userId, userId),
+			const others = owners.filter((owner) => owner.userId !== userId);
+			const active = await tx.$count(
+				users,
+				and(
+					inArray(
+						users.id,
+						others.map((owner) => owner.userId),
 					),
-				);
-			const others = await tx
-				.select({ id: users.id })
-				.from(users)
-				.where(and(inArray(users.id, otherOwners), eq(users.status, 'active')))
-				.limit(1)
-				// Or the other one could be disabled at this moment.
-				.for('share');
-			if (others.length === 0) return refuse('last_owner');
+					eq(users.status, 'active'),
+				),
+			);
+			if (active === 0) return refuse('last_owner');
 		}
 		// Or they could come back through one that they sent to another address of theirs, or one to their own.
 		const theirAddress = tx

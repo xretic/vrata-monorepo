@@ -251,9 +251,12 @@ describe('/v1/realms/{realm}/clients', () => {
 		expect((await call('PUT', 'realms/acme/clients/nope', { body: update })).statusCode).toBe(
 			404,
 		);
-		// Every field always: nothing changes by leaving it out, and nothing else can be sent.
+		// What is left out stays as it is, and nothing else can be sent.
+		const renamed = await call('PUT', `realms/acme/clients/${clientId}`, {
+			body: { name: 'Shop 3' },
+		});
+		expect(renamed.json()).toMatchObject({ ...update, name: 'Shop 3' });
 		for (const wrong of [
-			{ name: 'Shop 2' },
 			{ ...update, resetPasswordUri: null },
 			{ ...update, resetPasswordUri: 'http://shop.example.test/reset' },
 			{ ...update, clientId: 'other' },

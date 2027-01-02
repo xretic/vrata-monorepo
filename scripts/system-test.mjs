@@ -19,7 +19,8 @@ const root = process.cwd();
 const production = process.argv.includes('--production');
 const scan = process.argv.includes('--scan');
 const SERVICES = ['idp', 'admin-api', 'worker'];
-const WEB = ['login', 'console', 'demo-rp'];
+const PUBLISHED = ['login', 'console'];
+const WEB = [...PUBLISHED, 'demo-rp'];
 
 const needed = ['compose.apps.yaml', 'infra/certs/rootCA.pem', '.secrets/valkey.acl'];
 for (const file of production ? [...needed, '/etc/vrata/secrets/kek'] : needed) {
@@ -211,7 +212,6 @@ async function productionStart(compose) {
 	check('production: Caddyfile.prod is valid', caddyfile.code === 0);
 	const up = await compose(['up', '--detach', '--wait', ...SERVICES]);
 	if (!check('production: services become ready', up.code === 0)) return;
-	await checkHardening(compose, 'production containers too');
 	const consoleClient = () => compose(['run', '--rm', '--no-TTY', 'console-client'], true);
 	const created = await consoleClient();
 	const repeated = await consoleClient();
@@ -222,6 +222,11 @@ async function productionStart(compose) {
 			repeated.code === 0 &&
 			repeated.stdout.includes('"result":"unchanged"'),
 	);
+	// After the job above, which the console waits for and would start itself. Without Caddy: it would ask for
+	// certificates of hosts that do not exist.
+	const web = await compose(['up', '--detach', '--wait', ...PUBLISHED]);
+	check('production: login and console become ready', web.code === 0);
+	await checkHardening(compose, 'production containers too');
 	const rewrap = await compose(['run', '--rm', '--no-TTY', 'rewrap'], true);
 	check('production: the rewrap job reads the KEK and the database', rewrap.code === 0);
 	await checkStop(compose);
@@ -241,7 +246,7 @@ if (production && failures === 0) {
 		VRATA_ACME_EMAIL: 'ops@vrata.internal',
 		VRATA_MAIL_FROM: 'no-reply@mail.vrata.dev',
 	};
-	for (const service of ['migrate', ...SERVICES]) {
+	for (const service of ['migrate', ...SERVICES, ...PUBLISHED]) {
 		await docker([
 			'tag',
 			`${DEVELOPMENT}-${service}`,

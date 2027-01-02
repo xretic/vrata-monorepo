@@ -3,7 +3,10 @@
 **/.env
 **/.env.*
 !**/.env.example
-.secrets
+**/.secrets
+**/.media
+.claude/worktrees
+e2e/.tmp
 infra/certs
 **/node_modules
 **/dist

@@ -8,6 +8,9 @@ export function initialsOf(name: string): string {
 	return ends.map((word) => /^./u.exec(word ?? '')?.[0].toUpperCase() ?? '').join('');
 }
 
+/** One letter, or whatever a name starts with: `slice` would cut an emoji in half. */
+export const initialOf = (name: string): string => Array.from(initialsOf(name))[0] ?? '';
+
 const SIZES = { sm: 'size-8 text-xs', default: 'size-10 text-sm', lg: 'size-14 text-xl' } as const;
 
 export interface AvatarProps {

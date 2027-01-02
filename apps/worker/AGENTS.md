@@ -71,7 +71,7 @@ Read first: `docs/architecture/services.md#appsworker--background-jobs-internal`
   running job; the relay stops after the current event and keeps what it delivered), queue, HTTP, connections.
 - Outbox (ADR-0017): gauges `vrata.outbox.events` (type; state `waiting`, `dead`) and
   `vrata.outbox.oldest_waiting` (`outbox-metrics.ts`, read from the database at every scrape).
-  `src/outbox.ts` shows the backlog and starts dead events again (`pnpm outbox [--retry]`).
+  `src/outbox.ts` shows the backlog, starts dead events again or drops them (`pnpm outbox [--retry | --discard]`).
 - `/readyz` is down without the database or Valkey (`dependencyCheck` in `@vrata/server`).
 - Unit tests fake the BullMQ ports; `integration/worker.test.ts` runs two replicas on a real
   Valkey and PostgreSQL (`pnpm test:integration`).

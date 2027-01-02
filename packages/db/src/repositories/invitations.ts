@@ -17,7 +17,7 @@ import type { AdminActor } from './client-admin.js';
 import { legacyRole, memberAudit, withdrawInvitations, type MemberResult } from './members.js';
 import { withEvents } from './outbox.js';
 import type { RealmRef } from './realms.js';
-import { loadRoleTree, lockMembers, standingFor, type RoleLabel } from './role-tree.js';
+import { loadRoleTree, lockMembers, lockUsers, standingFor, type RoleLabel } from './role-tree.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -307,6 +307,12 @@ export async function answerInvitation(
 				.where(theirs);
 			if (found === undefined) throw new NotTheirs();
 			await lockMembers(tx, found.realmId);
+			// Both at once: whoever invited them may be disabling them at this moment.
+			await lockUsers(
+				tx,
+				actor.adminId,
+				...(found.invitedBy === null ? [] : [found.invitedBy]),
+			);
 			// What somebody without the right to invite has sent is worth nothing (SEC-ORG-02).
 			if (
 				answer === 'accepted' &&

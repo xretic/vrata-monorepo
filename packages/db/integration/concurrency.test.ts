@@ -298,6 +298,33 @@ describe('organizations of people (ADR-0024)', () => {
 			);
 	});
 
+	it('SEC-ORG-01: an owner who leaves does not get in the way of somebody who disables them', async () => {
+		for (let round = 0; round < 10; round += 1) {
+			const realm = await newRealm();
+			const people = [await person(), await person()];
+			await own(realm, people);
+			const [first, second] = people.map(({ id }) => id).sort();
+			if (first === undefined || second === undefined) throw new Error('two people');
+			await owner.query(
+				`insert into vrata.roles (realm_id, name) values ($1, 'owner') on conflict do nothing`,
+				[system],
+			);
+			await owner.query(
+				`insert into vrata.user_roles (realm_id, user_id, role_id)
+         select realm_id, $2, id from vrata.roles where realm_id = $1 and name = 'owner'`,
+				[system, first],
+			);
+			const results = await race<{ readonly ok: boolean }>(2, (index) =>
+				index === 0
+					? removeMember(admin.db, realm, second, by(second))
+					: setUserStatus(admin.db, system, second, 'disabled', by(first)),
+			);
+			await owner.query(`delete from vrata.user_roles where user_id = $1`, [first]);
+			// Whoever was first, the other one got an answer and not a deadlock.
+			expect(results[1]?.ok).toBe(true);
+		}
+	});
+
 	it('SEC-ORG-02: an invitation is used once', async () => {
 		const realm = await newRealm();
 		const [ann, bob] = [await person(), await person()];

@@ -30,7 +30,12 @@ export {
 	type RelayOptions,
 	type RelayResult,
 } from './repositories/outbox.js';
-export { outboxBacklog, retryDeadEvents, type OutboxBacklog } from './repositories/outbox-state.js';
+export {
+	discardDeadEvents,
+	outboxBacklog,
+	retryDeadEvents,
+	type OutboxBacklog,
+} from './repositories/outbox-state.js';
 export {
 	AlreadyConsumedError,
 	createOidcPayloadStore,
@@ -66,7 +71,7 @@ export {
 	updateRealm,
 	type CreateRealmResult,
 	type NewRealm,
-	type RealmProfile,
+	type RealmChange,
 	type RealmListItem,
 	type RealmSummary,
 } from './repositories/realm-admin.js';
@@ -140,6 +145,7 @@ export {
 	updateRole,
 	type RoleListItem,
 	type RoleResult,
+	type RoleChange,
 	type RoleSpec,
 	type UserRolesResult,
 } from './repositories/roles.js';
@@ -157,6 +163,7 @@ export {
 	updateClient,
 	type AdminActor,
 	type ClientRefusal,
+	type ClientChange,
 	type ClientSpec,
 	type ClientSummary,
 	type CreateClientResult,

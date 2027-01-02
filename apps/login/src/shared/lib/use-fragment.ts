@@ -23,6 +23,14 @@ export function useFragment<T>(parse: (hash: string) => T | undefined): T | null
 		if (window.location.hash !== '') {
 			window.history.replaceState(null, '', window.location.pathname);
 		}
+		// Another link to the same page, opened in this tab, changes the fragment only. Start over with it.
+		const startOver = () => {
+			if (window.location.hash !== '') window.location.reload();
+		};
+		window.addEventListener('hashchange', startOver);
+		return () => {
+			window.removeEventListener('hashchange', startOver);
+		};
 	}, []);
 	return inBrowser ? value : undefined;
 }

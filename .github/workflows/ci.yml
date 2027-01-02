@@ -203,7 +203,7 @@ jobs:
           TRIVY_CACHE_DIR: ${{ github.workspace }}/.cache/trivy # where the step above put the database
         run: |
           failed=0
-          for image in migrate admin-api worker; do
+          for image in migrate admin-api worker login console; do
             trivy image --skip-db-update --severity MEDIUM,HIGH,CRITICAL --exit-code 1 --ignore-unfixed \
               "localhost/vrata/vrata-$image:system-test" || failed=1
           done

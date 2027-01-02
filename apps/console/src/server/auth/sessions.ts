@@ -10,7 +10,8 @@ import type { Seal } from './seal';
 import { isSessionId, type Session, type SessionStore } from './session-store';
 
 /** Where a sign-in may lead (SEC-WEB-06); everything else goes to the start page, which knows the way. */
-const RETURN_PATHS = ['/realms/', '/organizations/'] as const;
+const returnPath = (value: unknown) =>
+	safeReturnPath(value, ['/realms/', '/organizations/'], ['/organizations', '/settings']) ?? '/';
 
 /** How long a person may take at the idp before starting again. */
 export const SIGN_IN_SECONDS = 60 * 60;
@@ -146,7 +147,7 @@ export function createSessions({
 
 		async startSignIn(returnTo: unknown) {
 			const { url, signIn } = await oidc.start();
-			const state = { ...signIn, returnTo: safeReturnPath(returnTo, RETURN_PATHS) ?? '/' };
+			const state = { ...signIn, returnTo: returnPath(returnTo) };
 			const expiresAt = new Date(now() + SIGN_IN_SECONDS * 1_000);
 			return { url, cookie: await seal.seal('sign-in', state, expiresAt) };
 		},
@@ -163,7 +164,7 @@ export function createSessions({
 			if (isSessionId(previousId)) await store.delete(previousId);
 			const id = oidc.newSessionId();
 			await store.create(id, session);
-			return { id, returnTo: safeReturnPath(started.returnTo, RETURN_PATHS) ?? '/' };
+			return { id, returnTo: returnPath(started.returnTo) };
 		},
 
 		/**

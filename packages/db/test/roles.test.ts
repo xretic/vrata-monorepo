@@ -140,7 +140,12 @@ describe('roles of an organization', () => {
 			outcome: 'success',
 			details: { name: 'Editor', kind: 'role', permissions: ['manage_applications'] },
 		});
-		const spec = { name: 'Author', color: null, permissions: ['view_users'] as const };
+		const spec = {
+			name: 'Author',
+			color: null,
+			grant: ['view_users'] as const,
+			revoke: ['manage_applications'] as const,
+		};
 		expect(await admin(() => updateRole(t.db, acme, role, spec, by(ann)))).toEqual({
 			ok: true,
 			id: role,
@@ -193,13 +198,28 @@ describe('roles of an organization', () => {
 		expect(await arrange([...stored.slice(1), ...stored.slice(0, 1)])).toEqual(invalid);
 		expect((await add('helper')).result).toEqual({ ok: false, reason: 'name_taken' });
 		const owner = stored[0]?.id ?? '';
-		const spec = { name: 'Boss', color: null, permissions: [] };
+		const spec = { name: 'Boss' };
 		expect(await admin(() => updateRole(t.db, acme, owner, spec, by(ann)))).toEqual(invalid);
 		expect(await admin(() => deleteRole(t.db, acme, owner, by(ann)))).toEqual(invalid);
 	});
 
+	it('changes only what it is told, so that two people do not undo each other', async () => {
+		const { role } = await add('Editor', ['view_users', 'manage_applications']);
+		const change = (input: Parameters<typeof updateRole>[3]) =>
+			admin(() => updateRole(t.db, acme, role, input, by(ann)));
+		await change({ revoke: ['manage_applications'] });
+		await change({ grant: ['view_audit', 'view_audit'] });
+		await change({ name: 'Reader' });
+		const stored = (await list()).find((one) => one.id === role);
+		expect(stored).toMatchObject({
+			name: 'Reader',
+			color: '#3a7d5c',
+			permissions: ['view_users', 'view_audit'],
+		});
+	});
+
 	it('finds no role of another organization', async () => {
-		const spec = { name: 'Mine', color: null, permissions: [] };
+		const spec = { name: 'Mine' };
 		const missing = { ok: false, reason: 'not_found' };
 		expect(await admin(() => updateRole(t.db, other, id.vip, spec, by(eve)))).toEqual(missing);
 		expect(await admin(() => deleteRole(t.db, other, id.vip, by(eve)))).toEqual(missing);
@@ -215,7 +235,7 @@ describe('SEC-ORG-04: who may change roles', () => {
 		expect(await admin(() => deleteRole(t.db, acme, id.vip, by(lead)))).toMatchObject({
 			ok: true,
 		});
-		const spec = { name: 'Lead 2', color: null, permissions: [] };
+		const spec = { name: 'Lead 2' };
 		expect(await admin(() => updateRole(t.db, acme, id.lead, spec, by(lead)))).toEqual(
 			forbidden,
 		);
@@ -254,7 +274,7 @@ describe('SEC-ORG-04: who may change roles', () => {
 
 	it('nobody gives a role a permission that they do not have', async () => {
 		expect((await add('New', ['manage_credentials'], lead)).result).toEqual(forbidden);
-		const spec = { name: 'VIP', color: null, permissions: ['manage_organization'] as const };
+		const spec = { grant: ['manage_organization'] as const };
 		expect(await admin(() => updateRole(t.db, acme, id.vip, spec, by(lead)))).toEqual(
 			forbidden,
 		);
@@ -266,8 +286,7 @@ describe('SEC-ORG-04: names and operators', () => {
 		const [, administrator] = await list();
 		for (const role of [administrator, (await list()).find((one) => one.id === id.lead)]) {
 			if (role === undefined) throw new Error('missing');
-			const spec = { ...role, name: `${role.name} 2` };
-			const input = { name: spec.name, color: spec.color, permissions: spec.permissions };
+			const input = { name: `${role.name} 2` };
 			expect(await admin(() => updateRole(t.db, acme, role.id, input, by(lead)))).toEqual(
 				forbidden,
 			);
@@ -414,12 +433,12 @@ describe('SEC-ORG-04: who may give roles', () => {
 		const sent = await invite(id.vip, `guest-${String(round)}@example.test`);
 		if (!sent.ok) throw new Error(sent.reason);
 		// Meanwhile the owner makes more of the role than the lead may give.
-		const spec = { name: 'VIP', color: null, permissions: ['manage_credentials'] as const };
-		await admin(() => updateRole(t.db, acme, id.vip, spec, by(ann)));
+		const permission = ['manage_credentials'] as const;
+		await admin(() => updateRole(t.db, acme, id.vip, { grant: permission }, by(ann)));
 		const accept = () =>
 			admin(() => answerInvitation(t.db, sent.invitation.id, 'accepted', by(guest)));
 		expect(await accept()).toEqual({ ok: false });
-		await admin(() => updateRole(t.db, acme, id.vip, { ...spec, permissions: [] }, by(ann)));
+		await admin(() => updateRole(t.db, acme, id.vip, { revoke: permission }, by(ann)));
 		expect(await accept()).toMatchObject({ ok: true });
 		const members = await admin(() => listMembers(t.db, acme, { limit: 10 }));
 		expect(members.find(({ userId }) => userId === guest)?.roles).toMatchObject([

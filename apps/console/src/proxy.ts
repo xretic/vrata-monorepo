@@ -11,6 +11,9 @@ export function proxy(request: NextRequest) {
 	const response = NextResponse.next({ request: { headers: security.request } });
 	for (const [name, value] of Object.entries(security.response))
 		response.headers.set(name, value);
+	// What is set here wins over the route, which lets the browser keep a picture (ADR-0025).
+	if (request.nextUrl.pathname.startsWith('/api/avatars/'))
+		response.headers.delete('Cache-Control');
 	return response;
 }
 

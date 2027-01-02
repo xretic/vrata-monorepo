@@ -42,7 +42,7 @@ export function UserProfile({ realm, user, canChangeEmail }: UserProfileProps) {
 		},
 		resetOptions: { keepDirtyValues: true },
 	});
-	const { errors, isSubmitting, dirtyFields } = form.formState;
+	const { errors, isSubmitting, isDirty, dirtyFields } = form.formState;
 	const changesAddress = dirtyFields.email === true || dirtyFields.emailVerified === true;
 	const save = async (input: z.input<typeof userUpdateRequest>) => {
 		setError(undefined);
@@ -124,7 +124,7 @@ export function UserProfile({ realm, user, canChangeEmail }: UserProfileProps) {
 					{common('save')}
 				</Button>
 				<p role="status" className="font-medium text-primary">
-					{saved && common('saved')}
+					{saved && !isDirty && common('saved')}
 				</p>
 			</div>
 		</form>

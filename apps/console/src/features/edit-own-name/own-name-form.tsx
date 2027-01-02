@@ -45,6 +45,7 @@ export function OwnNameForm({ name }: { readonly name: string | null }) {
 						maxLength={100}
 						autoComplete="name"
 						onChange={(event) => {
+							save.reset();
 							setValue(event.target.value);
 						}}
 					/>

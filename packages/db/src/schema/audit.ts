@@ -45,6 +45,9 @@ export const auditEvents = vrata.table(
 	(table) => [
 		index('audit_events_realm_idx').on(table.realmId, table.id),
 		unique('audit_events_realm_chain_key').on(table.realmId, table.chainSeq),
+		// The log is never purged, so every filter of admin-api needs one.
+		index('audit_events_action_idx').on(table.realmId, table.action, table.id),
+		index('audit_events_actor_idx').on(table.realmId, table.actorId, table.id),
 		index('audit_events_target_idx').on(table.realmId, table.targetType, table.targetId),
 		check(
 			'audit_events_actor_type_valid',

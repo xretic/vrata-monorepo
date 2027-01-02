@@ -181,17 +181,21 @@ async function finish(
 	request: FastifyRequest,
 	reply: FastifyReply,
 	result: InteractionResults,
-	merge: boolean,
-): Promise<InteractionRedirect> {
-	const redirectTo = await loaded.realm.provider.interactionResult(
-		request.raw,
-		reply.raw,
-		result,
-		{
-			mergeWithLastSubmission: merge,
-		},
-	);
-	return { redirectTo };
+): Promise<InteractionRedirect | InteractionError> {
+	try {
+		const redirectTo = await loaded.realm.provider.interactionResult(
+			request.raw,
+			reply.raw,
+			result,
+			{ mergeWithLastSubmission: false },
+		);
+		return { redirectTo };
+	} catch (error) {
+		// It can end while the password is checked: time ran out, another tab was faster, or the sessions were revoked.
+		if (error instanceof errors.SessionNotFound)
+			return fail(reply, { status: 400, error: 'interaction_expired' });
+		throw error;
+	}
 }
 
 @Controller('realms/:realm/interaction/:uid/api')
@@ -237,7 +241,7 @@ export class InteractionController {
 			acr: ACR.singleFactor,
 			ts: result.signedInAt,
 		};
-		return finish(loaded, request, reply, { login }, false);
+		return finish(loaded, request, reply, { login });
 	}
 
 	/** B1.16: the second step of a login; the account is the one the first step signed in. */
@@ -277,13 +281,7 @@ export class InteractionController {
 		const amr = [...new Set([...stringList(loaded.details.session?.amr ?? ['pwd']), 'otp'])];
 		// SEC-SESS-05: the second factor adds to the sign-in, it does not start a new one. Without
 		// `ts` oidc-provider would count the absolute session limit and `auth_time` from now.
-		return finish(
-			loaded,
-			request,
-			reply,
-			{ login: { accountId, amr, acr: ACR.mfa, ts } },
-			false,
-		);
+		return finish(loaded, request, reply, { login: { accountId, amr, acr: ACR.mfa, ts } });
 	}
 
 	/** B1.16: starts setting up an authenticator app when the realm requires one and none exists. */

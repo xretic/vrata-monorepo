@@ -34,6 +34,15 @@ export async function outboxBacklog(db: Database): Promise<readonly OutboxBacklo
 		.orderBy(domainEvents.type);
 }
 
+/** Deletes the dead events, for when trying again makes no sense: an address that no mail server takes. Returns how many. */
+export async function discardDeadEvents(db: Database): Promise<number> {
+	const gone = await db
+		.delete(domainEvents)
+		.where(and(isNull(domainEvents.dispatchedAt), isDead))
+		.returning({ id: domainEvents.id });
+	return gone.length;
+}
+
 /** Gives every dead event all its attempts again, beginning now. Returns how many. */
 export async function retryDeadEvents(db: Database): Promise<number> {
 	const started = await db

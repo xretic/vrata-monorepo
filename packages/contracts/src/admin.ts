@@ -50,8 +50,8 @@ const siteFields = {
 	resetPasswordUri: pageUri,
 };
 
-/** PUT …/clients/{clientId}: every field always, so that nothing changes by leaving it out. */
-export const clientUpdateRequest = z.strictObject(siteFields);
+/** PUT …/clients/{clientId}: what is left out stays (see `userUpdateRequest`). */
+export const clientUpdateRequest = z.strictObject(siteFields).partial();
 export type ClientUpdateRequest = z.infer<typeof clientUpdateRequest>;
 
 export const clientCreateRequest = z.strictObject({ clientId: clientIdParam, ...siteFields });
@@ -143,8 +143,10 @@ export const realmCreateRequest = z.strictObject({
 });
 export type RealmCreateRequest = z.infer<typeof realmCreateRequest>;
 
-/** PUT /v1/realms/{realm}: every field always, so that nothing changes by leaving it out. */
-export const realmUpdateRequest = z.strictObject({ ...realmFields, locale: z.enum(LOCALES) });
+/** PUT /v1/realms/{realm}: what is left out stays (see `userUpdateRequest`). */
+export const realmUpdateRequest = z
+	.strictObject({ ...realmFields, locale: z.enum(LOCALES) })
+	.partial();
 export type RealmUpdateRequest = z.infer<typeof realmUpdateRequest>;
 
 /** What a role of an organization may allow (ADR-0026). Everybody in the team may look at its applications. */
@@ -248,13 +250,25 @@ const roleFields = {
 		.string()
 		.regex(/^#[0-9a-f]{6}$/)
 		.nullable(),
-	/** Empty for a group. */
-	permissions: z.array(rolePermission).max(ROLE_PERMISSIONS.length),
 };
-export const roleCreateRequest = z.strictObject({ kind: z.enum(['role', 'group']), ...roleFields });
+const permissionList = z.array(rolePermission).max(ROLE_PERMISSIONS.length);
+export const roleCreateRequest = z.strictObject({
+	kind: z.enum(['role', 'group']),
+	...roleFields,
+	/** Empty for a group. */
+	permissions: permissionList,
+});
 export type RoleCreateRequest = z.infer<typeof roleCreateRequest>;
-/** PUT …/roles/{roleId}: every field always. */
-export const roleUpdateRequest = z.strictObject(roleFields);
+/**
+ * PUT …/roles/{roleId}: what is left out stays. Permissions come one by one and not as a list, which would put back one
+ * that somebody else has just taken away.
+ */
+export const roleUpdateRequest = z
+	.strictObject({ ...roleFields, grant: permissionList, revoke: permissionList })
+	.partial()
+	.refine(({ grant = [], revoke = [] }) => !grant.some((one) => revoke.includes(one)), {
+		error: 'a permission cannot be granted and revoked at once',
+	});
 export type RoleUpdateRequest = z.infer<typeof roleUpdateRequest>;
 /** PUT …/role-order: every role and group, from the strongest, with what each is inside of. */
 export const roleOrderRequest = z.strictObject({
@@ -330,7 +344,10 @@ export const userUpdateRequest = z
 	.strictObject({
 		displayName: personName.nullable(),
 		email: emailAddress.optional().meta({ description: 'Only together with `emailVerified`.' }),
-		/** True: the administrator vouches for it. False: the user has to confirm it. */
+		/**
+		 * True: the administrator vouches for it. False: it counts as unconfirmed until the user resets the password
+		 * through that address; no mail is sent, because nobody knows which site it should lead to.
+		 */
 		emailVerified: z
 			.boolean()
 			.optional()
@@ -352,6 +369,11 @@ export const userCommandResponse = z.strictObject({
 	revoked: z.int().min(0),
 });
 
+/** The log has UUIDs in small letters; other IDs stay as they are. */
+const loggedId = storable(z.string().max(200)).overwrite((id) =>
+	uuid.safeParse(id).success ? id.toLowerCase() : id,
+);
+
 export const auditQuery = z.strictObject({
 	limit,
 	/** Id of the last event of the previous page (newest first). */
@@ -364,8 +386,8 @@ export const auditQuery = z.strictObject({
 		.optional(),
 	action: storable(z.string().max(100)).optional(),
 	targetType: storable(z.string().max(50)).optional(),
-	targetId: storable(z.string().max(200)).optional(),
-	actorId: storable(z.string().max(200)).optional(),
+	targetId: loggedId.optional(),
+	actorId: loggedId.optional(),
 });
 
 export const auditEventResponse = z.strictObject({

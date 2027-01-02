@@ -109,7 +109,8 @@ export async function searchUsers(
 				eq(users.realmId, realmId),
 				query.email === undefined
 					? undefined
-					: sql`${users.email} like ${likePrefix(query.email)}`,
+					: // As the index users_email_prefix_idx has it: citext itself has no index for a prefix.
+						sql`lower(${users.email}::text) like lower(${likePrefix(query.email)})`,
 				query.after === undefined ? undefined : gt(users.id, query.after),
 			),
 		)

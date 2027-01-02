@@ -368,6 +368,7 @@ describe('invitations', () => {
 
 describe('roles (ADR-0026)', () => {
 	const spec = { name: 'Editor', color: '#3a7d5c', permissions: ['view_users'] };
+	const edit = { name: 'Editor 2', grant: ['view_audit'], revoke: ['view_users'] };
 	const one = `realms/acme/roles/${ROLE.id}`;
 
 	it('are listed for everybody in the team, as the caller sees them', async () => {
@@ -387,7 +388,7 @@ describe('roles (ADR-0026)', () => {
 			body: { kind: 'role', ...spec },
 		});
 		expect([created.statusCode, created.json()]).toEqual([201, { id: ROLE.id }]);
-		expect(await status('PUT', one, { body: spec })).toBe(200);
+		expect(await status('PUT', one, { body: edit })).toBe(200);
 		const order = { moved: ROLE.id, roles: [{ id: ROLE.id, parentId: null }] };
 		expect(await status('PUT', 'realms/acme/role-order', { body: order })).toBe(200);
 		expect(await status('DELETE', one)).toBe(200);
@@ -402,7 +403,7 @@ describe('roles (ADR-0026)', () => {
 
 	it('SEC-ORG-04: storage says no to what stands too high; a taken name is a conflict', async () => {
 		const owner = `realms/acme/roles/${OWNER.id}`;
-		expect(await status('PUT', owner, { body: spec })).toBe(403);
+		expect(await status('PUT', owner, { body: edit })).toBe(403);
 		expect(await status('DELETE', `realms/acme/roles/${USER_ID}`)).toBe(404);
 		const taken = { kind: 'role', ...spec, name: 'Taken' };
 		expect(await status('POST', 'realms/acme/roles', { body: taken })).toBe(409);
@@ -412,10 +413,12 @@ describe('roles (ADR-0026)', () => {
 	});
 
 	it.each([
-		['an unknown permission', { ...spec, permissions: ['manage_admins'] }],
-		['a colour that is no colour', { ...spec, color: 'red;background:url(x)' }],
-		['an invisible name', { ...spec, name: '\u3164' }],
-		['something else', { ...spec, isOwner: true }],
+		['an unknown permission', { grant: ['manage_admins'] }],
+		['one permission on and off at once', { grant: ['view_users'], revoke: ['view_users'] }],
+		['a whole list of permissions', { permissions: ['view_users'] }],
+		['a colour that is no colour', { ...edit, color: 'red;background:url(x)' }],
+		['an invisible name', { ...edit, name: '\u3164' }],
+		['something else', { ...edit, isOwner: true }],
 	])('refuses %s', async (_name, body) => {
 		expect(await status('PUT', one, { body })).toBe(400);
 	});
@@ -426,7 +429,7 @@ describe('roles (ADR-0026)', () => {
 		expect((await call('PUT', users, { body })).json()).toEqual({ result: 'done' });
 		expect(await status('PUT', `realms/acme/users/${HIGHER_ID}/roles`, { body })).toBe(403);
 		member = { realm: 'acme', role: 'admin' };
-		expect(await status('PUT', one, { body: spec })).toBe(403);
+		expect(await status('PUT', one, { body: edit })).toBe(403);
 		expect(await status('PUT', users, { body })).toBe(200);
 		member = { realm: 'acme', role: 'viewer' };
 		expect(await status('PUT', users, { body })).toBe(403);

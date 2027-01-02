@@ -6,7 +6,8 @@ import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { hashPassword, randomToken, sha256, totpCode, totpStep, verifyTotp } from '@vrata/crypto';
 import { challengeRequired, interactionDetails } from '@vrata/contracts/interaction';
 import { createLogger } from '@vrata/logger';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { errors } from 'oidc-provider';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
 	afterMfaFailure,
 	createBlocklist,
@@ -986,6 +987,20 @@ describe('TOTP second factor in the system realm (B1.16)', () => {
 		expect(locked.json()).toEqual({ error: 'rate_limited' });
 		expect(locked.headers['retry-after']).toBe('840');
 		mfaFailures.clear();
+	});
+
+	it('says that the sign-in has expired when it ends while the code is checked', async () => {
+		const system = (await registry.get('system'))?.provider;
+		const factor = factors.get(ACCOUNT.id);
+		if (system === undefined || factor === undefined) throw new Error('enroll first');
+		const { uid, cookie } = await afterPassword();
+		factors.set(ACCOUNT.id, { ...factor, lastUsedStep: 0 });
+		const gone = vi
+			.spyOn(system, 'interactionResult')
+			.mockRejectedValueOnce(new errors.SessionNotFound('interaction session not found'));
+		const answer = await send(uid, 'totp', { code: totpCode(factor.secret, now()) }, cookie);
+		gone.mockRestore();
+		expect([answer.statusCode, answer.json()]).toEqual([400, { error: 'interaction_expired' }]);
 	});
 
 	it('SEC-SESS-05: the second factor keeps the time of the sign-in and needs its session', async () => {

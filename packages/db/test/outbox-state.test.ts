@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { outboxBacklog, retryDeadEvents } from '../src/repositories/outbox-state.js';
+import {
+	discardDeadEvents,
+	outboxBacklog,
+	retryDeadEvents,
+} from '../src/repositories/outbox-state.js';
 import { RELAY_DEFAULTS, relayOnce } from '../src/repositories/outbox.js';
 import { createTestDatabase, type TestDatabase } from './pglite.js';
 
@@ -79,6 +83,17 @@ describe('retryDeadEvents', () => {
 		expect(await worker(() => outboxBacklog(t.db))).toMatchObject([
 			{ type: 'user.created', waiting: 1, dead: 0 },
 		]);
+	});
+
+	it('drops dead events when told to, and only those', async () => {
+		await event('user.password_changed', RELAY_DEFAULTS.maxAttempts);
+		await event('user.created', 3);
+		await event('user.created', RELAY_DEFAULTS.maxAttempts, 0, true);
+		expect(await worker(() => discardDeadEvents(t.db))).toBe(1);
+		expect(await worker(() => outboxBacklog(t.db))).toMatchObject([
+			{ type: 'user.created', waiting: 1, dead: 0 },
+		]);
+		expect(await t.scalar('select count(*)::int as value from vrata.domain_events')).toBe(2);
 	});
 
 	it('SEC-DATA-02: is for the worker role only', async () => {

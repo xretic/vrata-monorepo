@@ -160,8 +160,10 @@ module.exports = {
 		},
 	],
 	options: {
-		doNotFollow: { path: 'node_modules' },
-		exclude: { path: '(dist|\\.next|coverage)/' },
+		// Not `exclude`: `@vrata/db` resolves to packages/db/dist, and an excluded module takes the import of it along, so
+		// no rule would see it.
+		doNotFollow: { path: '(^|/)(node_modules|dist)/' },
+		exclude: { path: '(\\.next|coverage)/' },
 		tsPreCompilationDeps: true,
 		enhancedResolveOptions: {
 			exportsFields: ['exports'],

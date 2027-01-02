@@ -2,7 +2,7 @@
 'use client';
 
 import { useMutation } from '@tanstack/react-query';
-import { ROLE_PERMISSIONS, roleUpdateRequest, type RolePermission } from '@vrata/contracts/admin';
+import { ROLE_PERMISSIONS, roleUpdateRequest } from '@vrata/contracts/admin';
 import { Button, ConfirmDialog, DeleteIcon, DoneIcon, Field, Input } from '@vrata/ui';
 import { useRouter } from 'next/navigation';
 import { useId, useState } from 'react';
@@ -11,6 +11,7 @@ import { DEFAULT_COLOR, type Role } from '../../entities/role';
 import { roleChangedResponse } from '../../shared/api/answers';
 import { bffPath, callBff } from '../../shared/api/call-bff';
 import { branchOf } from './model/arrange';
+import { NO_EDIT, requestOf, togglePermission, withEdit, type RoleEdit } from './model/role-edit';
 import { RoleFailure } from './role-failure';
 
 /** What the name alone does not say. */
@@ -38,19 +39,27 @@ export function RoleForm({ realm, roles, role, canManage, givable, onDeleted }: 
 	const common = useTranslations('common');
 	const router = useRouter();
 	const id = useId();
-	const [name, setName] = useState(role.name);
-	const [color, setColor] = useState(role.color);
-	const [permissions, setPermissions] = useState<readonly string[]>(role.permissions);
+	/** `over`: what the page showed when this was saved. As soon as it shows something newer, the edit is history. */
+	const [draft, setDraft] = useState<{ readonly edit: RoleEdit; readonly over?: Role }>({
+		edit: NO_EDIT,
+	});
+	const edit = draft.over === undefined || draft.over === role ? draft.edit : NO_EDIT;
+	const { name, color, permissions } = withEdit(role, edit);
 	const [asking, setAsking] = useState(false);
 	const path = bffPath(realm, 'roles', role.id);
 	const readOnly = !canManage || !role.below || role.isOwner;
-	const input = roleUpdateRequest.safeParse({ name, color, permissions });
+	const input = roleUpdateRequest.safeParse(requestOf(edit));
 	const save = useMutation({
 		mutationFn: (body: object) => callBff(path, roleChangedResponse, { method: 'PUT', body }),
 		onSuccess: () => {
+			setDraft({ edit, over: role });
 			router.refresh();
 		},
 	});
+	const change = (next: RoleEdit) => {
+		save.reset();
+		setDraft({ edit: next });
+	};
 	const remove = useMutation({
 		mutationFn: () => callBff(path, roleChangedResponse, { method: 'DELETE', body: {} }),
 		onSuccess: () => {
@@ -63,13 +72,6 @@ export function RoleForm({ realm, roles, role, canManage, givable, onDeleted }: 
 			.filter((one) => one.id !== role.id)
 			.flatMap((one) => one.permissions),
 	);
-	const toggle = (permission: RolePermission) => {
-		setPermissions(
-			permissions.includes(permission)
-				? permissions.filter((one) => one !== permission)
-				: [...permissions, permission],
-		);
-	};
 	return (
 		<form
 			noValidate
@@ -97,7 +99,7 @@ export function RoleForm({ realm, roles, role, canManage, givable, onDeleted }: 
 								readOnly={readOnly}
 								autoComplete="off"
 								onChange={(event) => {
-									setName(event.target.value);
+									change({ ...edit, name: event.target.value });
 								}}
 							/>
 						)}
@@ -113,7 +115,7 @@ export function RoleForm({ realm, roles, role, canManage, givable, onDeleted }: 
 								disabled={readOnly}
 								className="h-11 w-14 cursor-pointer rounded-ui border border-input bg-background p-1 disabled:cursor-default disabled:opacity-45 pointer-fine:h-10"
 								onChange={(event) => {
-									setColor(event.target.value.toLowerCase());
+									change({ ...edit, color: event.target.value.toLowerCase() });
 								}}
 							/>
 						)}
@@ -150,7 +152,7 @@ export function RoleForm({ realm, roles, role, canManage, givable, onDeleted }: 
 											(!own && !givable.includes(permission))
 										}
 										onChange={() => {
-											toggle(permission);
+											change(togglePermission(role, edit, permission));
 										}}
 									/>
 									<div className="min-w-0">

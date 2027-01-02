@@ -25,6 +25,14 @@ export interface RoleSpec {
 	readonly permissions: readonly RolePermission[];
 }
 
+/** What is left out stays as it is at the moment of the change. */
+export interface RoleChange {
+	readonly name?: string | undefined;
+	readonly color?: string | null | undefined;
+	readonly grant?: readonly RolePermission[] | undefined;
+	readonly revoke?: readonly RolePermission[] | undefined;
+}
+
 export interface RoleListItem extends OrganizationRole {
 	/** How many have it directly. */
 	readonly members: number;
@@ -215,7 +223,7 @@ export function updateRole(
 	db: Database,
 	realmId: string,
 	roleId: string,
-	spec: RoleSpec,
+	{ name, color, grant = [], revoke = [] }: RoleChange,
 	actor: AdminActor,
 ): Promise<RoleResult> {
 	return rearrange(db, realmId, actor, 'role.updated', (before) => {
@@ -223,13 +231,22 @@ export function updateRole(
 		if (role === undefined) return 'not_found';
 		// The owner's role is what it is.
 		if (role.isOwner) return 'invalid';
-		const added = spec.permissions.filter((one) => !role.permissions.includes(one));
-		const removed = role.permissions.filter((one) => !spec.permissions.includes(one));
+		const added = grant.filter((one) => !role.permissions.includes(one));
+		const removed = role.permissions.filter((one) => revoke.includes(one));
+		const changed = {
+			...role,
+			name: name ?? role.name,
+			color: color === undefined ? role.color : color,
+			permissions: [
+				...role.permissions.filter((one) => !removed.includes(one)),
+				...new Set(added),
+			],
+		};
 		return {
-			after: before.map((one) => (one === role ? { ...one, ...spec } : one)),
+			after: before.map((one) => (one === role ? changed : one)),
 			targetId: roleId,
 			details: {
-				...(spec.name === role.name ? {} : { name: spec.name }),
+				...(changed.name === role.name ? {} : { name: changed.name }),
 				...(added.length === 0 ? {} : { added }),
 				...(removed.length === 0 ? {} : { removed }),
 			},

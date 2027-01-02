@@ -49,16 +49,20 @@ describe('createAvatarChanger', () => {
 		expect(files.size).toBe(0);
 	});
 
-	it('leaves no file of a change that was refused or failed', async () => {
+	it('leaves no file of a change that was refused', async () => {
 		const refused = changer(() => Promise.resolve({ ok: false, reason: 'not_found' }));
 		expect(await refused('r', owner, picture, actor)).toEqual({
 			ok: false,
 			reason: 'not_found',
 		});
 		expect([...files]).toEqual([OLD]);
+	});
+
+	it('keeps both files when nobody knows whether the change went through', async () => {
 		const failing = changer(() => Promise.reject(new Error('database')));
 		await expect(failing('r', owner, picture, actor)).rejects.toThrow('database');
-		expect([...files]).toEqual([OLD]);
+		expect([...files]).toEqual([OLD, 'new.webp']);
+		expect(problems).toHaveLength(1);
 	});
 
 	it('SEC-FILE-01: does not touch the database for a file that is no picture', async () => {

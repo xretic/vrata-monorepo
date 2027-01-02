@@ -180,6 +180,16 @@ describe('IDs', () => {
 	});
 });
 
+describe('auditQuery', () => {
+	it('finds an ID in capital letters, which the log never has, and leaves other IDs alone', () => {
+		const id = '0190A1B2-C3D4-7E5F-8A9B-0C1D2E3F4A5B';
+		expect(auditQuery.parse({ actorId: id, targetId: 'My-Shop' })).toMatchObject({
+			actorId: id.toLowerCase(),
+			targetId: 'My-Shop',
+		});
+	});
+});
+
 describe('userUpdateRequest', () => {
 	it('takes an address only with the word whether it counts, or neither', () => {
 		const takes = (rest: object) =>

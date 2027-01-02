@@ -18,13 +18,20 @@ describe('runOutbox', () => {
 	async function run(args: readonly string[], backlog: readonly OutboxBacklog[]) {
 		const lines: string[] = [];
 		const retry = vi.fn(() => Promise.resolve(3));
+		const discard = vi.fn(() => Promise.resolve(2));
 		const code = await runOutbox(args, {
 			backlog: () => Promise.resolve(backlog),
 			retry,
+			discard,
 			out: (line) => lines.push(line),
 			err: (line) => lines.push(`err ${line}`),
 		});
-		return { code, text: lines.join('\n'), retried: retry.mock.calls.length };
+		return {
+			code,
+			text: lines.join('\n'),
+			retried: retry.mock.calls.length,
+			dropped: discard.mock.calls.length,
+		};
 	}
 
 	it('reports without changing anything', async () => {
@@ -45,9 +52,18 @@ describe('runOutbox', () => {
 		expect(text).toContain('3 dead event(s)');
 	});
 
-	it.each([[['--rety']], [['--retry', '--retry']], [['all']]])('refuses %j', async (args) => {
-		expect(await run(args, [])).toMatchObject({ code: 2, retried: 0 });
+	it('drops dead events when told to', async () => {
+		const { code, text, retried, dropped } = await run(['--discard'], []);
+		expect([code, retried, dropped]).toEqual([0, 0, 1]);
+		expect(text).toContain('2 dead event(s) are gone');
 	});
+
+	it.each([[['--rety']], [['--retry', '--retry']], [['--retry', '--discard']], [['all']]])(
+		'refuses %j',
+		async (args) => {
+			expect(await run(args, [])).toMatchObject({ code: 2, retried: 0, dropped: 0 });
+		},
+	);
 });
 
 describe('observeOutbox', () => {

@@ -5,9 +5,16 @@
 import { z } from 'zod';
 import { storable } from './text.js';
 
+/**
+ * An address as somebody types it: any text, because the answer must not depend on it (SEC-AUTH-03). In small letters
+ * from here on, so that the limits count one account whatever is typed: PostgreSQL takes `İ` for `i`, JavaScript makes
+ * two characters of it, and every such spelling would have limits of its own (SEC-AUTH-04).
+ */
+const typedEmail = storable(z.string().trim().toLowerCase().min(1).max(254));
+
 /** POST …/api/password. The password limit stops multi-megabyte bodies; policy is 128. */
 export const passwordLoginRequest = z.strictObject({
-	email: storable(z.string().trim().min(1).max(254)),
+	email: typedEmail,
 	password: z.string().min(1).max(4_096),
 });
 export type PasswordLoginRequest = z.infer<typeof passwordLoginRequest>;
@@ -140,7 +147,7 @@ export type InteractionDetails = z.infer<typeof interactionDetails>;
  * `registerAccepted` (`check_inbox`) whether or not the address has an account (SEC-AUTH-03).
  */
 export const passwordResetRequest = z.strictObject({
-	email: storable(z.string().trim().min(1).max(254)),
+	email: typedEmail,
 });
 export const passwordResetSubmission = passwordResetRequest.extend(withProof);
 

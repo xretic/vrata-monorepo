@@ -49,13 +49,18 @@ export function setAvatar(
 ): Promise<AvatarResult> {
 	const { table, row } = tableOf(owner, realmId);
 	return withEvents<AvatarResult>(db, async (tx) => {
+		const [realm] = await tx
+			.select({ slug: realms.slug })
+			.from(realms)
+			.where(eq(realms.id, realmId));
 		const audit = (outcome: 'success' | 'failure', details: Record<string, unknown>) => ({
 			realmId,
 			actorType: 'admin' as const,
 			actorId: actor.adminId,
 			action: `${owner.type}.avatar_changed`,
 			targetType: owner.type,
-			targetId: owner.type === 'realm' ? realmId : owner.id,
+			// An organization is known by its short name, as in `realm.created` and `realm.updated`.
+			targetId: owner.type === 'realm' ? (realm?.slug ?? realmId) : owner.id,
 			outcome,
 			details,
 			...(actor.requestId === undefined ? {} : { requestId: actor.requestId }),

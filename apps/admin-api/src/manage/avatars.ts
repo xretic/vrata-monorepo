@@ -47,7 +47,9 @@ export function createAvatarChanger({ avatars, set, leftBehind }: AvatarChangerD
 		try {
 			result = await set(realmId, owner, name, actor);
 		} catch (error) {
-			if (name !== null) await remove(realmId, name);
+			// The connection can break after the database took the name. A file too many harms nobody, one that is
+			// missing does, so it stays.
+			if (name !== null) leftBehind(error);
 			throw error;
 		}
 		const unused = result.ok ? result.replaced : name;

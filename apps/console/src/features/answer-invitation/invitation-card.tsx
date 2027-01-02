@@ -2,7 +2,7 @@
 'use client';
 
 import { useMutation } from '@tanstack/react-query';
-import { Arch, Button, initialsOf } from '@vrata/ui';
+import { Arch, Button, initialOf } from '@vrata/ui';
 import { useRouter } from 'next/navigation';
 import { useFormatter, useTranslations } from 'use-intl';
 import type { ReceivedInvitation } from '../../entities/member';
@@ -32,7 +32,7 @@ export function InvitationCard({ invitation }: { readonly invitation: ReceivedIn
 	return (
 		<li className="rounded-xl border border-border bg-background p-5 shadow-raised">
 			<div className="flex gap-4">
-				<Arch>{initialsOf(realm.displayName).slice(0, 1)}</Arch>
+				<Arch>{initialOf(realm.displayName)}</Arch>
 				<div className="min-w-0 flex-1">
 					<p className="font-medium wrap-anywhere">{realm.displayName}</p>
 					<p className="mt-1 wrap-anywhere text-muted-foreground">

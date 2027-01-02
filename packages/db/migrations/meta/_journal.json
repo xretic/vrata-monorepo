@@ -176,6 +176,13 @@
       "when": 1798856449780,
       "tag": "0024_mail_token_address",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1798901473632,
+      "tag": "0025_search_indexes",
+      "breakpoints": true
     }
   ]
 }

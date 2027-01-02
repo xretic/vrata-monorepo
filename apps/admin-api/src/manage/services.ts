@@ -44,6 +44,7 @@ import {
 	type AnswerResult,
 	type AuditQuery,
 	type AuditRecord,
+	type ClientChange,
 	type ClientSpec,
 	type ClientSummary,
 	type CreateClientResult,
@@ -55,10 +56,11 @@ import {
 	type PendingInvitation,
 	type RealmListItem,
 	type RealmMember,
-	type RealmProfile,
+	type RealmChange,
 	type ReceivedInvitation,
 	type RoleListItem,
 	type RoleResult,
+	type RoleChange,
 	type RoleSpec,
 	type RotateSecretResult,
 	type UpdateClientResult,
@@ -128,7 +130,7 @@ export interface AdminServices {
 	updateClient(
 		realmId: string,
 		clientId: string,
-		spec: ClientSpec,
+		change: ClientChange,
 		actor: AdminActor,
 	): Promise<UpdateClientResult>;
 	rotateClientSecret(
@@ -176,7 +178,7 @@ export interface AdminServices {
 	updateRealm(
 		realmId: string,
 		slug: string,
-		input: RealmProfile & { displayName: string },
+		change: RealmChange,
 		actor: AdminActor,
 	): Promise<boolean>;
 	listRoles(
@@ -192,7 +194,7 @@ export interface AdminServices {
 	updateRole(
 		realmId: string,
 		roleId: string,
-		spec: RoleSpec,
+		change: RoleChange,
 		actor: AdminActor,
 	): Promise<RoleResult>;
 	deleteRole(realmId: string, roleId: string, actor: AdminActor): Promise<RoleResult>;

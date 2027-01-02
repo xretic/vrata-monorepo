@@ -45,12 +45,22 @@ Networks: `edge` (Caddy only), `app` (Caddy + apps), `data` (apps + Postgres + V
 - Secrets are read from files (`*_FILE` variables pointing to `/run/secrets/...`), never
   from plain environment variables in production. See [secrets.md](../security/secrets.md).
 
+## Commands
+
+Every command in the runbooks is for the folder with `compose.prod.yaml` and for a shell that knows these two. Without the
+second, Compose stops at the first variable that is not set:
+
+```bash
+export COMPOSE_FILE=compose.prod.yaml            # with S3: compose.prod.yaml:compose.s3.yaml
+export COMPOSE_ENV_FILES=/etc/vrata/vrata.env
+```
+
 ## Pictures
 
 idp and admin-api share the volume `media` (`VRATA_STORAGE_DIR`, `/data/media` in the images); the idp mounts it read-only.
 Include it in the backup together with the database ([ADR-0025](../adr/0025-object-storage-for-pictures.md)).
 
-For several servers, keep them in a private S3 bucket: add `-f compose.s3.yaml` and set `VRATA_S3_BUCKET`, `VRATA_S3_REGION`
+For several servers, keep them in a private S3 bucket: add `compose.s3.yaml` to `COMPOSE_FILE` and set `VRATA_S3_BUCKET`, `VRATA_S3_REGION`
 and `VRATA_S3_ACCESS_KEY_ID`, with the secret key in `/etc/vrata/secrets/s3_secret_access_key`. `VRATA_S3_ENDPOINT` names another
 server with the same protocol; it needs a public address and `https`. Without it, the name of the bucket must have no dots:
 it becomes part of the host name, and Amazon's certificate does not cover that. To move, copy the folder `avatars` into the bucket
@@ -68,7 +78,7 @@ The job creates no user. The first administrator still comes from
 `vrata admin bootstrap --email you@acme.com`, run in the admin-api image:
 
 ```bash
-docker compose -f compose.prod.yaml run --rm --no-deps admin-api \
+docker compose run --rm --no-deps admin-api \
   dist/cli/main.js admin bootstrap --email you@acme.com
 ```
 
@@ -76,8 +86,8 @@ To change the secret, replace the file and run the following; until the second c
 sign in to the console:
 
 ```bash
-docker compose -f compose.prod.yaml run --rm console-client
-docker compose -f compose.prod.yaml up -d --force-recreate --no-deps console
+docker compose run --rm console-client
+docker compose up -d --force-recreate --no-deps console
 ```
 
 ## Who can use the console
@@ -110,15 +120,16 @@ The worker sends through [Resend](https://resend.com) ([ADR-0020](../adr/0020-em
 2. Create an API key with *sending access* and store it as `/etc/vrata/secrets/resend_api_key` with
    the owner and mode of the other secrets.
 3. Set `VRATA_MAIL_FROM`, for example `Acme <no-reply@mail.acme.com>`, on that domain.
-4. Check: `docker compose -f compose.prod.yaml run --rm worker dist/send-test.js you@acme.com`.
+4. Check: `docker compose run --rm worker dist/send-test.js you@acme.com`.
 
 A mail that fails is tried ten times within about four hours. After that its event is **dead**: the
 worker logs an error ("gave up on items") and leaves it alone. When Resend was down for longer, or the
 key was wrong, fix the cause and start them again:
 
 ```bash
-docker compose -f compose.prod.yaml run --rm worker dist/outbox.js            # what waits, what is dead
-docker compose -f compose.prod.yaml run --rm worker dist/outbox.js --retry
+docker compose run --rm worker dist/outbox.js            # what waits, what is dead
+docker compose run --rm worker dist/outbox.js --retry
+docker compose run --rm worker dist/outbox.js --discard  # those that can never work, such as a wrong address
 ```
 
 Links that people asked for more than 24 hours ago are not sent any more; notices such as "your password
@@ -132,7 +143,7 @@ The language of the mails is the realm setting `locale`: one of the 20 in `packa
 Run the check regularly, for example every night, and alert on an exit code other than 0:
 
 ```bash
-docker compose -f compose.prod.yaml run --rm --no-deps -T admin-api \
+docker compose run --rm --no-deps -T admin-api \
   dist/cli/main.js audit verify --anchors < admin-api.log
 ```
 
@@ -146,7 +157,7 @@ missing events, but not that the newest ones were cut off.
 Somebody lost the phone with the authenticator app, or forgot the password and gets no e-mail:
 
 ```bash
-docker compose -f compose.prod.yaml run --rm --no-deps migrate \
+docker compose run --rm --no-deps migrate \
   dist/recover-admin.js --email root@acme.com
 ```
 

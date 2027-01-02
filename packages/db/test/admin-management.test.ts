@@ -231,6 +231,9 @@ describe('clients', () => {
 			outcome: 'success',
 			details: { name: 'Shop 2', resetPasswordUri: change.resetPasswordUri },
 		});
+		// What is left out stays: a page that was open for a while must not bring back an old address.
+		await admin(() => updateClient(t.db, acme, 'moving', { name: 'Shop 3' }, actor));
+		expect(await lastAudit(acme)).toMatchObject({ details: { name: 'Shop 3' } });
 		// The worker reads them when it sends the mail, and only inside the realm.
 		expect(await forWorker(acme, 'moving')).toEqual({
 			verifyEmailUri: spec.verifyEmailUri,
@@ -781,6 +784,16 @@ describe('changing an organization (B3.1)', () => {
 			},
 		]);
 		expect(await lastAudit(acme)).toMatchObject({ action: 'realm.updated', details: input });
+		// What is left out stays.
+		await admin(() => updateRealm(t.db, acme, 'acme', { locale: 'de' }, actor));
+		const after = await t.pg.query<{ display_name: string; settings: object }>(
+			`select display_name, settings from vrata.realms where id = $1`,
+			[acme],
+		);
+		expect(after.rows[0]).toMatchObject({
+			display_name: 'Acme 2',
+			settings: { locale: 'de', registration: { enabled: false } },
+		});
 		expect(
 			await t.scalar(
 				`select payload->>'slug' as value from vrata.domain_events where type = 'realm.changed' order by id desc limit 1`,
