@@ -8,9 +8,9 @@ export default async function Page({ params }: PageProps<'/account/[form]'>) {
 	const { form } = await params;
 	if (!isFormName(form)) notFound();
 	return (
-		<>
-			<h1>{FORMS[form].title}</h1>
+		<div className="mx-auto max-w-md rounded-xl border border-border bg-background p-6 shadow-raised sm:p-8">
+			<h1 className="mb-6">{FORMS[form].title}</h1>
 			<AccountForm key={form} name={form} />
-		</>
+		</div>
 	);
 }

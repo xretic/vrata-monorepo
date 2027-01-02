@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import { buttonClasses, SignInIcon } from '@vrata/ui';
+import { buttonClasses, Card, EmptyState, ProfileIcon, SignInIcon } from '@vrata/ui';
 import Link from 'next/link';
 import { readSession } from '../server/session';
 import { userInfo } from '../server/vrata';
@@ -9,11 +9,11 @@ export default async function Page() {
 	const session = await readSession();
 	if (session === undefined || !('signedIn' in session)) {
 		return (
-			<>
-				<h1>Vrata demo app</h1>
-				<p className="text-muted-foreground">
-					A site with its own forms. Its server signs people in through the API of Vrata.
-				</p>
+			<EmptyState
+				icon={ProfileIcon}
+				title="Vrata demo app"
+				text="A site with its own forms. Its server signs people in through the API of Vrata."
+			>
 				<Link href="/account/sign-in" className={buttonClasses({ size: 'lg' })}>
 					<SignInIcon className="size-5" />
 					Sign in
@@ -24,21 +24,27 @@ export default async function Page() {
 				>
 					Create an account
 				</Link>
-			</>
+			</EmptyState>
 		);
 	}
 	const { signedIn } = session;
 	return (
-		<>
-			<h1>You’re signed in</h1>
+		<div className="flex flex-col gap-5">
+			<div className="flex flex-wrap items-center justify-between gap-4">
+				<div>
+					<h1>You’re signed in</h1>
+					<p className="mt-1 text-muted-foreground">
+						Tokens refreshed: {signedIn.refreshes}
+					</p>
+				</div>
+				<div className="flex flex-wrap gap-2">
+					<ActionButton action="/auth/refresh" label="Refresh tokens" />
+					<ActionButton action="/auth/logout" label="Sign out" />
+				</div>
+			</div>
 			<Claims title="ID token" claims={signedIn.claims} />
 			<Claims title="User info" claims={(await userInfo(signedIn)) ?? {}} />
-			<p className="text-muted-foreground">Tokens refreshed: {signedIn.refreshes}</p>
-			<div className="flex gap-3">
-				<ActionButton action="/auth/refresh" label="Refresh tokens" />
-				<ActionButton action="/auth/logout" label="Sign out" />
-			</div>
-		</>
+		</div>
 	);
 }
 
@@ -50,9 +56,8 @@ function Claims({
 	readonly claims: Readonly<Record<string, unknown>>;
 }) {
 	return (
-		<section aria-label={title} className="rounded-xl border border-border bg-surface p-5">
-			<h2>{title}</h2>
-			<dl className="mt-4 grid gap-x-6 gap-y-1 sm:grid-cols-[10rem_1fr]">
+		<Card title={title}>
+			<dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-[10rem_1fr]">
 				{Object.entries(claims).map(([name, value]) => (
 					<div key={name} className="contents">
 						<dt className="font-mono text-muted-foreground">{name}</dt>
@@ -62,6 +67,6 @@ function Claims({
 					</div>
 				))}
 			</dl>
-		</section>
+		</Card>
 	);
 }

@@ -1,7 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
 'use client';
 
-import { Button, Field, FieldError, Input, OtpInput, PasswordInput } from '@vrata/ui';
+import {
+	Button,
+	buttonClasses,
+	Field,
+	FieldError,
+	Input,
+	OtpInput,
+	PasswordInput,
+} from '@vrata/ui';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { accountAnswer, type AccountAnswer } from '../../../account-answer';
@@ -82,7 +90,10 @@ export function AccountForm({ name }: { readonly name: FormName }) {
 		return (
 			<>
 				<p role="status">{DONE[answer.done]}</p>
-				<Link href="/account/sign-in" className="underline">
+				<Link
+					href="/account/sign-in"
+					className={buttonClasses({ variant: 'outline', className: 'mt-5' })}
+				>
 					Sign in
 				</Link>
 			</>
@@ -150,11 +161,17 @@ export function AccountForm({ name }: { readonly name: FormName }) {
 				</Button>
 			</form>
 			{name === 'sign-in' && step === undefined && (
-				<nav aria-label="Other ways" className="flex gap-5">
-					<Link href="/account/register" className="underline">
+				<nav
+					aria-label="Other ways"
+					className="mt-3 flex flex-wrap justify-between gap-x-5"
+				>
+					<Link href="/account/register" className={buttonClasses({ variant: 'link' })}>
 						Create an account
 					</Link>
-					<Link href="/account/forgot-password" className="underline">
+					<Link
+						href="/account/forgot-password"
+						className={buttonClasses({ variant: 'link' })}
+					>
 						Forgot your password?
 					</Link>
 				</nav>
