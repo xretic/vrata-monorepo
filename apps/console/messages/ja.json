@@ -37,7 +37,8 @@
 		"backToConsole": "コンソールに戻る",
 		"accountMenu": "アカウントメニュー",
 		"allOrganizations": "すべての組織",
-		"email": "メールアドレス"
+		"email": "メールアドレス",
+		"legal": "プライバシーと Cookie"
 	},
 	"nav": {
 		"applications": "アプリケーション",
@@ -72,6 +73,7 @@
 		"emptyText": "最初のアプリケーションを追加すると、ユーザーがログインできるようになります。"
 	},
 	"application": {
+		"generalTitle": "全般",
 		"name": "名前",
 		"nameMissing": "名前を入力してください。",
 		"clientId": "クライアント ID",
@@ -86,7 +88,9 @@
 		"unsaved": "保存していない変更があります",
 		"discard": "破棄",
 		"save": "変更を保存",
-		"saved": "変更を保存しました"
+		"saved": "変更を保存しました",
+		"exampleTitle": "例：アカウントを登録する",
+		"exampleText": "CLIENT_SECRET をクライアントシークレットに置き換えて、自分のサーバーで実行してください。"
 	},
 	"uriProblem": {
 		"missing": "アドレスを入力してください。ないと、誰も登録やパスワードの再設定ができません。",
@@ -169,7 +173,8 @@
 		"passwordOn": "設定済み",
 		"passwordOff": "未設定",
 		"created": "作成日時",
-		"id": "ID"
+		"id": "ID",
+		"details": "詳細"
 	},
 	"audit": {
 		"title": "監査ログ",

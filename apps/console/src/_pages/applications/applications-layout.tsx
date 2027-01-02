@@ -37,7 +37,7 @@ export function ApplicationsLayout({
 					{canWrite && !isConsoleClient(realm) && (
 						<Link
 							href={newApplicationHref(realm)}
-							className={buttonClasses({ className: 'mb-5 w-full' })}
+							className={buttonClasses({ className: 'mb-4 w-full' })}
 						>
 							<AddIcon className="size-5" />
 							{t('applications.add')}

@@ -37,7 +37,8 @@
 		"backToConsole": "Zurück zur Konsole",
 		"accountMenu": "Kontomenü",
 		"allOrganizations": "Alle Organisationen",
-		"email": "E-Mail"
+		"email": "E-Mail",
+		"legal": "Datenschutz und Cookies"
 	},
 	"nav": {
 		"applications": "Anwendungen",
@@ -72,6 +73,7 @@
 		"emptyText": "Fügen Sie die erste hinzu, damit man sich bei ihr anmelden kann."
 	},
 	"application": {
+		"generalTitle": "Allgemein",
 		"name": "Name",
 		"nameMissing": "Geben Sie einen Namen ein.",
 		"clientId": "Client-ID",
@@ -86,7 +88,9 @@
 		"unsaved": "Es gibt ungespeicherte Änderungen",
 		"discard": "Verwerfen",
 		"save": "Änderungen speichern",
-		"saved": "Änderungen gespeichert"
+		"saved": "Änderungen gespeichert",
+		"exampleTitle": "Beispiel: Konto registrieren",
+		"exampleText": "Auf Ihrem Server ausführen, mit dem Client-Secret anstelle von CLIENT_SECRET."
 	},
 	"uriProblem": {
 		"missing": "Geben Sie die Adresse ein. Ohne sie kann sich niemand registrieren oder ein Passwort zurücksetzen.",
@@ -169,7 +173,8 @@
 		"passwordOn": "Festgelegt",
 		"passwordOff": "Nicht festgelegt",
 		"created": "Erstellt",
-		"id": "ID"
+		"id": "ID",
+		"details": "Details"
 	},
 	"audit": {
 		"title": "Protokoll",

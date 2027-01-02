@@ -17,9 +17,10 @@ import {
 import { auditEventResponse, pageOf } from '../../shared/api/answers';
 import { bffPath, callBff } from '../../shared/api/call-bff';
 import { Failure } from '../../shared/ui/failure';
+import { Page } from '../../shared/ui/page';
 import { Trail } from '../../shared/ui/trail';
 
-const page = pageOf(auditEventResponse);
+const answer = pageOf(auditEventResponse);
 
 export interface AuditPageProps {
 	readonly realm: string;
@@ -40,7 +41,7 @@ export function AuditPage({ realm, initial }: AuditPageProps) {
 				...(action === '' ? {} : { action }),
 				...(pageParam === null ? {} : { before: pageParam }),
 			});
-			return callBff(`${bffPath(realm, 'audit')}?${query.toString()}`, page);
+			return callBff(`${bffPath(realm, 'audit')}?${query.toString()}`, answer);
 		},
 		initialPageParam: null as string | null,
 		getNextPageParam: ({ next }) => next,
@@ -59,7 +60,7 @@ export function AuditPage({ realm, initial }: AuditPageProps) {
 	const events = log.data?.pages.flatMap(({ items }) => items) ?? [];
 	const selected = events.find(({ id }) => id === selectedId) ?? events[0];
 	return (
-		<main className="mx-auto max-w-[1320px] px-5 py-8 lg:px-12 lg:py-10">
+		<Page>
 			<Trail realm={realm} section="audit" />
 			<div className="flex flex-wrap items-center gap-x-6 gap-y-3">
 				<h1 className="flex-1 basis-48">{t('title')}</h1>
@@ -83,14 +84,14 @@ export function AuditPage({ realm, initial }: AuditPageProps) {
 				{events.length === 0 ? t('none') : t('shown', { count: events.length })}
 			</p>
 			<Failure error={log.error} />
-			<div className="mt-7 grid items-start gap-12 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] lg:gap-16">
-				<div className="flex min-w-0 flex-col gap-9">
+			<div className="mt-6 grid items-start gap-5 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+				<div className="flex min-w-0 flex-col gap-6">
 					{groupByDay(events).map(({ day, events: dayEvents }) => (
 						<section key={day} aria-labelledby={`day-${day}`}>
-							<h2 id={`day-${day}`} className="mb-1.5">
+							<h2 id={`day-${day}`} className="mb-2 text-[15px]/6">
 								{format.dateTime(new Date(day), { dateStyle: 'long' })}
 							</h2>
-							<ul className="-mx-3 flex flex-col gap-0.5">
+							<ul className="divide-y divide-border overflow-clip rounded-xl border border-border shadow-raised">
 								{dayEvents.map((event) => (
 									<li key={event.id}>
 										<button
@@ -98,7 +99,7 @@ export function AuditPage({ realm, initial }: AuditPageProps) {
 											aria-current={
 												event.id === selected?.id ? 'true' : undefined
 											}
-											className="grid min-h-11 w-full grid-cols-[max-content_minmax(0,1fr)_max-content] items-center gap-x-3.5 rounded-ui px-3 py-2.5 text-start hover:bg-muted aria-[current]:bg-muted sm:grid-cols-[max-content_minmax(0,1.3fr)_minmax(0,1fr)_minmax(6.75rem,max-content)]"
+											className="grid min-h-11 w-full grid-cols-[max-content_minmax(0,1fr)_max-content] items-center gap-x-3.5 px-4 py-2.5 text-start transition-colors duration-150 -outline-offset-2 hover:bg-surface motion-reduce:transition-none xl:aria-[current]:bg-muted sm:grid-cols-[max-content_minmax(0,1.3fr)_minmax(0,1fr)_minmax(6.75rem,max-content)]"
 											onClick={() => {
 												setSelectedId(event.id);
 											}}
@@ -129,7 +130,7 @@ export function AuditPage({ realm, initial }: AuditPageProps) {
 										</button>
 										{/* Below the row on a phone, where a column beside the list does not fit. */}
 										{event.id === selected?.id && (
-											<div className="px-3 pb-6 lg:hidden">
+											<div className="border-t border-border bg-surface px-4 pt-1 pb-5 xl:hidden">
 												<AuditDetails realm={realm} event={event} />
 											</div>
 										)}
@@ -154,7 +155,7 @@ export function AuditPage({ realm, initial }: AuditPageProps) {
 					<section
 						aria-live="polite"
 						aria-label={t('selected')}
-						className="sticky top-8 min-w-0 rounded-xl border border-border bg-surface p-6 max-lg:hidden"
+						className="sticky top-8 min-w-0 rounded-xl border border-border bg-background p-6 shadow-raised max-xl:hidden"
 					>
 						<h2 className="mb-2">
 							<AuditAction action={selected.action} />
@@ -164,6 +165,6 @@ export function AuditPage({ realm, initial }: AuditPageProps) {
 					</section>
 				)}
 			</div>
-		</main>
+		</Page>
 	);
 }

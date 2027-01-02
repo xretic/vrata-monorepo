@@ -35,11 +35,11 @@ export function SaveBar({ realm }: SaveBarProps) {
 	});
 	return (
 		<>
-			<p role="status" className="mt-6 font-medium text-primary">
+			<p role="status" className="font-medium text-primary not-empty:mt-4">
 				{draft.justSaved ? t('saved') : ''}
 			</p>
 			{isDirty(draft) && (
-				<div className="sticky bottom-0 mt-6 flex flex-wrap items-center gap-2 border-t border-border bg-background py-4">
+				<div className="sticky bottom-4 mt-5 flex flex-wrap items-center gap-2 rounded-xl border border-border bg-background py-3 ps-5 pe-3 shadow-floating">
 					<div className="flex-1 basis-56">
 						<span className="flex items-center gap-2">
 							<EditIcon className="size-[18px] flex-none text-muted-foreground" />

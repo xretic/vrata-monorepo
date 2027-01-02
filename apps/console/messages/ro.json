@@ -37,7 +37,8 @@
 		"backToConsole": "Înapoi la consolă",
 		"accountMenu": "Meniul contului",
 		"allOrganizations": "Toate organizațiile",
-		"email": "E-mail"
+		"email": "E-mail",
+		"legal": "Confidențialitate și cookie-uri"
 	},
 	"nav": {
 		"applications": "Aplicații",
@@ -72,6 +73,7 @@
 		"emptyText": "Adăugați prima aplicație pentru ca utilizatorii să se poată conecta la ea."
 	},
 	"application": {
+		"generalTitle": "General",
 		"name": "Nume",
 		"nameMissing": "Introduceți un nume.",
 		"clientId": "ID client",
@@ -86,7 +88,9 @@
 		"unsaved": "Aveți modificări nesalvate",
 		"discard": "Renunță",
 		"save": "Salvează modificările",
-		"saved": "Modificările au fost salvate"
+		"saved": "Modificările au fost salvate",
+		"exampleTitle": "Exemplu: înregistrarea unui cont",
+		"exampleText": "Rulați pe serverul dvs., cu secretul clientului în loc de CLIENT_SECRET."
 	},
 	"uriProblem": {
 		"missing": "Introduceți adresa. Fără ea, nimeni nu se poate înregistra și nu își poate reseta parola.",
@@ -169,7 +173,8 @@
 		"passwordOn": "Setată",
 		"passwordOff": "Nesetată",
 		"created": "Creat",
-		"id": "ID"
+		"id": "ID",
+		"details": "Detalii"
 	},
 	"audit": {
 		"title": "Jurnal de audit",

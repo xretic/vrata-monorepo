@@ -7,6 +7,7 @@ import {
 	BackIcon,
 	Button,
 	buttonClasses,
+	cn,
 	Logo,
 	MenuIcon,
 	TeamIcon,
@@ -44,17 +45,50 @@ export interface ConsoleShellProps extends Omit<UserMenuProps, 'memberRole'> {
 
 export function ConsoleShell({ realm, realms, children, ...user }: ConsoleShellProps) {
 	const memberRole = realms.find(({ slug }) => slug === realm)?.role ?? null;
+	// Inside an organization its sections stand beside the page; elsewhere there is nothing to put there.
+	const inside = realm !== undefined;
+	const withWayBack = usePathname() !== ORGANIZATIONS_HREF && !inside;
 	return (
-		<>
-			<header className="flex min-h-[68px] items-center gap-x-6 border-b border-border px-5 py-3 max-md:gap-x-2 lg:px-8">
-				<Logo />
-				{realm === undefined ? <WayBack /> : <Navigation realm={realm} realms={realms} />}
-				<div className={realm === undefined ? 'ms-auto' : 'md:ms-auto'}>
-					<UserMenu {...user} memberRole={memberRole} />
+		<div
+			className={cn(
+				'min-h-dvh bg-canvas',
+				inside && 'lg:grid lg:grid-cols-[17rem_minmax(0,1fr)]',
+			)}
+		>
+			<header
+				className={cn(
+					'flex min-h-16 flex-wrap items-center gap-x-3 gap-y-1 border-b border-border bg-background px-4 py-2 sm:px-6',
+					inside &&
+						'lg:sticky lg:top-0 lg:h-dvh lg:flex-col lg:flex-nowrap lg:items-stretch lg:gap-y-5 lg:overflow-y-auto lg:border-b-0 lg:bg-transparent lg:p-3',
+				)}
+			>
+				<div className={cn('flex', inside ? 'lg:px-2.5 lg:pt-3' : 'me-3')}>
+					{/* On a phone the way back needs the room of the name. */}
+					{withWayBack && (
+						<span className="flex sm:hidden">
+							<Logo signOnly />
+						</span>
+					)}
+					<span className={cn('flex', withWayBack && 'max-sm:hidden')}>
+						<Logo />
+					</span>
+				</div>
+				{inside && <Navigation realm={realm} realms={realms} />}
+				{withWayBack && <WayBack />}
+				<div className={inside ? 'lg:mt-auto' : 'ms-auto'}>
+					<UserMenu {...user} memberRole={memberRole} beside={inside} />
 				</div>
 			</header>
-			{children}
-		</>
+			<div
+				className={
+					inside
+						? 'min-w-0 overflow-clip bg-background lg:my-2 lg:me-2 lg:rounded-2xl lg:border lg:border-border lg:shadow-raised'
+						: undefined
+				}
+			>
+				{children}
+			</div>
+		</div>
 	);
 }
 
@@ -62,7 +96,6 @@ export function ConsoleShell({ realm, realms, children, ...user }: ConsoleShellP
 function WayBack() {
 	const t = useTranslations('common');
 	const pathname = usePathname();
-	if (pathname === ORGANIZATIONS_HREF) return null;
 	const toList = pathname.startsWith(ORGANIZATIONS_HREF);
 	return (
 		<Link
@@ -99,11 +132,11 @@ function Navigation({
 				className={buttonClasses({
 					variant: 'link',
 					className:
-						'mx-0 justify-start font-normal text-muted-foreground aria-[current]:bg-muted aria-[current]:font-medium aria-[current]:text-foreground',
+						'mx-0 w-full justify-start gap-3 px-3 text-muted-foreground hover:text-foreground aria-[current]:border-border aria-[current]:bg-background aria-[current]:text-foreground aria-[current]:shadow-raised',
 				})}
 			>
 				<SectionIcon
-					className="size-[18px] flex-none md:max-lg:hidden"
+					className={cn('size-5 flex-none', open && 'text-primary')}
 					weight={open ? 'fill' : 'regular'}
 				/>
 				{t(`nav.${section}`)}
@@ -112,11 +145,13 @@ function Navigation({
 	});
 	return (
 		<>
-			<RealmSwitcher {...switcher} className="w-52 max-md:hidden" />
-			<nav aria-label={t('common.sections')} className="flex gap-1 max-md:hidden">
+			<div className="max-lg:hidden">
+				<RealmSwitcher {...switcher} />
+			</div>
+			<nav aria-label={t('common.sections')} className="flex flex-col gap-1 max-lg:hidden">
 				{links}
 			</nav>
-			<Button variant="outline" className="ms-auto md:hidden" popoverTarget="console-menu">
+			<Button variant="outline" className="ms-auto lg:hidden" popoverTarget="console-menu">
 				<MenuIcon className="size-[18px] flex-none" />
 				{t('common.menu')}
 			</Button>
@@ -125,10 +160,12 @@ function Navigation({
 				key={pathname}
 				id="console-menu"
 				popover="auto"
-				className="fixed inset-auto top-[68px] end-5 m-0 w-64 rounded-xl border border-border bg-background p-3 text-foreground shadow-lg md:hidden"
+				className="fixed inset-auto top-[68px] end-4 m-0 w-[min(20rem,calc(100vw-2rem))] rounded-xl border border-border bg-background p-3 text-foreground shadow-floating sm:end-6 lg:hidden"
 			>
-				<RealmSwitcher {...switcher} className="mb-3 w-full" />
-				<nav aria-label={t('common.sections')} className="flex flex-col">
+				<div className="mb-3">
+					<RealmSwitcher {...switcher} />
+				</div>
+				<nav aria-label={t('common.sections')} className="flex flex-col gap-1">
 					{links}
 				</nav>
 			</div>

@@ -37,7 +37,8 @@
 		"backToConsole": "Wróć do konsoli",
 		"accountMenu": "Menu konta",
 		"allOrganizations": "Wszystkie organizacje",
-		"email": "Adres e-mail"
+		"email": "Adres e-mail",
+		"legal": "Prywatność i pliki cookie"
 	},
 	"nav": {
 		"applications": "Aplikacje",
@@ -72,6 +73,7 @@
 		"emptyText": "Dodaj pierwszą, aby można było się do niej logować."
 	},
 	"application": {
+		"generalTitle": "Ogólne",
 		"name": "Nazwa",
 		"nameMissing": "Wpisz nazwę.",
 		"clientId": "ID klienta",
@@ -86,7 +88,9 @@
 		"unsaved": "Masz niezapisane zmiany",
 		"discard": "Odrzuć",
 		"save": "Zapisz zmiany",
-		"saved": "Zmiany zapisane"
+		"saved": "Zmiany zapisane",
+		"exampleTitle": "Przykład: rejestracja konta",
+		"exampleText": "Uruchom na swoim serwerze, wpisując sekret klienta zamiast CLIENT_SECRET."
 	},
 	"uriProblem": {
 		"missing": "Wpisz adres. Bez niego nikt nie może się zarejestrować ani zresetować hasła.",
@@ -169,7 +173,8 @@
 		"passwordOn": "Ustawione",
 		"passwordOff": "Nieustawione",
 		"created": "Utworzono",
-		"id": "ID"
+		"id": "ID",
+		"details": "Szczegóły"
 	},
 	"audit": {
 		"title": "Dziennik audytu",

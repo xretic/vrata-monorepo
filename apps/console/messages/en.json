@@ -37,7 +37,8 @@
 		"backToConsole": "Back to the console",
 		"accountMenu": "Account menu",
 		"allOrganizations": "All organizations",
-		"email": "Email"
+		"email": "Email",
+		"legal": "Privacy and cookies"
 	},
 	"nav": {
 		"applications": "Applications",
@@ -72,6 +73,7 @@
 		"emptyText": "Add the first one to let people sign in to it."
 	},
 	"application": {
+		"generalTitle": "General",
 		"name": "Name",
 		"nameMissing": "Enter a name.",
 		"clientId": "Client ID",
@@ -86,7 +88,9 @@
 		"unsaved": "You have unsaved changes",
 		"discard": "Discard",
 		"save": "Save changes",
-		"saved": "Changes saved"
+		"saved": "Changes saved",
+		"exampleTitle": "Example: register an account",
+		"exampleText": "Run it on your server, with the client secret instead of CLIENT_SECRET."
 	},
 	"uriProblem": {
 		"missing": "Enter the address. Without it, nobody can register or reset a password.",
@@ -169,7 +173,8 @@
 		"passwordOn": "Set",
 		"passwordOff": "Not set",
 		"created": "Created",
-		"id": "ID"
+		"id": "ID",
+		"details": "Details"
 	},
 	"audit": {
 		"title": "Audit log",

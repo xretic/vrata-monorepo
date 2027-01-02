@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import type { ReactNode } from 'react';
 import { describeAdministrator, listOpenRealms, openPage } from '../server/admin-api';
+import { legalUrl } from '../server/config';
 import { getLocale, getTheme } from '../shared/i18n/server';
 import type { OpenRealm } from '../shared/lib/administrator';
 import { ConsoleShell } from '../widgets/console-shell';
@@ -28,6 +29,7 @@ export async function Shell({ realm, children }: ShellProps) {
 			realms={realms}
 			locale={locale}
 			theme={theme}
+			legalUrl={legalUrl()}
 			administrator={describeAdministrator(me)}
 		>
 			{children}

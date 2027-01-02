@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 'use client';
 
-import { Button, ConfirmDialog, KeyIcon, RefreshIcon } from '@vrata/ui';
-import { useId, useState } from 'react';
+import { Button, Card, ConfirmDialog, KeyIcon, RefreshIcon } from '@vrata/ui';
+import { useState } from 'react';
 import { useTranslations } from 'use-intl';
 import { clientSecretResponse } from '../../../shared/api/answers';
 import { bffPath, callBff } from '../../../shared/api/call-bff';
@@ -23,7 +23,6 @@ export interface ClientSecretProps {
 export function ClientSecret({ realm, clientId, appName, readOnly }: ClientSecretProps) {
 	const t = useTranslations('secret');
 	const cancel = useTranslations('common')('cancel');
-	const id = useId();
 	const [asking, setAsking] = useState(false);
 	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState<unknown>();
@@ -63,7 +62,6 @@ export function ClientSecret({ realm, clientId, appName, readOnly }: ClientSecre
 		}
 		return (
 			<>
-				<p className="mb-3.5 text-muted-foreground">{t('hidden')}</p>
 				{!readOnly && (
 					<Button
 						variant="outline"
@@ -82,11 +80,15 @@ export function ClientSecret({ realm, clientId, appName, readOnly }: ClientSecre
 	};
 
 	return (
-		<section aria-labelledby={id}>
-			<h2 id={id} className="mb-1.5 flex items-center gap-2">
-				<KeyIcon className="size-5 flex-none text-amber-strong" />
-				{t('title')}
-			</h2>
+		<Card
+			title={
+				<span className="flex items-center gap-2">
+					<KeyIcon className="size-5 flex-none text-amber-strong" />
+					{t('title')}
+				</span>
+			}
+			text={secret === undefined ? t('hidden') : undefined}
+		>
 			{content()}
 			<ConfirmDialog
 				open={asking}
@@ -97,6 +99,6 @@ export function ClientSecret({ realm, clientId, appName, readOnly }: ClientSecre
 				cancelLabel={cancel}
 				onConfirm={() => void rotate()}
 			/>
-		</section>
+		</Card>
 	);
 }

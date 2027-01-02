@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 'use client';
 
-import { Avatar } from '@vrata/ui';
-import { useId } from 'react';
+import { Avatar, Card } from '@vrata/ui';
 import { useTranslations } from 'use-intl';
 import { AuditTable, type AuditEvent } from '../../entities/audit-event';
 import { UserFacts, type UserDetails } from '../../entities/user';
@@ -19,7 +18,6 @@ export interface UserPageProps {
 export function UserPage({ realm, user, events, canWrite }: UserPageProps) {
 	const t = useTranslations('user');
 	const common = useTranslations('common');
-	const eventsId = useId();
 	return (
 		<>
 			<Trail realm={realm} section="users" page={user.displayName ?? user.email} />
@@ -33,17 +31,14 @@ export function UserPage({ realm, user, events, canWrite }: UserPageProps) {
 				</div>
 			</div>
 			{!canWrite && <p className="mt-3">{common('readOnly')}</p>}
-			<div className="mt-9 grid items-start gap-12 xl:grid-cols-[minmax(0,1.8fr)_minmax(0,1fr)] xl:gap-16">
-				<div className="flex min-w-0 flex-col gap-12">
-					<UserAccess key={user.id} realm={realm} user={user} readOnly={!canWrite} />
-					<section aria-labelledby={eventsId}>
-						<h2 id={eventsId} className="mb-3">
-							{t('events')}
-						</h2>
-						<AuditTable events={events} />
-					</section>
-				</div>
-				<UserFacts user={user} />
+			<div className="mt-6 flex max-w-4xl flex-col gap-5">
+				<UserAccess key={user.id} realm={realm} user={user} readOnly={!canWrite} />
+				<Card title={t('details')}>
+					<UserFacts user={user} />
+				</Card>
+				<Card flush title={t('events')}>
+					<AuditTable events={events} />
+				</Card>
 			</div>
 		</>
 	);

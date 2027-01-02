@@ -24,7 +24,7 @@ export function Trail({ realm, section, page }: TrailProps) {
 	const t = useTranslations();
 	const name = t(`nav.${section}`);
 	return (
-		<Breadcrumb label={t('common.breadcrumb')} className="-mt-3 mb-3">
+		<Breadcrumb label={t('common.breadcrumb')} className="-mt-2 mb-2">
 			<BreadcrumbItem>
 				<span className="truncate max-sm:max-w-24">
 					<span className="max-sm:sr-only">{t('common.realm')}: </span>

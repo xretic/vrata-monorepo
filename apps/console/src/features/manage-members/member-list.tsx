@@ -22,7 +22,7 @@ export interface MemberListProps {
 
 export function MemberList({ realm, members, ownId, canManage }: MemberListProps) {
 	return (
-		<ul className="divide-y divide-border border-y border-border">
+		<ul className="divide-y divide-border">
 			{members.map((member) => (
 				<MemberRow
 					key={member.userId}
@@ -63,7 +63,7 @@ function MemberRow({ realm, member, isSelf, canManage }: MemberRowProps) {
 	});
 	const { email } = member;
 	return (
-		<li className="py-4">
+		<li className="px-5 py-4 sm:px-6">
 			<div className="flex flex-wrap items-center gap-x-4 gap-y-3">
 				<Avatar name={member.displayName ?? email} tone={isSelf ? 'primary' : 'neutral'} />
 				<div className="min-w-0 flex-1 basis-48">

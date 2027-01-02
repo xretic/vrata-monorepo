@@ -2,7 +2,7 @@
 'use client';
 
 import { useMutation } from '@tanstack/react-query';
-import { Button, MailIcon } from '@vrata/ui';
+import { Arch, Button, initialsOf } from '@vrata/ui';
 import { useRouter } from 'next/navigation';
 import { useFormatter, useTranslations } from 'use-intl';
 import type { ReceivedInvitation } from '../../entities/member';
@@ -31,9 +31,9 @@ export function InvitationCard({ invitation }: { readonly invitation: ReceivedIn
 	});
 	const busy = answer.isPending || answer.isSuccess;
 	return (
-		<li className="rounded-xl border border-border bg-surface p-5">
+		<li className="rounded-xl border border-border bg-background p-5 shadow-raised">
 			<div className="flex gap-4">
-				<MailIcon className="mt-0.5 size-6 flex-none text-primary" />
+				<Arch>{initialsOf(realm.displayName).slice(0, 1)}</Arch>
 				<div className="min-w-0 flex-1">
 					<p className="font-medium wrap-anywhere">{realm.displayName}</p>
 					<p className="mt-1 wrap-anywhere text-muted-foreground">

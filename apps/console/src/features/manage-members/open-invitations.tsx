@@ -17,7 +17,7 @@ export interface OpenInvitationsProps {
 
 export function OpenInvitations({ realm, invitations }: OpenInvitationsProps) {
 	return (
-		<ul className="divide-y divide-border border-y border-border">
+		<ul className="divide-y divide-border">
 			{invitations.map((invitation) => (
 				<Row key={invitation.id} realm={realm} invitation={invitation} />
 			))}
@@ -42,7 +42,7 @@ function Row({ realm, invitation }: { readonly realm: string; readonly invitatio
 		},
 	});
 	return (
-		<li className="py-3.5">
+		<li className="px-5 py-3.5 sm:px-6">
 			<div className="flex flex-wrap items-center gap-x-4 gap-y-2">
 				<div className="min-w-0 flex-1 basis-48">
 					<p className="font-medium wrap-anywhere">{email}</p>

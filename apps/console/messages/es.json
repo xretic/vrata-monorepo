@@ -37,7 +37,8 @@
 		"backToConsole": "Volver a la consola",
 		"accountMenu": "Menú de la cuenta",
 		"allOrganizations": "Todas las organizaciones",
-		"email": "Correo electrónico"
+		"email": "Correo electrónico",
+		"legal": "Privacidad y cookies"
 	},
 	"nav": {
 		"applications": "Aplicaciones",
@@ -72,6 +73,7 @@
 		"emptyText": "Añade la primera para que la gente pueda iniciar sesión en ella."
 	},
 	"application": {
+		"generalTitle": "General",
 		"name": "Nombre",
 		"nameMissing": "Escribe un nombre.",
 		"clientId": "ID de cliente",
@@ -86,7 +88,9 @@
 		"unsaved": "Tienes cambios sin guardar",
 		"discard": "Descartar",
 		"save": "Guardar cambios",
-		"saved": "Cambios guardados"
+		"saved": "Cambios guardados",
+		"exampleTitle": "Ejemplo: registrar una cuenta",
+		"exampleText": "Ejecútalo en tu servidor, con el secreto de cliente en lugar de CLIENT_SECRET."
 	},
 	"uriProblem": {
 		"missing": "Escribe la dirección. Sin ella, nadie puede registrarse ni restablecer una contraseña.",
@@ -169,7 +173,8 @@
 		"passwordOn": "Establecida",
 		"passwordOff": "Sin establecer",
 		"created": "Creado",
-		"id": "ID"
+		"id": "ID",
+		"details": "Detalles"
 	},
 	"audit": {
 		"title": "Registro de auditoría",

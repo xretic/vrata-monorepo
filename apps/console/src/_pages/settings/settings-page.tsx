@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 'use client';
 
-import { Avatar, LocaleSwitcher, type Locale, type Theme } from '@vrata/ui';
-import { useId, type ReactNode } from 'react';
+import { Avatar, Card, LocaleSwitcher, type Locale, type Theme } from '@vrata/ui';
 import { useFormatter, useTranslations } from 'use-intl';
 import { ChooseTheme } from '../../features/choose-theme';
 import { SignOutButton } from '../../features/sign-out';
 import { RoleName } from '../../entities/member';
 import type { OpenRealm, SignedInAdministrator } from '../../shared/lib/administrator';
 import { Facts } from '../../shared/ui/facts';
+import { Page } from '../../shared/ui/page';
 
 export interface SettingsPageProps {
 	readonly administrator: SignedInAdministrator;
@@ -35,11 +35,11 @@ export function SettingsPage({
 	const date = (value: string) =>
 		`${format.dateTime(new Date(value), { dateStyle: 'long', timeStyle: 'short' })} UTC`;
 	return (
-		<main className="mx-auto max-w-3xl px-5 py-8 lg:py-12">
+		<Page width="narrow">
 			<h1>{t('common.settings')}</h1>
-			<div className="mt-9 flex flex-col gap-12">
+			<div className="mt-6 flex flex-col gap-5">
 				{profile !== null && (
-					<Part title={t('settings.profile')}>
+					<Card title={t('settings.profile')}>
 						<div className="mb-5 flex items-center gap-4">
 							<Avatar name={profile.name ?? profile.email} size="lg" tone="primary" />
 							<div className="min-w-0">
@@ -64,20 +64,20 @@ export function SettingsPage({
 								[t('user.created'), date(profile.createdAt)],
 							]}
 						/>
-					</Part>
+					</Card>
 				)}
 				{role !== null && (
-					<Part title={t('settings.role')}>
+					<Card title={t('settings.role')}>
 						<p className="font-medium">{t(`roles.${role}.name`)}</p>
 						<p className="mt-1 text-muted-foreground">{t(`roles.${role}.text`)}</p>
-					</Part>
+					</Card>
 				)}
 				{memberships.length > 0 && (
-					<Part title={t('organizations.title')}>
+					<Card title={t('organizations.title')}>
 						<Facts facts={memberships} />
-					</Part>
+					</Card>
 				)}
-				<Part title={t('settings.interface')}>
+				<Card title={t('settings.interface')}>
 					<div className="flex flex-col gap-5">
 						<div>
 							<p className="mb-2 text-sm font-medium">{t('common.theme')}</p>
@@ -92,24 +92,12 @@ export function SettingsPage({
 							/>
 						</div>
 					</div>
-				</Part>
-				<Part title={t('settings.session')}>
+				</Card>
+				<Card title={t('settings.session')}>
 					<p className="mb-4 text-muted-foreground">{t('settings.sessionText')}</p>
 					<SignOutButton />
-				</Part>
+				</Card>
 			</div>
-		</main>
-	);
-}
-
-function Part({ title, children }: { readonly title: string; readonly children: ReactNode }) {
-	const id = useId();
-	return (
-		<section aria-labelledby={id}>
-			<h2 id={id} className="mb-4">
-				{title}
-			</h2>
-			{children}
-		</section>
+		</Page>
 	);
 }

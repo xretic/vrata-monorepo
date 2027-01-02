@@ -37,7 +37,8 @@
 		"backToConsole": "कंसोल पर वापस जाएँ",
 		"accountMenu": "खाता मेन्यू",
 		"allOrganizations": "सभी संगठन",
-		"email": "ईमेल"
+		"email": "ईमेल",
+		"legal": "गोपनीयता और कुकी"
 	},
 	"nav": {
 		"applications": "ऐप्लिकेशन",
@@ -72,6 +73,7 @@
 		"emptyText": "पहला ऐप्लिकेशन जोड़ें, ताकि लोग उसमें साइन इन कर सकें।"
 	},
 	"application": {
+		"generalTitle": "सामान्य",
 		"name": "नाम",
 		"nameMissing": "नाम लिखें।",
 		"clientId": "क्लाइंट ID",
@@ -86,7 +88,9 @@
 		"unsaved": "कुछ बदलाव सेव नहीं हुए हैं",
 		"discard": "छोड़ें",
 		"save": "बदलाव सेव करें",
-		"saved": "बदलाव सेव हो गए"
+		"saved": "बदलाव सेव हो गए",
+		"exampleTitle": "उदाहरण: खाता पंजीकृत करना",
+		"exampleText": "इसे अपने सर्वर पर चलाएँ और CLIENT_SECRET की जगह क्लाइंट सीक्रेट डालें।"
 	},
 	"uriProblem": {
 		"missing": "पता लिखें। इसके बिना कोई भी रजिस्टर या पासवर्ड रीसेट नहीं कर सकता।",
@@ -169,7 +173,8 @@
 		"passwordOn": "सेट है",
 		"passwordOff": "सेट नहीं है",
 		"created": "बनाया गया",
-		"id": "ID"
+		"id": "ID",
+		"details": "विवरण"
 	},
 	"audit": {
 		"title": "ऑडिट लॉग",

@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 'use client';
 
-import { buttonClasses, DoneIcon } from '@vrata/ui';
+import { Arch, buttonClasses, DoneIcon } from '@vrata/ui';
 import Link from 'next/link';
 import { useState } from 'react';
 import { useTranslations } from 'use-intl';
 import { CreateApplicationForm, type CreatedApplication } from '../../features/create-application';
 import { applicationHref } from '../../shared/lib/links';
 import { CopyField } from '../../shared/ui/copy-field';
+import { Page } from '../../shared/ui/page';
 import { Trail } from '../../shared/ui/trail';
 
 export interface NewApplicationPageProps {
@@ -20,12 +21,12 @@ export function NewApplicationPage({ realm, apiUrl }: NewApplicationPageProps) {
 	const t = useTranslations('newApplication');
 	const [created, setCreated] = useState<CreatedApplication>();
 	return (
-		<main className="mx-auto max-w-[1180px] px-5 py-8 lg:px-12 lg:py-10">
+		<Page>
 			<Trail realm={realm} section="applications" page={t('title')} />
 			{created === undefined ? (
 				<>
 					<h1>{t('title')}</h1>
-					<div className="mt-8 grid items-start gap-12 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
+					<div className="mt-6 grid items-start gap-x-12 gap-y-8 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
 						<CreateApplicationForm realm={realm} onCreated={setCreated} />
 						<HowItWorks />
 					</div>
@@ -33,7 +34,7 @@ export function NewApplicationPage({ realm, apiUrl }: NewApplicationPageProps) {
 			) : (
 				<Ready realm={realm} apiUrl={apiUrl} created={created} />
 			)}
-		</main>
+		</Page>
 	);
 }
 
@@ -73,17 +74,20 @@ function Ready({
 	const t = useTranslations('newApplication');
 	const { client, clientSecret } = created;
 	return (
-		<div className="mx-auto mt-[6vh] max-w-xl">
+		<div className="mx-auto mt-[4vh] max-w-xl">
+			<Arch size="lg">
+				<DoneIcon className="size-8" />
+			</Arch>
 			<h1
 				ref={(heading) => {
 					heading?.focus();
 				}}
 				tabIndex={-1}
-				className="outline-none"
+				className="mt-6 outline-none"
 			>
 				{t('readyTitle', { app: client.name })}
 			</h1>
-			<p className="mt-3 mb-7">{t('readySecret')}</p>
+			<p className="mt-2 mb-7 text-muted-foreground">{t('readySecret')}</p>
 			<div className="flex flex-col gap-5">
 				<CopyField label={t('secret')} value={clientSecret} />
 				<CopyField label={app('clientId')} value={client.clientId} />

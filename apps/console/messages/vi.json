@@ -37,7 +37,8 @@
 		"backToConsole": "Quay lại bảng điều khiển",
 		"accountMenu": "Menu tài khoản",
 		"allOrganizations": "Tất cả tổ chức",
-		"email": "Email"
+		"email": "Email",
+		"legal": "Quyền riêng tư và cookie"
 	},
 	"nav": {
 		"applications": "Ứng dụng",
@@ -72,6 +73,7 @@
 		"emptyText": "Hãy thêm ứng dụng đầu tiên để mọi người có thể đăng nhập vào đó."
 	},
 	"application": {
+		"generalTitle": "Chung",
 		"name": "Tên",
 		"nameMissing": "Nhập tên.",
 		"clientId": "ID ứng dụng khách",
@@ -86,7 +88,9 @@
 		"unsaved": "Bạn có thay đổi chưa lưu",
 		"discard": "Bỏ",
 		"save": "Lưu thay đổi",
-		"saved": "Đã lưu thay đổi"
+		"saved": "Đã lưu thay đổi",
+		"exampleTitle": "Ví dụ: đăng ký tài khoản",
+		"exampleText": "Chạy trên máy chủ của bạn, thay CLIENT_SECRET bằng khóa bí mật của ứng dụng khách."
 	},
 	"uriProblem": {
 		"missing": "Nhập địa chỉ. Nếu không có, không ai có thể đăng ký hoặc đặt lại mật khẩu.",
@@ -169,7 +173,8 @@
 		"passwordOn": "Đã đặt",
 		"passwordOff": "Chưa đặt",
 		"created": "Ngày tạo",
-		"id": "ID"
+		"id": "ID",
+		"details": "Chi tiết"
 	},
 	"audit": {
 		"title": "Nhật ký kiểm tra",

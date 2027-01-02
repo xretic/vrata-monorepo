@@ -37,7 +37,8 @@
 		"backToConsole": "返回控制台",
 		"accountMenu": "账号菜单",
 		"allOrganizations": "所有组织",
-		"email": "电子邮箱"
+		"email": "电子邮箱",
+		"legal": "隐私和 Cookie"
 	},
 	"nav": {
 		"applications": "应用",
@@ -72,6 +73,7 @@
 		"emptyText": "添加第一个应用，让用户可以登录。"
 	},
 	"application": {
+		"generalTitle": "常规",
 		"name": "名称",
 		"nameMissing": "请输入名称。",
 		"clientId": "客户端 ID",
@@ -86,7 +88,9 @@
 		"unsaved": "您有未保存的更改",
 		"discard": "放弃",
 		"save": "保存更改",
-		"saved": "更改已保存"
+		"saved": "更改已保存",
+		"exampleTitle": "示例：注册账号",
+		"exampleText": "请在您的服务器上运行，并将 CLIENT_SECRET 替换为客户端密钥。"
 	},
 	"uriProblem": {
 		"missing": "请输入地址。没有它，任何人都无法注册或重置密码。",
@@ -169,7 +173,8 @@
 		"passwordOn": "已设置",
 		"passwordOff": "未设置",
 		"created": "创建时间",
-		"id": "ID"
+		"id": "ID",
+		"details": "详细信息"
 	},
 	"audit": {
 		"title": "审计日志",

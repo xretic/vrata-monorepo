@@ -69,7 +69,7 @@ export function UserSearch({ realm, initial }: UserSearchProps) {
 					<UserRow key={user.id} realm={realm} user={user} />
 				))}
 			</ul>
-			<p role="status" className="px-3 text-muted-foreground">
+			<p role="status" className="px-3 text-muted-foreground not-empty:mt-2">
 				{users.isPending && t('common.loading')}
 				{users.isSuccess && found.length === 0 && t('users.none')}
 			</p>
