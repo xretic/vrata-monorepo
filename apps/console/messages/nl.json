@@ -181,7 +181,7 @@
 		"id": "ID",
 		"details": "Details",
 		"name": "Naam",
-		"emailHint": "Een ander adres logt de gebruiker overal uit.",
+		"emailHint": "Een ander adres logt de gebruiker overal uit. Bevestigen verwijdert ook het oude wachtwoord: iedereen kon zich met het adres registreren.",
 		"emailConfirmed": "Het adres is bevestigd",
 		"emailTaken": "Een andere gebruiker heeft dit adres al.",
 		"credentials": "Wachtwoord en tweede factor",
@@ -392,6 +392,7 @@
 			"manage_organization": "Organisatie beheren"
 		},
 		"texts": {
+			"manage_applications": "Hieronder vallen de pagina’s die links voor een nieuw wachtwoord openen. Wie ze beheert, kan in accounts komen.",
 			"manage_credentials": "Een weg naar het account van elke gebruiker eronder.",
 			"manage_members": "Mensen uitnodigen, verwijderen en rollen geven.",
 			"manage_roles": "Rollen onder de eigen rol maken en wijzigen."

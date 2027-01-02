@@ -181,7 +181,7 @@
 		"id": "Kimlik",
 		"details": "Ayrıntılar",
 		"name": "Ad",
-		"emailHint": "Başka bir adres, kullanıcının tüm oturumlarını kapatır.",
+		"emailHint": "Başka bir adres, kullanıcının tüm oturumlarını kapatır. Adresi onaylamak eski parolayı da kaldırır: onunla herkes kaydolmuş olabilir.",
 		"emailConfirmed": "Adres onaylandı",
 		"emailTaken": "Bu adres başka bir kullanıcıda var.",
 		"credentials": "Parola ve ikinci faktör",
@@ -392,6 +392,7 @@
 			"manage_organization": "Kuruluşu yönetme"
 		},
 		"texts": {
+			"manage_applications": "Parola sıfırlama bağlantılarının açtığı sayfaları da kapsar. Onları yöneten hesaplara girebilir.",
 			"manage_credentials": "Alttaki her kullanıcının hesabına giden bir yol.",
 			"manage_members": "Kişileri davet etme, çıkarma ve onlara rol verme.",
 			"manage_roles": "Kendi rolünün altındaki rolleri oluşturma ve değiştirme."

@@ -143,7 +143,12 @@ export {
 	type RoleSpec,
 	type UserRolesResult,
 } from './repositories/roles.js';
-export { findRoleNames, OPERATOR_ADMIN, type RoleLabel } from './repositories/role-tree.js';
+export {
+	findRoleNames,
+	mayChange,
+	OPERATOR_ADMIN,
+	type RoleLabel,
+} from './repositories/role-tree.js';
 export {
 	createClient,
 	getClient,
@@ -158,10 +163,16 @@ export {
 	type RotateSecretResult,
 	type UpdateClientResult,
 } from './repositories/client-admin.js';
-export { setAvatar, type AvatarOwner, type AvatarResult } from './repositories/avatars.js';
+export {
+	isUserAvatar,
+	setAvatar,
+	type AvatarOwner,
+	type AvatarResult,
+} from './repositories/avatars.js';
 export {
 	getUser,
 	removeUserFactors,
+	renameSelf,
 	revokeUserSessions,
 	searchUsers,
 	setUserPassword,

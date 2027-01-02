@@ -106,6 +106,7 @@ function setup(overrides: Overrides = {}) {
 					: {
 							email: 'ada@example.test',
 							emailVerified: false,
+							addressProven: false,
 							active: true,
 							selfService: false,
 							realm: {
@@ -420,8 +421,22 @@ describe('SEC-AUTH-04: mails that a site can cause to strangers', () => {
 		expect(s.log()).toContain('address_limit');
 	});
 
+	it('SEC-AUTH-04: limits mails about a password that an administrator set, at an address that only they vouch for', async () => {
+		const recipient = { selfService: true, emailVerified: true, addressProven: false };
+		const { subscriber, mails, asked } = setup({ recipient });
+		await subscriber.handle(event('user.password_assigned'), never);
+		expect(asked).toEqual(['password_changed', 'realm', 'address']);
+		expect(mails).toHaveLength(1);
+		const refused = setup({ recipient, refuse: 'address' });
+		await refused.subscriber.handle(event('user.password_assigned'), never);
+		expect(refused.mails).toEqual([]);
+	});
+
 	it('cannot use up the mails of somebody who confirmed the address at another site', async () => {
-		for (const recipient of [{ selfService: true, emailVerified: true }, {}]) {
+		for (const recipient of [
+			{ selfService: true, emailVerified: true, addressProven: true },
+			{},
+		]) {
 			const s = setup({ refuse: 'address', recipient, pages: PAGES });
 			await s.subscriber.handle(event('user.password_reset_requested'), never);
 			expect(s.asked).not.toContain('address');

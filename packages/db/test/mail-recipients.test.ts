@@ -33,6 +33,7 @@ describe('findMailRecipient (B1.17)', () => {
 		expect(await find(acme, user)).toEqual({
 			email: 'Ada@example.test',
 			emailVerified: false,
+			addressProven: false,
 			active: true,
 			realm: { id: acme, slug: 'acme', displayName: 'Realm acme', settings: {} },
 			selfService: false,

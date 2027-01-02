@@ -11,6 +11,7 @@ import type { Database } from './audit.js';
 import type { AdminActor } from './client-admin.js';
 import { realmIdOf } from './configured-client.js';
 import { withEvents } from './outbox.js';
+import { mayChange } from './role-tree.js';
 
 export interface RealmSummary {
 	readonly slug: string;
@@ -176,7 +177,7 @@ export function createRealm(
 	});
 }
 
-/** False for `system`, whose settings belong to the installation, and for a realm that does not exist. */
+/** False for `system`, whose settings belong to the installation, and for who may not do it any more. */
 export function updateRealm(
 	db: Database,
 	realmId: string,
@@ -186,12 +187,13 @@ export function updateRealm(
 ): Promise<boolean> {
 	const { displayName, locale, registrationEnabled } = input;
 	return withEvents(db, async (tx) => {
+		const allowed = await mayChange(tx, realmId, actor.adminId, 'manage_organization');
 		const [row] = await tx
 			.select({
 				changed: sql<boolean>`vrata.set_realm_profile(${realms.id}, ${displayName}, ${locale}, ${registrationEnabled})`,
 			})
 			.from(realms)
-			.where(eq(realms.id, realmId));
+			.where(and(eq(realms.id, realmId), allowed ? undefined : sql`false`));
 		const changed = row?.changed === true;
 		return {
 			result: changed,

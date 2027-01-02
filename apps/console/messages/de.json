@@ -181,7 +181,7 @@
 		"id": "ID",
 		"details": "Details",
 		"name": "Name",
-		"emailHint": "Eine andere Adresse meldet den Benutzer überall ab.",
+		"emailHint": "Eine andere Adresse meldet den Benutzer überall ab. Beim Bestätigen wird auch das alte Passwort entfernt: Mit der Adresse konnte sich jeder registrieren.",
 		"emailConfirmed": "Die Adresse ist bestätigt",
 		"emailTaken": "Diese Adresse gehört schon einem anderen Benutzer.",
 		"credentials": "Passwort und zweiter Faktor",
@@ -392,6 +392,7 @@
 			"manage_organization": "Organisation verwalten"
 		},
 		"texts": {
+			"manage_applications": "Dazu gehören die Seiten, auf die Links zum Zurücksetzen des Passworts führen. Wer sie kontrolliert, kommt in Konten.",
 			"manage_credentials": "Ein Weg in das Konto jedes Benutzers darunter.",
 			"manage_members": "Personen einladen, entfernen und ihnen Rollen geben.",
 			"manage_roles": "Rollen unter der eigenen anlegen und ändern."

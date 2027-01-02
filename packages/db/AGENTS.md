@@ -118,12 +118,13 @@ codes used in parallel, two relays. A new lock or "exactly once" rule needs a te
 - Members and invitations (B1.34, vrata_admin, SEC-ORG-01, 02): `listMembers`, `setMemberRoles`, `removeMember`,
   `createInvitation`, `listInvitations`, `withdrawInvitation`, `listInvitationsFor`, `answerInvitation`. Whatever
   changes members takes `lockMembers` first, so two owners cannot remove each other, and then asks
-  `standingOf` again: the request may have waited while its sender was removed. An invitation is worth
+  `standingFor` again: the request may have waited while its sender was removed. An invitation is worth
   nothing once its sender may not invite; disabling an account and `recoverAdmin` withdraw theirs. `isInvited` (idp) and
   `findInvitationMail` (worker) read what these services need.
 - Roles (ADR-0026, SEC-ORG-04): `role-tree.ts` loads the tree of an organization and how high somebody stands in it;
   `listRoles`, `createRole`, `updateRole`, `deleteRole`, `arrangeRoles` and `setUserRoles` go through one function that
-  plans the whole tree and asks `mayRearrange` of `@vrata/domain`. Whatever changes a user asks `outranksUser`.
+  plans the whole tree and asks `mayRearrange` of `@vrata/domain`. Whatever changes a user, a picture or an organization asks `mayChange` in
+  its transaction.
   `findAccess` (`access.ts`) is what the guard of admin-api reads, `findRoleNames` the claim `roles` of the idp.
 - Changing users and organizations (B3.3, B3.1): `updateUser`, `setUserPassword`, `removeUserFactors`, `updateRealm` through
   the functions of migration 0021, which refuse the realm `system`. `setAvatar` stores a name and returns the one that is not

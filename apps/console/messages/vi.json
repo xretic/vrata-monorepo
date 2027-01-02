@@ -181,7 +181,7 @@
 		"id": "ID",
 		"details": "Chi tiết",
 		"name": "Tên",
-		"emailHint": "Đổi địa chỉ sẽ đăng xuất người dùng ở mọi nơi.",
+		"emailHint": "Đổi địa chỉ sẽ đăng xuất người dùng ở mọi nơi. Xác nhận địa chỉ cũng xóa mật khẩu cũ: bất kỳ ai cũng có thể đã đăng ký bằng địa chỉ đó.",
 		"emailConfirmed": "Địa chỉ đã được xác nhận",
 		"emailTaken": "Người dùng khác đã có địa chỉ này.",
 		"credentials": "Mật khẩu và yếu tố thứ hai",
@@ -392,6 +392,7 @@
 			"manage_organization": "Quản lý tổ chức"
 		},
 		"texts": {
+			"manage_applications": "Bao gồm các trang mà liên kết đặt lại mật khẩu mở ra. Ai kiểm soát chúng có thể vào các tài khoản.",
 			"manage_credentials": "Là lối vào tài khoản của mọi người dùng bên dưới.",
 			"manage_members": "Mời, xóa người và trao vai trò cho họ.",
 			"manage_roles": "Tạo và thay đổi các vai trò dưới vai trò của mình."

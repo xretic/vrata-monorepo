@@ -20,6 +20,7 @@ import {
 	recordLogin,
 	completePasswordReset,
 	isInvited,
+	isUserAvatar,
 	registerUser,
 	startTotpEnrollment,
 	attemptTotp,
@@ -31,7 +32,7 @@ import type { HealthContributor } from '@vrata/extensions';
 import type { Logger } from '@vrata/logger';
 import { createWorkLimiter, loadCommonPasswords, PASSWORD_WORK } from '@vrata/passwords';
 import { dependencyCheck } from '@vrata/server';
-import { createAvatars, createObjectStore, type Avatars } from '@vrata/storage';
+import { createAvatars, createObjectStore, isAvatarName, type Avatars } from '@vrata/storage';
 import type { AdapterFactory } from 'oidc-provider';
 import { createPasswordAuthenticator } from '../authn/password.js';
 import { AUTH_SESSION_MODEL, refuseLostConsumeRace } from './adapter.js';
@@ -52,7 +53,7 @@ export interface OidcRuntime {
 	readonly registry: ProviderRegistry;
 	readonly publicAuthUrl: string;
 	readonly interaction?: InteractionServices;
-	readonly avatars?: Avatars;
+	readonly avatars?: Pick<Avatars, 'read'>;
 	readonly health: readonly HealthContributor[];
 	close(): Promise<void>;
 }
@@ -191,6 +192,7 @@ export async function createOidcRuntime(
 			});
 		};
 	const objects = createObjectStore(config.storage, config.vrataEnv);
+	const avatars = createAvatars(objects);
 	const invalidations = connectInvalidations(config.valkey, logger);
 	const registry = createProviderRegistry({
 		invalidations,
@@ -227,7 +229,13 @@ export async function createOidcRuntime(
 	return {
 		registry,
 		publicAuthUrl: config.publicAuthUrl,
-		avatars: createAvatars(objects),
+		avatars: {
+			// The public route asks the database first: made-up names never reach the storage.
+			read: async (realmId, name) =>
+				isAvatarName(name) && (await isUserAvatar(db, realmId, name))
+					? avatars.read(realmId, name)
+					: undefined,
+		},
 		health: [dependencyCheck('database', () => database.ping())],
 		interaction: {
 			passwords,

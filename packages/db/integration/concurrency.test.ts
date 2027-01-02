@@ -165,10 +165,20 @@ describe('organizations of people (ADR-0024)', () => {
 		const realm = await newRealm();
 		const [ann, bob] = [await person(), await person()];
 		await own(realm, [ann, bob]);
+		const operator = await person();
+		await owner.query(
+			`insert into vrata.roles (realm_id, name) values ($1, 'owner') on conflict do nothing`,
+			[system],
+		);
+		await owner.query(
+			`insert into vrata.user_roles (realm_id, user_id, role_id)
+       select realm_id, $2, id from vrata.roles where realm_id = $1 and name = 'owner'`,
+			[system, operator.id],
+		);
 		const role = await roleId(realm, 'Owner');
 		await race<unknown>(8, (index) =>
 			index === 3
-				? setUserStatus(admin.db, system, bob.id, 'disabled', by(ann.id))
+				? setUserStatus(admin.db, system, bob.id, 'disabled', by(operator.id))
 				: createInvitation(
 						admin.db,
 						realm,

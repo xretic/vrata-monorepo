@@ -17,7 +17,7 @@ import type { AdminActor } from './client-admin.js';
 import { legacyRole, memberAudit, withdrawInvitations, type MemberResult } from './members.js';
 import { withEvents } from './outbox.js';
 import type { RealmRef } from './realms.js';
-import { loadRoleTree, lockMembers, standingOf, type RoleLabel } from './role-tree.js';
+import { loadRoleTree, lockMembers, standingFor, type RoleLabel } from './role-tree.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -70,8 +70,20 @@ async function mayInvite(
 	roleId: string,
 ): Promise<boolean> {
 	const tree = await loadRoleTree(tx, realmId);
-	const standing = await standingOf(tx, realmId, tree, userId);
-	return standing?.permissions.has('manage_members') === true && mayGrant(standing, tree, roleId);
+	const standing = await standingFor(tx, realmId, tree, userId, 'manage_members');
+	return standing !== undefined && mayGrant(standing, tree, roleId);
+}
+
+/** Whether somebody may take back an invitation for this role. */
+async function mayWithdraw(
+	tx: Database,
+	realmId: string,
+	userId: string,
+	roleId: string | null,
+): Promise<boolean> {
+	const tree = await loadRoleTree(tx, realmId);
+	const standing = await standingFor(tx, realmId, tree, userId, 'manage_members');
+	return standing !== undefined && (roleId === null || outranks(standing, tree, [roleId]));
 }
 
 const isOpen = (now: Date) =>
@@ -121,10 +133,21 @@ export function createInvitation(
 			),
 		);
 		if (recent >= INVITATION_LIMITS.perRealmAndDay) return refuse('limit');
-		const replaced = await withdrawInvitations(
-			tx,
-			and(eq(realmInvitations.realmId, realmId), eq(realmInvitations.email, input.email)),
+		const sameAddress = and(
+			eq(realmInvitations.realmId, realmId),
+			eq(realmInvitations.email, input.email),
 		);
+		const [waiting] = await tx
+			.select({ roleId: realmInvitations.roleId })
+			.from(realmInvitations)
+			.where(and(sameAddress, isOpen(now)));
+		// SEC-ORG-04: this would take back what somebody higher has offered.
+		if (
+			waiting !== undefined &&
+			!(await mayWithdraw(tx, realmId, actor.adminId, waiting.roleId))
+		)
+			return refuse('forbidden');
+		const replaced = await withdrawInvitations(tx, sameAddress);
 		const [row] = await tx
 			.insert(realmInvitations)
 			.values({
@@ -179,8 +202,6 @@ export function withdrawInvitation(
 ): Promise<MemberResult> {
 	return withEvents<MemberResult>(db, async (tx) => {
 		await lockMembers(tx, realmId);
-		const tree = await loadRoleTree(tx, realmId);
-		const standing = await standingOf(tx, realmId, tree, actor.adminId);
 		const [theirs] = await tx
 			.select({ roleId: realmInvitations.roleId })
 			.from(realmInvitations)
@@ -188,9 +209,7 @@ export function withdrawInvitation(
 				and(eq(realmInvitations.realmId, realmId), eq(realmInvitations.id, invitationId)),
 			);
 		// SEC-ORG-04: not one for a role that stands as high as their own, or higher.
-		const allowed =
-			standing?.permissions.has('manage_members') === true &&
-			(typeof theirs?.roleId !== 'string' || outranks(standing, tree, [theirs.roleId]));
+		const allowed = await mayWithdraw(tx, realmId, actor.adminId, theirs?.roleId ?? null);
 		const { withdrawn } = await withdrawInvitations(
 			tx,
 			and(

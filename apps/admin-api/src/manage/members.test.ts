@@ -451,13 +451,9 @@ describe('changing an organization and its users', () => {
 		expect(await status('PUT', 'realms/system', { body })).toBe(404);
 	});
 
-	it('changes a user; the address only with the right to credentials', async () => {
+	it('changes a user; and says why not', async () => {
 		expect(await status('PUT', them, { body: profile })).toBe(200);
-		expect(fake.calls.at(-1)?.args).toEqual([
-			REALM_ID,
-			USER_ID,
-			{ ...profile, mayChangeAddress: true },
-		]);
+		expect(fake.calls.at(-1)?.args).toEqual([REALM_ID, USER_ID, profile]);
 		const taken = { ...profile, email: 'taken@example.test' };
 		expect(await status('PUT', them, { body: taken })).toBe(409);
 		expect(await status('PUT', `realms/acme/users/${HIGHER_ID}`, { body: profile })).toBe(403);
@@ -470,7 +466,8 @@ describe('changing an organization and its users', () => {
 		expect((await set('four words for a test')).json()).toEqual({ revoked: 2 });
 		const weak = await set('weak');
 		expect([weak.statusCode, weak.json()]).toEqual([422, { error: 'weak_password' }]);
-		expect((await set('busy')).statusCode).toBe(503);
+		const busy = await set('busy');
+		expect([busy.statusCode, busy.headers['retry-after']]).toEqual([503, '1']);
 		expect((await set('x', `realms/acme/users/${HIGHER_ID}`)).statusCode).toBe(403);
 		expect(JSON.stringify(fake.calls)).not.toContain('four words');
 	});

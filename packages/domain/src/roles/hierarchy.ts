@@ -33,6 +33,9 @@ export interface RoleNode {
 	/** Given to the role itself; empty for a group. */
 	readonly permissions: readonly RolePermission[];
 	readonly isOwner: boolean;
+	/** What sites read, so it is part of what a role is. */
+	readonly name: string;
+	readonly color: string | null;
 }
 
 export interface RoleTree<T extends RoleNode = RoleNode> {
@@ -143,6 +146,8 @@ export function mayRearrange(standing: Standing, before: RoleTree, after: RoleTr
 		return (
 			now?.id === node.id &&
 			now.parentId === node.parentId &&
+			now.name === node.name &&
+			now.color === node.color &&
 			sameSet(new Set(now.permissions), new Set(node.permissions)) &&
 			sameSet(after.permissionsOf(node.id), before.permissionsOf(node.id))
 		);

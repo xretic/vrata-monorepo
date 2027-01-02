@@ -20,7 +20,16 @@ const role = (
 	position: number,
 	permissions: readonly RolePermission[] = [],
 	parentId: string | null = null,
-): RoleNode => ({ id, kind: 'role', parentId, position, permissions, isOwner: false });
+): RoleNode => ({
+	id,
+	kind: 'role',
+	parentId,
+	position,
+	permissions,
+	isOwner: false,
+	name: id,
+	color: null,
+});
 const group = (id: string, position: number, parentId: string | null = null): RoleNode => ({
 	...role(id, position, [], parentId),
 	kind: 'group',
@@ -180,6 +189,17 @@ describe('mayRearrange', () => {
 			false,
 		);
 		expect(mayRearrange(lead, sample, changed('lead', { position: 9 }))).toBe(false);
+		// A site goes by the name: whoever frees it could take it for a role of their own.
+		expect(mayRearrange(lead, sample, changed('lead', { name: 'x' }))).toBe(false);
+		expect(mayRearrange(standing('editor'), sample, changed('lead', { name: 'x' }))).toBe(
+			false,
+		);
+		expect(
+			mayRearrange(standing('editor'), sample, changed('lead', { color: '#000000' })),
+		).toBe(false);
+		expect(mayRearrange(lead, sample, changed('guest', { name: 'x', color: '#000000' }))).toBe(
+			true,
+		);
 		expect(mayRearrange(lead, sample, changed('guest', { position: 0.5 }))).toBe(false);
 		expect(mayRearrange(standing('editor'), sample, without('guest'))).toBe(true);
 		expect(mayRearrange(standing('guest'), sample, without('support'))).toBe(false);

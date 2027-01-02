@@ -181,7 +181,7 @@
 		"id": "ID",
 		"details": "Details",
 		"name": "Name",
-		"emailHint": "Another address signs the user out everywhere.",
+		"emailHint": "Another address signs the user out everywhere. Confirming an address also removes the old password: anybody could have registered with it.",
 		"emailConfirmed": "The address is confirmed",
 		"emailTaken": "Another user already has this address.",
 		"credentials": "Password and second factor",
@@ -392,6 +392,7 @@
 			"manage_organization": "Manage the organization"
 		},
 		"texts": {
+			"manage_applications": "Includes the pages that links to reset a password open. Whoever controls them can get into accounts.",
 			"manage_credentials": "A way into the account of any user below.",
 			"manage_members": "Invite and remove people, and give them roles.",
 			"manage_roles": "Create and change roles below their own."

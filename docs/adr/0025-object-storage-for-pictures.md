@@ -34,7 +34,8 @@ photo says about itself. In base64 such a file fits into the 64 KiB that our ser
 
 **5. Who shows them.** The idp, for the users of a site, at `/realms/{realm}/avatars/{name}` and in the claim `picture`
 (scope `profile`). The console shows every picture from its own address, through admin-api, because its CSP allows no
-other. Pictures of the people of the console are not public.
+other. Pictures of the people of the console, of organizations and of applications are not public. The
+idp asks the database for the name first, so made-up names cost no request to the storage.
 
 ## Alternatives considered
 

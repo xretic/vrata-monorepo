@@ -26,6 +26,8 @@ export const EVENT_CATALOG = {
 	/** The worker mints the reset token and sends the mail. */
 	'user.password_reset_requested': { version: 1, payload: mailForSite },
 	'user.password_changed': { version: 1, payload: userOnly },
+	/** An administrator chose it: the same mail, with limits, because nobody had to prove anything for it. */
+	'user.password_assigned': { version: 1, payload: userOnly },
 	/** A second factor was confirmed (B1.16): the worker sends the "MFA changed" notice. */
 	'user.mfa_enrolled': { version: 1, payload: userOnly },
 	/** ADR-0024: the worker tells the person, whose address is in the invitation and not here. */

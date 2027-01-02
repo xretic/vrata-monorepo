@@ -253,6 +253,68 @@ describe('SEC-ORG-04: who may change roles', () => {
 	});
 });
 
+describe('SEC-ORG-04: names and operators', () => {
+	it('nobody renames a role at their own height or above: a site goes by the name', async () => {
+		const [, administrator] = await list();
+		for (const role of [administrator, (await list()).find((one) => one.id === id.lead)]) {
+			if (role === undefined) throw new Error('missing');
+			const spec = { ...role, name: `${role.name} 2` };
+			const input = { name: spec.name, color: spec.color, permissions: spec.permissions };
+			expect(await admin(() => updateRole(t.db, acme, role.id, input, by(lead)))).toEqual(
+				forbidden,
+			);
+		}
+	});
+
+	it('an operator who is a small member of the team stands low for what members do', async () => {
+		const operator = await person(`operator-${String(round)}@example.test`);
+		await t.pg.query(
+			`insert into vrata.roles (realm_id, name) values ($1, 'admin') on conflict do nothing`,
+			[system],
+		);
+		await t.pg.query(
+			`insert into vrata.user_roles (realm_id, user_id, role_id)
+       select realm_id, $2, id from vrata.roles where realm_id = $1 and name = 'admin'`,
+			[system, operator],
+		);
+		const give = (user: string, roles: readonly string[]) =>
+			admin(() => setMemberRoles(t.db, acme, user, roles, by(operator)));
+		expect((await add('New', [], operator)).result).toEqual(forbidden);
+		await join(operator, id.lead);
+		const [owner] = await list();
+		expect(await give(operator, [id.lead, owner?.id ?? ''])).toEqual(forbidden);
+		expect(await admin(() => removeMember(t.db, acme, ann, by(operator)))).toEqual(forbidden);
+		expect(await give(helper, [id.vip, id.helper])).toEqual({ ok: true });
+		// For users of the sites they are an operator still.
+		expect(
+			await admin(() => setUserRoles(t.db, acme, shopper, [id.lead], by(operator))),
+		).toEqual(forbidden);
+		expect(
+			await admin(() => setUserRoles(t.db, acme, shopper, [id.helper], by(operator))),
+		).toEqual({ ok: true });
+	});
+
+	it('nobody replaces an invitation for a role at their own height or above', async () => {
+		const invite = (roleId: string, who: string) =>
+			admin(() =>
+				createInvitation(t.db, acme, { email: 'bob@example.test', roleId }, by(who)),
+			);
+		expect(await invite(id.lead, ann)).toMatchObject({ ok: true });
+		expect(await invite(id.vip, lead)).toEqual(forbidden);
+		expect(await invite(id.vip, ann)).toMatchObject({ ok: true });
+		expect(await invite(id.vip, lead)).toMatchObject({ ok: true });
+	});
+
+	it('the address of a user takes the right to credentials', async () => {
+		const edit = { displayName: 'X', email: 'shopper@example.test', emailVerified: true };
+		const change = (input: typeof edit) =>
+			admin(() => updateUser(t.db, acme, shopper, input, by(lead)));
+		expect(await change(edit)).toEqual({ ok: true });
+		expect(await change({ ...edit, email: 'mine@example.test' })).toEqual(forbidden);
+		expect(await change({ ...edit, emailVerified: false })).toEqual(forbidden);
+	});
+});
+
 describe('SEC-ORG-04: who may give roles', () => {
 	const give = (user: string, roles: readonly string[], who: string) =>
 		admin(() => setMemberRoles(t.db, acme, user, roles, by(who)));
@@ -376,7 +438,6 @@ describe('roles of the users of a site', () => {
 			displayName: 'X',
 			email: 'shopper@example.test',
 			emailVerified: true,
-			mayChangeAddress: false,
 		};
 		const tries = [
 			() => updateUser(t.db, acme, shopper, edit, by(lead)),

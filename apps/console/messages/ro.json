@@ -181,7 +181,7 @@
 		"id": "ID",
 		"details": "Detalii",
 		"name": "Nume",
-		"emailHint": "O altă adresă deconectează utilizatorul peste tot.",
+		"emailHint": "O altă adresă deconectează utilizatorul peste tot. Confirmarea elimină și parola veche: oricine s-ar fi putut înregistra cu ea.",
 		"emailConfirmed": "Adresa este confirmată",
 		"emailTaken": "Alt utilizator are deja această adresă.",
 		"credentials": "Parola și al doilea factor",
@@ -392,6 +392,7 @@
 			"manage_organization": "Gestionează organizația"
 		},
 		"texts": {
+			"manage_applications": "Include paginile deschise de linkurile de resetare a parolei. Cine le controlează poate intra în conturi.",
 			"manage_credentials": "O cale spre contul oricărui utilizator de mai jos.",
 			"manage_members": "Invită și elimină persoane și le dă roluri.",
 			"manage_roles": "Creează și modifică roluri sub cel propriu."

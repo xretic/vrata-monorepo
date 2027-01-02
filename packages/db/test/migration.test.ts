@@ -208,6 +208,12 @@ describe('0022_organization_roles', () => {
 			expect(rows).toEqual(
 				['acme', 'beta'].flatMap((slug) => each.map((row) => ({ slug, ...row }))),
 			);
+			// Nobody can set passwords who could not before.
+			expect(
+				await old.scalar<number>(
+					`select count(*)::int as value from vrata.roles where 'manage_credentials' = any (permissions)`,
+				),
+			).toBe(0);
 			expect(
 				await old.scalar(
 					`select o.name as value from vrata.realm_invitations i join vrata.roles o on o.id = i.role_id`,

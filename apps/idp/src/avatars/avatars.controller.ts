@@ -10,7 +10,7 @@ import type { ProviderRegistry } from '../oidc/registry.js';
 
 export interface AvatarDeps {
 	readonly registry: ProviderRegistry;
-	readonly avatars: Avatars;
+	readonly avatars: Pick<Avatars, 'read'>;
 }
 export const AVATAR_DEPS = Symbol('AVATAR_DEPS');
 

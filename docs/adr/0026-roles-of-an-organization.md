@@ -40,13 +40,18 @@ A change is made on the whole tree, and the result is compared with what was bef
 **5. Permissions**: `view_users`, `view_audit`, `manage_applications`, `manage_users`, `manage_credentials`,
 `manage_members`, `manage_roles`, `manage_organization`. Everybody in the team may look at applications, people and roles.
 `manage_credentials` is apart from `manage_users` because passwords, addresses and second factors are a way into an account.
+`manage_applications` is one as well, as it was for administrators before: whoever registers the page that links to reset a
+password open gets the tokens, whatever role the user has. The console says so beside the box.
 
-**6. Operators keep their fixed roles.** They stand above every organization. Only an operator who is an owner manages
-teams and roles.
+**6. Operators keep their fixed roles.** For what these allow they stand above every organization. Only an operator who is an
+owner manages teams and roles; one who is also a member of a team stands there where their role stands.
 
 **7. Passwords, addresses and factors of administrators** (`system`) cannot be changed through admin-api, not even by an
 owner: a stolen session of one would become every administrator. The functions of the database refuse it, and the job
 `recover-admin` stays the way.
+
+**8. Confirming an address for a user** removes the password and second factor that were there before (SEC-AUTH-12): anybody
+could have registered with it. And the word of an administrator does not lift the limits of mails to that address.
 
 ## Alternatives considered
 
@@ -66,6 +71,12 @@ owner: a stolen session of one would become every administrator. The functions o
   previous admin-api keeps working during an update. A later migration drops it.
 - The claim has names, not IDs: renaming a role is a change for the site.
 - A role that a user got counts for a site from the next token on.
+- Administrators from before the migration do not get `manage_credentials`; an owner can give it. In new organizations the
+  role has it. Operators with the role `admin` have it from now on.
+- Changing or deleting a low role also takes it from people who stand above the one who does it, as in Discord.
+- The old address is not told about a change, and nobody about a removed second factor. SEC-AUTH-09 asks for these mails in
+  Phase 2; until then the audit log has them.
+- Stop the previous admin-api before the migration: somebody it demotes afterwards keeps their rows in `member_roles`.
 - Members who join through the previous admin-api during an update have no role until somebody gives them one.
 - Roles per application and mapping of claims, the rest of B3.3, are still to come.
 - Changes SEC-ORG-01 and replaces decision 4 of ADR-0024.

@@ -181,7 +181,7 @@
 		"id": "ID",
 		"details": "Detalhes",
 		"name": "Nome",
-		"emailHint": "Outro endereço encerra todas as sessões do usuário.",
+		"emailHint": "Outro endereço encerra todas as sessões do usuário. Confirmar também remove a senha antiga: qualquer pessoa poderia ter se cadastrado com ele.",
 		"emailConfirmed": "O endereço está confirmado",
 		"emailTaken": "Outro usuário já tem este endereço.",
 		"credentials": "Senha e segundo fator",
@@ -392,6 +392,7 @@
 			"manage_organization": "Gerenciar a organização"
 		},
 		"texts": {
+			"manage_applications": "Inclui as páginas abertas pelos links de redefinição de senha. Quem as controla pode entrar nas contas.",
 			"manage_credentials": "Dá acesso à conta de qualquer usuário abaixo.",
 			"manage_members": "Convidar e remover pessoas e dar funções a elas.",
 			"manage_roles": "Criar e alterar funções abaixo da própria."

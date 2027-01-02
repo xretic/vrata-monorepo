@@ -16,7 +16,7 @@ import {
 import { listMembers, removeMember, setMemberRoles } from '../src/repositories/members.js';
 import { createRealm, listRealms } from '../src/repositories/realm-admin.js';
 import { setUserStatus } from '../src/repositories/user-admin.js';
-import { createTestDatabase, type TestDatabase } from './pglite.js';
+import { createTestDatabase, makeOperator, type TestDatabase } from './pglite.js';
 
 let t: TestDatabase;
 let system: string;
@@ -405,6 +405,7 @@ describe('invitations', () => {
 
 	it('SEC-ORG-02: ends when the account of who invited is disabled, and the log says so', async () => {
 		const id = idOf(await invite('bob@example.test', 'owner'));
+		await makeOperator(t, eve);
 		await admin(() => setUserStatus(t.db, system, ann, 'disabled', by(eve)));
 		await admin(() => setUserStatus(t.db, system, ann, 'active', by(eve)));
 		expect(await answer(bob, id)).toEqual({ ok: false });

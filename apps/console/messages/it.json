@@ -181,7 +181,7 @@
 		"id": "ID",
 		"details": "Dettagli",
 		"name": "Nome",
-		"emailHint": "Un altro indirizzo disconnette l’utente ovunque.",
+		"emailHint": "Un altro indirizzo disconnette l’utente ovunque. Confermandolo si elimina anche la vecchia password: chiunque poteva registrarsi con esso.",
 		"emailConfirmed": "L’indirizzo è confermato",
 		"emailTaken": "Un altro utente ha già questo indirizzo.",
 		"credentials": "Password e secondo fattore",
@@ -392,6 +392,7 @@
 			"manage_organization": "Gestire l’organizzazione"
 		},
 		"texts": {
+			"manage_applications": "Comprende le pagine aperte dai link per reimpostare la password. Chi le controlla può entrare negli account.",
 			"manage_credentials": "Dà accesso all’account di ogni utente sottostante.",
 			"manage_members": "Invitare e rimuovere persone e dare loro ruoli.",
 			"manage_roles": "Creare e modificare ruoli sotto il proprio."

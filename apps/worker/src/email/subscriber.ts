@@ -18,7 +18,7 @@ import { MailError, type MailTransport } from './transport.js';
 
 interface MailRule {
 	readonly kind: MailKind;
-	/** Anybody can cause it without signing in, so it is limited and does not outlive its use. */
+	/** Anybody can cause it without proving anything about the address, so it is limited and does not outlive its use. */
 	readonly anonymous: boolean;
 	readonly link?: { readonly purpose: EmailTokenPurpose; readonly page: AccountLinkPage };
 }
@@ -36,6 +36,7 @@ const RULES = {
 	},
 	'user.registration_attempted': { kind: 'registration_attempted', anonymous: true },
 	'user.password_changed': { kind: 'password_changed', anonymous: false },
+	'user.password_assigned': { kind: 'password_changed', anonymous: true },
 	'user.mfa_enrolled': { kind: 'mfa_enrolled', anonymous: false },
 } as const satisfies Partial<Record<EventType, MailRule>>;
 const INVITED = 'member.invited' satisfies EventType;
@@ -126,7 +127,7 @@ export function emailSubscriber(deps: EmailDeps): EventSubscriber {
 		// Only while the address never agreed to anything there: or a stranger's site could use up the
 		// mails that a user of another site is waiting for.
 		if (
-			!recipient.emailVerified &&
+			!recipient.addressProven &&
 			!(await limiter.allow('address', mailbox(recipient.email), event.id, PER_ADDRESS))
 		)
 			return 'address_limit';

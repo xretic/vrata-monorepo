@@ -43,7 +43,7 @@ export interface OidcMount extends MountOptions {
 	/** Adds the interaction API (public) and interaction details (internal). */
 	readonly interaction?: InteractionServices;
 	/** Pictures of users, on the public listener (ADR-0025). */
-	readonly avatars?: Avatars;
+	readonly avatars?: Pick<Avatars, 'read'>;
 	/** Core readiness checks (database), reported next to those of extensions. */
 	readonly health?: readonly HealthContributor[];
 }

@@ -22,9 +22,11 @@ import {
 	listMembers,
 	listRealms,
 	listRoles,
+	mayChange,
 	queryAuditEvents,
 	removeMember,
 	removeUserFactors,
+	renameSelf,
 	revokeUserSessions,
 	rotateClientSecret,
 	setAvatar,
@@ -212,6 +214,26 @@ export interface AdminServices {
 	queryAudit(realmId: string, query: AuditQuery): Promise<readonly AuditRecord[]>;
 }
 
+/**
+ * SEC-AUTH-05: one organization or person never holds more than one of the places for hashing a password, so there
+ * is always room for others.
+ */
+export function createTurns() {
+	const busy = new Set<string>();
+	return async <T>(
+		keys: readonly string[],
+		work: () => Promise<T>,
+	): Promise<T | { readonly ok: false; readonly reason: 'busy' }> => {
+		if (keys.some((key) => busy.has(key))) return { ok: false, reason: 'busy' };
+		for (const key of keys) busy.add(key);
+		try {
+			return await work();
+		} finally {
+			for (const key of keys) busy.delete(key);
+		}
+	};
+}
+
 export function createAdminServices(
 	db: Database,
 	keyring: Keyring,
@@ -220,6 +242,7 @@ export function createAdminServices(
 	/** See `AvatarChangerDeps`. */
 	leftBehind: (error: unknown) => void,
 ): AdminServices {
+	const oneAtATime = createTurns();
 	return {
 		findRealm: (slug) => findRealmBySlug(db, slug),
 		listRealms: (page) => listRealms(db, page),
@@ -254,20 +277,25 @@ export function createAdminServices(
 			updateUser(db, realmId, userId, input, actor),
 		renameOwnAccount: async (userId, displayName, actor) => {
 			const realm = await findRealmBySlug(db, SYSTEM_REALM);
-			const account = realm && (await getUser(db, realm.id, userId));
-			if (realm === undefined || account === undefined) return false;
-			const { email, emailVerified } = account;
-			const input = { displayName, email, emailVerified, mayChangeAddress: false };
-			return (await updateUser(db, realm.id, userId, input, actor)).ok;
+			return (
+				realm !== undefined &&
+				(await renameSelf(db, realm.id, userId, displayName, actor)).ok
+			);
 		},
 		setUserPassword: async (realmId, userId, password, actor) => {
-			// Before the work that it takes to hash one: somebody who does not exist needs none.
-			const user = await getUser(db, realmId, userId);
 			const settings = await findRealmSettings(db, realmId);
+			const user = await getUser(db, realmId, userId);
 			if (user === undefined || settings === undefined)
 				return { ok: false, reason: 'not_found' };
-			const checked = await newPassword(password, realmSettings.parse(settings));
-			return checked.ok ? setUserPassword(db, realmId, userId, checked.hash, actor) : checked;
+			// SEC-AUTH-05: no work for who will be refused; asked again when the password is set.
+			if (!(await mayChange(db, realmId, actor.adminId, 'manage_credentials', userId)))
+				return setUserPassword(db, realmId, userId, null, actor);
+			return oneAtATime([`realm ${realmId}`, `admin ${actor.adminId}`], async () => {
+				const checked = await newPassword(password, realmSettings.parse(settings));
+				return checked.ok
+					? setUserPassword(db, realmId, userId, checked.hash, actor)
+					: checked;
+			});
 		},
 		removeUserFactors: (realmId, userId, actor) =>
 			removeUserFactors(db, realmId, userId, actor),

@@ -181,7 +181,7 @@
 		"id": "ID",
 		"details": "Détails",
 		"name": "Nom",
-		"emailHint": "Une autre adresse déconnecte l’utilisateur partout.",
+		"emailHint": "Une autre adresse déconnecte l’utilisateur partout. La confirmer supprime aussi l’ancien mot de passe : n’importe qui a pu s’inscrire avec.",
 		"emailConfirmed": "L’adresse est confirmée",
 		"emailTaken": "Un autre utilisateur a déjà cette adresse.",
 		"credentials": "Mot de passe et second facteur",
@@ -392,6 +392,7 @@
 			"manage_organization": "Gérer l’organisation"
 		},
 		"texts": {
+			"manage_applications": "Comprend les pages ouvertes par les liens de réinitialisation du mot de passe. Qui les contrôle peut entrer dans les comptes.",
 			"manage_credentials": "Donne accès au compte de tout utilisateur en dessous.",
 			"manage_members": "Inviter et retirer des personnes, leur donner des rôles.",
 			"manage_roles": "Créer et modifier des rôles sous le sien."

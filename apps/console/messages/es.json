@@ -181,7 +181,7 @@
 		"id": "ID",
 		"details": "Detalles",
 		"name": "Nombre",
-		"emailHint": "Otra dirección cierra todas las sesiones del usuario.",
+		"emailHint": "Otra dirección cierra todas las sesiones del usuario. Al confirmarla también se borra la contraseña anterior: cualquiera pudo registrarse con ella.",
 		"emailConfirmed": "La dirección está confirmada",
 		"emailTaken": "Otro usuario ya tiene esta dirección.",
 		"credentials": "Contraseña y segundo factor",
@@ -392,6 +392,7 @@
 			"manage_organization": "Gestionar la organización"
 		},
 		"texts": {
+			"manage_applications": "Incluye las páginas que abren los enlaces para restablecer la contraseña. Quien las controla puede entrar en las cuentas.",
 			"manage_credentials": "Da acceso a la cuenta de cualquier usuario de abajo.",
 			"manage_members": "Invitar y quitar personas, y darles roles.",
 			"manage_roles": "Crear y cambiar roles por debajo del propio."

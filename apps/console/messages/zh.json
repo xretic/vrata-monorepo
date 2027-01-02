@@ -181,7 +181,7 @@
 		"id": "ID",
 		"details": "详细信息",
 		"name": "名称",
-		"emailHint": "更改地址会让该用户在所有设备上退出登录。",
+		"emailHint": "更改地址会让该用户在所有设备上退出登录。确认地址还会删除旧密码，因为任何人都可能用它注册过。",
 		"emailConfirmed": "地址已确认",
 		"emailTaken": "其他用户已使用此地址。",
 		"credentials": "密码和第二重验证",
@@ -392,6 +392,7 @@
 			"manage_organization": "管理组织"
 		},
 		"texts": {
+			"manage_applications": "包括重置密码链接打开的页面。控制这些页面的人可以进入账户。",
 			"manage_credentials": "可以进入下方任何用户的账户。",
 			"manage_members": "邀请和移除人员，并授予角色。",
 			"manage_roles": "创建和更改低于自己的角色。"

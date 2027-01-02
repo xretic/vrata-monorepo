@@ -181,7 +181,7 @@
 		"id": "ID",
 		"details": "Szczegóły",
 		"name": "Nazwa",
-		"emailHint": "Inny adres wyloguje użytkownika wszędzie.",
+		"emailHint": "Inny adres wyloguje użytkownika wszędzie. Potwierdzenie adresu usuwa też stare hasło: każdy mógł się nim zarejestrować.",
 		"emailConfirmed": "Adres jest potwierdzony",
 		"emailTaken": "Inny użytkownik ma już ten adres.",
 		"credentials": "Hasło i drugi składnik",
@@ -392,6 +392,7 @@
 			"manage_organization": "Zarządzanie organizacją"
 		},
 		"texts": {
+			"manage_applications": "Obejmuje strony, które otwierają linki do resetowania hasła. Kto je kontroluje, może wejść na konta.",
 			"manage_credentials": "Droga do konta każdego użytkownika poniżej.",
 			"manage_members": "Zapraszanie i usuwanie osób oraz nadawanie im ról.",
 			"manage_roles": "Tworzenie i zmienianie ról poniżej własnej."

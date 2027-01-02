@@ -181,7 +181,7 @@
 		"id": "ID",
 		"details": "Detail",
 		"name": "Nama",
-		"emailHint": "Alamat lain mengeluarkan pengguna dari semua sesi.",
+		"emailHint": "Alamat lain mengeluarkan pengguna dari semua sesi. Mengonfirmasi alamat juga menghapus kata sandi lama: siapa pun bisa saja mendaftar dengannya.",
 		"emailConfirmed": "Alamat sudah dikonfirmasi",
 		"emailTaken": "Pengguna lain sudah memakai alamat ini.",
 		"credentials": "Kata sandi dan faktor kedua",
@@ -392,6 +392,7 @@
 			"manage_organization": "Mengelola organisasi"
 		},
 		"texts": {
+			"manage_applications": "Termasuk halaman yang dibuka oleh tautan reset kata sandi. Siapa yang menguasainya dapat masuk ke akun.",
 			"manage_credentials": "Jalan masuk ke akun setiap pengguna di bawahnya.",
 			"manage_members": "Mengundang dan mengeluarkan orang serta memberi peran.",
 			"manage_roles": "Membuat dan mengubah peran di bawah perannya sendiri."

@@ -110,15 +110,24 @@ const tokenRequest = (form: Record<string, string>) =>
 const refresh = (token: string) =>
 	tokenRequest({ grant_type: 'refresh_token', refresh_token: token });
 
-const api = (path: string, token?: string, body?: unknown) =>
+const api = (
+	path: string,
+	token?: string,
+	body?: unknown,
+	method = body === undefined ? 'GET' : 'POST',
+) =>
 	fetch(`${ADMIN_API}/v1${path}`, {
-		method: body === undefined ? 'GET' : 'POST',
+		method,
 		headers: {
 			...(token === undefined ? {} : { authorization: `Bearer ${token}` }),
 			...(body === undefined ? {} : { 'content-type': 'application/json' }),
 		},
 		...(body === undefined ? {} : { body: JSON.stringify(body) }),
 	});
+
+/** One pixel. */
+const PICTURE =
+	'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
 
 async function journey(link: string): Promise<void> {
 	const password = randomToken();
@@ -262,6 +271,25 @@ async function journey(link: string): Promise<void> {
 			);
 			match(ip, /^10\.213\.0\./);
 		}
+	});
+
+	// The volume that two containers share, as a user that is not root, on a read-only file system (ADR-0025).
+	await step('admin-api stores a picture, and the idp shows it to everybody', async () => {
+		const { items } = await json<{ items: { id: string }[] }>(
+			await api('/realms/default/users?limit=1', tokens.access_token),
+		);
+		const path = `/realms/default/users/${items[0]?.id ?? ''}/avatar`;
+		const { avatar } = await json<{ avatar: string }>(
+			await api(path, tokens.access_token, { image: PICTURE }, 'PUT'),
+		);
+		const address = `${ORIGIN}/realms/default/avatars/${avatar.split('/')[1] ?? ''}`;
+		const shown = await fetch(address);
+		equal(shown.status, 200);
+		equal(shown.headers.get('content-type'), 'image/png');
+		equal(shown.headers.get('cross-origin-resource-policy'), 'cross-origin');
+		equal(Buffer.from(await shown.arrayBuffer()).toString('base64'), PICTURE);
+		await json(await api(path, tokens.access_token, undefined, 'DELETE'));
+		equal((await fetch(address)).status, 404);
 	});
 
 	await step('refreshing rotates; a stolen old token ends them all', async () => {

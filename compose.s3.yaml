@@ -4,7 +4,8 @@
 #   docker compose -f compose.prod.yaml -f compose.s3.yaml --env-file /etc/vrata/vrata.env up -d
 #
 # The bucket stays private. The access key needs s3:GetObject, s3:PutObject and s3:DeleteObject on
-# arn:aws:s3:::<bucket>/avatars/* and nothing else. Its secret is /etc/vrata/secrets/s3_secret_access_key.
+# arn:aws:s3:::<bucket>/avatars/*, and s3:ListBucket on the bucket for the prefix avatars/ (without it S3 answers
+# 403 for a missing file, which is then an error here). Nothing else. Its secret is /etc/vrata/secrets/s3_secret_access_key.
 
 x-s3: &s3
   VRATA_STORAGE: s3

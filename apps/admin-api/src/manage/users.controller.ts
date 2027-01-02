@@ -95,10 +95,7 @@ export class UsersController {
 	) {
 		const id = await realmId(this.#services, realm, realmSlug);
 		const target = parse(userIdParam, userId);
-		const input = {
-			...parse(userUpdateRequest, body),
-			mayChangeAddress: admin.granted.has('manage_credentials'),
-		};
+		const input = parse(userUpdateRequest, body);
 		const result = await this.#services.updateUser(id, target, input, actorOf(admin, request));
 		if (!result.ok)
 			throw result.reason === 'email_taken'
@@ -136,9 +133,11 @@ export class UsersController {
 			void reply.status(422);
 			return WEAK;
 		}
-		throw reason === 'busy'
-			? new ServiceUnavailableException()
-			: refused({ ok: false, reason });
+		if (reason === 'busy') {
+			void reply.header('retry-after', '1');
+			throw new ServiceUnavailableException();
+		}
+		throw refused({ ok: false, reason });
 	}
 
 	/** For somebody who lost their authenticator app. */

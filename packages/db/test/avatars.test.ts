@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // ADR-0025: who has which picture, run as vrata_admin.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { setAvatar, type AvatarOwner } from '../src/repositories/avatars.js';
-import { createTestDatabase, type TestDatabase } from './pglite.js';
+import { isUserAvatar, setAvatar, type AvatarOwner } from '../src/repositories/avatars.js';
+import { createTestDatabase, makeOperator, type TestDatabase } from './pglite.js';
 
 let t: TestDatabase;
 let acme: string;
@@ -30,6 +30,11 @@ beforeAll(async () => {
 		`insert into vrata.oidc_clients (id, realm_id, metadata) values ('shop', $1, '{}'), ('console', $2, '{}')`,
 		[acme, system],
 	);
+	await t.pg.query(
+		`insert into vrata.users (id, realm_id, email) values ($1, $2, 'operator@example.test')`,
+		[actor.adminId, system],
+	);
+	await makeOperator(t, actor.adminId);
 }, 60_000);
 afterAll(() => t.close());
 
@@ -68,6 +73,16 @@ describe('setAvatar', () => {
 			ok: false,
 			reason: 'system_realm',
 		});
+	});
+
+	it('SEC-FILE-03: the idp finds a picture of a user of this realm only', async () => {
+		await set(acme, { type: 'user', id: ada }, name('c'));
+		await set(acme, { type: 'realm' }, name('d'));
+		const asked = (realm: string, avatar: string) =>
+			t.as('vrata_idp', () => isUserAvatar(t.db, realm, avatar));
+		expect(await asked(acme, name('c'))).toBe(true);
+		expect(await asked(beta, name('c'))).toBe(false);
+		expect(await asked(acme, name('d'))).toBe(false);
 	});
 
 	it('SEC-FILE-02: the database refuses a name that we did not make', async () => {

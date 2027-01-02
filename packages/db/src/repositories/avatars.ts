@@ -7,7 +7,7 @@ import { oidcClients, realms, users } from '../schema/index.js';
 import type { Database } from './audit.js';
 import { isSystem, type AdminActor } from './client-admin.js';
 import { withEvents } from './outbox.js';
-import { outranksUser } from './role-tree.js';
+import { mayChange } from './role-tree.js';
 
 export type AvatarOwner =
 	| { readonly type: 'realm' }
@@ -18,6 +18,12 @@ export type AvatarResult =
 	/** `replaced`: the file that nothing points to any more. */
 	| { readonly ok: true; readonly replaced: string | null }
 	| { readonly ok: false; readonly reason: 'not_found' | 'system_realm' | 'forbidden' };
+
+const NEEDED = {
+	realm: 'manage_organization',
+	client: 'manage_applications',
+	user: 'manage_users',
+} as const;
 
 function tableOf(owner: AvatarOwner, realmId: string) {
 	switch (owner.type) {
@@ -68,11 +74,9 @@ export function setAvatar(
 			.for('update');
 		if (current === undefined) return refuse('not_found');
 		// SEC-ORG-04, except for the own picture.
-		if (
-			owner.type === 'user' &&
-			owner.id !== actor.adminId &&
-			!(await outranksUser(tx, realmId, actor.adminId, owner.id))
-		)
+		const isOwn = owner.type === 'user' && owner.id === actor.adminId;
+		const user = owner.type === 'user' ? owner.id : undefined;
+		if (!isOwn && !(await mayChange(tx, realmId, actor.adminId, NEEDED[owner.type], user)))
 			return refuse('forbidden');
 		await tx.update(table).set({ avatar }).where(row);
 		return {
@@ -81,4 +85,14 @@ export function setAvatar(
 			events: [],
 		};
 	});
+}
+
+/** For the idp: whether a user of this realm has this picture. Asked before the storage, which costs more. */
+export async function isUserAvatar(db: Database, realmId: string, name: string): Promise<boolean> {
+	const rows = await db
+		.select({ id: users.id })
+		.from(users)
+		.where(and(eq(users.realmId, realmId), eq(users.avatar, name)))
+		.limit(1);
+	return rows.length > 0;
 }

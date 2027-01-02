@@ -39,6 +39,8 @@ export const users = vrata.table(
 			.references(() => realms.id, { onDelete: 'restrict' }),
 		email: citext('email').notNull(),
 		emailVerifiedAt: timestamptz('email_verified_at'),
+		/** An administrator said that the address is right; its owner never showed it. Counts for limits of mails. */
+		emailVouched: boolean('email_vouched').notNull().default(false),
 		displayName: text('display_name'),
 		avatar: avatar(),
 		status: text('status').notNull().default('active'),
@@ -56,6 +58,9 @@ export const users = vrata.table(
 		uniqueIndex('users_realm_email_key').on(table.realmId, table.email),
 		// Target of composite foreign keys that keep related rows inside one realm.
 		unique('users_realm_id_id_key').on(table.realmId, table.id),
+		index('users_avatar_idx')
+			.on(table.realmId, table.avatar)
+			.where(sql`avatar is not null`),
 		avatarCheck('users_avatar_valid'),
 		check('users_status_valid', sql`status in ('active', 'disabled')`),
 	],

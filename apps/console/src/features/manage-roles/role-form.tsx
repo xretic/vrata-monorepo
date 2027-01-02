@@ -14,7 +14,12 @@ import { branchOf } from './model/arrange';
 import { RoleFailure } from './role-failure';
 
 /** What the name alone does not say. */
-const EXPLAINED = ['manage_credentials', 'manage_members', 'manage_roles'] as const;
+const EXPLAINED = [
+	'manage_applications',
+	'manage_credentials',
+	'manage_members',
+	'manage_roles',
+] as const;
 
 export interface RoleFormProps {
 	readonly realm: string;

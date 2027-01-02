@@ -181,7 +181,7 @@
 		"id": "ID",
 		"details": "Podrobnosti",
 		"name": "Jméno",
-		"emailHint": "Jiná adresa uživatele všude odhlásí.",
+		"emailHint": "Jiná adresa uživatele všude odhlásí. Potvrzením adresy se smaže i staré heslo: zaregistrovat se s ní mohl kdokoli.",
 		"emailConfirmed": "Adresa je potvrzená",
 		"emailTaken": "Tuto adresu už má jiný uživatel.",
 		"credentials": "Heslo a druhý faktor",
@@ -392,6 +392,7 @@
 			"manage_organization": "Spravovat organizaci"
 		},
 		"texts": {
+			"manage_applications": "Patří sem stránky, na které vedou odkazy pro obnovu hesla. Kdo je ovládá, dostane se do účtů.",
 			"manage_credentials": "Cesta do účtu kteréhokoli uživatele níž.",
 			"manage_members": "Zvát a odebírat lidi a dávat jim role.",
 			"manage_roles": "Vytvářet a měnit role pod svou vlastní."

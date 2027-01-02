@@ -13,7 +13,7 @@ import {
 	loadRoleTree,
 	lockMembers,
 	rolesOfPerson,
-	standingOf,
+	standingFor,
 	type OrganizationRole,
 } from './role-tree.js';
 import { withdrawInvitations } from './members.js';
@@ -53,7 +53,11 @@ export async function listRoles(
 	adminId: string,
 ): Promise<readonly RoleListItem[]> {
 	const tree = await loadRoleTree(db, realmId);
-	const standing = await standingOf(db, realmId, tree, adminId);
+	// For who may change roles or the team it is their height there; the others only give roles to users.
+	const standing =
+		(await standingFor(db, realmId, tree, adminId, 'manage_roles')) ??
+		(await standingFor(db, realmId, tree, adminId, 'manage_members')) ??
+		(await standingFor(db, realmId, tree, adminId, 'manage_users'));
 	const holders = async (table: typeof memberRoles | typeof userRoles) =>
 		new Map(
 			(
@@ -112,8 +116,8 @@ function rearrange(
 			events: [],
 		});
 		const before = await loadRoleTree(tx, realmId);
-		const standing = await standingOf(tx, realmId, before, actor.adminId);
-		if (standing?.permissions.has('manage_roles') !== true) return refuse('forbidden');
+		const standing = await standingFor(tx, realmId, before, actor.adminId, 'manage_roles');
+		if (standing === undefined) return refuse('forbidden');
 		const planned = plan(before.order);
 		if (typeof planned === 'string') return refuse(planned);
 		const after = roleTree(planned.after);
@@ -307,8 +311,8 @@ export function setUserRoles(
 			events: [],
 		});
 		const tree = await loadRoleTree(tx, realmId);
-		const standing = await standingOf(tx, realmId, tree, actor.adminId);
-		if (standing?.permissions.has('manage_users') !== true) return refuse('forbidden');
+		const standing = await standingFor(tx, realmId, tree, actor.adminId, 'manage_users');
+		if (standing === undefined) return refuse('forbidden');
 		const [user] = await tx
 			.select({ id: users.id })
 			.from(users)

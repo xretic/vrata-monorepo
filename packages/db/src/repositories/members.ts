@@ -14,7 +14,7 @@ import {
 	lockMembers,
 	rolesOfPeople,
 	rolesOfPerson,
-	standingOf,
+	standingFor,
 	type RoleLabel,
 } from './role-tree.js';
 
@@ -137,9 +137,8 @@ function changeMember(
 		const tree = await loadRoleTree(tx, realmId);
 		const isSelf = userId.toLowerCase() === actor.adminId.toLowerCase();
 		const leaving = roleIds === null && isSelf;
-		const standing = await standingOf(tx, realmId, tree, actor.adminId);
-		if (!leaving && standing?.permissions.has('manage_members') !== true)
-			return refuse('forbidden');
+		const standing = await standingFor(tx, realmId, tree, actor.adminId, 'manage_members');
+		if (!leaving && standing === undefined) return refuse('forbidden');
 		if (member === undefined) return refuse('not_found');
 		const current = await rolesOfPerson(tx, memberRoles, realmId, userId);
 		const wanted = roleIds ?? [];
