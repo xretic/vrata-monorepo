@@ -210,10 +210,8 @@ async function productionStart(compose) {
 	const valid = ['caddy', 'validate', '--config', '/etc/caddy/Caddyfile'];
 	const caddyfile = await compose(['run', '--rm', '--no-deps', '--no-TTY', 'caddy', ...valid]);
 	check('production: Caddyfile.prod is valid', caddyfile.code === 0);
-	// Not Caddy: it would ask for certificates of hosts that do not exist.
-	const up = await compose(['up', '--detach', '--wait', ...SERVICES, ...PUBLISHED]);
+	const up = await compose(['up', '--detach', '--wait', ...SERVICES]);
 	if (!check('production: services become ready', up.code === 0)) return;
-	await checkHardening(compose, 'production containers too');
 	const consoleClient = () => compose(['run', '--rm', '--no-TTY', 'console-client'], true);
 	const created = await consoleClient();
 	const repeated = await consoleClient();
@@ -224,6 +222,11 @@ async function productionStart(compose) {
 			repeated.code === 0 &&
 			repeated.stdout.includes('"result":"unchanged"'),
 	);
+	// After the job above, which the console waits for and would start itself. Without Caddy: it would ask for
+	// certificates of hosts that do not exist.
+	const web = await compose(['up', '--detach', '--wait', ...PUBLISHED]);
+	check('production: login and console become ready', web.code === 0);
+	await checkHardening(compose, 'production containers too');
 	const rewrap = await compose(['run', '--rm', '--no-TTY', 'rewrap'], true);
 	check('production: the rewrap job reads the KEK and the database', rewrap.code === 0);
 	await checkStop(compose);
