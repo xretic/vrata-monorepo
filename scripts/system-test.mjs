@@ -19,7 +19,8 @@ const root = process.cwd();
 const production = process.argv.includes('--production');
 const scan = process.argv.includes('--scan');
 const SERVICES = ['idp', 'admin-api', 'worker'];
-const WEB = ['login', 'console', 'demo-rp'];
+const PUBLISHED = ['login', 'console'];
+const WEB = [...PUBLISHED, 'demo-rp'];
 
 const needed = ['compose.apps.yaml', 'infra/certs/rootCA.pem', '.secrets/valkey.acl'];
 for (const file of production ? [...needed, '/etc/vrata/secrets/kek'] : needed) {
@@ -209,7 +210,8 @@ async function productionStart(compose) {
 	const valid = ['caddy', 'validate', '--config', '/etc/caddy/Caddyfile'];
 	const caddyfile = await compose(['run', '--rm', '--no-deps', '--no-TTY', 'caddy', ...valid]);
 	check('production: Caddyfile.prod is valid', caddyfile.code === 0);
-	const up = await compose(['up', '--detach', '--wait', ...SERVICES]);
+	// Not Caddy: it would ask for certificates of hosts that do not exist.
+	const up = await compose(['up', '--detach', '--wait', ...SERVICES, ...PUBLISHED]);
 	if (!check('production: services become ready', up.code === 0)) return;
 	await checkHardening(compose, 'production containers too');
 	const consoleClient = () => compose(['run', '--rm', '--no-TTY', 'console-client'], true);
@@ -241,7 +243,7 @@ if (production && failures === 0) {
 		VRATA_ACME_EMAIL: 'ops@vrata.internal',
 		VRATA_MAIL_FROM: 'no-reply@mail.vrata.dev',
 	};
-	for (const service of ['migrate', ...SERVICES]) {
+	for (const service of ['migrate', ...SERVICES, ...PUBLISHED]) {
 		await docker([
 			'tag',
 			`${DEVELOPMENT}-${service}`,

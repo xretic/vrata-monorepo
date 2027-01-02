@@ -23,7 +23,26 @@ const filePath = input?.tool_input?.file_path;
 if (typeof filePath !== 'string' || filePath.length === 0) process.exit(0);
 
 const projectDir = process.env.CLAUDE_PROJECT_DIR ?? input.cwd ?? process.cwd();
-const rel = path.relative(projectDir, path.resolve(projectDir, filePath)).split(path.sep).join('/');
+const target = path.resolve(projectDir, filePath);
+
+/** The checkout that the file belongs to: a git worktree has its own secrets and migrations. */
+function checkoutOf(file) {
+	let folder = path.dirname(file);
+	while (!existsSync(folder) && folder !== path.dirname(folder)) folder = path.dirname(folder);
+	try {
+		const top = execFileSync('git', ['rev-parse', '--show-toplevel'], {
+			cwd: folder,
+			encoding: 'utf8',
+			stdio: ['ignore', 'pipe', 'ignore'],
+		});
+		return path.resolve(top.trim());
+	} catch {
+		return path.resolve(projectDir);
+	}
+}
+
+const root = checkoutOf(target);
+const rel = path.relative(root, target).split(path.sep).join('/');
 const base = path.posix.basename(rel);
 
 function block(reason) {
@@ -48,11 +67,11 @@ if (base === 'pnpm-lock.yaml') {
 }
 
 // 3. Committed migrations are immutable (docs/architecture/data-model.md#migrations-policy).
-if (/^packages\/db\/migrations\/.+/.test(rel) && existsSync(path.join(projectDir, rel))) {
+if (/^packages\/db\/migrations\/.+/.test(rel) && existsSync(target)) {
 	let tracked;
 	try {
 		execFileSync('git', ['ls-files', '--error-unmatch', rel], {
-			cwd: projectDir,
+			cwd: root,
 			stdio: 'ignore',
 		});
 		tracked = true;

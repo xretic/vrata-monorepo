@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // F0.7: every rule for frontend code in .dependency-cruiser.cjs stops the import it is about.
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { after, before, test } from 'node:test';
@@ -61,6 +61,13 @@ const IMPORTS = [
 	['apps/login/src/app/page.ts', 'apps/login/src/server/idp.ts', undefined],
 ];
 
+/** The same by the name of a package, which is how everybody imports one: it leads to `dist`. */
+const PACKAGE_IMPORTS = [
+	['apps/login/src/_pages/home/named.ts', 'db', 'frontend-no-server-internals'],
+	['packages/domain/src/named.ts', 'db', 'domain-is-pure'],
+	['apps/worker/src/named.ts', 'db', undefined],
+];
+
 const home = process.cwd();
 let folder;
 let violations;
@@ -76,6 +83,25 @@ before(async () => {
 		const target = path.posix.relative(path.posix.dirname(from), to);
 		write(from, `export { value } from './${target}';\n`);
 	}
+	for (const [from, name] of PACKAGE_IMPORTS) {
+		write(`packages/${name}/dist/index.js`, 'export const value = 1;\n');
+		write(
+			`packages/${name}/package.json`,
+			JSON.stringify({
+				name: `@vrata/${name}`,
+				type: 'module',
+				exports: { '.': './dist/index.js' },
+			}),
+		);
+		write(from, `export { value } from '@vrata/${name}';\n`);
+	}
+	mkdirSync(path.join(folder, 'node_modules/@vrata'), { recursive: true });
+	for (const name of new Set(PACKAGE_IMPORTS.map(([, one]) => one)))
+		symlinkSync(
+			path.join(folder, 'packages', name),
+			path.join(folder, 'node_modules/@vrata', name),
+			'junction',
+		);
 	process.chdir(folder);
 	const { options, forbidden } = config;
 	const { output } = await cruise(['apps', 'packages'], {
@@ -90,7 +116,11 @@ after(() => {
 	rmSync(folder, { recursive: true, force: true });
 });
 
-for (const [from, to, rule] of IMPORTS) {
+const ALL = [
+	...IMPORTS,
+	...PACKAGE_IMPORTS.map(([from, name, rule]) => [from, `packages/${name}/dist/index.js`, rule]),
+];
+for (const [from, to, rule] of ALL) {
 	test(`${rule ?? 'no rule'}: ${from}`, () => {
 		const names = violations
 			.filter((found) => found.from === from && found.to === to)
