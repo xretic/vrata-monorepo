@@ -84,7 +84,12 @@ export function createRealmLoader(
 					},
 				},
 				...(session === undefined ? {} : { session }),
-				findAccount: accountFinder((sub) => deps.findAccount(realm.id, sub)),
+				findAccount: accountFinder(
+					(sub) => deps.findAccount(realm.id, sub),
+					signInPages
+						? undefined
+						: `${realmIssuer(deps.publicAuthUrl, realm.slug)}/avatars`,
+				),
 				mfa: {
 					// SEC-AUTH-11: the system realm always requires a second factor.
 					required: realm.slug === 'system' || settings.mfa.required,

@@ -20,6 +20,18 @@ const MAX_BIGINT = '9223372036854775807';
 
 const limit = z.coerce.number().int().min(1).max(MAX_PAGE).default(50);
 
+/**
+ * A picture as `{realm}/{name}`, to read at `/v1/avatars/{realm}/{name}`; null when there is none. Every new picture
+ * has a new name.
+ */
+const avatar = z.string().nullable();
+
+/** PUT …/avatar: a PNG, JPEG or WebP file of at most 45 000 bytes and 1024 pixels a side, in base64. */
+export const avatarUploadRequest = z.strictObject({ image: z.base64().min(1).max(60_000) });
+export type AvatarUploadRequest = z.infer<typeof avatarUploadRequest>;
+export const avatarResponse = z.strictObject({ avatar });
+export type AvatarResponse = z.infer<typeof avatarResponse>;
+
 const siteFields = {
 	name: storable(z.string().trim().min(1).max(100)),
 	/**
@@ -44,6 +56,7 @@ export const clientResponse = z.strictObject({
 	/** Null for the client of the console, which has pages of its own for this. */
 	verifyEmailUri: z.string().nullable(),
 	resetPasswordUri: z.string().nullable(),
+	avatar,
 	createdAt: z.iso.datetime(),
 	updatedAt: z.iso.datetime(),
 });
@@ -131,6 +144,7 @@ export type MemberRole = z.infer<typeof memberRole>;
 export const realmResponse = z.strictObject({
 	slug: z.string(),
 	displayName: z.string(),
+	avatar,
 	createdAt: z.iso.datetime(),
 	/** The caller's role as a member; null for an operator of Vrata who is not one. */
 	role: memberRole.nullable(),
@@ -143,6 +157,7 @@ export const memberResponse = z.strictObject({
 	userId: z.uuid(),
 	email: z.string(),
 	displayName: z.string().nullable(),
+	avatar,
 	role: memberRole,
 	joinedAt: z.iso.datetime(),
 });
@@ -195,6 +210,7 @@ export const userResponse = z.strictObject({
 	email: z.string(),
 	emailVerified: z.boolean(),
 	displayName: z.string().nullable(),
+	avatar,
 	/** May grow. */
 	status: z.enum(['active', 'disabled']),
 	createdAt: z.iso.datetime(),

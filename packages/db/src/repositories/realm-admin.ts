@@ -15,6 +15,7 @@ import { withEvents } from './outbox.js';
 export interface RealmSummary {
 	readonly slug: string;
 	readonly displayName: string;
+	readonly avatar: string | null;
 	readonly createdAt: Date;
 }
 
@@ -40,6 +41,7 @@ export type CreateRealmResult =
 const columns = {
 	slug: realms.slug,
 	displayName: realms.displayName,
+	avatar: realms.avatar,
 	createdAt: realms.createdAt,
 };
 

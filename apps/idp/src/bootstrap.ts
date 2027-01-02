@@ -25,6 +25,7 @@ import {
 } from '@vrata/server';
 import { InternalModule, PublicModule } from './modules.js';
 import type { InteractionServices } from './interaction/services.js';
+import type { Avatars } from '@vrata/storage';
 import { mountRealmProviders, type MountOptions } from './oidc/mount.js';
 import { createOidcRuntime, type OidcRuntime } from './oidc/runtime.js';
 
@@ -41,6 +42,8 @@ export interface BootstrapOptions {
 export interface OidcMount extends MountOptions {
 	/** Adds the interaction API (public) and interaction details (internal). */
 	readonly interaction?: InteractionServices;
+	/** Pictures of users, on the public listener (ADR-0025). */
+	readonly avatars?: Avatars;
 	/** Core readiness checks (database), reported next to those of extensions. */
 	readonly health?: readonly HealthContributor[];
 }
@@ -76,7 +79,10 @@ export async function createIdpApps(
 			? undefined
 			: { ...oidc.interaction, registry: oidc.registry, publicAuthUrl: oidc.publicAuthUrl };
 	const publicApp = await createServiceApp(
-		PublicModule.forRoot(interaction),
+		PublicModule.forRoot(
+			interaction,
+			oidc?.avatars && { registry: oidc.registry, avatars: oidc.avatars },
+		),
 		{
 			...appOptions,
 			...(oidc === undefined

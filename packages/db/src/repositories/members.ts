@@ -13,6 +13,7 @@ export interface RealmMember {
 	readonly userId: string;
 	readonly email: string;
 	readonly displayName: string | null;
+	readonly avatar: string | null;
 	readonly role: AdminRole;
 	readonly joinedAt: Date;
 }
@@ -31,6 +32,7 @@ export async function listMembers(
 			userId: realmMembers.userId,
 			email: users.email,
 			displayName: users.displayName,
+			avatar: users.avatar,
 			role: realmMembers.role,
 			joinedAt: realmMembers.createdAt,
 		})

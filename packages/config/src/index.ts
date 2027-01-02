@@ -49,6 +49,7 @@ export {
 	type DatabaseConfig,
 	type LogLevel,
 	type RuntimeConfig,
+	type StorageConfig,
 	type ValkeyConfig,
 } from './services/shared.js';
 export { workerConfig, type MailConfig, type WorkerConfig } from './services/worker.js';

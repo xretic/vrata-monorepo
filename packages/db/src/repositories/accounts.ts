@@ -11,6 +11,7 @@ export interface AccountClaims {
 	readonly email: string;
 	readonly emailVerified: boolean;
 	readonly displayName: string | null;
+	readonly avatar: string | null;
 	/** Sign-ins up to this moment are void (password reset, "sign out everywhere", disabled). */
 	readonly sessionsRevokedAt: Date | null;
 }
@@ -40,6 +41,7 @@ export async function findAccount(
 			email: users.email,
 			emailVerifiedAt: users.emailVerifiedAt,
 			displayName: users.displayName,
+			avatar: users.avatar,
 			sessionsRevokedAt: users.sessionsRevokedAt,
 		})
 		.from(users)
@@ -51,6 +53,7 @@ export async function findAccount(
 		email: row.email,
 		emailVerified: row.emailVerifiedAt !== null,
 		displayName: row.displayName,
+		avatar: row.avatar,
 		sessionsRevokedAt: row.sessionsRevokedAt,
 	};
 }

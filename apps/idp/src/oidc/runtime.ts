@@ -29,6 +29,7 @@ import {
 import type { HealthContributor } from '@vrata/extensions';
 import type { Logger } from '@vrata/logger';
 import { dependencyCheck } from '@vrata/server';
+import { createAvatars, createObjectStore, type Avatars } from '@vrata/storage';
 import type { AdapterFactory } from 'oidc-provider';
 import { createPasswordAuthenticator } from '../authn/password.js';
 import { createWorkLimiter, PASSWORD_WORK } from '../authn/work-limiter.js';
@@ -51,6 +52,7 @@ export interface OidcRuntime {
 	readonly registry: ProviderRegistry;
 	readonly publicAuthUrl: string;
 	readonly interaction?: InteractionServices;
+	readonly avatars?: Avatars;
 	readonly health: readonly HealthContributor[];
 	close(): Promise<void>;
 }
@@ -63,7 +65,14 @@ const REALM_CACHE_MIN_AGE_MS = 1_000;
 /** The configuration the OIDC layer reads. */
 export type OidcRuntimeConfig = Pick<
 	IdpConfig,
-	'publicAuthUrl' | 'kekFile' | 'cookieKeys' | 'database' | 'valkey' | 'consoleRegistration'
+	| 'vrataEnv'
+	| 'publicAuthUrl'
+	| 'kekFile'
+	| 'storage'
+	| 'cookieKeys'
+	| 'database'
+	| 'valkey'
+	| 'consoleRegistration'
 >;
 
 /** SEC-PROT-04/05: who presented the token is the client; the account is the target. */
@@ -181,6 +190,7 @@ export async function createOidcRuntime(
 				});
 			});
 		};
+	const objects = createObjectStore(config.storage, config.vrataEnv);
 	const invalidations = connectInvalidations(config.valkey, logger);
 	const registry = createProviderRegistry({
 		invalidations,
@@ -216,6 +226,7 @@ export async function createOidcRuntime(
 	return {
 		registry,
 		publicAuthUrl: config.publicAuthUrl,
+		avatars: createAvatars(objects),
 		health: [dependencyCheck('database', () => database.ping())],
 		interaction: {
 			passwords,
@@ -263,6 +274,7 @@ export async function createOidcRuntime(
 			registry.close();
 			invalidations.close();
 			counters.close();
+			await objects.close();
 			await database.close();
 		},
 	};

@@ -20,6 +20,7 @@ import {
 	removeMember,
 	revokeUserSessions,
 	rotateClientSecret,
+	setAvatar,
 	searchUsers,
 	setMemberRole,
 	setUserStatus,
@@ -48,6 +49,8 @@ import {
 	type UserDetails,
 	type UserSummary,
 } from '@vrata/db';
+import type { AvatarFile, Avatars } from '@vrata/storage';
+import { createAvatarChanger, type ChangeAvatar } from './avatars.js';
 import { SYSTEM_REALM } from '../auth/permissions.js';
 
 export interface AdminServices {
@@ -131,10 +134,18 @@ export interface AdminServices {
 		userId: string,
 		actor: AdminActor,
 	): Promise<UserCommandResult>;
+	readonly changeAvatar: ChangeAvatar;
+	readAvatar(realmId: string, name: string): Promise<AvatarFile | undefined>;
 	queryAudit(realmId: string, query: AuditQuery): Promise<readonly AuditRecord[]>;
 }
 
-export function createAdminServices(db: Database, keyring: Keyring): AdminServices {
+export function createAdminServices(
+	db: Database,
+	keyring: Keyring,
+	avatars: Avatars,
+	/** See `AvatarChangerDeps`. */
+	leftBehind: (error: unknown) => void,
+): AdminServices {
 	return {
 		findRealm: (slug) => findRealmBySlug(db, slug),
 		listRealms: (page) => listRealms(db, page),
@@ -167,6 +178,12 @@ export function createAdminServices(db: Database, keyring: Keyring): AdminServic
 			setUserStatus(db, realmId, userId, status, actor),
 		revokeUserSessions: (realmId, userId, actor) =>
 			revokeUserSessions(db, realmId, userId, actor),
+		changeAvatar: createAvatarChanger({
+			avatars,
+			set: (realmId, owner, name, actor) => setAvatar(db, realmId, owner, name, actor),
+			leftBehind,
+		}),
+		readAvatar: (realmId, name) => avatars.read(realmId, name),
 		queryAudit: (realmId, query) => queryAuditEvents(db, realmId, query),
 	};
 }

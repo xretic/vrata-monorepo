@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { sql } from 'drizzle-orm';
 import { check, index, jsonb, text, uuid } from 'drizzle-orm/pg-core';
-import { createdAt, id, timestamptz, vrata } from './common.js';
+import { avatar, avatarCheck, createdAt, id, timestamptz, vrata } from './common.js';
 
 /** Tenants (ADR-0010). `settings` is validated by a Zod schema in `contracts`. */
 export const realms = vrata.table(
@@ -10,6 +10,7 @@ export const realms = vrata.table(
 		id: id(),
 		slug: text('slug').notNull().unique(),
 		displayName: text('display_name').notNull(),
+		avatar: avatar(),
 		settings: jsonb('settings').notNull().default({}),
 		branding: jsonb('branding').notNull().default({}),
 		/**
@@ -21,6 +22,7 @@ export const realms = vrata.table(
 		updatedAt: timestamptz('updated_at').notNull().defaultNow(),
 	},
 	(table) => [
+		avatarCheck('realms_avatar_valid'),
 		check('realms_slug_format', sql`slug ~ '^[a-z0-9-]{2,32}$'`),
 		index('realms_created_by_idx')
 			.on(table.createdBy)

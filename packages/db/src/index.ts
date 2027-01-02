@@ -147,6 +147,7 @@ export {
 	type RotateSecretResult,
 	type UpdateClientResult,
 } from './repositories/client-admin.js';
+export { setAvatar, type AvatarOwner, type AvatarResult } from './repositories/avatars.js';
 export {
 	getUser,
 	revokeUserSessions,

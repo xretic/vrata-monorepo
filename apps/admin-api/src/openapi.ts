@@ -6,6 +6,8 @@
 import {
 	auditEventResponse,
 	auditQuery,
+	avatarResponse,
+	avatarUploadRequest,
 	capabilitiesResponse,
 	clientCreatedResponse,
 	clientCreateRequest,
@@ -41,6 +43,8 @@ import type { Permission } from './auth/permissions.js';
 
 const SCHEMAS = {
 	AuditPage: pageOf(auditEventResponse),
+	Avatar: avatarResponse,
+	AvatarUpload: avatarUploadRequest,
 	Capabilities: capabilitiesResponse,
 	Client: clientResponse,
 	ClientCreate: clientCreateRequest,
@@ -71,6 +75,8 @@ const PATH_PARAMETERS = {
 	clientId: clientIdParam,
 	userId: userIdParam,
 	invitationId: invitationIdParam,
+	owner: realmSlug,
+	name: z.string(),
 } as const;
 
 interface Operation {
@@ -82,7 +88,8 @@ interface Operation {
 	readonly query?: z.ZodObject;
 	readonly body?: SchemaName;
 	readonly status: 200 | 201;
-	readonly answer: SchemaName;
+	/** `picture`: the file itself. */
+	readonly answer: SchemaName | 'picture';
 	/** What 409 means here; absent if the operation has no conflict. */
 	readonly conflict?: string;
 	/** What 429 means here; absent if the operation has no limit. */
@@ -94,6 +101,22 @@ const CLIENTS = '/v1/realms/{realm}/clients';
 const USERS = '/v1/realms/{realm}/users';
 const MEMBERS = '/v1/realms/{realm}/members';
 const INVITATIONS = '/v1/realms/{realm}/invitations';
+const AVATARS = [
+	{
+		of: 'Realm',
+		path: '/v1/realms/{realm}/avatar',
+		permission: 'write',
+		whose: 'an organization',
+	},
+	{
+		of: 'Client',
+		path: `${CLIENTS}/{clientId}/avatar`,
+		permission: 'write',
+		whose: 'an application',
+	},
+	{ of: 'User', path: `${USERS}/{userId}/avatar`, permission: 'write', whose: 'a user' },
+	{ of: 'Me', path: '/v1/me/avatar', permission: 'signed_in', whose: 'the caller' },
+] as const;
 const LAST_OWNER = 'They are the last active owner of the organization.';
 
 export const OPERATIONS: readonly Operation[] = [
@@ -358,6 +381,38 @@ export const OPERATIONS: readonly Operation[] = [
 		status: 200,
 		answer: 'InvitationAnswered',
 	},
+	...AVATARS.flatMap(({ of, path, permission, whose }): Operation[] => [
+		{
+			id: `set${of}Avatar`,
+			method: 'put',
+			path,
+			permission,
+			summary: `Replaces the picture of ${whose}.`,
+			body: 'AvatarUpload',
+			status: 200,
+			answer: 'Avatar',
+			...(of === 'Client' ? { conflict: SYSTEM_CLIENT } : {}),
+		},
+		{
+			id: `remove${of}Avatar`,
+			method: 'delete',
+			path,
+			permission,
+			summary: `Removes the picture of ${whose}.`,
+			status: 200,
+			answer: 'Avatar',
+			...(of === 'Client' ? { conflict: SYSTEM_CLIENT } : {}),
+		},
+	]),
+	{
+		id: 'readAvatar',
+		method: 'get',
+		path: '/v1/avatars/{owner}/{name}',
+		permission: 'signed_in',
+		summary: 'A picture, by the value of an `avatar` field.',
+		status: 200,
+		answer: 'picture',
+	},
 ];
 
 const ERRORS = {
@@ -456,7 +511,10 @@ function describe(operation: Operation): Json {
 		responses: {
 			[String(operation.status)]: {
 				description: operation.summary,
-				content: json(ref('schemas', operation.answer)),
+				content:
+					operation.answer === 'picture'
+						? { 'image/*': {} }
+						: json(ref('schemas', operation.answer)),
 			},
 			...(Object.fromEntries(errors) as Json),
 		},

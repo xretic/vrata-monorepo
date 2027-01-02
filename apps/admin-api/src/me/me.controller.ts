@@ -5,7 +5,7 @@
 import { Controller, Get } from '@nestjs/common';
 import type { MeResponse } from '@vrata/contracts/admin';
 import { Admin, AdminRoute, type AdminPrincipal } from '../auth/admin.guard.js';
-import { permissionsOf } from '../auth/permissions.js';
+import { permissionsOf, SYSTEM_REALM } from '../auth/permissions.js';
 import { InjectServices, userDetailsBody } from '../manage/http.js';
 import type { AdminServices } from '../manage/services.js';
 
@@ -29,7 +29,7 @@ export class MeController {
 				...(admin.mayCreateRealms ? ['create_realms'] : []),
 			],
 			mfa: admin.mfa,
-			account: account === undefined ? null : userDetailsBody(account),
+			account: account === undefined ? null : userDetailsBody(SYSTEM_REALM, account),
 		};
 	}
 }

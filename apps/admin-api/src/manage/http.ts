@@ -73,6 +73,9 @@ export async function readPage<T, Body>(
 	};
 }
 
+export const avatarPath = (realm: string, name: string | null) =>
+	name === null ? null : `${realm}/${name}`;
+
 export function realmBody(realm: RealmListItem, { access }: AdminPrincipal) {
 	const granted = permissionsOf({
 		roles: access.roles,
@@ -81,6 +84,7 @@ export function realmBody(realm: RealmListItem, { access }: AdminPrincipal) {
 	return {
 		slug: realm.slug,
 		displayName: realm.displayName,
+		avatar: avatarPath(realm.slug, realm.avatar),
 		createdAt: realm.createdAt.toISOString(),
 		role: realm.role,
 		permissions: [...granted].filter((one) => granted.has(requiredPermission(one, realm.slug))),
@@ -91,6 +95,7 @@ export const memberBody = (member: RealmMember) => ({
 	userId: member.userId,
 	email: member.email,
 	displayName: member.displayName,
+	avatar: avatarPath(SYSTEM_REALM, member.avatar),
 	role: member.role,
 	joinedAt: member.joinedAt.toISOString(),
 });
@@ -111,27 +116,29 @@ export const receivedInvitationBody = (invitation: ReceivedInvitation) => ({
 	expiresAt: invitation.expiresAt.toISOString(),
 });
 
-export const clientBody = (client: ClientSummary) => ({
+export const clientBody = (realm: string) => (client: ClientSummary) => ({
 	clientId: client.clientId,
 	name: client.name,
 	verifyEmailUri: client.verifyEmailUri,
 	resetPasswordUri: client.resetPasswordUri,
+	avatar: avatarPath(realm, client.avatar),
 	createdAt: client.createdAt.toISOString(),
 	updatedAt: client.updatedAt.toISOString(),
 });
 
-export const userBody = (user: UserSummary) => ({
+export const userBody = (realm: string) => (user: UserSummary) => ({
 	id: user.id,
 	email: user.email,
 	emailVerified: user.emailVerified,
 	displayName: user.displayName,
+	avatar: avatarPath(realm, user.avatar),
 	status: user.status,
 	createdAt: user.createdAt.toISOString(),
 	lastLoginAt: user.lastLoginAt?.toISOString() ?? null,
 });
 
-export const userDetailsBody = (user: UserDetails) => ({
-	...userBody(user),
+export const userDetailsBody = (realm: string, user: UserDetails) => ({
+	...userBody(realm)(user),
 	hasPassword: user.hasPassword,
 	mfa: user.mfa,
 });

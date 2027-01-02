@@ -6,6 +6,7 @@ import { ModulesContainer } from '@nestjs/core';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import {
 	auditEventResponse,
+	avatarResponse,
 	capabilitiesResponse,
 	clientCreatedResponse,
 	clientResponse,
@@ -20,7 +21,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ADMIN_ID, ISSUER, testKey } from '../auth/test-tokens.js';
 import { createAdminTokenVerifier } from '../auth/token.js';
 import { createAdminApiApp } from '../bootstrap.js';
-import { fakeServices, REALM_ID, USER_ID } from './test-services.js';
+import { AVATAR_NAME, fakeServices, REALM_ID, USER_ID } from './test-services.js';
 
 const roles = new Map<string, readonly AdminRole[]>();
 let key: Awaited<ReturnType<typeof testKey>>;
@@ -67,7 +68,7 @@ afterAll(async () => {
 });
 
 function call(
-	method: 'GET' | 'POST' | 'PUT',
+	method: 'GET' | 'POST' | 'PUT' | 'DELETE',
 	url: string,
 	options: { body?: unknown; bearer?: string } = {},
 ) {
@@ -436,5 +437,72 @@ describe('/v1/realms/{realm}/audit', () => {
 		});
 		expect((await call('GET', 'realms/acme/audit?before=abc')).statusCode).toBe(400);
 		expect((await call('GET', 'realms/acme/audit?unknown=1')).statusCode).toBe(400);
+	});
+});
+
+describe('pictures (ADR-0025)', () => {
+	const body = { image: Buffer.from('a picture').toString('base64') };
+	const owners = [
+		['realms/acme/avatar', { type: 'realm' }, 'acme'],
+		[`realms/acme/users/${USER_ID}/avatar`, { type: 'user', id: USER_ID }, 'acme'],
+		['realms/acme/clients/pictured/avatar', { type: 'client', id: 'pictured' }, 'acme'],
+		['me/avatar', { type: 'user', id: ADMIN_ID }, 'system'],
+	] as const;
+
+	beforeAll(async () => {
+		roles.set(ADMIN_ID, ['admin']);
+		await call('POST', 'realms/acme/clients', { body: { ...shop, clientId: 'pictured' } });
+	});
+
+	it.each(owners)('sets and removes the one at %s', async (url, owner, realm) => {
+		const set = await call('PUT', url, { body });
+		expect(avatarResponse.parse(set.json())).toEqual({ avatar: `${realm}/${AVATAR_NAME}` });
+		expect(fake.calls.at(-1)).toMatchObject({
+			method: 'changeAvatar',
+			args: [expect.any(String), owner, new Uint8Array(Buffer.from('a picture'))],
+			actor: { adminId: ADMIN_ID },
+		});
+		const removed = await call('DELETE', url);
+		expect(removed.json()).toEqual({ avatar: null });
+		expect(fake.calls.at(-1)?.args[2]).toBeNull();
+	});
+
+	it('SEC-FILE-01: refuses what is no picture, no base64 or too big', async () => {
+		for (const image of ['AA==', 'not base64!', '', 'A'.repeat(60_004)])
+			expect((await call('PUT', 'realms/acme/avatar', { body: { image } })).statusCode).toBe(
+				400,
+			);
+	});
+
+	it('needs the right to write, and a second factor also for the own one', async () => {
+		roles.set(ADMIN_ID, ['viewer']);
+		for (const [url] of owners.slice(0, 3))
+			expect((await call('PUT', url, { body })).statusCode).toBe(403);
+		const noMfa = await key.sign({ acr: 'vrata:loa:1', amr: ['pwd'] });
+		expect((await call('PUT', 'me/avatar', { body, bearer: noMfa })).statusCode).toBe(401);
+		roles.set(ADMIN_ID, ['admin']);
+	});
+
+	it('SEC-API-02: leaves the application of the console alone', async () => {
+		roles.set(ADMIN_ID, ['owner']);
+		expect(
+			(await call('PUT', 'realms/system/clients/console/avatar', { body })).statusCode,
+		).toBe(409);
+	});
+
+	it('SEC-FILE-03: shows one to people who are signed in, by its random name only', async () => {
+		roles.set(ADMIN_ID, []);
+		const shown = await call('GET', `avatars/system/${AVATAR_NAME}`);
+		expect(shown.rawPayload).toEqual(Buffer.from([1, 2, 3]));
+		expect(shown.headers).toMatchObject({
+			'content-type': 'image/webp',
+			'cache-control': 'private, max-age=86400, immutable',
+		});
+		const other = await call('GET', `avatars/system/${'b'.repeat(43)}.webp`);
+		expect(other.statusCode).toBe(404);
+		expect(other.headers['cache-control']).toBe('no-store');
+		expect(
+			(await call('GET', `avatars/system/${AVATAR_NAME}`, { bearer: 'x' })).statusCode,
+		).toBe(401);
 	});
 });

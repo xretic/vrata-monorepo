@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { safeEqual, sha256 } from './hash.js';
+import { hmacSha256, safeEqual, sha256 } from './hash.js';
 
 const hex = (bytes: Uint8Array) => Buffer.from(bytes).toString('hex');
 
@@ -21,6 +21,19 @@ describe('sha256', () => {
 		expect(() => sha256(42 as unknown as string)).toThrow(
 			new TypeError('sha256: input must be a string or Uint8Array'),
 		);
+	});
+});
+
+describe('hmacSha256', () => {
+	it('matches the RFC 4231 test vector 2', () => {
+		expect(hex(hmacSha256('Jefe', 'what do ya want for nothing?'))).toBe(
+			'5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843',
+		);
+	});
+
+	it('refuses other input types', () => {
+		expect(() => hmacSha256(42 as unknown as string, 'x')).toThrow(TypeError);
+		expect(() => hmacSha256('x', 42 as unknown as string)).toThrow(TypeError);
 	});
 });
 

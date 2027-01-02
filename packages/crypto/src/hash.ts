@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import { createHash, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 
 type BytesLike = string | Uint8Array;
 
@@ -14,6 +14,15 @@ function checked(input: BytesLike, fn: string): BytesLike {
 /** SHA-256 of a UTF-8 string or bytes. For lookups of high-entropy secrets, never passwords. */
 export function sha256(input: BytesLike): Uint8Array {
 	return new Uint8Array(createHash('sha256').update(checked(input, 'sha256')).digest());
+}
+
+/** HMAC-SHA-256 (RFC 2104), for protocols that sign their messages with a shared secret. */
+export function hmacSha256(key: BytesLike, message: BytesLike): Uint8Array {
+	return new Uint8Array(
+		createHmac('sha256', checked(key, 'hmacSha256'))
+			.update(checked(message, 'hmacSha256'))
+			.digest(),
+	);
 }
 
 /**

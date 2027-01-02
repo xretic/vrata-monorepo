@@ -49,7 +49,7 @@ export class UsersController {
 			input.limit,
 			(limit) => this.#services.searchUsers(id, { ...input, limit }),
 			(user) => user.id,
-			userBody,
+			userBody(parse(realmSlug, realm)),
 		);
 	}
 
@@ -59,7 +59,7 @@ export class UsersController {
 		const id = await realmId(this.#services, realm, realmSlug);
 		const user = await this.#services.getUser(id, parse(userIdParam, userId));
 		if (user === undefined) throw new NotFoundException();
-		return userDetailsBody(user);
+		return userDetailsBody(parse(realmSlug, realm), user);
 	}
 
 	/** Also signs the user out everywhere. Nobody disables themselves (no locked-out owners). */

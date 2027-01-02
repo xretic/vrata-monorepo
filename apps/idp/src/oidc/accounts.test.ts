@@ -2,7 +2,7 @@
 import { randomToken } from '@vrata/crypto';
 import type { AdapterPayload } from 'oidc-provider';
 import { describe, expect, it } from 'vitest';
-import { siteClients } from './accounts.js';
+import { accountFinder, siteClients, type AccountView } from './accounts.js';
 
 const ISSUER = 'https://auth.example.test/realms/acme';
 const stored = (document: AdapterPayload | undefined) =>
@@ -49,5 +49,31 @@ describe('siteClients', () => {
 		expect(removed).toBe(secret);
 		expect(await stored(open)).toBeUndefined();
 		expect(await stored(undefined)).toBeUndefined();
+	});
+});
+
+describe('accountFinder', () => {
+	const account: AccountView = {
+		id: 'ada',
+		email: 'ada@example.test',
+		emailVerified: true,
+		displayName: null,
+		avatar: 'x.webp',
+		sessionsRevokedAt: null,
+	};
+	const claimsOf = async (view: AccountView, pictures?: string) => {
+		const find = accountFinder(() => Promise.resolve(view), pictures);
+		const ctx = { oidc: {} } as unknown as Parameters<typeof find>[0];
+		return (await find(ctx, 'ada', undefined))?.claims('id_token', 'profile', {}, []);
+	};
+
+	it('gives the address of the picture, if there is one', async () => {
+		const base = `${ISSUER}/avatars`;
+		expect(await claimsOf(account, base)).toMatchObject({ picture: `${base}/x.webp` });
+		expect(await claimsOf({ ...account, avatar: null }, base)).not.toHaveProperty('picture');
+	});
+
+	it('SEC-FILE-03: says nothing about pictures in the realm of the console', async () => {
+		expect(await claimsOf(account)).not.toHaveProperty('picture');
 	});
 });

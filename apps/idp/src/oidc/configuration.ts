@@ -214,7 +214,7 @@ const CLAIMS = Object.freeze({
 	// B1.16: every ID token says how the user signed in (docs/architecture/mfa.md); oidc-provider
 	// releases `acr` and `amr` only for claims in a granted scope or the `claims` parameter.
 	openid: ['sub', 'acr', 'amr'],
-	profile: ['name'],
+	profile: ['name', 'picture'],
 	email: ['email', 'email_verified'],
 });
 

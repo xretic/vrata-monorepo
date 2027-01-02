@@ -25,6 +25,7 @@ export interface ClientSummary {
 	readonly name: string;
 	readonly verifyEmailUri: string | null;
 	readonly resetPasswordUri: string | null;
+	readonly avatar: string | null;
 	readonly createdAt: Date;
 	readonly updatedAt: Date;
 }
@@ -51,6 +52,7 @@ const columns = {
 	metadata: oidcClients.metadata,
 	verifyEmailUri: oidcClients.verifyEmailUri,
 	resetPasswordUri: oidcClients.resetPasswordUri,
+	avatar: oidcClients.avatar,
 	createdAt: oidcClients.createdAt,
 	updatedAt: oidcClients.updatedAt,
 };
@@ -113,7 +115,7 @@ function auditOf(realmId: string, clientId: string, action: Action, actor: Admin
 }
 
 /** SEC-API-02: the `system` realm has the console and nothing else. */
-async function isSystem(tx: Database, realmId: string): Promise<boolean> {
+export async function isSystem(tx: Database, realmId: string): Promise<boolean> {
 	const [realm] = await tx
 		.select({ slug: realms.slug })
 		.from(realms)

@@ -13,6 +13,9 @@ reports/
 .stryker-tmp/
 e2e/.tmp/
 
+# Uploaded pictures of a local stack (VRATA_STORAGE_DIR)
+/.media/
+
 # Secrets — never commit (see docs/security/secrets.md)
 .env
 .env.*

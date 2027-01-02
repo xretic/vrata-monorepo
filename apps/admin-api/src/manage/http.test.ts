@@ -9,7 +9,7 @@ function permissions(
 	access: Omit<AdminAccess, 'emailVerified'>,
 	role: 'owner' | 'viewer' | null = null,
 ) {
-	const realm = { slug, displayName: slug, createdAt: new Date(0), role };
+	const realm = { slug, displayName: slug, avatar: null, createdAt: new Date(0), role };
 	const admin = { access: { ...access, emailVerified: true } } as AdminPrincipal;
 	return realmBody(realm, admin).permissions;
 }

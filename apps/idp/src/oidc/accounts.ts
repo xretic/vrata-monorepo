@@ -10,6 +10,8 @@ export interface AccountView {
 	readonly email: string;
 	readonly emailVerified: boolean;
 	readonly displayName: string | null;
+	/** Name of the picture in the storage (ADR-0025). */
+	readonly avatar: string | null;
 	/** Sign-ins up to this moment are void (password reset, sign-out everywhere, disabled). */
 	readonly sessionsRevokedAt: Date | null;
 }
@@ -37,6 +39,8 @@ function signedInAt(
  */
 export function accountFinder(
 	lookup: (sub: string) => Promise<AccountView | undefined>,
+	/** Where the pictures of this realm are; absent for the realm of the console, which shows its own. */
+	pictures?: string,
 ): FindAccount {
 	return async (ctx, sub, token): Promise<Account | undefined> => {
 		const account = await lookup(sub);
@@ -51,6 +55,9 @@ export function accountFinder(
 				email: account.email,
 				email_verified: account.emailVerified,
 				...(account.displayName === null ? {} : { name: account.displayName }),
+				...(account.avatar === null || pictures === undefined
+					? {}
+					: { picture: `${pictures}/${account.avatar}` }),
 			}),
 		};
 	};

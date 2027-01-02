@@ -35,7 +35,7 @@ export type EgressResult =
 	| { readonly ok: false; readonly error: EgressError; readonly status?: number };
 
 export interface EgressRequest {
-	readonly method?: 'GET' | 'POST';
+	readonly method?: 'GET' | 'POST' | 'PUT' | 'DELETE';
 	readonly headers?: Readonly<Record<string, string>>;
 	readonly body?: string | Uint8Array;
 	/** Allowed response media types (`application/json`, …); any when omitted. */

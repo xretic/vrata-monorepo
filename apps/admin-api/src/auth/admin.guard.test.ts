@@ -206,6 +206,7 @@ describe('admin-api permissions (fixed roles)', () => {
 				email: 'ann@example.test',
 				emailVerified: true,
 				displayName: null,
+				avatar: null,
 				status: 'active',
 				createdAt: '2026-12-16T10:00:00.000Z',
 				lastLoginAt: null,

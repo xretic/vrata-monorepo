@@ -15,6 +15,7 @@ export interface UserSummary {
 	readonly email: string;
 	readonly emailVerified: boolean;
 	readonly displayName: string | null;
+	readonly avatar: string | null;
 	readonly status: 'active' | 'disabled';
 	readonly createdAt: Date;
 	readonly lastLoginAt: Date | null;
@@ -32,6 +33,7 @@ const columns = {
 	email: users.email,
 	emailVerifiedAt: users.emailVerifiedAt,
 	displayName: users.displayName,
+	avatar: users.avatar,
 	status: users.status,
 	createdAt: users.createdAt,
 	lastLoginAt: users.lastLoginAt,
@@ -42,6 +44,7 @@ interface Row {
 	readonly email: string;
 	readonly emailVerifiedAt: Date | null;
 	readonly displayName: string | null;
+	readonly avatar: string | null;
 	readonly status: string;
 	readonly createdAt: Date;
 	readonly lastLoginAt: Date | null;
@@ -53,6 +56,7 @@ function summaryOf(row: Row): UserSummary {
 		email: row.email,
 		emailVerified: row.emailVerifiedAt !== null,
 		displayName: row.displayName,
+		avatar: row.avatar,
 		status: row.status === 'active' ? 'active' : 'disabled',
 		createdAt: row.createdAt,
 		lastLoginAt: row.lastLoginAt,

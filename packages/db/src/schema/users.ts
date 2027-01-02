@@ -13,7 +13,7 @@ import {
 	uuid,
 	type AnyPgColumn,
 } from 'drizzle-orm/pg-core';
-import { bytea, citext, createdAt, id, timestamptz, vrata } from './common.js';
+import { avatar, avatarCheck, bytea, citext, createdAt, id, timestamptz, vrata } from './common.js';
 import { realms } from './realms.js';
 
 /**
@@ -40,6 +40,7 @@ export const users = vrata.table(
 		email: citext('email').notNull(),
 		emailVerifiedAt: timestamptz('email_verified_at'),
 		displayName: text('display_name'),
+		avatar: avatar(),
 		status: text('status').notNull().default('active'),
 		createdAt: createdAt(),
 		lastLoginAt: timestamptz('last_login_at'),
@@ -55,6 +56,7 @@ export const users = vrata.table(
 		uniqueIndex('users_realm_email_key').on(table.realmId, table.email),
 		// Target of composite foreign keys that keep related rows inside one realm.
 		unique('users_realm_id_id_key').on(table.realmId, table.id),
+		avatarCheck('users_avatar_valid'),
 		check('users_status_valid', sql`status in ('active', 'disabled')`),
 	],
 );

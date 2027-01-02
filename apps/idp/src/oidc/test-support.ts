@@ -21,6 +21,7 @@ export const ACCOUNT: AccountView = {
 	email: 'ada@example.test',
 	emailVerified: true,
 	displayName: 'Ada',
+	avatar: null,
 	sessionsRevokedAt: null,
 };
 

@@ -1553,6 +1553,489 @@
           }
         }
       }
+    },
+    "/v1/realms/{realm}/avatar": {
+      "put": {
+        "operationId": "setRealmAvatar",
+        "summary": "Replaces the picture of an organization.",
+        "x-vrata-permission": "write",
+        "parameters": [
+          {
+            "name": "realm",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,62}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AvatarUpload"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Replaces the picture of an organization.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Avatar"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/invalid_request"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/not_found"
+          },
+          "413": {
+            "$ref": "#/components/responses/request_too_large"
+          },
+          "415": {
+            "$ref": "#/components/responses/unsupported_media_type"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "removeRealmAvatar",
+        "summary": "Removes the picture of an organization.",
+        "x-vrata-permission": "write",
+        "parameters": [
+          {
+            "name": "realm",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,62}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Removes the picture of an organization.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Avatar"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/invalid_request"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/not_found"
+          }
+        }
+      }
+    },
+    "/v1/realms/{realm}/clients/{clientId}/avatar": {
+      "put": {
+        "operationId": "setClientAvatar",
+        "summary": "Replaces the picture of an application.",
+        "x-vrata-permission": "write",
+        "parameters": [
+          {
+            "name": "realm",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,62}$"
+            }
+          },
+          {
+            "name": "clientId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{2,63}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AvatarUpload"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Replaces the picture of an application.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Avatar"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/invalid_request"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/not_found"
+          },
+          "409": {
+            "description": "The client of the console comes from the configuration of the installation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "const": "conflict"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "413": {
+            "$ref": "#/components/responses/request_too_large"
+          },
+          "415": {
+            "$ref": "#/components/responses/unsupported_media_type"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "removeClientAvatar",
+        "summary": "Removes the picture of an application.",
+        "x-vrata-permission": "write",
+        "parameters": [
+          {
+            "name": "realm",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,62}$"
+            }
+          },
+          {
+            "name": "clientId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{2,63}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Removes the picture of an application.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Avatar"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/invalid_request"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/not_found"
+          },
+          "409": {
+            "description": "The client of the console comes from the configuration of the installation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "const": "conflict"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/realms/{realm}/users/{userId}/avatar": {
+      "put": {
+        "operationId": "setUserAvatar",
+        "summary": "Replaces the picture of a user.",
+        "x-vrata-permission": "write",
+        "parameters": [
+          {
+            "name": "realm",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,62}$"
+            }
+          },
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AvatarUpload"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Replaces the picture of a user.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Avatar"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/invalid_request"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/not_found"
+          },
+          "413": {
+            "$ref": "#/components/responses/request_too_large"
+          },
+          "415": {
+            "$ref": "#/components/responses/unsupported_media_type"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "removeUserAvatar",
+        "summary": "Removes the picture of a user.",
+        "x-vrata-permission": "write",
+        "parameters": [
+          {
+            "name": "realm",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,62}$"
+            }
+          },
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Removes the picture of a user.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Avatar"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/invalid_request"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/not_found"
+          }
+        }
+      }
+    },
+    "/v1/me/avatar": {
+      "put": {
+        "operationId": "setMeAvatar",
+        "summary": "Replaces the picture of the caller.",
+        "x-vrata-permission": "signed_in",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AvatarUpload"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Replaces the picture of the caller.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Avatar"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/invalid_request"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/forbidden"
+          },
+          "413": {
+            "$ref": "#/components/responses/request_too_large"
+          },
+          "415": {
+            "$ref": "#/components/responses/unsupported_media_type"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "removeMeAvatar",
+        "summary": "Removes the picture of the caller.",
+        "x-vrata-permission": "signed_in",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Removes the picture of the caller.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Avatar"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/forbidden"
+          }
+        }
+      }
+    },
+    "/v1/avatars/{owner}/{name}": {
+      "get": {
+        "operationId": "readAvatar",
+        "summary": "A picture, by the value of an `avatar` field.",
+        "x-vrata-permission": "signed_in",
+        "parameters": [
+          {
+            "name": "owner",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,62}$"
+            }
+          },
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A picture, by the value of an `avatar` field.",
+            "content": {
+              "image/*": {}
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/invalid_request"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/not_found"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -1775,6 +2258,36 @@
           "next"
         ]
       },
+      "Avatar": {
+        "type": "object",
+        "properties": {
+          "avatar": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "avatar"
+        ]
+      },
+      "AvatarUpload": {
+        "type": "object",
+        "properties": {
+          "image": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60000,
+            "format": "base64",
+            "contentEncoding": "base64"
+          }
+        },
+        "required": [
+          "image"
+        ],
+        "additionalProperties": false
+      },
       "Capabilities": {
         "type": "object",
         "properties": {
@@ -1856,6 +2369,12 @@
               "null"
             ]
           },
+          "avatar": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time"
@@ -1870,6 +2389,7 @@
           "name",
           "verifyEmailUri",
           "resetPasswordUri",
+          "avatar",
           "createdAt",
           "updatedAt"
         ]
@@ -1929,6 +2449,12 @@
                   "null"
                 ]
               },
+              "avatar": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "createdAt": {
                 "type": "string",
                 "format": "date-time"
@@ -1943,6 +2469,7 @@
               "name",
               "verifyEmailUri",
               "resetPasswordUri",
+              "avatar",
               "createdAt",
               "updatedAt"
             ]
@@ -1982,6 +2509,12 @@
                     "null"
                   ]
                 },
+                "avatar": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
                 "createdAt": {
                   "type": "string",
                   "format": "date-time"
@@ -1996,6 +2529,7 @@
                 "name",
                 "verifyEmailUri",
                 "resetPasswordUri",
+                "avatar",
                 "createdAt",
                 "updatedAt"
               ]
@@ -2213,6 +2747,12 @@
                       "null"
                     ]
                   },
+                  "avatar": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
                   "status": {
                     "type": "string",
                     "enum": [
@@ -2247,6 +2787,7 @@
                   "email",
                   "emailVerified",
                   "displayName",
+                  "avatar",
                   "status",
                   "createdAt",
                   "lastLoginAt",
@@ -2301,6 +2842,12 @@
                     "null"
                   ]
                 },
+                "avatar": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
                 "role": {
                   "type": "string",
                   "enum": [
@@ -2318,6 +2865,7 @@
                 "userId",
                 "email",
                 "displayName",
+                "avatar",
                 "role",
                 "joinedAt"
               ]
@@ -2361,6 +2909,12 @@
           "displayName": {
             "type": "string"
           },
+          "avatar": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time"
@@ -2390,6 +2944,7 @@
         "required": [
           "slug",
           "displayName",
+          "avatar",
           "createdAt",
           "role",
           "permissions"
@@ -2482,6 +3037,12 @@
                 "displayName": {
                   "type": "string"
                 },
+                "avatar": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
                 "createdAt": {
                   "type": "string",
                   "format": "date-time"
@@ -2511,6 +3072,7 @@
               "required": [
                 "slug",
                 "displayName",
+                "avatar",
                 "createdAt",
                 "role",
                 "permissions"
@@ -2615,6 +3177,12 @@
               "null"
             ]
           },
+          "avatar": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "status": {
             "type": "string",
             "enum": [
@@ -2649,6 +3217,7 @@
           "email",
           "emailVerified",
           "displayName",
+          "avatar",
           "status",
           "createdAt",
           "lastLoginAt",
@@ -2675,6 +3244,12 @@
                   "type": "boolean"
                 },
                 "displayName": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "avatar": {
                   "type": [
                     "string",
                     "null"
@@ -2708,6 +3283,7 @@
                 "email",
                 "emailVerified",
                 "displayName",
+                "avatar",
                 "status",
                 "createdAt",
                 "lastLoginAt"

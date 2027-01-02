@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { sql } from 'drizzle-orm';
 import { boolean, check, index, jsonb, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
-import { bytea, createdAt, timestamptz, vrata } from './common.js';
+import { avatar, avatarCheck, bytea, createdAt, timestamptz, vrata } from './common.js';
 import { realms } from './realms.js';
 
 /** OIDC clients. `metadata` is validated by `oidc-provider` when loaded. */
@@ -23,11 +23,13 @@ export const oidcClients = vrata.table(
 		/** Pages of the site for the links in e-mails (SEC-API-06); null only for the console. */
 		verifyEmailUri: text('verify_email_uri'),
 		resetPasswordUri: text('reset_password_uri'),
+		avatar: avatar(),
 		createdAt: createdAt(),
 		updatedAt: timestamptz('updated_at').notNull().defaultNow(),
 	},
 	(table) => [
 		index('oidc_clients_realm_idx').on(table.realmId),
+		avatarCheck('oidc_clients_avatar_valid'),
 		check('oidc_clients_headless_confidential', sql`not headless or secret_enc is not null`),
 		// admin-api checks more; this keeps a token away from http and from a fragment of somebody else.
 		check(

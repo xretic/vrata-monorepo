@@ -19,6 +19,7 @@ const SYSTEM_ID = '0190a1b2-0000-7000-8000-000000000002';
 const OTHER_ID = '0190a1b2-0000-7000-8000-000000000003';
 export const USER_ID = '0190a1b2-0000-7000-8000-0000000000aa';
 export const INVITATION_ID = '0190a1b2-0000-7000-8000-0000000000bb';
+export const AVATAR_NAME = `${'a'.repeat(43)}.webp`;
 /** The fake refuses to let them go. */
 export const LAST_OWNER_ID = '0190a1b2-0000-7000-8000-0000000000cc';
 
@@ -37,6 +38,7 @@ export function fakeServices() {
 		email: 'ann@example.test',
 		emailVerified: true,
 		displayName: null,
+		avatar: null,
 		status: 'active',
 		createdAt: at,
 		lastLoginAt: null,
@@ -65,6 +67,7 @@ export function fakeServices() {
 		userId: USER_ID,
 		email: 'ann@example.test',
 		displayName: null,
+		avatar: null,
 		role: 'admin',
 		joinedAt: at,
 	};
@@ -110,6 +113,7 @@ export function fakeServices() {
 			const realm = {
 				slug: input.slug,
 				displayName: input.displayName,
+				avatar: null,
 				createdAt: at,
 				role: 'owner' as const,
 			};
@@ -132,6 +136,7 @@ export function fakeServices() {
 				name: input.name,
 				verifyEmailUri: input.verifyEmailUri,
 				resetPasswordUri: input.resetPasswordUri,
+				avatar: null,
 				createdAt: at,
 				updatedAt: at,
 			};
@@ -230,6 +235,22 @@ export function fakeServices() {
 				invitationId === INVITATION_ID ? { ok: true, realm: 'acme' } : { ok: false },
 			);
 		},
+		changeAvatar: (realmId, owner, picture, actor) => {
+			record('changeAvatar', [realmId, owner, picture], actor);
+			if (picture?.length === 1)
+				return Promise.resolve({ ok: false, reason: 'not_a_picture' });
+			if (realmId === SYSTEM_ID && owner.type === 'client')
+				return Promise.resolve({ ok: false, reason: 'system_realm' });
+			if (owner.type === 'client' && !clients.has(owner.id))
+				return Promise.resolve({ ok: false, reason: 'not_found' });
+			return Promise.resolve({ ok: true, name: picture === null ? null : AVATAR_NAME });
+		},
+		readAvatar: (_realmId, name) =>
+			Promise.resolve(
+				name === AVATAR_NAME
+					? { bytes: new Uint8Array([1, 2, 3]), contentType: 'image/webp' }
+					: undefined,
+			),
 		queryAudit: (realmId, query) => {
 			record('queryAudit', [realmId, query]);
 			return Promise.resolve([event, { ...event, id: '6' }].slice(0, query.limit));

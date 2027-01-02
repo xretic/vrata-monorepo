@@ -37,7 +37,9 @@ function config(): OidcRuntimeConfig {
 	// A key generated for this test only, never a real one.
 	writeFileSync(kekFile, `${Buffer.from(randomToken(32), 'base64url').toString('base64')}\n`);
 	return {
+		vrataEnv: 'test',
 		publicAuthUrl: 'https://auth.example.test',
+		storage: { kind: 'local', directory: join(dir, 'media') },
 		kekFile,
 		cookieKeys: [new Secret(randomToken())],
 		consoleRegistration: 'invited' as const,

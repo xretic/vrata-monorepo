@@ -5,15 +5,19 @@ import { defineConfig } from '../load.js';
 import {
 	buildDatabase,
 	buildRuntime,
+	buildStorage,
 	buildValkey,
+	checkStorage,
 	consoleRegistrationField,
 	databaseFields,
 	publicAuthUrlField,
 	runtimeFields,
+	storageFields,
 	valkeyFields,
 	type ConsoleRegistration,
 	type DatabaseConfig,
 	type RuntimeConfig,
+	type StorageConfig,
 	type ValkeyConfig,
 } from './shared.js';
 
@@ -25,6 +29,8 @@ export interface AdminApiConfig extends RuntimeConfig {
 	/** Provider cache invalidation (pub/sub) and rate limits share Valkey with the idp. */
 	readonly valkey: ValkeyConfig;
 	readonly kekFile: string;
+	/** Uploaded pictures (ADR-0025). */
+	readonly storage: StorageConfig;
 	/** Issuer of admin access tokens: always the `system` realm (ADR-0010, B1.19). */
 	readonly adminIssuer: string;
 }
@@ -42,15 +48,18 @@ export const adminApiConfig = defineConfig({
 		PORT: withDefault(port(), '3001'),
 		...databaseFields,
 		...valkeyFields,
+		...storageFields,
 		VRATA_KEK_FILE: filePath(),
 		/** Optional: derived from VRATA_PUBLIC_AUTH_URL; if set, it must match. */
 		VRATA_ADMIN_ISSUER: optional(issuerUrl()),
 	},
-	check: (values) => {
+	check: (values, { vrataEnv }) => {
 		const expected = systemIssuer(values.VRATA_PUBLIC_AUTH_URL);
+		const storage = checkStorage(values, vrataEnv);
 		return values.VRATA_ADMIN_ISSUER === undefined || values.VRATA_ADMIN_ISSUER === expected
-			? []
+			? storage
 			: [
+					...storage,
 					{
 						variable: 'VRATA_ADMIN_ISSUER',
 						message:
@@ -66,6 +75,7 @@ export const adminApiConfig = defineConfig({
 		database: buildDatabase(values),
 		valkey: buildValkey(values),
 		kekFile: values.VRATA_KEK_FILE,
+		storage: buildStorage(values),
 		adminIssuer: systemIssuer(values.VRATA_PUBLIC_AUTH_URL),
 	}),
 });

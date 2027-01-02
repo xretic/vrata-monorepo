@@ -49,7 +49,7 @@ export class ClientsController {
 			page.limit,
 			(limit) => this.#services.listClients(id, { ...page, limit }),
 			(client) => client.clientId,
-			clientBody,
+			clientBody(parse(realmSlug, realm)),
 		);
 	}
 
@@ -59,7 +59,7 @@ export class ClientsController {
 		const id = await realmId(this.#services, realm, realmSlug);
 		const client = await this.#services.getClient(id, parse(clientIdParam, clientId));
 		if (client === undefined) throw new NotFoundException();
-		return clientBody(client);
+		return clientBody(parse(realmSlug, realm))(client);
 	}
 
 	@Post()
@@ -75,7 +75,7 @@ export class ClientsController {
 		const result = await this.#services.createClient(id, input, actorOf(admin, request));
 		if (!result.ok) throw new ConflictException();
 		return {
-			client: clientBody(result.client),
+			client: clientBody(parse(realmSlug, realm))(result.client),
 			clientSecret: result.secret,
 		};
 	}
@@ -95,7 +95,7 @@ export class ClientsController {
 		const spec = parse(clientUpdateRequest, body);
 		const result = await this.#services.updateClient(id, target, spec, actorOf(admin, request));
 		if (!result.ok) throw refused(result);
-		return clientBody(result.client);
+		return clientBody(parse(realmSlug, realm))(result.client);
 	}
 
 	@Post(':clientId/secret')
