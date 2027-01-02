@@ -91,8 +91,8 @@ const store: ObjectStore = {
 };
 /** The pictures of every realm together: nothing here depends on which one it is. */
 const PICTURES = crypto.randomUUID();
-export const avatars = createAvatars(store);
-export const readPicture = (name: string) => avatars.read(PICTURES, name);
+const avatars = createAvatars(store);
+const readPicture = (name: string) => avatars.read(PICTURES, name);
 interface Member {
 	readonly realm: string;
 	readonly person: Person;

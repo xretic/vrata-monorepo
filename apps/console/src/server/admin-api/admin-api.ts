@@ -63,7 +63,7 @@ export type AvatarOwner =
 	| { readonly type: 'realm'; readonly realm: string }
 	| { readonly type: 'client' | 'user'; readonly realm: string; readonly id: string };
 
-export interface Picture {
+interface Picture {
 	readonly bytes: ArrayBuffer;
 	readonly type: string;
 }

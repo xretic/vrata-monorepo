@@ -219,6 +219,13 @@ For the `system` realm only (B1.33); any other realm gets 404.
   `data/README.md`) and adds `withPatterns` (repeats and runs, `@vrata/domain`). Without the complete
   file the idp does not start.
 
+## Pictures and roles of users (ADR-0025, ADR-0026)
+
+- `GET /realms/{realm}/avatars/{name}` (`src/avatars/`): public, cached for a day, `404` in `system`. The one address of an
+  organization that is meant for a browser.
+- Claims: `picture` with the scope `profile`, `roles` (names, from the strongest, with the roles inside) with the scope
+  `roles`. The roles are read only when they are asked for.
+
 ## Password reset (B1.15)
 
 Internal listener, called by the login app's server:

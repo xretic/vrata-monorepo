@@ -58,7 +58,7 @@ function roleOf(row: {
 }
 
 /** Throws for a stored tree that is none: nobody gets a right from roles that we cannot read. */
-export function treeOf(nodes: readonly OrganizationRole[]): RoleTree<OrganizationRole> {
+function treeOf(nodes: readonly OrganizationRole[]): RoleTree<OrganizationRole> {
 	const tree = roleTree(nodes);
 	if (tree === undefined) throw new Error('the stored roles are not a tree');
 	return tree;

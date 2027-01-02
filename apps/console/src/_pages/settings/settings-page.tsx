@@ -52,7 +52,7 @@ export function SettingsPage({
 									tone="primary"
 								/>
 							</AvatarField>
-							<OwnNameForm key={profile.name} name={profile.name} />
+							<OwnNameForm name={profile.name} />
 						</div>
 						<Facts
 							facts={[

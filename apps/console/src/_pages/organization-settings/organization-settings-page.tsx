@@ -38,11 +38,7 @@ export function OrganizationSettingsPage({ realm }: { readonly realm: OpenRealm 
 					)}
 				</Card>
 				<Card title={t('common.organization')}>
-					<OrganizationForm
-						key={`${realm.displayName} ${realm.locale} ${String(realm.registrationEnabled)}`}
-						realm={realm}
-						readOnly={readOnly}
-					/>
+					<OrganizationForm key={realm.slug} realm={realm} readOnly={readOnly} />
 				</Card>
 			</div>
 		</Page>

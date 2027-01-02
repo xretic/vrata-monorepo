@@ -115,12 +115,19 @@ codes used in parallel, two relays. A new lock or "exactly once" rule needs a te
 - `listRealms`, `createRealm` (B1.27, B1.34, vrata_admin): organizations; the event `realm.created` goes to the
   audit log of the new realm, a refusal to that of `system`. `realms.created_by` marks those that somebody made
   for themselves: it counts for their limit and limits the mails of the realm.
-- Members and invitations (B1.34, vrata_admin, SEC-ORG-01, 02): `listMembers`, `setMemberRole`, `removeMember`,
+- Members and invitations (B1.34, vrata_admin, SEC-ORG-01, 02): `listMembers`, `setMemberRoles`, `removeMember`,
   `createInvitation`, `listInvitations`, `withdrawInvitation`, `listInvitationsFor`, `answerInvitation`. Whatever
   changes members takes `lockMembers` first, so two owners cannot remove each other, and then asks
-  `mayManageMembers` again: the request may have waited while its sender was removed. An invitation is worth
+  `standingOf` again: the request may have waited while its sender was removed. An invitation is worth
   nothing once its sender may not invite; disabling an account and `recoverAdmin` withdraw theirs. `isInvited` (idp) and
   `findInvitationMail` (worker) read what these services need.
+- Roles (ADR-0026, SEC-ORG-04): `role-tree.ts` loads the tree of an organization and how high somebody stands in it;
+  `listRoles`, `createRole`, `updateRole`, `deleteRole`, `arrangeRoles` and `setUserRoles` go through one function that
+  plans the whole tree and asks `mayRearrange` of `@vrata/domain`. Whatever changes a user asks `outranksUser`.
+  `findAccess` (`access.ts`) is what the guard of admin-api reads, `findRoleNames` the claim `roles` of the idp.
+- Changing users and organizations (B3.3, B3.1): `updateUser`, `setUserPassword`, `removeUserFactors`, `updateRealm` through
+  the functions of migration 0021, which refuse the realm `system`. `setAvatar` stores a name and returns the one that is not
+  needed any more.
 - `bootstrapOwner(db, email)` (B1.21, vrata_admin): first owner of the `system` realm with a
   one-time 24-hour link; refuses once an owner has a password (SEC-AUTH-11).
 - `createDatabase(config)`: a node-postgres pool for one service role.

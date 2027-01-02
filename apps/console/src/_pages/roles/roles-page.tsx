@@ -46,8 +46,7 @@ export function RolesPage({ realm, roles }: RolesPageProps) {
 				{selected !== undefined && (
 					<Card title={selected.name} className="xl:sticky xl:top-8">
 						<RoleForm
-							// Starts anew for another role, and when this one was changed by somebody else.
-							key={`${selected.id} ${selected.name} ${selected.color ?? ''} ${selected.permissions.join()}`}
+							key={selected.id}
 							realm={realm.slug}
 							roles={roles}
 							role={selected}

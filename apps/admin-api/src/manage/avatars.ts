@@ -5,7 +5,7 @@
 import type { AdminActor, AvatarOwner, AvatarResult } from '@vrata/db';
 import type { Avatars } from '@vrata/storage';
 
-export type ChangeAvatarResult =
+type ChangeAvatarResult =
 	| { readonly ok: true; readonly name: string | null }
 	| {
 			readonly ok: false;

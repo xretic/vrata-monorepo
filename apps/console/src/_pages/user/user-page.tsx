@@ -74,7 +74,7 @@ export function UserPage({ realm, user, events, roles }: UserPageProps) {
 								{picture}
 							</AvatarField>
 							<UserProfile
-								key={`${user.id} ${user.displayName ?? ''} ${user.email} ${String(user.emailVerified)}`}
+								key={user.id}
 								realm={slug}
 								user={user}
 								canChangeEmail={canEnter}

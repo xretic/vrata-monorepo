@@ -47,11 +47,13 @@ src/cli/            operator CLI (`vrata …`, bin of this package): `audit veri
   `insufficient_user_authentication`, `acr_values="vrata:loa:2"`, RFC 9470) → roles from the
   database on every request (`findAccess`: active `system` users only), so disabling an
   admin works at once. Bodies are `unauthorized` / `forbidden`; reasons go in `WWW-Authenticate`.
-- Permissions (`src/auth/permissions.ts`): `viewer` → read; `admin` → read, write;
-  `owner` → read, write, manage_members, manage_admins. The roles of an operator apply to every realm;
-  a member of an organization has the same without `manage_admins`, in that realm only (B1.34, SEC-ORG-01).
+- Permissions (`src/auth/permissions.ts`): operators have fixed ones in every realm. `viewer` → read, view_users, view_audit;
+  `admin` → also manage_applications, manage_users, manage_credentials, manage_organization; `owner` → also manage_members,
+  manage_roles, manage_admins. A member of an organization has read and the permissions of their roles, in that realm only
+  (ADR-0026, SEC-ORG-01). How high the caller stands is not the guard's question: the repositories check it in the
+  transaction of the change (SEC-ORG-04) and answer `forbidden`, a 403.
   The guard asks for the permission in the realm of the path; without any there the answer is 404.
-  `signed_in` is for what belongs to the caller alone. One exception: `write` in the `system` realm (its clients, such as the console, and its users,
+  `signed_in` is for what belongs to the caller alone. One exception: every change in the `system` realm (its clients, such as the console, and its users,
   who are the administrators) needs `manage_admins` (`requiredPermission`). Nobody can disable
   themselves (409), and tokens whose `sub` equals `client_id` are refused.
 - `GET /v1/me`: sub, roles, permissions as an operator (and `create_realms`), whether the token shows MFA, and
@@ -70,18 +72,26 @@ All under `/v1`, every one with `@AdminRoute`; bodies and queries are the Zod co
 | `GET /v1/capabilities` | read | API version, features, license state, extensions (ADR-0014 §5) |
 | `GET /v1/realms` | signed_in | realms (organizations) of the caller by slug, all for an operator; each with the caller's role and permissions |
 | `GET /v1/realms/{realm}` | read | one of them |
-| `POST /v1/realms` | signed_in | operators with write, or everybody with a confirmed address (3 each, ever) when `VRATA_CONSOLE_REGISTRATION=open`; the caller becomes the owner. B1.27: slug (permanent; `system` and similar are reserved), display name, e-mail language, open registration or not (required: nothing else creates users yet), optional session limits (SEC-SESS-05); `409` for a taken slug. Editing comes with B3.1 |
+| `POST /v1/realms` | signed_in | operators with write, or everybody with a confirmed address (3 each, ever) when `VRATA_CONSOLE_REGISTRATION=open`; the caller becomes the owner. B1.27: slug (permanent; `system` and similar are reserved), display name, e-mail language, open registration or not (required: nothing else creates users yet), optional session limits (SEC-SESS-05); `409` for a taken slug. |
 | `GET /v1/realms/{realm}/clients` · `GET …/clients/{clientId}` | read | `{ clientId, name, verifyEmailUri, resetPasswordUri, … }`, never a secret |
-| `POST /v1/realms/{realm}/clients` | write | B1.33: `201 { client, clientSecret }`: the secret is generated server-side and shown once; both pages are required (SEC-API-06); `409 conflict` for a taken `client_id` (unique across realms) and in `system` |
-| `PUT …/clients/{clientId}` | write | replaces the name and the two pages, all fields always; the secret stays; `409` in `system` |
-| `POST …/clients/{clientId}/secret` | write | `201 { clientSecret }`, the old secret stops working; `409` in `system` |
-| `GET /v1/realms/{realm}/users?email=&after=` · `GET …/users/{id}` | read | e-mail prefix search; details add `hasPassword`, `mfa` |
-| `POST …/users/{id}/disable` · `/enable` · `/revoke-sessions` | write | `{ revoked }`; disabling also revokes every session, grant and token |
-| `GET …/members` · `PUT`, `DELETE …/members/{userId}` | read · manage_members | the last active owner stays: `409` |
+| `POST /v1/realms/{realm}/clients` | manage_applications | B1.33: `201 { client, clientSecret }`: the secret is generated server-side and shown once; both pages are required (SEC-API-06); `409 conflict` for a taken `client_id` (unique across realms) and in `system` |
+| `PUT …/clients/{clientId}` | manage_applications | replaces the name and the two pages, all fields always; the secret stays; `409` in `system` |
+| `POST …/clients/{clientId}/secret` | manage_applications | `201 { clientSecret }`, the old secret stops working; `409` in `system` |
+| `GET /v1/realms/{realm}/users?email=&after=` · `GET …/users/{id}` | view_users | e-mail prefix search; details add `hasPassword`, `mfa` |
+| `PUT …/users/{id}` | manage_users | name and address, all fields always; another address, or whether it counts, also needs manage_credentials and signs the user out; `409` for a taken one |
+| `PUT …/users/{id}/password` · `DELETE …/users/{id}/mfa` | manage_credentials | the rules of registration (`@vrata/passwords`), `422 weak_password`; both sign the user out; `404` in `system` (SEC-AUTH-11) |
+| `PUT …/users/{id}/roles` | manage_users | all the roles they have afterwards |
+| `POST …/users/{id}/disable` · `/enable` · `/revoke-sessions` | manage_users | `{ revoked }`; disabling also revokes every session, grant and token |
+| `GET …/members` · `PUT`, `DELETE …/members/{userId}` | read · manage_members | `PUT` replaces the roles; the last active owner stays: `409` |
+| `GET …/roles` · `POST …/roles` · `PUT`, `DELETE …/roles/{id}` · `PUT …/role-order` | read · manage_roles | one tree, from the strongest (ADR-0026); `role-order` takes the whole list, `409` when it is not the stored one |
+| `PUT /v1/realms/{realm}` | manage_organization | name, language of e-mails, registration; `404` in `system` |
+| `PUT`, `DELETE …/avatar` of a realm, client or user · `/v1/me/avatar` | as for changing it · signed_in | base64, at most 45 000 bytes (ADR-0025) |
+| `GET /v1/avatars/{realm}/{name}` | signed_in | the picture; its name is random (SEC-FILE-03) |
+| `PUT /v1/me` | signed_in | the caller's own name |
 | `POST …/leave` | read | the caller leaves the organization |
 | `GET`, `POST …/invitations` · `DELETE …/invitations/{id}` | manage_members | the answer never says whether the address has an account; `429` above 20 a day |
 | `GET /v1/invitations` · `POST /v1/invitations/{id}/accept` · `/decline` | signed_in | for the verified address of the caller only (SEC-ORG-02) |
-| `GET /v1/realms/{realm}/audit?before=&action=&targetType=&targetId=&actorId=` | read | newest first |
+| `GET /v1/realms/{realm}/audit?before=&action=&targetType=&targetId=&actorId=` | view_audit | newest first |
 
 - A client is a name and two pages, nothing else (ADR-0023): exact `https` URLs without fragment, credentials or
   wildcard. No protocol setting can be sent; the idp derives them (`siteClients` in `apps/idp/src/oidc/accounts.ts`).
@@ -93,7 +103,7 @@ All under `/v1`, every one with `@AdminRoute`; bodies and queries are the Zod co
   the KEK keyring (`src/runtime.ts`). HTTP tests use `src/manage/test-services.ts`; storage
   semantics are tested against PGlite in `@vrata/db`.
 - Not yet: a CI check that compares `openapi.json` with the last release and fails on a breaking
-  change (there is no release yet; the tool needs approval). Until then it is the reviewer's job. Roles, editing realms, identity providers and signing keys come later.
+  change (there is no release yet; the tool needs approval). Until then it is the reviewer's job. Identity providers and signing keys come later.
 
 ## Signing keys in an emergency (B1.8)
 
