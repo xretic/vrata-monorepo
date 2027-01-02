@@ -30,9 +30,9 @@ export function OtpInput({ value, onValueChange, ...props }: OtpInputProps) {
 					<div
 						key={slot}
 						className={cn(
-							'flex h-15 items-center justify-center rounded-ui border border-input text-2xl font-medium group-has-aria-invalid:border-destructive',
+							'flex h-15 items-center justify-center rounded-ui border border-input bg-background text-2xl font-medium tabular-nums transition-shadow duration-150 group-has-aria-invalid:border-destructive motion-reduce:transition-none',
 							slot === active &&
-								'group-focus-within:border-ring group-focus-within:inset-ring group-focus-within:inset-ring-ring',
+								'group-focus-within:border-ring group-focus-within:ring-3 group-focus-within:ring-ring/25',
 						)}
 					>
 						{value[slot] ?? ''}

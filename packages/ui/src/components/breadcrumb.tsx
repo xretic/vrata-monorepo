@@ -25,7 +25,7 @@ export interface BreadcrumbPartProps {
 /** The trail is always one line: the name of the open page gives way. */
 export function BreadcrumbItem({ children }: BreadcrumbPartProps) {
 	return (
-		<li className="inline-flex min-h-11 flex-none items-center has-aria-[current]:min-w-0 has-aria-[current]:flex-initial">
+		<li className="inline-flex min-h-11 flex-none items-center pointer-fine:min-h-8 has-aria-[current]:min-w-0 has-aria-[current]:flex-initial">
 			{children}
 		</li>
 	);
@@ -33,7 +33,7 @@ export function BreadcrumbItem({ children }: BreadcrumbPartProps) {
 
 /** For the link to a page above: the app's own router link, or a button where there is no address. */
 export const breadcrumbLinkClasses =
-	'inline-flex min-h-11 items-center rounded-ui underline-offset-4 hover:text-foreground hover:underline';
+	'inline-flex min-h-11 items-center rounded-ui pointer-fine:min-h-8 underline-offset-4 hover:text-foreground hover:underline';
 
 /** The page that is open: the last part, and not a link. A long name is cut; the title has it all. */
 export function BreadcrumbPage({ children }: BreadcrumbPartProps) {

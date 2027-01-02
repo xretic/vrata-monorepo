@@ -6,21 +6,23 @@ type ButtonVariant = 'default' | 'outline' | 'destructive' | 'link';
 type ButtonSize = 'default' | 'lg';
 
 const BASE =
-	'inline-flex items-center justify-center gap-2 rounded-ui border text-center font-medium disabled:cursor-default disabled:opacity-45';
+	'inline-flex items-center justify-center gap-2 rounded-ui border text-center font-medium transition-colors duration-150 disabled:cursor-default disabled:opacity-45 motion-reduce:transition-none';
 
 const VARIANTS: Record<ButtonVariant, string> = {
 	default:
-		'border-transparent bg-primary px-4.5 text-primary-foreground not-disabled:hover:brightness-115',
-	outline: 'border-input px-4.5 text-foreground not-disabled:hover:bg-muted',
+		'border-transparent bg-primary px-4 text-primary-foreground shadow-raised not-disabled:hover:bg-primary-hover',
+	outline:
+		'border-border bg-background px-4 text-foreground shadow-raised not-disabled:hover:border-input not-disabled:hover:bg-surface',
 	destructive:
-		'border-transparent bg-destructive px-4.5 text-background not-disabled:hover:brightness-115',
-	// The negative margin lines the text up with the column; the touch target stays 44 px.
+		'border-transparent bg-destructive px-4 text-background shadow-raised not-disabled:hover:brightness-110',
+	// The negative margin lines the text up with the column; a finger still gets 44 px.
 	link: '-mx-2.5 border-transparent px-2.5 text-foreground not-disabled:hover:bg-muted',
 };
 
 const SIZES: Record<ButtonSize, string> = {
-	default: 'min-h-11 py-2',
-	lg: 'min-h-12 py-2',
+	/** 44 px for a finger, 40 px beside a mouse. */
+	default: 'min-h-11 py-2 pointer-fine:min-h-10',
+	lg: 'min-h-12 py-2 text-base',
 };
 
 export interface ButtonStyle {

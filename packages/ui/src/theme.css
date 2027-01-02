@@ -15,13 +15,17 @@
 :root {
 	color-scheme: light dark;
 
-	--vrata-color-background: light-dark(#ffffff, #121715);
-	--vrata-color-foreground: light-dark(#17211d, #e9efec);
-	--vrata-color-muted: light-dark(#eff2f0, #1e2522);
-	--vrata-color-muted-foreground: light-dark(#56615c, #a0ada7);
-	--vrata-color-border: light-dark(#dce2de, #2c3531);
+	/* The page stands on the canvas; sheets and cards are the background. */
+	--vrata-color-canvas: light-dark(#f1f4f2, #0b100e);
+	--vrata-color-background: light-dark(#ffffff, #131a17);
+	--vrata-color-surface: light-dark(#f7f9f8, #18201c);
+	--vrata-color-foreground: light-dark(#14201b, #e8efeb);
+	--vrata-color-muted: light-dark(#ecf1ee, #212a26);
+	--vrata-color-muted-foreground: light-dark(#55625c, #a0ada7);
+	--vrata-color-border: light-dark(#dbe2de, #2a3430);
 	--vrata-color-input: light-dark(#84908a, #6e7c75);
 	--vrata-color-primary: light-dark(#14533f, #8fd3b6);
+	--vrata-color-primary-hover: light-dark(#0e4030, #a9e0c8);
 	--vrata-color-primary-foreground: light-dark(#ffffff, #0b2a1f);
 	--vrata-color-destructive: light-dark(#b3261e, #ff9a8c);
 	--vrata-color-ring: light-dark(#14533f, #8fd3b6);
@@ -37,12 +41,25 @@
 	--vrata-color-violet-strong: light-dark(#553596, #c9b6f5);
 	--vrata-color-rose-soft: light-dark(#fbe4e4, #431f22);
 	--vrata-color-rose-strong: light-dark(#96262c, #f5b1b1);
-	--vrata-color-surface: light-dark(#f7f9f8, #171d1a);
 	--vrata-color-brass: light-dark(#d9a441, #c9973a);
 
-	--vrata-color-leaf: light-dark(#14533f, #0f3e30);
-	--vrata-color-leaf-seam: light-dark(#0f4232, #0a2e23);
-	--vrata-color-leaf-edge: light-dark(#2b7a60, #24664f);
+	/* The gate beside sign-in. By day the sun is up behind it, in the dark theme the moon. */
+	--vrata-gate-wall: light-dark(#123f31, #0d2a21);
+	--vrata-gate-wall-far: light-dark(#0c3126, #081c16);
+	--vrata-gate-floor: light-dark(#0e3529, #0a211a);
+	--vrata-gate-stone: light-dark(#3b6a58, #22463a);
+	--vrata-gate-joint: light-dark(#2a5345, #17342a);
+	--vrata-gate-board: light-dark(#1d6a51, #1a5341);
+	--vrata-gate-seam: light-dark(#124a38, #0f382b);
+	--vrata-gate-iron: light-dark(#0b2a20, #071a14);
+	--vrata-gate-sky: light-dark(#fbe9c4, #1b3a55);
+	--vrata-gate-sky-high: light-dark(#cfe6dc, #0a1a2b);
+	--vrata-gate-sun: light-dark(#fffaf0, #e9eef2);
+	--vrata-gate-hill-far: light-dark(#a9cdb9, #1d4450);
+	--vrata-gate-hill: light-dark(#6fa98d, #173a3c);
+	--vrata-gate-hill-near: light-dark(#3f8468, #0f2b2a);
+	--vrata-gate-path: light-dark(#f4e3bd, #8fa9ad);
+	--vrata-gate-spill: light-dark(#fbe9c4, #7f9fb4);
 
 	--vrata-radius: 8px;
 }
@@ -60,6 +77,7 @@
 	--font-sans: var(--vrata-font-sans, system-ui), system-ui, sans-serif;
 	--font-mono: var(--vrata-font-mono, ui-monospace), ui-monospace, monospace;
 
+	--color-canvas: var(--vrata-color-canvas);
 	--color-background: var(--vrata-color-background);
 	--color-foreground: var(--vrata-color-foreground);
 	--color-muted: var(--vrata-color-muted);
@@ -67,6 +85,7 @@
 	--color-border: var(--vrata-color-border);
 	--color-input: var(--vrata-color-input);
 	--color-primary: var(--vrata-color-primary);
+	--color-primary-hover: var(--vrata-color-primary-hover);
 	--color-primary-foreground: var(--vrata-color-primary-foreground);
 	--color-destructive: var(--vrata-color-destructive);
 	--color-ring: var(--vrata-color-ring);
@@ -83,13 +102,16 @@
 	--color-rose-strong: var(--vrata-color-rose-strong);
 	--color-surface: var(--vrata-color-surface);
 	--color-brass: var(--vrata-color-brass);
-	--color-leaf: var(--vrata-color-leaf);
 
 	--radius-ui: var(--vrata-radius);
 
+	/* One step of depth for what lies on the sheet, one for what floats over it. */
+	--shadow-raised: 0 1px 2px rgb(12 40 30 / 0.06);
+	--shadow-floating: 0 12px 32px -8px rgb(12 40 30 / 0.22), 0 2px 6px rgb(12 40 30 / 0.08);
+
 	/* Help text. Nothing on a page is smaller. */
-	--text-sm: 15px;
-	--text-sm--line-height: 22px;
+	--text-sm: 14px;
+	--text-sm--line-height: 20px;
 }
 
 /*
@@ -106,21 +128,35 @@ html:lang(vi) {
 		background-color: var(--color-background);
 		color: var(--color-foreground);
 		font-family: var(--font-sans);
+		font-size: 15px;
 		line-height: 1.5;
+		-webkit-font-smoothing: antialiased;
 	}
 
 	h1 {
-		font-size: 30px;
-		line-height: 36px;
+		font-size: 26px;
+		line-height: 32px;
 		font-weight: 600;
+		letter-spacing: -0.018em;
 		text-wrap: balance;
 		overflow-wrap: anywhere;
 	}
 
 	h2 {
-		font-size: 20px;
-		line-height: 28px;
+		font-size: 17px;
+		line-height: 24px;
 		font-weight: 600;
+		letter-spacing: -0.008em;
+	}
+
+	/* Letters that join lose their shape when they are moved together. */
+	:lang(ar) :is(h1, h2) {
+		letter-spacing: 0;
+	}
+
+	/* Anything smaller makes an iPhone zoom in on the field. */
+	:is(input, select, textarea) {
+		font-size: 16px;
 	}
 
 	::placeholder {
@@ -141,112 +177,233 @@ html:lang(vi) {
 }
 
 /*
- * The gate leaf. It opens as the user gets closer to the app. Plain CSS and data attributes,
- * because the CSP (SEC-WEB-01) blocks style attributes. Phones: a band on top whose height
- * shrinks. From 48rem: a door on the left whose width shrinks. Between two page loads the
- * browser animates it through a view transition.
+ * The gate. It opens as the user gets closer to the app: shut, ajar at sign-in, half open at the code, open on the way
+ * back. Plain CSS and data attributes, because the CSP (SEC-WEB-01) blocks style attributes. Everything is measured by
+ * the scene itself, so the same gate stands in a band on a phone and beside the form from 48rem.
  */
 @view-transition {
 	navigation: auto;
 }
 
+@keyframes vrata-gate-start {
+	from {
+		transform: rotateY(26deg);
+	}
+}
+
+@keyframes vrata-gate-end {
+	from {
+		transform: rotateY(-26deg);
+	}
+}
+
 @layer components {
-	.vrata-leaf {
-		--leaf-height: 132px;
-		--leaf-slant: 7%;
-		--leaf-width: 50%;
+	.vrata-gate {
+		--open: 26deg;
+		/* How much of the floor the light reaches, from 0 to 1. */
+		--light: 0.34;
+		--swing: 0.9s cubic-bezier(0.3, 0, 0.1, 1);
 		position: relative;
 		flex: none;
-		height: var(--leaf-height);
-		background-color: var(--vrata-color-leaf);
-		clip-path: polygon(
-			0 0,
-			100% 0,
-			calc(100% - var(--leaf-slant)) 100%,
-			var(--leaf-slant) 100%
+		overflow: hidden;
+		height: 11.5rem;
+		container-type: size;
+		background: radial-gradient(
+			120% 90% at 50% 45%,
+			var(--vrata-gate-wall),
+			var(--vrata-gate-wall-far)
 		);
-		view-transition-name: vrata-leaf;
-		transition:
-			width 0.7s cubic-bezier(0.3, 0, 0.1, 1),
-			height 0.7s cubic-bezier(0.3, 0, 0.1, 1),
-			clip-path 0.7s cubic-bezier(0.3, 0, 0.1, 1);
+		view-transition-name: vrata-gate;
 	}
 
-	/* The brass handle: the one warm spot on the gate. */
-	.vrata-leaf::before {
-		content: '';
-		position: absolute;
-		bottom: 22px;
-		left: 50%;
-		width: 56px;
-		height: 10px;
-		translate: -50% 0;
-		border-radius: 5px;
-		background-color: var(--vrata-color-brass);
+	.vrata-gate[data-open='shut'] {
+		--open: 0deg;
+		--light: 0;
 	}
 
-	.vrata-leaf[data-open='return']::before {
-		display: none;
+	.vrata-gate[data-open='code'] {
+		--open: 52deg;
+		--light: 0.66;
 	}
 
-	.vrata-leaf::after {
-		content: '';
+	.vrata-gate[data-open='return'] {
+		--open: 80deg;
+		--light: 1;
+	}
+
+	.vrata-gate-floor {
 		position: absolute;
 		inset: auto 0 0;
-		height: 6px;
-		background-color: var(--vrata-color-leaf-edge);
+		height: 20cqh;
+		background: linear-gradient(var(--vrata-gate-wall-far), var(--vrata-gate-floor) 30%);
 	}
 
-	.vrata-leaf[data-open='code'] {
-		--leaf-height: 96px;
-		--leaf-slant: 11%;
-		--leaf-width: 37%;
+	.vrata-gate-light {
+		--width: min(56cqw, 46cqh);
+		position: absolute;
+		bottom: 0;
+		left: 50%;
+		width: calc(var(--width) * 2.1);
+		height: 20cqh;
+		translate: -50% 0;
+		background: linear-gradient(var(--vrata-gate-spill), transparent 96%);
+		opacity: calc(0.2 + 0.5 * var(--light));
+		clip-path: polygon(
+			calc(50% - 23% * var(--light)) 0,
+			calc(50% + 23% * var(--light)) 0,
+			calc(50% + 50% * var(--light)) 100%,
+			calc(50% - 50% * var(--light)) 100%
+		);
+		transition:
+			clip-path var(--swing),
+			opacity var(--swing);
 	}
 
-	.vrata-leaf[data-open='return'] {
-		--leaf-height: 32px;
-		--leaf-slant: 24%;
-		--leaf-width: 9%;
+	/* The stones: joints fan out around the arch and lie flat below it. */
+	.vrata-gate-stones {
+		--width: min(56cqw, 46cqh);
+		--stone: calc(var(--width) * 0.1);
+		--spring: calc(var(--width) / 2 + var(--stone));
+		position: absolute;
+		bottom: 20cqh;
+		left: 50%;
+		width: calc(var(--width) + 2 * var(--stone));
+		height: calc(var(--width) * 1.5 + var(--stone));
+		translate: -50% 0;
+		overflow: hidden;
+		border-radius: 999px 999px 0 0;
+		background:
+			repeating-conic-gradient(
+					from 90deg at 50% var(--spring),
+					var(--vrata-gate-joint) 0 0.7deg,
+					transparent 0.7deg 18deg
+				)
+				0 0 / 100% var(--spring) no-repeat,
+			repeating-linear-gradient(
+					transparent 0 calc(var(--width) * 0.196),
+					var(--vrata-gate-joint) calc(var(--width) * 0.196) calc(var(--width) * 0.204)
+				)
+				0 var(--spring) / 100% 100% no-repeat,
+			linear-gradient(90deg, transparent, rgb(0 0 0 / 0.18)),
+			var(--vrata-gate-stone);
+	}
+
+	.vrata-gate-arch {
+		position: absolute;
+		inset: var(--stone) var(--stone) 0;
+		overflow: hidden;
+		border-radius: 999px 999px 0 0;
+		background: var(--vrata-gate-sky);
+		perspective: calc(var(--width) * 2.2);
+		perspective-origin: 50% 62%;
+	}
+
+	/* The shadow of the arch on what stands behind it. */
+	.vrata-gate-arch::after {
+		content: '';
+		position: absolute;
+		inset: 0;
+		border-radius: inherit;
+		box-shadow:
+			inset 0 0 0 calc(var(--width) * 0.012) var(--vrata-gate-iron),
+			inset 0 calc(var(--width) * 0.03) calc(var(--width) * 0.05) rgb(0 0 0 / 0.35);
+	}
+
+	.vrata-gate-view {
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		height: 100%;
+	}
+
+	.vrata-gate-leaf {
+		--boards: repeating-linear-gradient(
+			90deg,
+			transparent 0 calc(25% - 1.5px),
+			var(--vrata-gate-seam) calc(25% - 1.5px) 25%
+		);
+		--strap: linear-gradient(var(--vrata-gate-iron) 0 0);
+		position: absolute;
+		inset-block: 0;
+		width: 50%;
+		transition: transform var(--swing);
+	}
+
+	.vrata-gate-leaf::before {
+		content: '';
+		position: absolute;
+		inset: 0;
+	}
+
+	/* The brass ring, hanging from its plate. */
+	.vrata-gate-leaf::after {
+		content: '';
+		position: absolute;
+		top: 60%;
+		width: 22%;
+		aspect-ratio: 1;
+		border: max(1.5px, calc(var(--width) * 0.014)) solid var(--vrata-color-brass);
+		border-radius: 50%;
+		background: radial-gradient(
+			circle at 50% -4%,
+			var(--vrata-color-brass) 0 22%,
+			transparent 23%
+		);
+	}
+
+	/* The scene is the same in both writing directions, so these two are the real left and right. */
+	.vrata-gate-leaf[data-side='left'] {
+		left: 0;
+		transform: rotateY(var(--open));
+		transform-origin: 0 50%;
+		border-radius: 100% 0 0 0 / 33.34% 0 0 0;
+		background:
+			linear-gradient(90deg, rgb(0 0 0 / 0.28), transparent 55%, rgb(255 246 220 / 0.1)),
+			var(--boards), var(--vrata-gate-board);
+	}
+
+	.vrata-gate-leaf[data-side='right'] {
+		right: 0;
+		transform: rotateY(calc(-1 * var(--open)));
+		transform-origin: 100% 50%;
+		border-radius: 0 100% 0 0 / 0 33.34% 0 0;
+		background:
+			linear-gradient(270deg, rgb(0 0 0 / 0.34), transparent 55%, rgb(255 246 220 / 0.06)),
+			var(--boards), var(--vrata-gate-board);
+	}
+
+	.vrata-gate-leaf[data-side='left']::before {
+		background:
+			var(--strap) 0 40% / 86% 3.2% no-repeat,
+			var(--strap) 0 86% / 86% 3.2% no-repeat;
+	}
+
+	.vrata-gate-leaf[data-side='right']::before {
+		background:
+			var(--strap) 100% 40% / 86% 3.2% no-repeat,
+			var(--strap) 100% 86% / 86% 3.2% no-repeat;
+	}
+
+	.vrata-gate-leaf[data-side='left']::after {
+		right: 9%;
+	}
+
+	.vrata-gate-leaf[data-side='right']::after {
+		left: 9%;
+	}
+
+	/* The code is a page of its own: it starts where sign-in stopped, so the gate moves across the load. */
+	.vrata-gate[data-open='code'] .vrata-gate-leaf[data-side='left'] {
+		animation: vrata-gate-start var(--swing);
+	}
+
+	.vrata-gate[data-open='code'] .vrata-gate-leaf[data-side='right'] {
+		animation: vrata-gate-end var(--swing);
 	}
 
 	@media (min-width: 48rem) {
-		.vrata-leaf {
-			--seam: linear-gradient(var(--vrata-color-leaf-seam) 0 0);
-			width: var(--leaf-width);
-			height: auto;
-			clip-path: polygon(
-				0 0,
-				100% var(--leaf-slant),
-				100% calc(100% - var(--leaf-slant)),
-				0 100%
-			);
-			background-image: var(--seam), var(--seam), var(--seam), var(--seam), var(--seam);
-			background-position:
-				22% 0,
-				42% 0,
-				60% 0,
-				75% 0,
-				88% 0;
-			background-size: 2px 100%;
-			background-repeat: no-repeat;
-		}
-
-		/* The door stands on the other side there, so its hinges do too. */
-		.vrata-leaf:dir(rtl) {
-			scale: -1 1;
-		}
-
-		.vrata-leaf::before {
-			inset: 50% 34px auto auto;
-			width: 12px;
-			height: 84px;
-			translate: 0 -50%;
-			border-radius: 6px;
-		}
-
-		.vrata-leaf::after {
-			inset: 0 0 0 auto;
-			width: 10px;
+		.vrata-gate {
+			width: 46%;
 			height: auto;
 		}
 	}
@@ -257,7 +414,9 @@ html:lang(vi) {
 		navigation: none;
 	}
 
-	.vrata-leaf {
+	.vrata-gate-leaf,
+	.vrata-gate-light {
 		transition: none;
+		animation: none !important;
 	}
 }

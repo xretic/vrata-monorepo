@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
-export { Avatar, type AvatarProps } from './components/avatar.js';
+export { Arch, type ArchProps } from './components/arch.js';
+export { Avatar, initialsOf, type AvatarProps } from './components/avatar.js';
 export { Badge, type BadgeProps } from './components/badge.js';
 export {
 	Breadcrumb,
@@ -11,7 +12,9 @@ export {
 	type BreadcrumbProps,
 } from './components/breadcrumb.js';
 export { Button, buttonClasses, type ButtonProps } from './components/button.js';
+export { Card, type CardProps } from './components/card.js';
 export { ConfirmDialog, type ConfirmDialogProps } from './components/confirm-dialog.js';
+export { EmptyState, type EmptyStateProps } from './components/empty-state.js';
 export { StyleNonce } from './lib/style-nonce.js';
 export {
 	Field,
@@ -21,7 +24,7 @@ export {
 	type FieldProps,
 } from './components/field.js';
 export { GateLeaf, type GateLeafProps, type GateOpening } from './components/gate-leaf.js';
-export { Logo } from './components/logo.js';
+export { Logo, type LogoProps } from './components/logo.js';
 export * from './icons.js';
 export { Input, type InputProps } from './components/input.js';
 export { NativeSelect, type NativeSelectProps } from './components/native-select.js';
@@ -41,5 +44,5 @@ export {
 	type LocaleSources,
 } from './i18n/locales.js';
 export { cn } from './lib/cn.js';
-export { savePreference } from './lib/preference.js';
+export { rememberPreference, savePreference } from './lib/preference.js';
 export { parseTheme, THEME_COOKIE, THEMES, type Theme } from './theme.js';

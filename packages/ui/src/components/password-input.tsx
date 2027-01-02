@@ -2,7 +2,7 @@
 'use client';
 
 import { useState } from 'react';
-import { HideIcon, PasswordIcon, ShowIcon } from '../icons.js';
+import { HideIcon, ShowIcon } from '../icons.js';
 import { Input, type InputProps } from './input.js';
 
 export interface PasswordInputProps extends Omit<InputProps, 'type' | 'autoComplete'> {
@@ -20,7 +20,6 @@ export function PasswordInput({ showLabel, hideLabel, ...props }: PasswordInputP
 		<div className="relative">
 			<Input
 				{...props}
-				icon={PasswordIcon}
 				type={shown ? 'text' : 'password'}
 				// Edge draws an eye of its own, which would stand beside ours.
 				className="pe-12 [&::-ms-reveal]:hidden"

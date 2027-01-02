@@ -3,6 +3,8 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { initialsOf } from './components/avatar.js';
 import {
+	AddIcon,
+	Arch,
 	Avatar,
 	Breadcrumb,
 	BreadcrumbItem,
@@ -11,10 +13,13 @@ import {
 	BreadcrumbSeparator,
 	Button,
 	buttonClasses,
+	Card,
+	EmptyState,
 	Field,
 	GateLeaf,
 	Input,
 	LocaleSwitcher,
+	Logo,
 	OtpInput,
 	parseTheme,
 	PasswordInput,
@@ -145,5 +150,44 @@ describe('parseTheme', () => {
 		expect(parseTheme('dark')).toBe('dark');
 		expect(parseTheme('"><script>')).toBe('system');
 		expect(parseTheme(undefined)).toBe('system');
+	});
+});
+
+describe('Card', () => {
+	it('is a region with the name of its heading', () => {
+		const html = renderToStaticMarkup(
+			<Card title="Client secret" text="Shown once.">
+				body
+			</Card>,
+		);
+		const id = /<h2 id="([^"]+)"/.exec(html)?.[1] ?? 'missing';
+		expect(html).toContain(`<section aria-labelledby="${id}"`);
+		expect(html).toContain('Shown once.');
+	});
+
+	it('has no empty paragraph when there is nothing to explain', () => {
+		expect(renderToStaticMarkup(<Card title="Details">body</Card>)).not.toContain('<p');
+	});
+});
+
+describe('EmptyState', () => {
+	it('is the h1 of an empty page, and an h2 inside a page that has one', () => {
+		const empty = <EmptyState icon={AddIcon} title="No applications yet" />;
+		expect(renderToStaticMarkup(empty)).toMatch(/<h1[^>]*>No applications yet<\/h1>/);
+		expect(
+			renderToStaticMarkup(
+				<EmptyState level={2} icon={AddIcon} title="No applications yet" />,
+			),
+		).toMatch(/<h2[^>]*>No applications yet<\/h2>/);
+	});
+});
+
+describe('Arch and Logo', () => {
+	it('are decoration: screen readers get the text beside them only', () => {
+		expect(renderToStaticMarkup(<Arch>V</Arch>)).toContain('aria-hidden="true"');
+		const logo = renderToStaticMarkup(<Logo />);
+		expect(logo).toContain('<svg viewBox="0 0 24 24" aria-hidden="true"');
+		expect(logo).toContain('Vrata');
+		expect(renderToStaticMarkup(<Logo signOnly />)).not.toContain('Vrata');
 	});
 });

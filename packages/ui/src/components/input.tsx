@@ -4,7 +4,7 @@ import type { Icon } from '../icons.js';
 import { cn } from '../lib/cn.js';
 
 export interface InputProps extends Omit<ComponentProps<'input'>, 'size'> {
-	/** 48 px on the sign-in pages, 44 px elsewhere. */
+	/** 48 px on the sign-in pages; elsewhere 44 px for a finger and 40 px beside a mouse. */
 	readonly size?: 'default' | 'lg' | undefined;
 	/** Addresses, IDs and secrets. Also turns the spelling check off. */
 	readonly mono?: boolean | undefined;
@@ -25,9 +25,11 @@ export function Input({
 			dir={mono ? 'ltr' : undefined}
 			{...props}
 			className={cn(
-				'w-full min-w-0 rounded-ui border border-input bg-background px-3 aria-invalid:border-destructive aria-invalid:inset-ring aria-invalid:inset-ring-destructive',
-				size === 'lg' ? 'min-h-12' : 'min-h-11',
-				mono && 'font-mono text-sm',
+				'w-full min-w-0 rounded-ui border border-input bg-background px-3 transition-shadow duration-150 read-only:border-border read-only:bg-surface focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/25 focus-visible:outline-transparent aria-invalid:border-destructive aria-invalid:inset-ring aria-invalid:inset-ring-destructive motion-reduce:transition-none',
+				size === 'lg'
+					? 'min-h-12'
+					: 'min-h-11 pointer-fine:min-h-10 pointer-fine:text-[15px]',
+				mono && 'font-mono pointer-fine:text-sm',
 				Picture !== undefined && 'ps-11',
 				className,
 			)}
