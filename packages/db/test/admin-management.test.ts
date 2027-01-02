@@ -618,6 +618,9 @@ describe('changing a user (B3.3)', () => {
 		const edit = { displayName: 'X', email: 'waiting@example.test', emailVerified: false };
 		const lost = { adminId: await user('former@example.test', await realmOf('system')) };
 		const owner: AvatarOwner = { type: 'user', id };
+		await admin(() =>
+			createClient(t.db, keyring, acme, { ...spec, clientId: 'waiting' }, actor),
+		);
 		for (const attempt of [
 			() => updateUser(t.db, acme, id, edit, lost),
 			() => setUserPassword(t.db, acme, id, hash, lost),
@@ -626,7 +629,7 @@ describe('changing a user (B3.3)', () => {
 			() => revokeUserSessions(t.db, acme, id, lost),
 			() => setAvatar(t.db, acme, owner, null, lost),
 			() => setAvatar(t.db, acme, { type: 'realm' }, null, lost),
-			() => setAvatar(t.db, acme, { type: 'client', id: 'shop' }, null, lost),
+			() => setAvatar(t.db, acme, { type: 'client', id: 'waiting' }, null, lost),
 		])
 			expect(await admin<unknown>(attempt)).toEqual(forbidden);
 		const input = { displayName: 'X', locale: 'en', registrationEnabled: true } as const;

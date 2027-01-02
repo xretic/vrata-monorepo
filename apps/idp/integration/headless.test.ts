@@ -15,6 +15,7 @@ import {
 	attemptTotp,
 	createClient,
 	createDatabase,
+	findRealmBySlug,
 	mintEmailToken,
 	registerUser,
 	revokeUserSessions,
@@ -82,6 +83,29 @@ async function createOrganization(): Promise<Organization> {
 		passwordHash: await hashPassword(password),
 	});
 	return { slug, realmId: realm.id, clientId, secret: created.secret, userId, password };
+}
+
+/** Somebody who may end the sessions of users: the change itself asks who they are (SEC-ORG-04). */
+async function createOperator(): Promise<string> {
+	const system = await findRealmBySlug(admin.db, 'system');
+	if (system === undefined) throw new Error('no system realm');
+	const [person] = await admin.db
+		.insert(schema.users)
+		.values({ realmId: system.id, email: `operator-${randomToken(16)}@example.test` })
+		.returning({ id: schema.users.id });
+	const [role] = await admin.db
+		.insert(schema.roles)
+		.values({ realmId: system.id, name: 'admin' })
+		.onConflictDoUpdate({
+			target: [schema.roles.realmId, schema.roles.name],
+			set: { name: 'admin' },
+		})
+		.returning({ id: schema.roles.id });
+	if (person === undefined || role === undefined) throw new Error('no operator');
+	await admin.db
+		.insert(schema.userRoles)
+		.values({ realmId: system.id, userId: person.id, roleId: role.id });
+	return person.id;
 }
 
 beforeAll(async () => {
@@ -205,7 +229,10 @@ describe('headless sign-in on real storage', () => {
 		const both = await Promise.all([second(session, code(0)), second(session, code(1))]);
 		expect(both.filter((response) => response.statusCode === 200)).toHaveLength(1);
 		expect((await second(session, code(1))).json()).toEqual(refused);
-		await revokeUserSessions(admin.db, realmId, userId, { adminId: 'integration' });
+		const actor = { adminId: await createOperator() };
+		expect(await revokeUserSessions(admin.db, realmId, userId, actor)).toMatchObject({
+			ok: true,
+		});
 		expect((await second(revoked, code(1))).json()).toEqual(refused);
 	});
 

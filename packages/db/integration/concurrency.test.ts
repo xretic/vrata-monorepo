@@ -186,6 +186,8 @@ describe('organizations of people (ADR-0024)', () => {
 						by(bob.id),
 					),
 		);
+		// There is one first owner, and a test below makes them.
+		await owner.query(`delete from vrata.user_roles where user_id = $1`, [operator.id]);
 		const open = `select count(*)::int as value from vrata.realm_invitations where realm_id = $1 and status = 'open'`;
 		expect(await scalar<number>(open, [realm])).toBe(0);
 	});
