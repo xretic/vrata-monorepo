@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it } from 'vitest';
-import { branchOf, depthOf, move, stepTo, type Spot } from './arrange';
+import { branchOf, depthOf, isFree, move, stepTo, type Spot } from './arrange';
 
 /** owner, lead (editor (writer), helper), staff (support), guest */
 const items = [
@@ -61,6 +61,49 @@ describe('with the keyboard', () => {
 		['gone', 'up', undefined],
 	] as const)('%s goes %s', (id, step, expected) => {
 		expect(stepTo(items, id, step)).toEqual(expected);
+	});
+});
+
+describe('isFree', () => {
+	/** For somebody with the role `lead`, or for the owner. */
+	const seenBy = (who: 'lead' | 'owner') =>
+		items.map((item) => ({
+			...item,
+			isOwner: item.id === 'owner',
+			below: who === 'owner' || !['owner', 'lead'].includes(item.id),
+		}));
+
+	it('never above the owner or inside', () => {
+		expect(isFree(seenBy('owner'), 'lead', to('owner', 'before'))).toBe(false);
+		expect(isFree(seenBy('owner'), 'lead', to('owner', 'inside'))).toBe(false);
+		expect(isFree(seenBy('owner'), 'guest', to('owner', 'after'))).toBe(true);
+	});
+
+	it('only below what stands as high as oneself', () => {
+		expect(isFree(seenBy('lead'), 'staff', to('lead', 'before'))).toBe(false);
+		expect(isFree(seenBy('lead'), 'staff', to('lead', 'inside'))).toBe(false);
+		expect(isFree(seenBy('lead'), 'guest', to('lead', 'after'))).toBe(true);
+		expect(isFree(seenBy('owner'), 'staff', to('lead', 'inside'))).toBe(true);
+	});
+
+	it('not deeper than six levels, with everything inside', () => {
+		const chain = ['a', 'b', 'c', 'd', 'e'].map((id, index, all) => ({
+			id,
+			parentId: all[index - 1] ?? null,
+			isOwner: false,
+			below: true,
+		}));
+		const pair = [
+			{ id: 'x', parentId: null, isOwner: false, below: true },
+			{ id: 'y', parentId: 'x', isOwner: false, below: true },
+		];
+		expect(isFree([...chain, ...pair], 'x', to('d', 'inside'))).toBe(true);
+		expect(isFree([...chain, ...pair], 'x', to('e', 'inside'))).toBe(false);
+		expect(isFree([...chain, ...pair], 'y', to('e', 'inside'))).toBe(true);
+	});
+
+	it('not where nothing would change', () => {
+		expect(isFree(seenBy('owner'), 'guest', to('staff', 'after'))).toBe(false);
 	});
 });
 

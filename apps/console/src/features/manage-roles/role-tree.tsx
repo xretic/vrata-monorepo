@@ -9,7 +9,7 @@ import { useTranslations } from 'use-intl';
 import { RoleDot, type Role } from '../../entities/role';
 import { roleChangedResponse } from '../../shared/api/answers';
 import { bffPath, callBff } from '../../shared/api/call-bff';
-import { branchOf, depthOf, move, stepTo, type Spot, type Step } from './model/arrange';
+import { branchOf, depthOf, isFree, move, stepTo, type Spot, type Step } from './model/arrange';
 import { RoleFailure } from './role-failure';
 
 /** Tailwind needs whole class names. Six levels are the most that admin-api takes. */
@@ -62,7 +62,7 @@ export function RoleTree({ realm, roles, selectedId, onSelect, canManage }: Role
 
 	const put = (id: string, to: Spot | undefined) => {
 		const moved = items.find((role) => role.id === id);
-		const next = to === undefined ? undefined : move(items, id, to);
+		const next = to === undefined || !isFree(items, id, to) ? undefined : move(items, id, to);
 		if (moved === undefined || next === undefined || arrange.isPending) return;
 		setDraft({ of: roles, items: next });
 		arrange.mutate({ moved, next });
@@ -87,8 +87,7 @@ export function RoleTree({ realm, roles, selectedId, onSelect, canManage }: Role
 						first === undefined
 						? { id: target.id, where: 'after' }
 						: { id: first.id, where: 'before' };
-		const fixed = target.isOwner || !target.below;
-		return fixed && wanted.id === target.id && wanted.where !== 'after' ? undefined : wanted;
+		return isFree(items, id, wanted) ? wanted : undefined;
 	};
 
 	const drag = (role: Role) => ({

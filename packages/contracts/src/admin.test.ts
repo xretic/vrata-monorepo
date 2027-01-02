@@ -6,7 +6,10 @@ import {
 	clientUpdateRequest,
 	realmCreateRequest,
 	pageUri,
+	rolesUpdateRequest,
+	userIdParam,
 	userSearchQuery,
+	userUpdateRequest,
 } from './admin.js';
 import { passwordLoginRequest } from './interaction.js';
 
@@ -165,6 +168,27 @@ describe('admin contracts', () => {
 		expect(auditQuery.safeParse({ before: '0' }).success).toBe(false);
 		expect(auditQuery.safeParse({ before: '99999999999999999999' }).success).toBe(false);
 		expect(auditQuery.parse({ before: '42' })).toEqual({ limit: 50, before: '42' });
+	});
+});
+
+describe('IDs', () => {
+	it('SEC-ORG-04: are compared in one spelling, as PostgreSQL does', () => {
+		const id = '0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b';
+		expect(userIdParam.parse(id.toUpperCase())).toBe(id);
+		expect(rolesUpdateRequest.parse({ roles: [id.toUpperCase()] })).toEqual({ roles: [id] });
+		expect(userIdParam.safeParse('x').success).toBe(false);
+	});
+});
+
+describe('userUpdateRequest', () => {
+	it('takes an address only with the word whether it counts, or neither', () => {
+		const takes = (rest: object) =>
+			userUpdateRequest.safeParse({ displayName: 'Ada', ...rest }).success;
+		expect(takes({})).toBe(true);
+		expect(takes({ email: 'ada@example.test', emailVerified: false })).toBe(true);
+		// Vouching for an address that the administrator may not have seen.
+		expect(takes({ emailVerified: true })).toBe(false);
+		expect(takes({ email: 'ada@example.test' })).toBe(false);
 	});
 });
 

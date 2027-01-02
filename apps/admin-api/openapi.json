@@ -810,7 +810,7 @@
       },
       "put": {
         "operationId": "updateUser",
-        "summary": "Changes the name and the address of a user. Another address needs `manage_credentials` and signs them out; in the realm `system` it is refused.",
+        "summary": "Changes the name and, if it is given, the address of a user. Another address needs `manage_credentials` and signs them out; in the realm `system` it is refused.",
         "x-vrata-permission": "manage_users",
         "parameters": [
           {
@@ -844,7 +844,7 @@
         },
         "responses": {
           "200": {
-            "description": "Changes the name and the address of a user. Another address needs `manage_credentials` and signs them out; in the realm `system` it is refused.",
+            "description": "Changes the name and, if it is given, the address of a user. Another address needs `manage_credentials` and signs them out; in the realm `system` it is refused.",
             "content": {
               "application/json": {
                 "schema": {
@@ -4686,17 +4686,17 @@
             ]
           },
           "email": {
+            "description": "Only together with `emailVerified`.",
             "type": "string",
             "maxLength": 254
           },
           "emailVerified": {
+            "description": "Only together with `email`: it is about that address.",
             "type": "boolean"
           }
         },
         "required": [
-          "displayName",
-          "email",
-          "emailVerified"
+          "displayName"
         ],
         "additionalProperties": false
       },

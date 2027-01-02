@@ -91,7 +91,7 @@ export function labelsOf(tree: RoleTree, roleIds: readonly string[]): readonly R
 		.map(({ id, name, color, isOwner }) => ({ id, name, color, isOwner }));
 }
 
-/** Role IDs of several people, by user ID. */
+/** Role IDs of several people, by user ID as PostgreSQL writes it. */
 export async function rolesOfPeople(
 	db: Database,
 	table: typeof memberRoles | typeof userRoles,
@@ -104,7 +104,12 @@ export async function rolesOfPeople(
 		.select({ userId: table.userId, roleId: table.roleId })
 		.from(table)
 		.where(and(eq(table.realmId, realmId), inArray(table.userId, [...userIds])));
-	for (const { userId, roleId } of rows) found.get(userId)?.push(roleId);
+	for (const { userId, roleId } of rows) {
+		const theirs = found.get(userId);
+		// Somebody without roles stands below everybody, so a role must not get lost here.
+		if (theirs === undefined) throw new Error('a role of somebody who was not asked for');
+		theirs.push(roleId);
+	}
 	return found;
 }
 
@@ -114,7 +119,11 @@ export async function rolesOfPerson(
 	realmId: string,
 	userId: string,
 ): Promise<readonly string[]> {
-	return (await rolesOfPeople(db, table, realmId, [userId])).get(userId) ?? [];
+	const rows = await db
+		.select({ roleId: table.roleId })
+		.from(table)
+		.where(and(eq(table.realmId, realmId), eq(table.userId, userId)));
+	return rows.map(({ roleId }) => roleId);
 }
 
 /** What an operator with the role `admin` may do in every organization; the guard of admin-api has the same list. */

@@ -34,21 +34,26 @@ export function UserProfile({ realm, user, canChangeEmail }: UserProfileProps) {
 	const [saved, setSaved] = useState(false);
 	const form = useForm<z.input<typeof userUpdateRequest>>({
 		resolver: zodResolver(userUpdateRequest),
-		defaultValues: {
+		// What the server says now, except in fields that are being changed.
+		values: {
 			displayName: user.displayName,
 			email: user.email,
 			emailVerified: user.emailVerified,
 		},
+		resetOptions: { keepDirtyValues: true },
 	});
-	const { errors, isSubmitting } = form.formState;
+	const { errors, isSubmitting, dirtyFields } = form.formState;
+	const changesAddress = dirtyFields.email === true || dirtyFields.emailVerified === true;
 	const save = async (input: z.input<typeof userUpdateRequest>) => {
 		setError(undefined);
 		setSaved(false);
 		try {
 			await callBff(bffPath(realm, 'users', user.id), userDetailsResponse, {
 				method: 'PUT',
-				body: input,
+				// Only when it was changed here: somebody else may have replaced it since the page was opened.
+				body: changesAddress ? input : { displayName: input.displayName },
 			});
+			form.reset(input);
 			setSaved(true);
 			router.refresh();
 			await queryClient.invalidateQueries({ queryKey: ['users', realm] });

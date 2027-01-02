@@ -336,9 +336,10 @@ export async function updateUser(
 	userId: string,
 	input: {
 		readonly displayName: string | null;
-		readonly email: string;
+		/** Left out with `emailVerified`: both stay as they are now, whatever the caller saw before. */
+		readonly email?: string | undefined;
 		/** The administrator vouches for the address; otherwise the user has to confirm it. */
-		readonly emailVerified: boolean;
+		readonly emailVerified?: boolean | undefined;
 	},
 	actor: AdminActor,
 ): Promise<UpdateUserResult> {
@@ -355,22 +356,21 @@ export async function updateUser(
 				.from(users)
 				.where(and(eq(users.realmId, realmId), eq(users.id, userId)));
 			if (before === undefined) return refuse({ ok: false, reason: 'not_found' });
-			const newAddress = before.email.toLowerCase() !== input.email.toLowerCase();
-			const changesEmail =
-				before.email !== input.email ||
-				(before.emailVerifiedAt !== null) !== input.emailVerified;
+			const wasVerified = before.emailVerifiedAt !== null;
+			const { email = before.email, emailVerified = wasVerified } = input;
+			const newAddress = before.email.toLowerCase() !== email.toLowerCase();
+			const changesEmail = before.email !== email || wasVerified !== emailVerified;
 			// Whoever changes the address can have the password reset.
 			if (
 				changesEmail &&
 				!(await mayChange(tx, realmId, actor.adminId, 'manage_credentials', userId))
 			)
 				return refuse({ ok: false, reason: 'forbidden' });
-			const held =
-				before.emailVerifiedAt === null ? await credentialsOf(tx, realmId, userId) : [];
+			const held = wasVerified ? [] : await credentialsOf(tx, realmId, userId);
 			if (changesEmail) {
 				const [row] = await tx
 					.select({
-						result: sql<string>`vrata.set_user_email(${users.realmId}, ${users.id}, ${input.email}, ${input.emailVerified})`,
+						result: sql<string>`vrata.set_user_email(${users.realmId}, ${users.id}, ${email}, ${emailVerified})`,
 					})
 					.from(users)
 					.where(and(eq(users.realmId, realmId), eq(users.id, userId)));
@@ -382,7 +382,7 @@ export async function updateUser(
 				.set({ displayName: input.displayName })
 				.where(and(eq(users.realmId, realmId), eq(users.id, userId)));
 			// SEC-AUTH-12: until now somebody else may have been in this account (vrata.set_user_email).
-			const nowConfirmed = before.emailVerifiedAt === null && input.emailVerified;
+			const nowConfirmed = !wasVerified && emailVerified;
 			const ends = newAddress || nowConfirmed;
 			// The function removes these with the confirmation; the log has to say so (SEC-DATA-05).
 			const lost = nowConfirmed ? held : [];
@@ -394,9 +394,7 @@ export async function updateUser(
 					changed: [
 						...(before.displayName === input.displayName ? [] : ['displayName']),
 						...(newAddress ? ['email'] : []),
-						...((before.emailVerifiedAt !== null) === input.emailVerified
-							? []
-							: ['emailVerified']),
+						...(wasVerified === emailVerified ? [] : ['emailVerified']),
 					],
 					...(lost.length === 0 ? {} : { removed: lost }),
 				},

@@ -292,9 +292,10 @@ export function setUserRoles(
 	db: Database,
 	realmId: string,
 	userId: string,
-	roleIds: readonly string[],
+	given: readonly string[],
 	actor: AdminActor,
 ): Promise<UserRolesResult> {
+	const roleIds = [...new Set(given)];
 	return withEvents<UserRolesResult>(db, async (tx) => {
 		await lockMembers(tx, realmId);
 		const audit = (outcome: 'success' | 'failure', details: Record<string, unknown>) => ({

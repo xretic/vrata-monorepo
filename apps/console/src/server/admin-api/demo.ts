@@ -629,7 +629,12 @@ const api: AdminApi = {
 	getUser: (realm, userId) =>
 		answer(() => found(open(realm).users.find((item) => item.id === userId))),
 	updateUser: (realm, userId, input) =>
-		answer(() => changeUser(realm, userId, input, 'user.updated')),
+		answer(() => {
+			const { displayName, email, emailVerified } = input;
+			const address =
+				email === undefined || emailVerified === undefined ? {} : { email, emailVerified };
+			return changeUser(realm, userId, { displayName, ...address }, 'user.updated');
+		}),
 	setUserPassword: (realm, userId, password) =>
 		answer(() => {
 			if (password.length < 15) throw new AdminApiError('weak_password');

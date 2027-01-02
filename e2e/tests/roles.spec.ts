@@ -169,6 +169,32 @@ test('an administrator changes a user: name, picture, password, roles', async ({
 	await expect(page.getByRole('main').getByText('Viewer', { exact: true })).toBeVisible();
 });
 
+test('SEC-AUTH-06: a page that was open for a while does not bring back an old address', async ({
+	page,
+	context,
+}) => {
+	const name = (on: Page) => on.getByRole('textbox', { name: 'Name', exact: true });
+	const email = (on: Page) => on.getByLabel('Email', { exact: true });
+	const save = (on: Page) => on.getByRole('button', { name: 'Save' }).click();
+	await openConsole(page, `${ORIGINS.console}/realms/default/users`);
+	await page.getByLabel('Find by email').fill('greta');
+	await page.getByRole('link', { name: /Greta Moving/ }).click();
+	const old = await email(page).inputValue();
+
+	const other = await context.newPage();
+	await other.goto(page.url());
+	await started(other);
+	await email(other).fill('greta.new@example.test');
+	await save(other);
+	await expect(other.getByText('Saved')).toBeVisible();
+
+	await expect(email(page)).toHaveValue(old);
+	await name(page).fill('Greta Renamed');
+	await save(page);
+	await expect(title(page, 'Greta Renamed')).toBeVisible();
+	await expect(email(page)).toHaveValue('greta.new@example.test');
+});
+
 test('SEC-AUTH-11: the page of an administrator offers no way into their account', async ({
 	page,
 }) => {

@@ -149,6 +149,16 @@ describe.each([
 		const found = problemsOf({ ...s3, [variable]: value });
 		expect(found.map((problem) => problem.variable)).toEqual([variable]);
 	});
+
+	it('takes a bucket with dots in its name only behind an endpoint', () => {
+		// The certificate of Amazon covers one label before `.s3.`.
+		const dotted = { ...s3, VRATA_S3_BUCKET: 'pictures.example.test' };
+		expect(problemsOf(dotted).map((problem) => problem.variable)).toEqual(['VRATA_S3_BUCKET']);
+		const endpoint = { VRATA_S3_ENDPOINT: 'https://s3.example.test' };
+		expect(configOf({ ...dotted, ...endpoint })).toMatchObject({
+			storage: { kind: 's3', bucket: 'pictures.example.test' },
+		});
+	});
 });
 
 describe('migrateConfig', () => {

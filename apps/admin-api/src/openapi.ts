@@ -434,7 +434,7 @@ export const OPERATIONS: readonly Operation[] = [
 		path: `${USERS}/{userId}`,
 		permission: 'manage_users',
 		summary:
-			'Changes the name and the address of a user. Another address needs `manage_credentials` and signs them out; in the realm `system` it is refused.',
+			'Changes the name and, if it is given, the address of a user. Another address needs `manage_credentials` and signs them out; in the realm `system` it is refused.',
 		body: 'UserUpdate',
 		status: 200,
 		answer: 'User',

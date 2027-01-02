@@ -18,7 +18,13 @@ import {
 	updateRole,
 	type RoleListItem,
 } from '../src/repositories/roles.js';
-import { getUser, setUserStatus, updateUser } from '../src/repositories/user-admin.js';
+import {
+	getUser,
+	removeUserFactors,
+	setUserPassword,
+	setUserStatus,
+	updateUser,
+} from '../src/repositories/user-admin.js';
 import { createTestDatabase, type TestDatabase } from './pglite.js';
 
 let t: TestDatabase;
@@ -37,6 +43,8 @@ const by = (adminId: string) => ({ adminId, requestId: 'req-1' });
 const forbidden = { ok: false, reason: 'forbidden' };
 const NOBODY = '0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b';
 const invalid = { ok: false, reason: 'invalid' };
+// Not a hash of anything: only the prefix matters to the database.
+const HASH = '$argon2id$v=19$m=65536,t=3,p=1$c2FsdHNhbHQ$bmV3bmV3bmV3';
 
 const person = (email: string, realm = system) =>
 	t.scalar<string>(
@@ -355,6 +363,15 @@ describe('SEC-ORG-04: who may give roles', () => {
 		expect(await admin(() => removeMember(t.db, acme, helper, by(lead)))).toEqual({ ok: true });
 	});
 
+	it('SEC-ORG-04, SEC-ORG-01: an ID in capital letters is the same person', async () => {
+		const owner = ann.toUpperCase();
+		expect(await give(owner, [], lead)).toEqual(forbidden);
+		expect(await admin(() => removeMember(t.db, acme, owner, by(lead)))).toEqual(forbidden);
+		const last = { ok: false, reason: 'last_owner' };
+		expect(await give(owner, [], ann)).toEqual(last);
+		expect(await admin(() => removeMember(t.db, acme, owner, by(ann)))).toEqual(last);
+	});
+
 	it('to themselves only what is below, and never away from their own height', async () => {
 		expect(await give(lead, [id.lead, id.vip], lead)).toEqual({ ok: true });
 		expect(await give(lead, [id.lead], lead)).toEqual({ ok: true });
@@ -443,6 +460,12 @@ describe('roles of the users of a site', () => {
 		expect(await claim()).toEqual([]);
 	});
 
+	it('takes a role that is named twice as one', async () => {
+		expect(await give([id.vip, id.vip], ann)).toEqual({ ok: true });
+		expect((await lastAudit())?.details).toEqual({ added: [id.vip], removed: [] });
+		expect(await claim()).toEqual(['VIP']);
+	});
+
 	it('SEC-ORG-04: lower ones only, and the owner’s never', async () => {
 		const [owner] = await list();
 		expect(await give([id.helper], helper)).toEqual(forbidden);
@@ -464,16 +487,32 @@ describe('roles of the users of a site', () => {
 			email: 'shopper@example.test',
 			emailVerified: true,
 		};
-		const tries = [
-			() => updateUser(t.db, acme, shopper, edit, by(lead)),
-			() => setUserStatus(t.db, acme, shopper, 'disabled', by(lead)),
-			() => setAvatar(t.db, acme, { type: 'user', id: shopper }, null, by(lead)),
-			() => setUserRoles(t.db, acme, shopper, [], by(lead)),
-		];
+		// PostgreSQL takes an ID in capital letters for the same one, so the rules have to as well.
+		const tries = [shopper, shopper.toUpperCase()].flatMap((user) => [
+			() => updateUser(t.db, acme, user, edit, by(lead)),
+			() => setUserStatus(t.db, acme, user, 'disabled', by(lead)),
+			() => setAvatar(t.db, acme, { type: 'user', id: user }, null, by(lead)),
+			() => setUserRoles(t.db, acme, user, [], by(lead)),
+		]);
 		for (const attempt of tries) expect(await admin<unknown>(attempt)).toEqual(forbidden);
 		await give([id.vip], ann);
 		for (const attempt of tries)
 			expect(await admin<unknown>(attempt)).toMatchObject({ ok: true });
+	});
+
+	it('SEC-ORG-04: nor their password or second factor, however the ID is written', async () => {
+		const office = (await add('Office', ['manage_credentials'])).role;
+		const clerk = await person(`clerk-${String(round)}@example.test`);
+		await join(clerk, office);
+		await give([id.lead], ann);
+		for (const user of [shopper, shopper.toUpperCase()]) {
+			expect(await admin(() => setUserPassword(t.db, acme, user, HASH, by(clerk)))).toEqual(
+				forbidden,
+			);
+			expect(await admin(() => removeUserFactors(t.db, acme, user, by(clerk)))).toEqual(
+				forbidden,
+			);
+		}
 	});
 
 	it('SEC-ORG-01: open nothing in the console', async () => {

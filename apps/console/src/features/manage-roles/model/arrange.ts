@@ -47,6 +47,27 @@ export function move<T extends Placed>(
 	return same ? undefined : result;
 }
 
+/** The most that admin-api takes. */
+const LEVELS = 6;
+
+/**
+ * Whether it is worth asking admin-api, which decides: nothing goes above or into what stands as high as the person,
+ * or the owner, and no branch gets too deep. It would answer with a conflict, as if somebody else had been faster.
+ */
+export function isFree(
+	items: readonly (Placed & { readonly below: boolean; readonly isOwner: boolean })[],
+	id: string,
+	spot: Spot,
+): boolean {
+	const target = items.find((item) => item.id === spot.id);
+	if (target === undefined) return false;
+	if (spot.where !== 'after' && (target.isOwner || !target.below)) return false;
+	const next = move(items, id, spot);
+	return (
+		next !== undefined && branchOf(next, id).every((item) => depthOf(next, item.id) < LEVELS)
+	);
+}
+
 export type Step = 'up' | 'down' | 'in' | 'out';
 
 /** The same with the keyboard: one step at a time. Undefined at the end of the way. */

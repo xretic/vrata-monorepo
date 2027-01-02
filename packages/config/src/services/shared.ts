@@ -114,6 +114,12 @@ export function checkStorage(values: StorageValues, vrataEnv: VrataEnv): ConfigP
 	const problems: ConfigProblem[] = [...missing];
 	if (values.VRATA_S3_BUCKET !== undefined && !BUCKET.test(values.VRATA_S3_BUCKET))
 		problems.push({ variable: 'VRATA_S3_BUCKET', message: 'must be a bucket name' });
+	else if (values.VRATA_S3_BUCKET?.includes('.') === true && !values.VRATA_S3_ENDPOINT)
+		// It is then part of the host name, and the certificate of Amazon covers one label there.
+		problems.push({
+			variable: 'VRATA_S3_BUCKET',
+			message: 'must have no dots without VRATA_S3_ENDPOINT',
+		});
 	if (values.VRATA_S3_REGION !== undefined && !REGION.test(values.VRATA_S3_REGION))
 		problems.push({ variable: 'VRATA_S3_REGION', message: 'must be a region' });
 	if (values.VRATA_S3_ENDPOINT?.startsWith('http:') === true) {

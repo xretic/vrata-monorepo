@@ -56,6 +56,7 @@ export const people: Person[] = [
 	person('default', 'bohdan@example.test', 'Bohdan Kovalenko'),
 	person('default', 'carol@example.test', 'Carol Marek'),
 	person('default', 'emil@example.test', 'Emil Dvorak'),
+	person('default', 'greta@example.test', 'Greta Moving'),
 	person('default', 'dana@example.test', 'Dana Horak', { totp: newSecret() }),
 	...SAMPLE_PEOPLE.map(({ email, name, ...extra }) => person('default', email, name, extra)),
 	person('system', 'admin@example.test', 'Olena Admin', { role: 'admin', totp: newSecret() }),

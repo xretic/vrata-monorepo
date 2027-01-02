@@ -530,6 +530,22 @@ describe('changing a user (B3.3)', () => {
 		expect((await lastAudit(acme))?.details).toEqual({ changed: ['displayName'] });
 	});
 
+	it('SEC-AUTH-06: a change of the name alone never brings back an older address', async () => {
+		const id = await user('before@example.test');
+		await change(id, { email: 'after@example.test', emailVerified: true });
+		await session(id);
+		await link(id);
+		const rename = () => updateUser(t.db, acme, id, { displayName: 'Ada' }, actor);
+		expect(await admin(rename)).toEqual({ ok: true });
+		expect(await admin(() => getUser(t.db, acme, id))).toMatchObject({
+			displayName: 'Ada',
+			email: 'after@example.test',
+			emailVerified: true,
+		});
+		expect([await sessions(id), await links(id)]).toEqual([1, 1]);
+		expect((await lastAudit(acme))?.details).toEqual({ changed: ['displayName'] });
+	});
+
 	it('SEC-AUTH-06: a new address signs them out and voids links that were sent before', async () => {
 		const id = await user('old@example.test');
 		await session(id);

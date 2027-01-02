@@ -460,7 +460,15 @@ describe('changing an organization and its users', () => {
 		const taken = { ...profile, email: 'taken@example.test' };
 		expect(await status('PUT', them, { body: taken })).toBe(409);
 		expect(await status('PUT', `realms/acme/users/${HIGHER_ID}`, { body: profile })).toBe(403);
-		expect(await status('PUT', them, { body: { displayName: 'Ann' } })).toBe(400);
+		// Without the address it stays as it is; one half of it is a mistake.
+		expect(await status('PUT', them, { body: { displayName: 'Ann' } })).toBe(200);
+		expect(fake.calls.at(-1)?.args).toEqual([REALM_ID, USER_ID, { displayName: 'Ann' }]);
+		const half = { displayName: 'Ann', emailVerified: true };
+		expect(await status('PUT', them, { body: half })).toBe(400);
+		expect(
+			await status('PUT', `realms/acme/users/${USER_ID.toUpperCase()}`, { body: profile }),
+		).toBe(200);
+		expect(fake.calls.at(-1)?.args).toEqual([REALM_ID, USER_ID, profile]);
 	});
 
 	it('sets a password by the rules of registration, and never repeats it', async () => {

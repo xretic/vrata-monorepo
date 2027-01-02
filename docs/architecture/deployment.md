@@ -52,7 +52,8 @@ Include it in the backup together with the database ([ADR-0025](../adr/0025-obje
 
 For several servers, keep them in a private S3 bucket: add `-f compose.s3.yaml` and set `VRATA_S3_BUCKET`, `VRATA_S3_REGION`
 and `VRATA_S3_ACCESS_KEY_ID`, with the secret key in `/etc/vrata/secrets/s3_secret_access_key`. `VRATA_S3_ENDPOINT` names another
-server with the same protocol; it needs a public address and `https`. To move, copy the folder `avatars` into the bucket
+server with the same protocol; it needs a public address and `https`. Without it, the name of the bucket must have no dots:
+it becomes part of the host name, and Amazon's certificate does not cover that. To move, copy the folder `avatars` into the bucket
 with the same paths.
 
 ## The console client

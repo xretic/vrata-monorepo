@@ -11,10 +11,16 @@ export { pageUri };
 
 const MAX_PAGE = 100;
 
+/**
+ * PostgreSQL takes an ID in capital letters for the same one, and a comparison in our code would not: there is one
+ * spelling behind this line (SEC-ORG-04).
+ */
+const uuid = z.uuid().toLowerCase();
+
 /** Path parameters. */
 export const realmSlug = z.string().regex(/^[a-z0-9][a-z0-9-]{0,62}$/);
 export const clientIdParam = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._-]{2,63}$/);
-export const userIdParam = z.uuid();
+export const userIdParam = uuid;
 
 const MAX_BIGINT = '9223372036854775807';
 
@@ -158,7 +164,7 @@ export type RolePermission = z.infer<typeof rolePermission>;
 
 /** A role that somebody has. */
 export const roleLabel = z.strictObject({
-	id: z.uuid(),
+	id: uuid,
 	name: z.string(),
 	/** `#rrggbb`. */
 	color: z.string().nullable(),
@@ -185,7 +191,7 @@ export const realmResponse = z.strictObject({
 export type RealmResponse = z.infer<typeof realmResponse>;
 
 export const memberResponse = z.strictObject({
-	userId: z.uuid(),
+	userId: uuid,
 	email: z.string(),
 	displayName: z.string().nullable(),
 	avatar,
@@ -195,24 +201,24 @@ export const memberResponse = z.strictObject({
 });
 export type MemberResponse = z.infer<typeof memberResponse>;
 
-export const memberPageQuery = z.strictObject({ limit, after: z.uuid().optional() });
-const roleIds = z.array(z.uuid()).max(100);
+export const memberPageQuery = z.strictObject({ limit, after: uuid.optional() });
+const roleIds = z.array(uuid).max(100);
 /** PUT …/members/{userId}, and …/users/{userId}/roles: all the roles that they have afterwards. */
 export const rolesUpdateRequest = z.strictObject({ roles: roleIds });
 export type RolesUpdateRequest = z.infer<typeof rolesUpdateRequest>;
 export const memberChangedResponse = z.strictObject({ result: z.literal('done') });
 
-export const invitationIdParam = z.uuid();
+export const invitationIdParam = uuid;
 export const invitationCreateRequest = z.strictObject({
 	email: emailAddress,
 	/** ID of the role that they get. */
-	role: z.uuid(),
+	role: uuid,
 });
 export type InvitationCreateRequest = z.infer<typeof invitationCreateRequest>;
 
 /** An open invitation, as the owners of the organization see it. */
 export const invitationResponse = z.strictObject({
-	id: z.uuid(),
+	id: uuid,
 	email: z.string(),
 	/** Null once the role was deleted. */
 	role: roleLabel.nullable(),
@@ -223,7 +229,7 @@ export type InvitationResponse = z.infer<typeof invitationResponse>;
 
 /** The same, as the invited person sees it. */
 export const receivedInvitationResponse = z.strictObject({
-	id: z.uuid(),
+	id: uuid,
 	realm: z.strictObject({ slug: z.string(), displayName: z.string() }),
 	role: roleLabel,
 	/** E-mail address of who sent it; null when that account is gone. */
@@ -233,7 +239,7 @@ export const receivedInvitationResponse = z.strictObject({
 export type ReceivedInvitationResponse = z.infer<typeof receivedInvitationResponse>;
 export const invitationAnsweredResponse = z.strictObject({ realm: z.string() });
 
-export const roleIdParam = z.uuid();
+export const roleIdParam = uuid;
 const roleFields = {
 	name: storable(z.string().trim().min(1).max(50)).refine((name) => VISIBLE.test(name), {
 		error: 'must contain a visible character',
@@ -253,9 +259,9 @@ export type RoleUpdateRequest = z.infer<typeof roleUpdateRequest>;
 /** PUT …/role-order: every role and group, from the strongest, with what each is inside of. */
 export const roleOrderRequest = z.strictObject({
 	/** The one that was moved, for the audit log. */
-	moved: z.uuid(),
+	moved: uuid,
 	roles: z
-		.array(z.strictObject({ id: z.uuid(), parentId: z.uuid().nullable() }))
+		.array(z.strictObject({ id: uuid, parentId: uuid.nullable() }))
 		.min(1)
 		.max(100),
 });
@@ -269,7 +275,7 @@ export type RoleListQuery = z.infer<typeof roleListQuery>;
 export const roleResponse = roleLabel.extend({
 	kind: z.enum(['role', 'group']),
 	/** The role or group that it is inside of. A role includes the permissions of what is inside it. */
-	parentId: z.uuid().nullable(),
+	parentId: uuid.nullable(),
 	/** Given to the role itself. May grow. */
 	permissions: z.array(z.string()),
 	/** How many people of the team, and users, have it directly. */
@@ -281,19 +287,19 @@ export const roleResponse = roleLabel.extend({
 	grantable: z.boolean(),
 });
 export type RoleResponse = z.infer<typeof roleResponse>;
-export const roleChangedResponse = z.strictObject({ id: z.uuid() });
+export const roleChangedResponse = z.strictObject({ id: uuid });
 
 export const realmPageQuery = z.strictObject({ limit, after: realmSlug.optional() });
 
 export const userSearchQuery = z.strictObject({
 	limit,
-	after: z.uuid().optional(),
+	after: uuid.optional(),
 	/** Prefix of the e-mail address, case-insensitive. */
 	email: storable(z.string().trim().min(1).max(254)).optional(),
 });
 
 export const userResponse = z.strictObject({
-	id: z.uuid(),
+	id: uuid,
 	email: z.string(),
 	emailVerified: z.boolean(),
 	displayName: z.string().nullable(),
@@ -316,13 +322,23 @@ const personName = storable(z.string().trim().min(1).max(100)).refine(
 		error: 'must contain a visible character',
 	},
 );
-/** PUT …/users/{userId}: every field always. Another address, or whether it counts, takes `manage_credentials`. */
-export const userUpdateRequest = z.strictObject({
-	displayName: personName.nullable(),
-	email: emailAddress,
-	/** True: the administrator vouches for it. False: the user has to confirm it. */
-	emailVerified: z.boolean(),
-});
+/**
+ * PUT …/users/{userId}. Another address, or whether it counts, takes `manage_credentials`. Without both fields the address
+ * stays as it is now: a page that was open for a while must not bring back one that somebody has replaced.
+ */
+export const userUpdateRequest = z
+	.strictObject({
+		displayName: personName.nullable(),
+		email: emailAddress.optional().meta({ description: 'Only together with `emailVerified`.' }),
+		/** True: the administrator vouches for it. False: the user has to confirm it. */
+		emailVerified: z
+			.boolean()
+			.optional()
+			.meta({ description: 'Only together with `email`: it is about that address.' }),
+	})
+	.refine((input) => (input.email === undefined) === (input.emailVerified === undefined), {
+		error: 'email and emailVerified belong together',
+	});
 export type UserUpdateRequest = z.infer<typeof userUpdateRequest>;
 /** PUT …/users/{userId}/password. The rules for passwords are checked on the server (SEC-AUTH-02). */
 export const userPasswordRequest = z.strictObject({ password: z.string().min(1).max(4_096) });

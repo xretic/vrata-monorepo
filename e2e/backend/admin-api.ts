@@ -566,13 +566,13 @@ async function handle(
 			});
 		if (action === undefined) {
 			const input = userUpdateRequest.parse(body);
-			const email = input.email.toLowerCase();
+			const email = input.email?.toLowerCase() ?? user.email;
 			if (users.some((one) => one !== user && one.email === email))
 				throw new Refused(409, 'conflict');
 			Object.assign(user, {
 				name: input.displayName,
 				email,
-				verified: input.emailVerified,
+				verified: input.emailVerified ?? user.verified,
 			});
 			record(realm, admin, 'user.updated', 'user', id);
 			return accountBody(user);
