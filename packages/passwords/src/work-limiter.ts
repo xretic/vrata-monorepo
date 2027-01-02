@@ -2,12 +2,12 @@
 // SEC-AUTH-05 / threat A15: argon2id costs 64 MiB of memory per call, and the endpoints that run
 // it are public. Without a bound, a burst of sign-in or registration requests exhausts the
 // process. This limiter runs at most `concurrency` of them, lets `queue` more wait, and turns
-// the rest away at once. The limits per address and account (../security/attempt-limits.ts) come
+// the rest away at once. The limits per address and account of the idp come
 // first and keep one client from taking every place.
 
 /**
  * argon2id at 64 MiB per call: 4 at a time (256 MiB) and 32 waiting per instance; more get 503
- * (SEC-AUTH-05, A15). ../interaction/load.test.ts shows what that is worth.
+ * (SEC-AUTH-05, A15). apps/idp/src/interaction/load.test.ts shows what that is worth.
  */
 export const PASSWORD_WORK = Object.freeze({ concurrency: 4, queue: 32 });
 

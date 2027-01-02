@@ -2,6 +2,7 @@
 import { sql } from 'drizzle-orm';
 import {
 	check,
+	foreignKey,
 	index,
 	primaryKey,
 	text,
@@ -11,6 +12,7 @@ import {
 } from 'drizzle-orm/pg-core';
 import { citext, createdAt, id, timestamptz, vrata } from './common.js';
 import { realms } from './realms.js';
+import { roles } from './roles.js';
 import { users } from './users.js';
 
 const roleCheck = (name: string) => check(name, sql`role in ('owner', 'admin', 'viewer')`);
@@ -30,6 +32,7 @@ export const realmMembers = vrata.table(
 		userId: uuid('user_id')
 			.notNull()
 			.references(() => users.id, { onDelete: 'cascade' }),
+		/** Not read since ADR-0026, which has `member_roles`. Still written, for the previous version of admin-api. */
 		role: text('role').notNull(),
 		createdAt: createdAt(),
 	},
@@ -40,6 +43,33 @@ export const realmMembers = vrata.table(
 	],
 );
 
+/** The roles of a member (ADR-0026). Only of the same organization; a trigger (0022) refuses groups. */
+export const memberRoles = vrata.table(
+	'member_roles',
+	{
+		realmId: uuid('realm_id').notNull(),
+		userId: uuid('user_id').notNull(),
+		roleId: uuid('role_id').notNull(),
+	},
+	(table) => [
+		primaryKey({
+			name: 'member_roles_pkey',
+			columns: [table.realmId, table.userId, table.roleId],
+		}),
+		foreignKey({
+			name: 'member_roles_member_fk',
+			columns: [table.realmId, table.userId],
+			foreignColumns: [realmMembers.realmId, realmMembers.userId],
+		}).onDelete('cascade'),
+		foreignKey({
+			name: 'member_roles_role_fk',
+			columns: [table.realmId, table.roleId],
+			foreignColumns: [roles.realmId, roles.id],
+		}).onDelete('cascade'),
+		index('member_roles_role_idx').on(table.roleId),
+	],
+);
+
 /** Waits for the person with this verified address. Not a secret: nothing in it lets anybody in. */
 export const realmInvitations = vrata.table(
 	'realm_invitations',
@@ -47,7 +77,10 @@ export const realmInvitations = vrata.table(
 		id: id(),
 		realmId: realmId(),
 		email: citext('email').notNull(),
+		/** As in `realm_members`. */
 		role: text('role').notNull(),
+		/** Null once the role is gone: the invitation is then worth nothing. */
+		roleId: uuid('role_id').references(() => roles.id, { onDelete: 'set null' }),
 		invitedBy: uuid('invited_by').references(() => users.id, { onDelete: 'set null' }),
 		status: text('status').notNull().default('open'),
 		createdAt: createdAt(),

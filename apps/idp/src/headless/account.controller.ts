@@ -34,7 +34,7 @@ import {
 	refusePassword,
 	withPasswordWork,
 } from '../authn/password-step.js';
-import { BUSY } from '../authn/work-limiter.js';
+import { BUSY } from '@vrata/passwords';
 import { INTERACTION_DEPS, type InteractionDeps } from '../interaction/services.js';
 import {
 	HeadlessClientGuard,

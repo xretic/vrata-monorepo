@@ -1,14 +1,14 @@
 #!/usr/bin/env node
 // SPDX-License-Identifier: Apache-2.0
-// Builds apps/idp/data/common-passwords.txt (SEC-AUTH-02) from a list of leaked passwords, most
-// common first. Run by hand when the list is updated; the source is in apps/idp/data/README.md:
+// Builds packages/passwords/data/common-passwords.txt (SEC-AUTH-02) from a list of leaked passwords, most
+// common first. Run by hand when the list is updated; the source is in packages/passwords/data/README.md:
 //
 //   node scripts/build-common-passwords.mjs <downloaded list>
 
 import { readFileSync, writeFileSync } from 'node:fs';
 
-const TARGET = 'apps/idp/data/common-passwords.txt';
-/** `COMMON_PASSWORDS` in apps/idp/src/registration/common-passwords.ts expects this many. */
+const TARGET = 'packages/passwords/data/common-passwords.txt';
+/** `COMMON_PASSWORDS` in packages/passwords/src/common-passwords.ts expects this many. */
 const ENTRIES = 100_000;
 /** The shortest password any realm can allow, and the shortest one without MFA (`@vrata/domain`). */
 const SHORTEST = 8;

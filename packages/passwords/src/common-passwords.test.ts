@@ -7,7 +7,7 @@ import { checkNewPassword } from '@vrata/domain';
 import { afterAll, describe, expect, it } from 'vitest';
 import { COMMON_PASSWORDS, loadCommonPasswords } from './common-passwords.js';
 
-const shipped = new URL('../../data/common-passwords.txt', import.meta.url);
+const shipped = new URL('../data/common-passwords.txt', import.meta.url);
 const entries = readFileSync(shipped, 'utf8').trimEnd().split('\n');
 const dir = mkdtempSync(path.join(tmpdir(), 'vrata-passwords-'));
 afterAll(() => {

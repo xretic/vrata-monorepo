@@ -7,7 +7,10 @@ import type { Avatars } from '@vrata/storage';
 
 export type ChangeAvatarResult =
 	| { readonly ok: true; readonly name: string | null }
-	| { readonly ok: false; readonly reason: 'not_a_picture' | 'not_found' | 'system_realm' };
+	| {
+			readonly ok: false;
+			readonly reason: 'not_a_picture' | 'not_found' | 'system_realm' | 'forbidden';
+	  };
 
 export interface AvatarChangerDeps {
 	readonly avatars: Avatars;

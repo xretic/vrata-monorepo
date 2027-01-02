@@ -14,6 +14,7 @@ import { ClientsController } from './manage/clients.controller.js';
 import { ADMIN_SERVICES } from './manage/http.js';
 import { MembersController } from './manage/members.controller.js';
 import { RealmsController } from './manage/realms.controller.js';
+import { RolesController } from './manage/roles.controller.js';
 import { UsersController } from './manage/users.controller.js';
 import { InvitationsController } from './me/invitations.controller.js';
 import { MeController } from './me/me.controller.js';
@@ -33,6 +34,7 @@ class V1Module {
 				UsersController,
 				AuditController,
 				AvatarsController,
+				RolesController,
 				MembersController,
 				InvitationsController,
 			],

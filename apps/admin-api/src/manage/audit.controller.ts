@@ -16,7 +16,7 @@ export class AuditController {
 	}
 
 	@Get()
-	@AdminRoute('read')
+	@AdminRoute('view_audit')
 	async query(@Param('realm') realm: unknown, @Query() query: unknown) {
 		const id = await realmId(this.#services, realm, realmSlug);
 		const { before, action, targetType, targetId, actorId, limit } = parse(auditQuery, query);

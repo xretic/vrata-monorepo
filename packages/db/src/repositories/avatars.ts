@@ -7,6 +7,7 @@ import { oidcClients, realms, users } from '../schema/index.js';
 import type { Database } from './audit.js';
 import { isSystem, type AdminActor } from './client-admin.js';
 import { withEvents } from './outbox.js';
+import { outranksUser } from './role-tree.js';
 
 export type AvatarOwner =
 	| { readonly type: 'realm' }
@@ -16,7 +17,7 @@ export type AvatarOwner =
 export type AvatarResult =
 	/** `replaced`: the file that nothing points to any more. */
 	| { readonly ok: true; readonly replaced: string | null }
-	| { readonly ok: false; readonly reason: 'not_found' | 'system_realm' };
+	| { readonly ok: false; readonly reason: 'not_found' | 'system_realm' | 'forbidden' };
 
 function tableOf(owner: AvatarOwner, realmId: string) {
 	switch (owner.type) {
@@ -53,7 +54,7 @@ export function setAvatar(
 			details,
 			...(actor.requestId === undefined ? {} : { requestId: actor.requestId }),
 		});
-		const refuse = (reason: 'not_found' | 'system_realm') => ({
+		const refuse = (reason: 'not_found' | 'system_realm' | 'forbidden') => ({
 			result: { ok: false as const, reason },
 			audit: audit('failure', { reason }),
 			events: [],
@@ -66,6 +67,13 @@ export function setAvatar(
 			.where(row)
 			.for('update');
 		if (current === undefined) return refuse('not_found');
+		// SEC-ORG-04, except for the own picture.
+		if (
+			owner.type === 'user' &&
+			owner.id !== actor.adminId &&
+			!(await outranksUser(tx, realmId, actor.adminId, owner.id))
+		)
+			return refuse('forbidden');
 		await tx.update(table).set({ avatar }).where(row);
 		return {
 			result: { ok: true, replaced: current.avatar },

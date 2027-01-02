@@ -3,7 +3,7 @@
 
 import type { PasswordAuthenticator } from '../authn/password.js';
 import type { TotpService } from '../authn/totp.js';
-import type { WorkLimiter } from '../authn/work-limiter.js';
+import type { WorkLimiter } from '@vrata/passwords';
 import type { PasswordReset } from '../registration/password-reset.js';
 import type { Registration } from '../registration/registration.js';
 import type { ProviderRegistry } from '../oidc/registry.js';

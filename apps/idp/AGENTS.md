@@ -215,7 +215,7 @@ For the `system` realm only (B1.33); any other realm gets 404.
   `401 invalid_credentials` and the link stays usable: the page offers a password reset instead.
 - Realm settings are parsed when the realm loads; invalid stored settings stop the realm from
   loading instead of falling back to defaults.
-- `loadCommonPasswords` reads `data/common-passwords.txt` (source, licence and how to update it:
+- `loadCommonPasswords` (`@vrata/passwords`) reads `data/common-passwords.txt` of that package (source, licence and how to update it:
   `data/README.md`) and adds `withPatterns` (repeats and runs, `@vrata/domain`). Without the complete
   file the idp does not start.
 

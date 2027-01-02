@@ -12,20 +12,26 @@ import {
 	NotFoundException,
 	Param,
 	Post,
+	Put,
 	Query,
 	Req,
 } from '@nestjs/common';
-import { realmCreateRequest, realmPageQuery, realmSlug } from '@vrata/contracts/admin';
+import {
+	realmCreateRequest,
+	realmPageQuery,
+	realmSlug,
+	realmUpdateRequest,
+} from '@vrata/contracts/admin';
 import type { FastifyRequest } from 'fastify';
 import { Admin, AdminRoute, type AdminPrincipal } from '../auth/admin.guard.js';
-import { permissionsOf } from '../auth/permissions.js';
-import { actorOf, InjectServices, parse, readPage, realmBody } from './http.js';
+import { permissionsOf, type Permission } from '../auth/permissions.js';
+import { actorOf, InjectServices, organizationId, parse, readPage, realmBody } from './http.js';
 import type { AdminServices } from './services.js';
 
 /** By people who are not operators, ever: nothing deletes an organization, so its name stays taken. */
 const MAX_CREATED = 3;
 
-const operatorMay = ({ access }: AdminPrincipal, permission: 'read' | 'write') =>
+const operatorMay = ({ access }: AdminPrincipal, permission: Permission) =>
 	permissionsOf({ roles: access.roles }).has(permission);
 
 @Controller('realms')
@@ -57,7 +63,27 @@ export class RealmsController {
 	@Get(':realm')
 	@AdminRoute('read')
 	async get(@Param('realm') realm: unknown, @Admin() admin: AdminPrincipal) {
+		return this.#read(parse(realmSlug, realm), admin);
+	}
+
+	/** Name, language of the e-mails, registration. `system` belongs to the installation. */
+	@Put(':realm')
+	@AdminRoute('manage_organization')
+	async update(
+		@Param('realm') realm: unknown,
+		@Body() body: unknown,
+		@Admin() admin: AdminPrincipal,
+		@Req() request: FastifyRequest,
+	) {
+		const id = await organizationId(this.#services, realm, realmSlug);
 		const slug = parse(realmSlug, realm);
+		const input = parse(realmUpdateRequest, body);
+		if (!(await this.#services.updateRealm(id, slug, input, actorOf(admin, request))))
+			throw new NotFoundException();
+		return this.#read(slug, admin);
+	}
+
+	async #read(slug: string, admin: AdminPrincipal) {
 		const [found] = await this.#services.listRealms({
 			limit: 1,
 			slug,
@@ -83,9 +109,9 @@ export class RealmsController {
 		const result = await this.#services.createRealm(
 			parse(realmCreateRequest, body),
 			actorOf(admin, request),
-			operatorMay(admin, 'write') ? undefined : MAX_CREATED,
+			operatorMay(admin, 'manage_organization') ? undefined : MAX_CREATED,
 		);
-		if (result.ok) return realmBody({ ...result.realm, role: 'owner' }, admin);
+		if (result.ok) return this.#read(result.realm.slug, admin);
 		if (result.reason === 'slug_taken') throw new ConflictException();
 		throw new HttpException('', HttpStatus.TOO_MANY_REQUESTS);
 	}

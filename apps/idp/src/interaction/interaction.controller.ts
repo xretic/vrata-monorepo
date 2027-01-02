@@ -50,7 +50,7 @@ import {
 	refusePassword,
 	withPasswordWork,
 } from '../authn/password-step.js';
-import { BUSY } from '../authn/work-limiter.js';
+import { BUSY } from '@vrata/passwords';
 import { ACR, MFA_REASONS } from '../oidc/mfa.js';
 import type { RealmProvider } from '../oidc/registry.js';
 import type { LimitedAction } from '../security/attempt-limits.js';

@@ -47,6 +47,8 @@ const BEARER = /^Bearer ([A-Za-z0-9._~+/-]+=*)$/;
 export interface AdminPrincipal extends AdminClaims {
 	/** `member`: in the realm of the path. */
 	readonly access: AdminAccess;
+	/** In the realm of the path, or as an operator. */
+	readonly granted: ReadonlySet<Permission>;
 	readonly mayCreateRealms: boolean;
 	readonly mfa: boolean;
 }
@@ -118,11 +120,12 @@ export class AdminGuard implements CanActivate {
 		principals.set(request, {
 			...claims,
 			access,
+			granted,
 			mfa,
 			// SEC-ORG-03: an owner's address stands in our mails, so it has to be theirs.
 			mayCreateRealms:
 				(this.#deps.openRegistration && access.emailVerified) ||
-				permissionsOf({ roles: access.roles }).has('write'),
+				permissionsOf({ roles: access.roles }).has('manage_organization'),
 		});
 		return true;
 	}

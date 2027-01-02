@@ -9,7 +9,7 @@ import type { RealmSettings } from '@vrata/contracts/realm-settings';
 import { hashPassword, verifyPassword } from '@vrata/crypto';
 import type { NewPassword, RequestContext, ResetResult } from '@vrata/db';
 import { checkNewPassword, type PasswordBlocklist } from '@vrata/domain';
-import { realmPasswordPolicy } from './policy.js';
+import { realmPasswordPolicy } from '@vrata/passwords';
 
 export interface PasswordResetDeps {
 	readonly blocklist: PasswordBlocklist;

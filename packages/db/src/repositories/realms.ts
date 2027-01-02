@@ -26,3 +26,12 @@ export async function findRealmBySlug(db: Database, slug: string): Promise<Realm
 		.limit(1);
 	return row;
 }
+
+/** As stored; whoever reads them validates them. */
+export async function findRealmSettings(db: Database, realmId: string): Promise<unknown> {
+	const [realm] = await db
+		.select({ settings: realms.settings })
+		.from(realms)
+		.where(eq(realms.id, realmId));
+	return realm?.settings;
+}

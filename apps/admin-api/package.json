@@ -34,6 +34,7 @@
 		"@vrata/db": "workspace:*",
 		"@vrata/extensions": "workspace:*",
 		"@vrata/logger": "workspace:*",
+		"@vrata/passwords": "workspace:*",
 		"@vrata/server": "workspace:*",
 		"@vrata/storage": "workspace:*",
 		"fastify": "^5.12.8",

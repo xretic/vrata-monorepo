@@ -7,7 +7,7 @@ import { createBlocklist, withPatterns, type PasswordBlocklist } from '@vrata/do
 /** Entries of the shipped file: with fewer, it was cut off on the way here. */
 export const COMMON_PASSWORDS = 100_000;
 /** The same relative path from src/ and from dist/. */
-const FILE = new URL('../../data/common-passwords.txt', import.meta.url);
+const FILE = new URL('../data/common-passwords.txt', import.meta.url);
 
 /**
  * The passwords nobody may choose. Throws when the file is missing, cut off or out of order: the

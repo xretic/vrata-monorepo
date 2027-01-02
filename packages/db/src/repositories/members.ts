@@ -2,19 +2,29 @@
 // The people who work in an organization (ADR-0024). Every change is audited in it, and one active owner always
 // stays: without one nobody could invite anybody, and only an operator could help.
 
-import { and, asc, eq, gt, inArray, ne, or, sql, type SQL } from 'drizzle-orm';
-import { realmInvitations, realmMembers, realms, users } from '../schema/index.js';
-import { findAdminRoles, isAdminRole, type AdminRole } from './admins.js';
+import { mayGrant, outranks } from '@vrata/domain';
+import { and, asc, eq, gt, inArray, ne, or, type SQL } from 'drizzle-orm';
+import { memberRoles, realmInvitations, realmMembers, users } from '../schema/index.js';
 import type { AuditEventInput, Database } from './audit.js';
 import type { AdminActor } from './client-admin.js';
 import { withEvents } from './outbox.js';
+import {
+	labelsOf,
+	loadRoleTree,
+	lockMembers,
+	rolesOfPeople,
+	rolesOfPerson,
+	standingOf,
+	type RoleLabel,
+} from './role-tree.js';
 
 export interface RealmMember {
 	readonly userId: string;
 	readonly email: string;
 	readonly displayName: string | null;
 	readonly avatar: string | null;
-	readonly role: AdminRole;
+	/** From the strongest. */
+	readonly roles: readonly RoleLabel[];
 	readonly joinedAt: Date;
 }
 
@@ -33,7 +43,6 @@ export async function listMembers(
 			email: users.email,
 			displayName: users.displayName,
 			avatar: users.avatar,
-			role: realmMembers.role,
 			joinedAt: realmMembers.createdAt,
 		})
 		.from(realmMembers)
@@ -46,7 +55,17 @@ export async function listMembers(
 		)
 		.orderBy(asc(realmMembers.userId))
 		.limit(page.limit);
-	return rows.flatMap(({ role, ...member }) => (isAdminRole(role) ? [{ ...member, role }] : []));
+	const tree = await loadRoleTree(db, realmId);
+	const held = await rolesOfPeople(
+		db,
+		memberRoles,
+		realmId,
+		rows.map(({ userId }) => userId),
+	);
+	return rows.map((member) => ({
+		...member,
+		roles: labelsOf(tree, held.get(member.userId) ?? []),
+	}));
 }
 
 export function memberAudit(
@@ -67,38 +86,6 @@ export function memberAudit(
 		details,
 		...(actor.requestId === undefined ? {} : { requestId: actor.requestId }),
 	};
-}
-
-/** Two owners who remove each other at once must not both succeed. */
-export async function lockMembers(tx: Database, realmId: string): Promise<void> {
-	const lock = `vrata.realm_members:${realmId}`;
-	await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${lock}, 0))`);
-}
-
-/**
- * Whether this person may manage the members now: an active owner of the organization, or among the operators.
- * The guard of admin-api has asked before, but a request can wait for `lockMembers` while they are removed. The
- * lock on their account makes disabling it wait too, and then withdraw what they did here.
- */
-export async function mayManageMembers(
-	tx: Database,
-	realmId: string,
-	userId: string,
-): Promise<boolean> {
-	const system = tx.select({ id: realms.id }).from(realms).where(eq(realms.slug, 'system'));
-	const [person] = await tx
-		.select({ id: users.id })
-		.from(users)
-		.where(
-			and(inArray(users.realmId, system), eq(users.id, userId), eq(users.status, 'active')),
-		)
-		.for('share');
-	if (person === undefined) return false;
-	const [membership] = await tx
-		.select({ role: realmMembers.role })
-		.from(realmMembers)
-		.where(and(eq(realmMembers.realmId, realmId), eq(realmMembers.userId, userId)));
-	return membership?.role === 'owner' || (await findAdminRoles(tx, userId)).includes('owner');
 }
 
 /** Closes the open invitations that match, and says which, for the audit log. */
@@ -122,21 +109,24 @@ export async function withdrawInvitations(
 	return { withdrawn: ids };
 }
 
+/** The previous version of admin-api reads this column. It knows three roles; anything but an owner may look only. */
+export const legacyRole = (isOwner: boolean) => (isOwner ? 'owner' : 'viewer');
+
 function changeMember(
 	db: Database,
 	realmId: string,
 	userId: string,
 	actor: AdminActor,
 	action: string,
-	/** What becomes of them; null takes them out. */
-	role: AdminRole | null,
+	/** The roles they have afterwards; null takes them out. */
+	roleIds: readonly string[] | null,
 ): Promise<MemberResult> {
 	const target = { type: 'member', id: userId } as const;
 	return withEvents<MemberResult>(db, async (tx) => {
 		await lockMembers(tx, realmId);
 		const them = and(eq(realmMembers.realmId, realmId), eq(realmMembers.userId, userId));
-		const [current] = await tx
-			.select({ role: realmMembers.role })
+		const [member] = await tx
+			.select({ userId: realmMembers.userId })
 			.from(realmMembers)
 			.where(them);
 		const refuse = (reason: 'forbidden' | 'not_found' | 'last_owner') => ({
@@ -144,19 +134,36 @@ function changeMember(
 			audit: memberAudit(realmId, actor, action, target, { reason }, 'failure'),
 			events: [],
 		});
-		const leaving = role === null && userId.toLowerCase() === actor.adminId.toLowerCase();
-		if (!leaving && !(await mayManageMembers(tx, realmId, actor.adminId)))
+		const tree = await loadRoleTree(tx, realmId);
+		const isSelf = userId.toLowerCase() === actor.adminId.toLowerCase();
+		const leaving = roleIds === null && isSelf;
+		const standing = await standingOf(tx, realmId, tree, actor.adminId);
+		if (!leaving && standing?.permissions.has('manage_members') !== true)
 			return refuse('forbidden');
-		if (current === undefined) return refuse('not_found');
-		if (current.role === 'owner' && role !== 'owner') {
+		if (member === undefined) return refuse('not_found');
+		const current = await rolesOfPerson(tx, memberRoles, realmId, userId);
+		const wanted = roleIds ?? [];
+		if (wanted.some((id) => tree.rankOf(id) === undefined)) return refuse('not_found');
+		const added = wanted.filter((id) => !current.includes(id));
+		const removed = current.filter((id) => !wanted.includes(id));
+		// SEC-ORG-04: only people below, except for the own lower roles; and only roles that one could have given.
+		if (
+			!leaving &&
+			(standing === undefined ||
+				!outranks(standing, tree, isSelf ? removed : current) ||
+				!added.every((id) => mayGrant(standing, tree, id)))
+		)
+			return refuse('forbidden');
+		const ownerRole = tree.order[0]?.id ?? '';
+		if (removed.includes(ownerRole)) {
 			const otherOwners = tx
-				.select({ id: realmMembers.userId })
-				.from(realmMembers)
+				.select({ id: memberRoles.userId })
+				.from(memberRoles)
 				.where(
 					and(
-						eq(realmMembers.realmId, realmId),
-						eq(realmMembers.role, 'owner'),
-						ne(realmMembers.userId, userId),
+						eq(memberRoles.realmId, realmId),
+						eq(memberRoles.roleId, ownerRole),
+						ne(memberRoles.userId, userId),
 					),
 				);
 			const others = await tx
@@ -174,7 +181,7 @@ function changeMember(
 			.from(users)
 			.where(eq(users.id, userId));
 		const closed =
-			role === 'owner'
+			removed.length === 0 && roleIds !== null
 				? {}
 				: await withdrawInvitations(
 						tx,
@@ -182,20 +189,37 @@ function changeMember(
 							eq(realmInvitations.realmId, realmId),
 							or(
 								eq(realmInvitations.invitedBy, userId),
-								role === null
+								roleIds === null
 									? inArray(realmInvitations.email, theirAddress)
 									: undefined,
 							),
 						),
 					);
-		await (role === null
-			? tx.delete(realmMembers).where(them)
-			: tx.update(realmMembers).set({ role }).where(them));
+		if (roleIds === null) await tx.delete(realmMembers).where(them);
+		else {
+			if (removed.length > 0)
+				await tx
+					.delete(memberRoles)
+					.where(
+						and(
+							eq(memberRoles.realmId, realmId),
+							eq(memberRoles.userId, userId),
+							inArray(memberRoles.roleId, removed),
+						),
+					);
+			if (added.length > 0)
+				await tx
+					.insert(memberRoles)
+					.values(added.map((roleId) => ({ realmId, userId, roleId })));
+			await tx
+				.update(realmMembers)
+				.set({ role: legacyRole(wanted.includes(ownerRole)) })
+				.where(them);
+		}
 		return {
 			result: { ok: true },
 			audit: memberAudit(realmId, actor, action, target, {
-				from: current.role,
-				...(role === null ? {} : { to: role }),
+				...(roleIds === null ? { roles: current } : { added, removed }),
 				...closed,
 			}),
 			events: [],
@@ -203,13 +227,15 @@ function changeMember(
 	});
 }
 
-export const setMemberRole = (
+/** Replaces the roles of a member. Without any they may look at the applications and the team, nothing more. */
+export const setMemberRoles = (
 	db: Database,
 	realmId: string,
 	userId: string,
-	role: AdminRole,
+	roleIds: readonly string[],
 	actor: AdminActor,
-): Promise<MemberResult> => changeMember(db, realmId, userId, actor, 'member.role_changed', role);
+): Promise<MemberResult> =>
+	changeMember(db, realmId, userId, actor, 'member.role_changed', [...new Set(roleIds)]);
 
 /** Their account stays: it is not the organization's. */
 export const removeMember = (

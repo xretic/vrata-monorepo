@@ -61,19 +61,42 @@ describe('accountFinder', () => {
 		avatar: 'x.webp',
 		sessionsRevokedAt: null,
 	};
-	const claimsOf = async (view: AccountView, pictures?: string) => {
-		const find = accountFinder(() => Promise.resolve(view), pictures);
+	const pictures = `${ISSUER}/avatars`;
+	const asked: string[] = [];
+	const site = {
+		pictures,
+		findRoles: (sub: string) => {
+			asked.push(sub);
+			return Promise.resolve(['Editor', 'Writer']);
+		},
+	};
+	const claimsOf = async (view: AccountView, scope: string, of?: typeof site) => {
+		const find = accountFinder(() => Promise.resolve(view), of);
 		const ctx = { oidc: {} } as unknown as Parameters<typeof find>[0];
-		return (await find(ctx, 'ada', undefined))?.claims('id_token', 'profile', {}, []);
+		return (await find(ctx, 'ada', undefined))?.claims('id_token', scope, {}, []);
 	};
 
 	it('gives the address of the picture, if there is one', async () => {
-		const base = `${ISSUER}/avatars`;
-		expect(await claimsOf(account, base)).toMatchObject({ picture: `${base}/x.webp` });
-		expect(await claimsOf({ ...account, avatar: null }, base)).not.toHaveProperty('picture');
+		const picture = `${pictures}/x.webp`;
+		expect(await claimsOf(account, 'openid profile', site)).toMatchObject({ picture });
+		expect(
+			await claimsOf({ ...account, avatar: null }, 'openid profile', site),
+		).not.toHaveProperty('picture');
 	});
 
-	it('SEC-FILE-03: says nothing about pictures in the realm of the console', async () => {
-		expect(await claimsOf(account)).not.toHaveProperty('picture');
+	it('gives the roles to a site that asks for them, and reads them only then', async () => {
+		asked.length = 0;
+		expect(await claimsOf(account, 'openid profile', site)).not.toHaveProperty('roles');
+		expect(asked).toEqual([]);
+		expect(await claimsOf(account, 'openid roles', site)).toMatchObject({
+			roles: ['Editor', 'Writer'],
+		});
+		expect(asked).toEqual(['ada']);
+	});
+
+	it('SEC-FILE-03: says nothing about pictures and roles in the realm of the console', async () => {
+		const claims = await claimsOf(account, 'openid profile roles');
+		expect(claims).not.toHaveProperty('picture');
+		expect(claims).not.toHaveProperty('roles');
 	});
 });

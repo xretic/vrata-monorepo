@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // ADR-0024: organizations of people. Run as the roles of the services, on the real migrations.
+import { ROLE_PERMISSIONS } from '@vrata/domain';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { findAccess } from '../src/repositories/admins.js';
+import { findAccess } from '../src/repositories/access.js';
 import {
 	answerInvitation,
 	createInvitation,
@@ -12,7 +13,7 @@ import {
 	listInvitationsFor,
 	withdrawInvitation,
 } from '../src/repositories/invitations.js';
-import { listMembers, removeMember, setMemberRole } from '../src/repositories/members.js';
+import { listMembers, removeMember, setMemberRoles } from '../src/repositories/members.js';
 import { createRealm, listRealms } from '../src/repositories/realm-admin.js';
 import { setUserStatus } from '../src/repositories/user-admin.js';
 import { createTestDatabase, type TestDatabase } from './pglite.js';
@@ -60,14 +61,49 @@ const open = async (slug: string, owner: string, maxCreated?: number) =>
 			maxCreated,
 		),
 	);
-const join = (user: string, role: string) =>
-	t.pg.query(`insert into vrata.realm_members (realm_id, user_id, role) values ($1, $2, $3)`, [
+type Name = 'owner' | 'admin' | 'viewer';
+/** The first roles of every organization (migration 0022). */
+const NAMES = { owner: 'Owner', admin: 'Administrator', viewer: 'Viewer' } as const;
+const roleId = (name: Name) =>
+	t.scalar<string>(`select id as value from vrata.roles where realm_id = $1 and name = $2`, [
 		acme,
-		user,
-		role,
+		NAMES[name],
 	]);
-const invite = (email: string, role: 'owner' | 'admin' | 'viewer', now?: Date) =>
-	admin(() => createInvitation(t.db, acme, { email, role }, by(ann), now));
+/** Past every function of ours. */
+async function demote(user: string): Promise<void> {
+	const id = await roleId('admin');
+	await t.pg.query(`update vrata.member_roles set role_id = $2 where user_id = $1`, [user, id]);
+}
+async function join(user: string, role: Name): Promise<void> {
+	const id = await roleId(role);
+	await t.pg.query(
+		`insert into vrata.realm_members (realm_id, user_id, role) values ($1, $2, 'viewer')`,
+		[acme, user],
+	);
+	await t.pg.query(
+		`insert into vrata.member_roles (realm_id, user_id, role_id) values ($1, $2, $3)`,
+		[acme, user, id],
+	);
+}
+async function giveRole(
+	db: TestDatabase['db'],
+	realm: string,
+	user: string,
+	role: Name,
+	actor: ReturnType<typeof by>,
+) {
+	return setMemberRoles(db, realm, user, [await roleId(role)], actor);
+}
+const inviteBy = async (sender: string, email: string, role: Name, now?: Date) => {
+	const id = await roleId(role);
+	return admin(() => createInvitation(t.db, acme, { email, roleId: id }, by(sender), now));
+};
+const invite = (email: string, role: Name, now?: Date) => inviteBy(ann, email, role, now);
+/** The names of the roles that somebody has in the organization; undefined for nobody of the team. */
+const rolesIn = async (user: string) =>
+	(await admin(() => listMembers(t.db, acme, { limit: 100 })))
+		.find(({ userId }) => userId === user)
+		?.roles.map(({ name }) => name);
 
 beforeAll(async () => {
 	t = await createTestDatabase();
@@ -105,11 +141,11 @@ describe('access', () => {
 
 	it('SEC-ORG-01: a member has a role in their organization and in no other', async () => {
 		const access = (id: string, slug?: string) => admin(() => findAccess(t.db, id, slug));
-		expect(await access(ann, 'acme')).toEqual({
-			roles: [],
-			emailVerified: true,
-			member: 'owner',
-		});
+		const owner = await access(ann, 'acme');
+		expect(owner).toMatchObject(nothing);
+		expect([...(owner?.member?.permissions ?? [])].sort()).toEqual(
+			[...ROLE_PERMISSIONS].sort(),
+		);
 		expect(await access(ann, 'other')).toEqual(nothing);
 		expect(await access(ann, 'system')).toEqual(nothing);
 		expect(await access(ann, 'nobody')).toEqual(nothing);
@@ -143,15 +179,15 @@ describe('access', () => {
 		const list = (memberId: string, onlyTheirs: boolean) =>
 			admin(async () =>
 				(await listRealms(t.db, { limit: 10, memberId, onlyTheirs })).map(
-					({ slug, role }) => [slug, role],
+					({ slug, member }) => [slug, member?.roles.map(({ name }) => name)],
 				),
 			);
-		expect(await list(ann, true)).toEqual([['acme', 'owner']]);
+		expect(await list(ann, true)).toEqual([['acme', ['Owner']]]);
 		expect(await list(bob, true)).toEqual([]);
 		expect(await list(ann, false)).toEqual([
-			['acme', 'owner'],
-			['other', null],
-			['system', null],
+			['acme', ['Owner']],
+			['other', undefined],
+			['system', undefined],
 		]);
 	});
 });
@@ -174,14 +210,17 @@ describe('creating an organization', () => {
 describe('members', () => {
 	const roles = () =>
 		admin(async () =>
-			(await listMembers(t.db, acme, { limit: 10 })).map(({ email, role }) => [email, role]),
+			(await listMembers(t.db, acme, { limit: 10 })).map(({ email, roles: held }) => [
+				email,
+				held.map(({ name }) => name).join(),
+			]),
 		);
 
 	it('lists them in pages', async () => {
 		await join(bob, 'viewer');
 		expect(await roles()).toEqual([
-			['ann@example.test', 'owner'],
-			['bob@example.test', 'viewer'],
+			['ann@example.test', 'Owner'],
+			['bob@example.test', 'Viewer'],
 		]);
 		const [last] = await admin(() => listMembers(t.db, acme, { limit: 1, after: ann }));
 		expect(last).toMatchObject({ userId: bob, displayName: null });
@@ -190,18 +229,18 @@ describe('members', () => {
 	it('SEC-ORG-01: an active owner always stays', async () => {
 		const last = { ok: false, reason: 'last_owner' };
 		expect(await admin(() => removeMember(t.db, acme, ann, by(ann)))).toEqual(last);
-		expect(await admin(() => setMemberRole(t.db, acme, ann, 'admin', by(ann)))).toEqual(last);
+		expect(await admin(() => giveRole(t.db, acme, ann, 'admin', by(ann)))).toEqual(last);
 		await join(bob, 'owner');
 		await t.pg.query(`update vrata.users set status = 'disabled' where id = $1`, [bob]);
 		expect(await admin(() => removeMember(t.db, acme, ann, by(ann)))).toEqual(last);
 		await t.pg.query(`update vrata.users set status = 'active' where id = $1`, [bob]);
 		expect(await admin(() => removeMember(t.db, acme, ann, by(ann)))).toEqual({ ok: true });
-		expect(await roles()).toEqual([['bob@example.test', 'owner']]);
+		expect(await roles()).toEqual([['bob@example.test', 'Owner']]);
 	});
 
 	it('SEC-DATA-05: changes and removals are audited in the organization', async () => {
 		await join(bob, 'viewer');
-		await admin(() => setMemberRole(t.db, acme, bob, 'admin', by(ann)));
+		await admin(() => giveRole(t.db, acme, bob, 'admin', by(ann)));
 		await admin(() => removeMember(t.db, acme, bob, by(ann)));
 		expect(await admin(() => removeMember(t.db, acme, bob, by(ann)))).toEqual({
 			ok: false,
@@ -224,19 +263,12 @@ describe('members', () => {
 		'SEC-ORG-02: an owner who becomes %s leaves no open invitation',
 		async (role) => {
 			await join(bob, 'owner');
-			await admin(() =>
-				createInvitation(
-					t.db,
-					acme,
-					{ email: 'bob-2@example.test', role: 'owner' },
-					by(bob),
-				),
-			);
+			expect(await inviteBy(bob, 'bob-2@example.test', 'owner')).toMatchObject({ ok: true });
 			await invite('carol@example.test', 'viewer');
 			await admin(() =>
 				role === null
 					? removeMember(t.db, acme, bob, by(ann))
-					: setMemberRole(t.db, acme, bob, role, by(ann)),
+					: giveRole(t.db, acme, bob, role, by(ann)),
 			);
 			expect(
 				(await admin(() => listInvitations(t.db, acme))).map(({ email }) => email),
@@ -247,29 +279,30 @@ describe('members', () => {
 
 describe('SEC-ORG-01: a request that waited while its sender lost the right', () => {
 	it.each([
+		['a member of the team', demote],
 		[
-			'a member of the team',
-			"update vrata.realm_members set role = 'admin' where user_id = $1",
+			'nobody',
+			(user: string) =>
+				t.pg.query('delete from vrata.realm_members where user_id = $1', [user]),
 		],
-		['nobody', 'delete from vrata.realm_members where user_id = $1'],
-		['disabled', "update vrata.users set status = 'disabled' where id = $1"],
+		[
+			'disabled',
+			(user: string) =>
+				t.pg.query("update vrata.users set status = 'disabled' where id = $1", [user]),
+		],
 	])('changes nothing: they are %s now', async (_what, change) => {
 		await join(bob, 'viewer');
 		const sent = await invite('carol@example.test', 'viewer');
 		if (!sent.ok) throw new Error(sent.reason);
-		await t.pg.query(change, [ann]);
+		await change(ann);
 		const refused = { ok: false, reason: 'forbidden' };
 		expect(await invite('ann-2@example.test', 'owner')).toEqual(refused);
-		expect(await admin(() => setMemberRole(t.db, acme, bob, 'owner', by(ann)))).toEqual(
-			refused,
-		);
+		expect(await admin(() => giveRole(t.db, acme, bob, 'owner', by(ann)))).toEqual(refused);
 		expect(await admin(() => removeMember(t.db, acme, bob, by(ann)))).toEqual(refused);
 		expect(
 			await admin(() => withdrawInvitation(t.db, acme, sent.invitation.id, by(ann))),
 		).toEqual(refused);
-		expect(await admin(() => findAccess(t.db, bob, 'acme'))).toMatchObject({
-			member: 'viewer',
-		});
+		expect(await rolesIn(bob)).toEqual(['Viewer']);
 		expect(await admin(() => listInvitations(t.db, acme))).toHaveLength(1);
 	});
 
@@ -281,7 +314,7 @@ describe('SEC-ORG-01: a request that waited while its sender lost the right', ()
 			[system, operator],
 		);
 		await join(bob, 'viewer');
-		expect(await admin(() => setMemberRole(t.db, acme, bob, 'owner', by(operator)))).toEqual({
+		expect(await admin(() => giveRole(t.db, acme, bob, 'owner', by(operator)))).toEqual({
 			ok: true,
 		});
 	});
@@ -303,17 +336,19 @@ describe('invitations', () => {
 		]);
 		expect(await t.as('vrata_worker', () => findInvitationMail(t.db, acme, id))).toMatchObject({
 			email: 'BOB@example.test',
-			role: 'admin',
 			invitedBy: 'ann@example.test',
 			realm: { slug: 'acme' },
 		});
 		expect(await admin(() => listInvitationsFor(t.db, bob))).toMatchObject([
-			{ id, realm: 'acme', role: 'admin', invitedBy: 'ann@example.test' },
+			{
+				id,
+				realm: 'acme',
+				role: { name: 'Administrator' },
+				invitedBy: 'ann@example.test',
+			},
 		]);
 		expect(await answer(bob, id)).toEqual({ ok: true, realm: 'acme' });
-		expect(await admin(() => findAccess(t.db, bob, 'acme'))).toMatchObject({
-			member: 'admin',
-		});
+		expect(await rolesIn(bob)).toEqual(['Administrator']);
 		expect(await answer(bob, id)).toEqual({ ok: false });
 		expect(await admin(() => listInvitations(t.db, acme))).toEqual([]);
 		expect(await t.as('vrata_worker', () => findInvitationMail(t.db, acme, id))).toBe(
@@ -365,9 +400,7 @@ describe('invitations', () => {
 			ok: false,
 			reason: 'already_member',
 		});
-		expect(await admin(() => findAccess(t.db, bob, 'acme'))).toMatchObject({
-			member: 'viewer',
-		});
+		expect(await rolesIn(bob)).toEqual(['Viewer']);
 	});
 
 	it('SEC-ORG-02: ends when the account of who invited is disabled, and the log says so', async () => {
@@ -381,7 +414,7 @@ describe('invitations', () => {
 	it('SEC-ORG-02: is worth nothing when who sent it may not invite any more', async () => {
 		const id = idOf(await invite('bob@example.test', 'owner'));
 		// Past every function that would have withdrawn it.
-		await t.pg.query(`update vrata.realm_members set role = 'admin' where user_id = $1`, [ann]);
+		await demote(ann);
 		expect(await answer(bob, id)).toEqual({ ok: false });
 		expect(await admin(() => findAccess(t.db, bob, 'acme'))).toEqual(nothing);
 		// They can still say no.
@@ -393,13 +426,15 @@ describe('invitations', () => {
 	it('SEC-ORG-02: an invitation to somebody who was removed does not let them back in', async () => {
 		await answer(bob, idOf(await invite('bob@example.test', 'viewer')));
 		const left = await t.scalar<string>(
-			`insert into vrata.realm_invitations (realm_id, email, role, invited_by, expires_at)
-       values ($1, 'bob@example.test', 'viewer', $2, now() + interval '1 day') returning id as value`,
-			[acme, ann],
+			`insert into vrata.realm_invitations (realm_id, email, role, role_id, invited_by, expires_at)
+       values ($1, 'bob@example.test', 'viewer', $3, $2, now() + interval '1 day') returning id as value`,
+			[acme, ann, await roleId('viewer')],
 		);
 		await admin(() => removeMember(t.db, acme, bob, by(ann)));
 		expect(await answer(bob, left)).toEqual({ ok: false });
-		expect(await details('member.removed')).toEqual([{ from: 'viewer', withdrawn: [left] }]);
+		expect(await details('member.removed')).toEqual([
+			{ roles: [await roleId('viewer')], withdrawn: [left] },
+		]);
 	});
 
 	it('SEC-AUTH-04: an organization sends only so many a day', async () => {

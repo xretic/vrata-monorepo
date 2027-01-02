@@ -11,6 +11,7 @@ import type {
 	RealmListItem,
 	RealmMember,
 	ReceivedInvitation,
+	RoleListItem,
 	UserDetails,
 	UserSummary,
 } from '@vrata/db';
@@ -79,14 +80,16 @@ export const avatarPath = (realm: string, name: string | null) =>
 export function realmBody(realm: RealmListItem, { access }: AdminPrincipal) {
 	const granted = permissionsOf({
 		roles: access.roles,
-		...(realm.role === null ? {} : { member: realm.role }),
+		...(realm.member === null ? {} : { member: realm.member }),
 	});
 	return {
 		slug: realm.slug,
 		displayName: realm.displayName,
 		avatar: avatarPath(realm.slug, realm.avatar),
 		createdAt: realm.createdAt.toISOString(),
-		role: realm.role,
+		roles: realm.member === null ? null : [...realm.member.roles],
+		locale: realm.settings.locale,
+		registrationEnabled: realm.settings.registrationEnabled,
 		permissions: [...granted].filter((one) => granted.has(requiredPermission(one, realm.slug))),
 	};
 }
@@ -96,7 +99,7 @@ export const memberBody = (member: RealmMember) => ({
 	email: member.email,
 	displayName: member.displayName,
 	avatar: avatarPath(SYSTEM_REALM, member.avatar),
-	role: member.role,
+	roles: [...member.roles],
 	joinedAt: member.joinedAt.toISOString(),
 });
 
@@ -141,6 +144,21 @@ export const userDetailsBody = (realm: string, user: UserDetails) => ({
 	...userBody(realm)(user),
 	hasPassword: user.hasPassword,
 	mfa: user.mfa,
+	roles: [...user.roles],
+});
+
+export const roleBody = (role: RoleListItem) => ({
+	id: role.id,
+	name: role.name,
+	color: role.color,
+	isOwner: role.isOwner,
+	kind: role.kind,
+	parentId: role.parentId,
+	permissions: [...role.permissions],
+	members: role.members,
+	users: role.users,
+	below: role.below,
+	grantable: role.grantable,
 });
 
 export const auditBody = (event: AuditRecord) => ({

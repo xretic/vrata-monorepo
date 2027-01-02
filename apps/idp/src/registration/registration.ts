@@ -7,7 +7,7 @@ import type { RealmSettings } from '@vrata/contracts/realm-settings';
 import { hashPassword } from '@vrata/crypto';
 import type { RequestContext } from '@vrata/db';
 import { checkNewPassword, type PasswordBlocklist } from '@vrata/domain';
-import { realmPasswordPolicy } from './policy.js';
+import { realmPasswordPolicy } from '@vrata/passwords';
 
 interface RegistrationRequest extends RequestContext {
 	readonly realmId: string;

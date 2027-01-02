@@ -216,6 +216,8 @@ const CLAIMS = Object.freeze({
 	openid: ['sub', 'acr', 'amr'],
 	profile: ['name', 'picture'],
 	email: ['email', 'email_verified'],
+	// ADR-0026: names of the user's roles in the organization, from the strongest.
+	roles: ['roles'],
 });
 
 /**
@@ -470,12 +472,13 @@ export function buildProviderConfiguration(input: RealmProviderInput): Configura
 		// SEC-PROT-03: redirect_uri is always sent and compared exactly.
 		allowOmittingSingleRegisteredRedirectUri: false,
 		clientAuthMethods: [...CLIENT_AUTH_METHODS],
-		scopes: ['openid', 'offline_access', 'profile', 'email'],
+		scopes: ['openid', 'offline_access', 'profile', 'email', 'roles'],
 		claims: {
 			...CLAIMS,
 			openid: [...CLAIMS.openid],
 			profile: [...CLAIMS.profile],
 			email: [...CLAIMS.email],
+			roles: [...CLAIMS.roles],
 		},
 		extraClientMetadata: {
 			properties: [...CLIENT_FLAGS],

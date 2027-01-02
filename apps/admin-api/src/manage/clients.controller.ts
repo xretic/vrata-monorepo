@@ -63,7 +63,7 @@ export class ClientsController {
 	}
 
 	@Post()
-	@AdminRoute('write')
+	@AdminRoute('manage_applications')
 	async create(
 		@Param('realm') realm: unknown,
 		@Body() body: unknown,
@@ -82,7 +82,7 @@ export class ClientsController {
 
 	/** Replaces the name and the pages for links in e-mails (SEC-API-06); the secret stays. */
 	@Put(':clientId')
-	@AdminRoute('write')
+	@AdminRoute('manage_applications')
 	async update(
 		@Param('realm') realm: unknown,
 		@Param('clientId') clientId: unknown,
@@ -99,7 +99,7 @@ export class ClientsController {
 	}
 
 	@Post(':clientId/secret')
-	@AdminRoute('write')
+	@AdminRoute('manage_applications')
 	async rotateSecret(
 		@Param('realm') realm: unknown,
 		@Param('clientId') clientId: unknown,

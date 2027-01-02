@@ -89,7 +89,6 @@ function setup(overrides: Overrides = {}) {
 					? undefined
 					: {
 							email: 'Bob@example.test',
-							role: 'admin',
 							invitedBy: 'ann@example.test',
 							realm: {
 								id: REALM,

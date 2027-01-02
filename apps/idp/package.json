@@ -12,8 +12,7 @@
 		}
 	},
 	"files": [
-		"dist",
-		"data"
+		"dist"
 	],
 	"scripts": {
 		"build": "tsc -p tsconfig.build.json",
@@ -35,6 +34,7 @@
 		"@vrata/domain": "workspace:*",
 		"@vrata/extensions": "workspace:*",
 		"@vrata/logger": "workspace:*",
+		"@vrata/passwords": "workspace:*",
 		"@vrata/server": "workspace:*",
 		"@vrata/storage": "workspace:*",
 		"fastify": "^5.12.8",

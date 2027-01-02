@@ -121,7 +121,7 @@ flowchart LR
   made mistakes for that account can notice that somebody signed in meanwhile.
 - The headless API never asks for a proof of work, because a site has nobody to ask ([ADR-0022](../adr/0022-headless-sign-in-api.md)).
   Its limits per site, per account and per address apply. A bot that attacks a form of a site is that site's to stop.
-- The list of common and breached passwords has 100 000 entries (`apps/idp/data`), about 11 000 of them
+- The list of common and breached passwords has 100 000 entries (`packages/passwords/data`), about 11 000 of them
   long enough for an account without MFA. A leaked password outside it is accepted until the optional
   online check exists (B2.10).
 - Single-host deployments have no HA. Documented; cluster deployment is Phase 5.

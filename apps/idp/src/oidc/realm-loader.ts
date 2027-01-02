@@ -32,6 +32,8 @@ export interface RealmLoaderDeps {
 	adapterFor(realmId: string): AdapterFactory;
 	findClient(realmId: string, clientId: string): Promise<AdapterPayload | undefined>;
 	findAccount(realmId: string, sub: string): Promise<AccountView | undefined>;
+	/** Names of the roles of a user, from the strongest (ADR-0026). */
+	findRoles(realmId: string, sub: string): Promise<readonly string[]>;
 	/** Whether the user has a confirmed second factor (B1.16). */
 	hasTotp(realmId: string, userId: string): Promise<boolean>;
 	/** Audit of a sign-out (SEC-DATA-05). */
@@ -88,7 +90,10 @@ export function createRealmLoader(
 					(sub) => deps.findAccount(realm.id, sub),
 					signInPages
 						? undefined
-						: `${realmIssuer(deps.publicAuthUrl, realm.slug)}/avatars`,
+						: {
+								pictures: `${realmIssuer(deps.publicAuthUrl, realm.slug)}/avatars`,
+								findRoles: (sub) => deps.findRoles(realm.id, sub),
+							},
 				),
 				mfa: {
 					// SEC-AUTH-11: the system realm always requires a second factor.

@@ -8,6 +8,7 @@ import {
 	ConflictException,
 	Controller,
 	Delete,
+	ForbiddenException,
 	Get,
 	NotFoundException,
 	Param,
@@ -47,7 +48,7 @@ export class AvatarsController {
 	}
 
 	@Put('realms/:realm/avatar')
-	@AdminRoute('write')
+	@AdminRoute('manage_organization')
 	setOfRealm(
 		@Param('realm') realm: unknown,
 		@Body() body: unknown,
@@ -58,7 +59,7 @@ export class AvatarsController {
 	}
 
 	@Delete('realms/:realm/avatar')
-	@AdminRoute('write')
+	@AdminRoute('manage_organization')
 	removeOfRealm(
 		@Param('realm') realm: unknown,
 		@Admin() admin: AdminPrincipal,
@@ -68,7 +69,7 @@ export class AvatarsController {
 	}
 
 	@Put('realms/:realm/clients/:clientId/avatar')
-	@AdminRoute('write')
+	@AdminRoute('manage_applications')
 	setOfClient(
 		@Param('realm') realm: unknown,
 		@Param('clientId') clientId: unknown,
@@ -80,7 +81,7 @@ export class AvatarsController {
 	}
 
 	@Delete('realms/:realm/clients/:clientId/avatar')
-	@AdminRoute('write')
+	@AdminRoute('manage_applications')
 	removeOfClient(
 		@Param('realm') realm: unknown,
 		@Param('clientId') clientId: unknown,
@@ -91,7 +92,7 @@ export class AvatarsController {
 	}
 
 	@Put('realms/:realm/users/:userId/avatar')
-	@AdminRoute('write')
+	@AdminRoute('manage_users')
 	setOfUser(
 		@Param('realm') realm: unknown,
 		@Param('userId') userId: unknown,
@@ -103,7 +104,7 @@ export class AvatarsController {
 	}
 
 	@Delete('realms/:realm/users/:userId/avatar')
-	@AdminRoute('write')
+	@AdminRoute('manage_users')
 	removeOfUser(
 		@Param('realm') realm: unknown,
 		@Param('userId') userId: unknown,
@@ -159,6 +160,7 @@ export class AvatarsController {
 		const result = await this.#services.changeAvatar(id, owner, picture, actor);
 		if (result.ok) return { avatar: avatarPath(slug, result.name) };
 		if (result.reason === 'not_a_picture') throw new BadRequestException();
+		if (result.reason === 'forbidden') throw new ForbiddenException();
 		throw result.reason === 'not_found' ? new NotFoundException() : new ConflictException();
 	}
 }

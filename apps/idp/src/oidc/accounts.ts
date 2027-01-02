@@ -39,8 +39,12 @@ function signedInAt(
  */
 export function accountFinder(
 	lookup: (sub: string) => Promise<AccountView | undefined>,
-	/** Where the pictures of this realm are; absent for the realm of the console, which shows its own. */
-	pictures?: string,
+	/** Only for an organization: the console shows pictures and roles of its people itself. */
+	site?: {
+		/** Where the pictures of this realm are. */
+		readonly pictures: string;
+		findRoles(sub: string): Promise<readonly string[]>;
+	},
 ): FindAccount {
 	return async (ctx, sub, token): Promise<Account | undefined> => {
 		const account = await lookup(sub);
@@ -50,14 +54,18 @@ export function accountFinder(
 			return undefined;
 		return {
 			accountId: account.id,
-			claims: () => ({
+			claims: async (_use, scope) => ({
 				sub: account.id,
 				email: account.email,
 				email_verified: account.emailVerified,
 				...(account.displayName === null ? {} : { name: account.displayName }),
-				...(account.avatar === null || pictures === undefined
+				...(account.avatar === null || site === undefined
 					? {}
-					: { picture: `${pictures}/${account.avatar}` }),
+					: { picture: `${site.pictures}/${account.avatar}` }),
+				// Read only for who asks: it takes two more queries.
+				...(site !== undefined && scope.split(' ').includes('roles')
+					? { roles: await site.findRoles(sub) }
+					: {}),
 			}),
 		};
 	};

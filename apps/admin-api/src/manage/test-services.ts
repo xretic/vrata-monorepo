@@ -10,8 +10,13 @@ import type {
 	PendingInvitation,
 	RealmListItem,
 	RealmMember,
+	RoleLabel,
+	RoleListItem,
+	RoleResult,
+	UserCommandResult,
 	UserDetails,
 } from '@vrata/db';
+import { ROLE_PERMISSIONS } from '@vrata/contracts/admin';
 import type { AdminServices } from './services.js';
 
 export const REALM_ID = '0190a1b2-0000-7000-8000-000000000001';
@@ -19,6 +24,20 @@ const SYSTEM_ID = '0190a1b2-0000-7000-8000-000000000002';
 const OTHER_ID = '0190a1b2-0000-7000-8000-000000000003';
 export const USER_ID = '0190a1b2-0000-7000-8000-0000000000aa';
 export const INVITATION_ID = '0190a1b2-0000-7000-8000-0000000000bb';
+export const ROLE: RoleLabel = {
+	id: '0190a1b2-0000-7000-8000-0000000000d1',
+	name: 'Editor',
+	color: '#3a7d5c',
+	isOwner: false,
+};
+export const OWNER: RoleLabel = {
+	id: '0190a1b2-0000-7000-8000-0000000000d0',
+	name: 'Owner',
+	color: null,
+	isOwner: true,
+};
+/** The fake says that they stand as high as the caller. */
+export const HIGHER_ID = '0190a1b2-0000-7000-8000-0000000000dd';
 export const AVATAR_NAME = `${'a'.repeat(43)}.webp`;
 /** The fake refuses to let them go. */
 export const LAST_OWNER_ID = '0190a1b2-0000-7000-8000-0000000000cc';
@@ -44,6 +63,7 @@ export function fakeServices() {
 		lastLoginAt: null,
 		hasPassword: true,
 		mfa: false,
+		roles: [],
 	};
 	const event: AuditRecord = {
 		id: '7',
@@ -68,16 +88,35 @@ export function fakeServices() {
 		email: 'ann@example.test',
 		displayName: null,
 		avatar: null,
-		role: 'admin',
+		roles: [ROLE],
 		joinedAt: at,
 	};
 	const invitation: PendingInvitation = {
 		id: INVITATION_ID,
 		email: 'bob@example.test',
-		role: 'viewer',
+		role: ROLE,
 		createdAt: at,
 		expiresAt: new Date('2026-12-23T10:00:00Z'),
 	};
+	const listed: RoleListItem = {
+		...ROLE,
+		kind: 'role',
+		parentId: null,
+		position: 1,
+		permissions: ['view_users'],
+		members: 1,
+		users: 0,
+		below: true,
+		grantable: true,
+	};
+	const commanded = (userId: string, revoked: number): UserCommandResult =>
+		userId === USER_ID
+			? { ok: true, revoked }
+			: { ok: false, reason: userId === HIGHER_ID ? 'forbidden' : 'not_found' };
+	const roleChanged = (roleId: string): RoleResult =>
+		roleId === ROLE.id
+			? { ok: true, id: roleId }
+			: { ok: false, reason: roleId === OWNER.id ? 'forbidden' : 'not_found' };
 	const changed = (userId: string): Promise<MemberResult> =>
 		Promise.resolve(
 			userId === LAST_OWNER_ID
@@ -115,7 +154,8 @@ export function fakeServices() {
 				displayName: input.displayName,
 				avatar: null,
 				createdAt: at,
-				role: 'owner' as const,
+				member: { permissions: ROLE_PERMISSIONS, roles: [OWNER] },
+				settings: { locale: input.locale, registrationEnabled: input.registrationEnabled },
 			};
 			realms.set(input.slug, realm);
 			return Promise.resolve({ ok: true, realm });
@@ -188,9 +228,65 @@ export function fakeServices() {
 			record('listMembers', [realmId, page]);
 			return Promise.resolve([member]);
 		},
-		setMemberRole: (realmId, userId, role, actor) => {
-			record('setMemberRole', [realmId, userId, role], actor);
+		setMemberRoles: (realmId, userId, roleIds, actor) => {
+			record('setMemberRoles', [realmId, userId, roleIds], actor);
 			return changed(userId);
+		},
+		updateUser: (realmId, userId, input, actor) => {
+			record('updateUser', [realmId, userId, input], actor);
+			if (input.email === 'taken@example.test')
+				return Promise.resolve({ ok: false, reason: 'email_taken' });
+			return Promise.resolve(commanded(userId, 0));
+		},
+		renameOwnAccount: (userId, displayName, actor) => {
+			record('renameOwnAccount', [userId, displayName], actor);
+			return Promise.resolve(true);
+		},
+		setUserPassword: (realmId, userId, password, actor) => {
+			// Not the password: nothing may record it.
+			record('setUserPassword', [realmId, userId], actor);
+			if (password === 'weak' || password === 'busy')
+				return Promise.resolve({ ok: false, reason: password });
+			return Promise.resolve(commanded(userId, 2));
+		},
+		removeUserFactors: (realmId, userId, actor) => {
+			record('removeUserFactors', [realmId, userId], actor);
+			return Promise.resolve(commanded(userId, 1));
+		},
+		updateRealm: (realmId, slug, input, actor) => {
+			record('updateRealm', [realmId, slug, input], actor);
+			return Promise.resolve(true);
+		},
+		listRoles: (realmId, adminId) => {
+			record('listRoles', [realmId, adminId]);
+			return Promise.resolve([listed]);
+		},
+		createRole: (realmId, input, actor) => {
+			record('createRole', [realmId, input], actor);
+			return Promise.resolve(
+				input.name === 'Taken'
+					? { ok: false, reason: 'name_taken' }
+					: { ok: true, id: ROLE.id },
+			);
+		},
+		updateRole: (realmId, roleId, spec, actor) => {
+			record('updateRole', [realmId, roleId, spec], actor);
+			return Promise.resolve(roleChanged(roleId));
+		},
+		deleteRole: (realmId, roleId, actor) => {
+			record('deleteRole', [realmId, roleId], actor);
+			return Promise.resolve(roleChanged(roleId));
+		},
+		arrangeRoles: (realmId, places, movedId, actor) => {
+			record('arrangeRoles', [realmId, places, movedId], actor);
+			return Promise.resolve(
+				places.length === 1 ? { ok: true, id: movedId } : { ok: false, reason: 'invalid' },
+			);
+		},
+		setUserRoles: (realmId, userId, roleIds, actor) => {
+			record('setUserRoles', [realmId, userId, roleIds], actor);
+			const result = commanded(userId, 0);
+			return Promise.resolve(result.ok ? { ok: true } : result);
 		},
 		removeMember: (realmId, userId, actor) => {
 			record('removeMember', [realmId, userId], actor);
@@ -208,7 +304,10 @@ export function fakeServices() {
 				return Promise.resolve({ ok: false, reason: 'limit' });
 			if (input.email === 'late@example.test')
 				return Promise.resolve({ ok: false, reason: 'forbidden' });
-			return Promise.resolve({ ok: true, invitation: { ...invitation, ...input } });
+			return Promise.resolve({
+				ok: true,
+				invitation: { ...invitation, email: input.email },
+			});
 		},
 		withdrawInvitation: (realmId, invitationId, actor) => {
 			record('withdrawInvitation', [realmId, invitationId], actor);
@@ -223,7 +322,7 @@ export function fakeServices() {
 					id: INVITATION_ID,
 					realm: 'acme',
 					displayName: 'Acme',
-					role: 'viewer',
+					role: ROLE,
 					invitedBy: 'ann@example.test',
 					expiresAt: invitation.expiresAt,
 				},

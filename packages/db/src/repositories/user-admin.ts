@@ -3,12 +3,27 @@
 // write is audited (SEC-DATA-05). Sessions, grants and tokens live in oidc_payloads, which
 // vrata_admin cannot touch: revocation goes through vrata.revoke_user_grants (migration 0005).
 
+import type { DomainEventInput } from '@vrata/contracts/events';
 import { and, asc, eq, gt, isNotNull, sql } from 'drizzle-orm';
-import { passwordCredentials, realmInvitations, totpCredentials, users } from '../schema/index.js';
+import {
+	passwordCredentials,
+	realmInvitations,
+	realms,
+	totpCredentials,
+	userRoles,
+	users,
+} from '../schema/index.js';
 import type { AuditEventInput, Database } from './audit.js';
 import type { AdminActor } from './client-admin.js';
 import { withdrawInvitations } from './members.js';
-import { withEvents } from './outbox.js';
+import { withEvents, type Change } from './outbox.js';
+import {
+	labelsOf,
+	loadRoleTree,
+	outranksUser,
+	rolesOfPerson,
+	type RoleLabel,
+} from './role-tree.js';
 
 export interface UserSummary {
 	readonly id: string;
@@ -24,6 +39,8 @@ export interface UserSummary {
 export interface UserDetails extends UserSummary {
 	readonly hasPassword: boolean;
 	readonly mfa: boolean;
+	/** Of the organization, from the strongest; the site reads them from the claim `roles`. */
+	readonly roles: readonly RoleLabel[];
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -125,16 +142,30 @@ export async function getUser(
 			),
 		)
 		.limit(1);
+	const roleIds = await rolesOfPerson(db, userRoles, realmId, row.id);
 	return Object.freeze({
 		...summaryOf(row),
 		hasPassword: row.hasPassword,
 		mfa: factor !== undefined,
+		roles: roleIds.length === 0 ? [] : await rolesIn(db, realmId, roleIds),
 	});
 }
 
-export type UserCommandResult =
-	| { readonly ok: true; readonly revoked: number }
-	| { readonly ok: false; readonly reason: 'not_found' };
+/** The roles of operators in `system` are no tree and are shown by `/v1/me`. */
+async function rolesIn(db: Database, realmId: string, roleIds: readonly string[]) {
+	const [realm] = await db
+		.select({ slug: realms.slug })
+		.from(realms)
+		.where(eq(realms.id, realmId));
+	return realm?.slug === 'system' ? [] : labelsOf(await loadRoleTree(db, realmId), roleIds);
+}
+
+export interface UserRefusal {
+	readonly ok: false;
+	/** `forbidden`: the user has a role at the height of the administrator's own, or above (SEC-ORG-04). */
+	readonly reason: 'not_found' | 'forbidden';
+}
+export type UserCommandResult = { readonly ok: true; readonly revoked: number } | UserRefusal;
 
 function audit(
 	realmId: string,
@@ -170,6 +201,57 @@ async function revoke(tx: Database, realmId: string, userId: string): Promise<nu
 	return row?.removed ?? 0;
 }
 
+const signedOut = (userId: string): DomainEventInput => ({
+	type: 'session.revoked',
+	payload: { userId, reason: 'admin' },
+});
+
+type RefusalOf<Result> = Extract<Result, { readonly reason: string }> | UserRefusal;
+
+/** What every change of a user has in common: it exists, the administrator stands above it, the log says so. */
+function changeUser<Result extends { readonly ok: boolean } = UserCommandResult>(
+	db: Database,
+	realmId: string,
+	userId: string,
+	action: string,
+	actor: AdminActor,
+	work: (
+		tx: Database,
+		done: (
+			result: Result,
+			details: Record<string, unknown>,
+			events: readonly DomainEventInput[],
+		) => Change<Result>,
+		refuse: (result: RefusalOf<Result>) => Change<Result | UserRefusal>,
+	) => Promise<Change<Result | UserRefusal>>,
+): Promise<Result | UserRefusal> {
+	if (!UUID.test(userId)) return Promise.resolve({ ok: false, reason: 'not_found' });
+	return withEvents<Result | UserRefusal>(db, async (tx) => {
+		const refuse = <R extends { readonly reason: string }>(result: R) => ({
+			result,
+			audit: audit(realmId, userId, action, actor, 'failure', { reason: result.reason }),
+			events: [],
+		});
+		const [row] = await tx
+			.select({ id: users.id })
+			.from(users)
+			.where(and(eq(users.realmId, realmId), eq(users.id, userId)))
+			.for('update');
+		if (row === undefined) return refuse({ ok: false, reason: 'not_found' } as const);
+		if (!(await outranksUser(tx, realmId, actor.adminId, userId)))
+			return refuse({ ok: false, reason: 'forbidden' } as const);
+		return work(
+			tx,
+			(result, details, events) => ({
+				result,
+				audit: audit(realmId, userId, action, actor, 'success', details),
+				events,
+			}),
+			refuse,
+		);
+	});
+}
+
 /**
  * Disabling also revokes every session, grant and token of the user, so a disabled user is out
  * at once (JWT access tokens for admin-api expire within 5 minutes; admin-api also re-reads the
@@ -183,34 +265,22 @@ export async function setUserStatus(
 	actor: AdminActor,
 ): Promise<UserCommandResult> {
 	const action = status === 'disabled' ? 'user.disabled' : 'user.enabled';
-	if (!UUID.test(userId)) return { ok: false, reason: 'not_found' };
-	return withEvents<UserCommandResult>(db, async (tx) => {
-		const [row] = await tx
+	return changeUser(db, realmId, userId, action, actor, async (tx, done) => {
+		await tx
 			.update(users)
 			.set({ status })
-			.where(and(eq(users.realmId, realmId), eq(users.id, userId)))
-			.returning({ id: users.id });
-		if (row === undefined) {
-			return {
-				result: { ok: false, reason: 'not_found' },
-				audit: audit(realmId, userId, action, actor, 'failure', { reason: 'not_found' }),
-				events: [],
-			};
-		}
+			.where(and(eq(users.realmId, realmId), eq(users.id, userId)));
 		const revoked = status === 'disabled' ? await revoke(tx, realmId, userId) : 0;
 		// SEC-ORG-02: whoever took over the account may have invited themselves.
 		const closed =
 			status === 'disabled'
 				? await withdrawInvitations(tx, eq(realmInvitations.invitedBy, userId))
 				: {};
-		return {
-			result: { ok: true, revoked },
-			audit: audit(realmId, userId, action, actor, 'success', { revoked, ...closed }),
-			events:
-				status === 'disabled'
-					? [{ type: 'session.revoked', payload: { userId, reason: 'admin' } }]
-					: [],
-		};
+		return done(
+			{ ok: true, revoked },
+			{ revoked, ...closed },
+			status === 'disabled' ? [signedOut(userId)] : [],
+		);
 	});
 }
 
@@ -221,26 +291,127 @@ export async function revokeUserSessions(
 	userId: string,
 	actor: AdminActor,
 ): Promise<UserCommandResult> {
-	const action = 'user.sessions_revoked';
-	if (!UUID.test(userId)) return { ok: false, reason: 'not_found' };
-	return withEvents<UserCommandResult>(db, async (tx) => {
-		const [row] = await tx
-			.select({ id: users.id })
-			.from(users)
-			.where(and(eq(users.realmId, realmId), eq(users.id, userId)))
-			.limit(1);
-		if (row === undefined) {
-			return {
-				result: { ok: false, reason: 'not_found' },
-				audit: audit(realmId, userId, action, actor, 'failure', { reason: 'not_found' }),
-				events: [],
-			};
-		}
+	return changeUser(db, realmId, userId, 'user.sessions_revoked', actor, async (tx, done) => {
 		const revoked = await revoke(tx, realmId, userId);
-		return {
-			result: { ok: true, revoked },
-			audit: audit(realmId, userId, action, actor, 'success', { revoked }),
-			events: [{ type: 'session.revoked', payload: { userId, reason: 'admin' } }],
-		};
+		return done({ ok: true, revoked }, { revoked }, [signedOut(userId)]);
+	});
+}
+
+export type UpdateUserResult =
+	{ readonly ok: true } | UserRefusal | { readonly ok: false; readonly reason: 'email_taken' };
+
+/**
+ * Changes what a user is called and how to reach them. A new address signs them out: whoever had the old one must
+ * not stay in the account. In `system` only the name changes here: another address would be another person's way in.
+ */
+export async function updateUser(
+	db: Database,
+	realmId: string,
+	userId: string,
+	input: {
+		readonly displayName: string | null;
+		readonly email: string;
+		/** The administrator vouches for the address; otherwise the user has to confirm it. */
+		readonly emailVerified: boolean;
+		/** Whoever changes the address can have the password reset: that takes `manage_credentials`. */
+		readonly mayChangeAddress: boolean;
+	},
+	actor: AdminActor,
+): Promise<UpdateUserResult> {
+	return changeUser<UpdateUserResult>(
+		db,
+		realmId,
+		userId,
+		'user.updated',
+		actor,
+		async (tx, done, refuse) => {
+			const [before] = await tx
+				.select(columns)
+				.from(users)
+				.where(and(eq(users.realmId, realmId), eq(users.id, userId)));
+			if (before === undefined) return refuse({ ok: false, reason: 'not_found' });
+			const newAddress = before.email.toLowerCase() !== input.email.toLowerCase();
+			const changesEmail =
+				before.email !== input.email ||
+				(before.emailVerifiedAt !== null) !== input.emailVerified;
+			if (changesEmail && !input.mayChangeAddress)
+				return refuse({ ok: false, reason: 'forbidden' });
+			if (changesEmail) {
+				const [row] = await tx
+					.select({
+						result: sql<string>`vrata.set_user_email(${users.realmId}, ${users.id}, ${input.email}, ${input.emailVerified})`,
+					})
+					.from(users)
+					.where(and(eq(users.realmId, realmId), eq(users.id, userId)));
+				if (row?.result === 'taken') return refuse({ ok: false, reason: 'email_taken' });
+				if (row?.result !== 'changed') return refuse({ ok: false, reason: 'forbidden' });
+			}
+			await tx
+				.update(users)
+				.set({ displayName: input.displayName })
+				.where(and(eq(users.realmId, realmId), eq(users.id, userId)));
+			if (newAddress) await revoke(tx, realmId, userId);
+			return done(
+				{ ok: true },
+				// Which fields, never what they say (SEC-DATA-03).
+				{
+					changed: [
+						...(before.displayName === input.displayName ? [] : ['displayName']),
+						...(newAddress ? ['email'] : []),
+						...((before.emailVerifiedAt !== null) === input.emailVerified
+							? []
+							: ['emailVerified']),
+					],
+				},
+				newAddress ? [signedOut(userId)] : [],
+			);
+		},
+	);
+}
+
+/** Sets a password that an administrator chose and signs the user out. Not for the people of the console. */
+export async function setUserPassword(
+	db: Database,
+	realmId: string,
+	userId: string,
+	passwordHash: string,
+	actor: AdminActor,
+): Promise<UserCommandResult> {
+	return changeUser(db, realmId, userId, 'user.password_set', actor, async (tx, done, refuse) => {
+		const [row] = await tx
+			.select({
+				done: sql<boolean>`vrata.set_user_password(${users.realmId}, ${users.id}, ${passwordHash})`,
+			})
+			.from(users)
+			.where(and(eq(users.realmId, realmId), eq(users.id, userId)));
+		if (row?.done !== true) return refuse({ ok: false, reason: 'forbidden' });
+		const revoked = await revoke(tx, realmId, userId);
+		// The worker tells the user: they should know that it was not them.
+		return done({ ok: true, revoked }, { revoked }, [
+			{ type: 'user.password_changed', payload: { userId } },
+			signedOut(userId),
+		]);
+	});
+}
+
+/** For somebody who lost their authenticator app. Not for the people of the console. */
+export async function removeUserFactors(
+	db: Database,
+	realmId: string,
+	userId: string,
+	actor: AdminActor,
+): Promise<UserCommandResult> {
+	return changeUser(db, realmId, userId, 'user.mfa_removed', actor, async (tx, done, refuse) => {
+		const [row] = await tx
+			.select({
+				removed: sql<
+					number | null
+				>`vrata.remove_user_factors(${users.realmId}, ${users.id})`,
+			})
+			.from(users)
+			.where(and(eq(users.realmId, realmId), eq(users.id, userId)));
+		if (typeof row?.removed !== 'number') return refuse({ ok: false, reason: 'forbidden' });
+		const revoked = await revoke(tx, realmId, userId);
+		return done({ ok: true, revoked }, { removed: row.removed, revoked }, [signedOut(userId)]);
 	});
 }

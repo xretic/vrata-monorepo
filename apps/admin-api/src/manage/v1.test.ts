@@ -139,9 +139,9 @@ describe('/v1/realms', () => {
 		expect(realmResponse.parse(created.json())).toMatchObject({
 			slug: 'beta',
 			displayName: 'Beta',
-			role: 'owner',
+			roles: [{ name: 'Owner' }],
 		});
-		expect(fake.calls.at(-1)).toMatchObject({
+		expect(fake.calls.at(-2)).toMatchObject({
 			method: 'createRealm',
 			args: [{ ...beta, locale: 'en' }, undefined],
 			actor: { adminId: ADMIN_ID },

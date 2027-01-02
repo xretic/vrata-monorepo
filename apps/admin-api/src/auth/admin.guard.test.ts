@@ -24,7 +24,7 @@ class ThingsController {
 	}
 
 	@Post()
-	@AdminRoute('write')
+	@AdminRoute('manage_applications')
 	create() {
 		return { created: true };
 	}
@@ -199,7 +199,16 @@ describe('admin-api permissions (fixed roles)', () => {
 		expect((await call('GET', 'me', await key.sign({ acr: 'vrata:loa:1' }))).json()).toEqual({
 			sub: ADMIN_ID,
 			roles: ['admin'],
-			permissions: ['read', 'write', 'create_realms'],
+			permissions: [
+				'read',
+				'view_users',
+				'view_audit',
+				'manage_applications',
+				'manage_users',
+				'manage_credentials',
+				'manage_organization',
+				'create_realms',
+			],
 			mfa: false,
 			account: {
 				id: ADMIN_ID,
@@ -212,6 +221,7 @@ describe('admin-api permissions (fixed roles)', () => {
 				lastLoginAt: null,
 				hasPassword: true,
 				mfa: false,
+				roles: [],
 			},
 		});
 	});

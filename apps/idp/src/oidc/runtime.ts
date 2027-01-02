@@ -13,6 +13,7 @@ import {
 	findAccount,
 	findClient,
 	findPasswordLogin,
+	findRoleNames,
 	hasConfirmedTotp,
 	findRealmBySlug,
 	loadSigningKeys,
@@ -28,14 +29,13 @@ import {
 } from '@vrata/db';
 import type { HealthContributor } from '@vrata/extensions';
 import type { Logger } from '@vrata/logger';
+import { createWorkLimiter, loadCommonPasswords, PASSWORD_WORK } from '@vrata/passwords';
 import { dependencyCheck } from '@vrata/server';
 import { createAvatars, createObjectStore, type Avatars } from '@vrata/storage';
 import type { AdapterFactory } from 'oidc-provider';
 import { createPasswordAuthenticator } from '../authn/password.js';
-import { createWorkLimiter, PASSWORD_WORK } from '../authn/work-limiter.js';
 import { AUTH_SESSION_MODEL, refuseLostConsumeRace } from './adapter.js';
 import { createTotpService } from '../authn/totp.js';
-import { loadCommonPasswords } from '../registration/common-passwords.js';
 import { createPasswordReset } from '../registration/password-reset.js';
 import { createRegistration } from '../registration/registration.js';
 import { createEmailVerification } from '../registration/verify-email.js';
@@ -207,6 +207,7 @@ export async function createOidcRuntime(
 			adapterFor,
 			findClient: (realmId, clientId) => findClient(db, keyring, realmId, clientId),
 			findAccount: (realmId, sub) => findAccount(db, realmId, sub),
+			findRoles: (realmId, sub) => findRoleNames(db, realmId, sub),
 			hasTotp: (realmId, userId) => hasConfirmedTotp(db, realmId, userId),
 			auditSignOut: (realmId, event) => appendAuditEvent(db, signOutAudit(realmId, event)),
 			auditTokenReuse: (realmId, event) =>

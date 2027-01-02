@@ -1,0 +1,38 @@
+{
+	"name": "@vrata/passwords",
+	"version": "0.0.0",
+	"private": true,
+	"description": "The rules for new passwords with the list of common ones, and the bound on argon2 work (SEC-AUTH-02, 05).",
+	"license": "Apache-2.0",
+	"type": "module",
+	"exports": {
+		".": {
+			"types": "./dist/index.d.ts",
+			"default": "./dist/index.js"
+		}
+	},
+	"files": [
+		"dist",
+		"data"
+	],
+	"scripts": {
+		"build": "tsc -p tsconfig.build.json",
+		"dev": "tsc -p tsconfig.build.json -w",
+		"lint": "eslint --max-warnings=0 .",
+		"typecheck": "tsc -p tsconfig.json --noEmit",
+		"test": "vitest run --coverage"
+	},
+	"dependencies": {
+		"@vrata/contracts": "workspace:*",
+		"@vrata/crypto": "workspace:*",
+		"@vrata/domain": "workspace:*"
+	},
+	"devDependencies": {
+		"@types/node": "^26.6.11",
+		"@vitest/coverage-v8": "^5.1.2",
+		"@vrata/eslint-config": "workspace:*",
+		"eslint": "^10.16.0",
+		"typescript": "~6.0.3",
+		"vitest": "^5.1.2"
+	}
+}

@@ -8,6 +8,7 @@ import { loadKeyringFile } from '@vrata/crypto';
 import { auditHeads, createDatabase, findAccess, loadPublicSigningKeys } from '@vrata/db';
 import type { HealthContributor } from '@vrata/extensions';
 import type { Logger } from '@vrata/logger';
+import { createPasswordSetter, createWorkLimiter, loadCommonPasswords } from '@vrata/passwords';
 import { dependencyCheck } from '@vrata/server';
 import { createAvatars, createObjectStore } from '@vrata/storage';
 import { startAuditAnchors } from './audit/anchors.js';
@@ -22,6 +23,9 @@ export interface AdminApiDeps {
 	/** Core readiness checks (database), reported next to those of extensions. */
 	readonly health?: readonly HealthContributor[];
 }
+
+/** argon2id takes 64 MiB at a time: 2 are a quarter of what the container has (SEC-AUTH-05). */
+const ADMIN_PASSWORD_WORK = { concurrency: 2, queue: 8 };
 
 export interface AdminRuntime extends AdminApiDeps {
 	close(): Promise<void>;
@@ -53,9 +57,18 @@ export function createAdminRuntime(
 			findAccess: (userId, realm) => findAccess(db, userId, realm),
 			openRegistration: config.consoleRegistration === 'open',
 		},
-		services: createAdminServices(db, keyring, createAvatars(objects), (error) => {
-			logger.warn({ err: error }, 'an unused picture stays in the storage');
-		}),
+		services: createAdminServices(
+			db,
+			keyring,
+			createAvatars(objects),
+			createPasswordSetter({
+				blocklist: loadCommonPasswords(),
+				work: createWorkLimiter(ADMIN_PASSWORD_WORK),
+			}),
+			(error) => {
+				logger.warn({ err: error }, 'an unused picture stays in the storage');
+			},
+		),
 		health: [dependencyCheck('database', () => database.ping())],
 		close: async () => {
 			await stopAnchors();

@@ -1,25 +1,23 @@
 // SPDX-License-Identifier: Apache-2.0
-// Permissions (B1.19, B1.34): fixed roles. Those of an operator (a role in the `system` realm) count for every
-// realm, those of a member for one organization (ADR-0024). Custom roles come with RBAC in Phase 3.
+// Permissions (B1.19, B1.34, ADR-0026). Operators (people with a role in the `system` realm) have fixed ones that
+// count for every realm. Members have those of their roles in one organization, which its owner makes.
 
-import type { AdminAccess, AdminRole } from '@vrata/db';
+import type { RolePermission } from '@vrata/contracts/admin';
+import { OPERATOR_ADMIN, type AdminAccess, type AdminRole } from '@vrata/db';
 
 /**
  * What a route needs, in the realm of its path or, without one, as an operator. `signed_in` is for what belongs
- * to the caller alone: any active account of the `system` realm, so the route itself must not show more.
+ * to the caller alone: any active account of the `system` realm, so the route itself must not show more. `read` is
+ * what everybody in the team has: the organization, its applications, its people and its roles.
  */
-export type Permission = 'signed_in' | 'read' | 'write' | 'manage_members' | 'manage_admins';
+export type Permission = 'signed_in' | 'read' | RolePermission | 'manage_admins';
+
+const LOOKING: readonly Permission[] = ['signed_in', 'read', 'view_users', 'view_audit'];
 
 const OPERATOR: Readonly<Record<AdminRole, readonly Permission[]>> = Object.freeze({
-	viewer: ['read'],
-	admin: ['read', 'write'],
-	owner: ['read', 'write', 'manage_members', 'manage_admins'],
-});
-
-const MEMBER: Readonly<Record<AdminRole, readonly Permission[]>> = Object.freeze({
-	viewer: ['read'],
-	admin: ['read', 'write'],
-	owner: ['read', 'write', 'manage_members'],
+	viewer: ['read', 'view_users', 'view_audit'],
+	admin: ['read', ...OPERATOR_ADMIN],
+	owner: ['read', ...OPERATOR_ADMIN, 'manage_members', 'manage_roles', 'manage_admins'],
 });
 
 export function permissionsOf({
@@ -28,7 +26,7 @@ export function permissionsOf({
 }: Pick<AdminAccess, 'roles' | 'member'>): ReadonlySet<Permission> {
 	return new Set([
 		...roles.flatMap((role) => OPERATOR[role]),
-		...(member === undefined ? [] : MEMBER[member]),
+		...(member === undefined ? [] : (['read', ...member.permissions] as const)),
 	]);
 }
 
@@ -45,7 +43,7 @@ export function requiredPermission(declared: Permission, realm: unknown): Permis
 	return isWrite(declared) && system ? 'manage_admins' : declared;
 }
 
-/** Everything but reading changes state, so it needs a second factor. */
+/** Everything but looking changes state, so it needs a second factor. */
 export function isWrite(permission: Permission): boolean {
-	return permission !== 'read' && permission !== 'signed_in';
+	return !LOOKING.includes(permission);
 }

@@ -1,8 +1,8 @@
 # Common and leaked passwords
 
-`common-passwords.txt` is what the idp refuses as a new password (SEC-AUTH-02), next to simple
+`common-passwords.txt` is what the idp and admin-api refuse as a new password (SEC-AUTH-02), next to simple
 patterns. 100 000 entries, one per line, NFKC and lower case, sorted by UTF-16 code units. The loader
-(`src/registration/common-passwords.ts`) refuses to start the idp with a file that is not exactly so.
+(`src/common-passwords.ts`) refuses to start the services with a file that is not exactly so.
 
 - **Source:** [SecLists](https://github.com/danielmiessler/SecLists),
   `Passwords/Common-Credentials/xato-net-10-million-passwords-1000000.txt`, downloaded on 2026-12-25 from

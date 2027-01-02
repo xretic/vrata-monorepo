@@ -3,7 +3,7 @@
   "info": {
     "title": "Vrata admin API",
     "version": "v1",
-    "description": "Management API of Vrata, on the internal network only.\nWithin v1 changes are additive (ADR-0016): ignore fields and values you do not know.\n`x-vrata-permission` is what an operation needs in the realm of its path: `read`, `write` or\n`manage_members`; `signed_in` is open to every active account. Whatever changes something also\nneeds a second factor (`acr` = `vrata:loa:2`), and `manage_admins` in the realm `system`.",
+    "description": "Management API of Vrata, on the internal network only.\nWithin v1 changes are additive (ADR-0016): ignore fields and values you do not know.\n`x-vrata-permission` is what an operation needs in the realm of its path: `read` for everybody in the\nteam, or a permission of one of their roles; `signed_in` is open to every active account. Whatever\nchanges something also needs a second factor (`acr` = `vrata:loa:2`), and `manage_admins` in the realm\n`system`.",
     "license": {
       "name": "Apache-2.0",
       "identifier": "Apache-2.0"
@@ -42,6 +42,49 @@
           },
           "403": {
             "$ref": "#/components/responses/forbidden"
+          }
+        }
+      },
+      "put": {
+        "operationId": "updateMe",
+        "summary": "Changes the name of the caller.",
+        "x-vrata-permission": "signed_in",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OwnProfile"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Changes the name of the caller.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Me"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/invalid_request"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/forbidden"
+          },
+          "413": {
+            "$ref": "#/components/responses/request_too_large"
+          },
+          "415": {
+            "$ref": "#/components/responses/unsupported_media_type"
           }
         }
       }
@@ -243,6 +286,62 @@
             "$ref": "#/components/responses/not_found"
           }
         }
+      },
+      "put": {
+        "operationId": "updateRealm",
+        "summary": "Changes the name of an organization, the language of its e-mails and registration.",
+        "x-vrata-permission": "manage_organization",
+        "parameters": [
+          {
+            "name": "realm",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,62}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RealmUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Changes the name of an organization, the language of its e-mails and registration.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Realm"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/invalid_request"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/not_found"
+          },
+          "413": {
+            "$ref": "#/components/responses/request_too_large"
+          },
+          "415": {
+            "$ref": "#/components/responses/unsupported_media_type"
+          }
+        }
       }
     },
     "/v1/realms/{realm}/clients": {
@@ -309,7 +408,7 @@
       "post": {
         "operationId": "createClient",
         "summary": "Creates an application: the backend of a site. Its secret is shown only in this answer.",
-        "x-vrata-permission": "write",
+        "x-vrata-permission": "manage_applications",
         "parameters": [
           {
             "name": "realm",
@@ -435,7 +534,7 @@
       "put": {
         "operationId": "updateClient",
         "summary": "Replaces the name and the pages of the site that links in e-mails lead to. They get one-time tokens in the URL fragment.",
-        "x-vrata-permission": "write",
+        "x-vrata-permission": "manage_applications",
         "parameters": [
           {
             "name": "realm",
@@ -521,7 +620,7 @@
       "post": {
         "operationId": "rotateClientSecret",
         "summary": "Creates a new secret, shown only in this answer. The old one stops working within a minute.",
-        "x-vrata-permission": "write",
+        "x-vrata-permission": "manage_applications",
         "parameters": [
           {
             "name": "realm",
@@ -591,7 +690,7 @@
       "get": {
         "operationId": "searchUsers",
         "summary": "Users of a realm, optionally by the beginning of the e-mail address.",
-        "x-vrata-permission": "read",
+        "x-vrata-permission": "view_users",
         "parameters": [
           {
             "name": "realm",
@@ -663,7 +762,7 @@
       "get": {
         "operationId": "getUser",
         "summary": "One user.",
-        "x-vrata-permission": "read",
+        "x-vrata-permission": "view_users",
         "parameters": [
           {
             "name": "realm",
@@ -708,13 +807,97 @@
             "$ref": "#/components/responses/not_found"
           }
         }
+      },
+      "put": {
+        "operationId": "updateUser",
+        "summary": "Changes the name and the address of a user. Another address needs `manage_credentials` and signs them out; in the realm `system` it is refused.",
+        "x-vrata-permission": "manage_users",
+        "parameters": [
+          {
+            "name": "realm",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,62}$"
+            }
+          },
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UserUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Changes the name and the address of a user. Another address needs `manage_credentials` and signs them out; in the realm `system` it is refused.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/User"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/invalid_request"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/not_found"
+          },
+          "409": {
+            "description": "The address belongs to another user.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "const": "conflict"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "413": {
+            "$ref": "#/components/responses/request_too_large"
+          },
+          "415": {
+            "$ref": "#/components/responses/unsupported_media_type"
+          }
+        }
       }
     },
     "/v1/realms/{realm}/users/{userId}/disable": {
       "post": {
         "operationId": "disableUser",
         "summary": "Disables a user and ends all their sessions, grants and tokens.",
-        "x-vrata-permission": "write",
+        "x-vrata-permission": "manage_users",
         "parameters": [
           {
             "name": "realm",
@@ -784,7 +967,7 @@
       "post": {
         "operationId": "enableUser",
         "summary": "Enables a disabled user.",
-        "x-vrata-permission": "write",
+        "x-vrata-permission": "manage_users",
         "parameters": [
           {
             "name": "realm",
@@ -835,7 +1018,7 @@
       "post": {
         "operationId": "revokeUserSessions",
         "summary": "Ends all sessions, grants and tokens of a user.",
-        "x-vrata-permission": "write",
+        "x-vrata-permission": "manage_users",
         "parameters": [
           {
             "name": "realm",
@@ -886,7 +1069,7 @@
       "get": {
         "operationId": "queryAudit",
         "summary": "Audit events of a realm, newest first.",
-        "x-vrata-permission": "read",
+        "x-vrata-permission": "view_audit",
         "parameters": [
           {
             "name": "realm",
@@ -983,7 +1166,7 @@
     "/v1/realms/{realm}/members": {
       "get": {
         "operationId": "listMembers",
-        "summary": "People who work in an organization, with their role.",
+        "summary": "People who work in an organization, with their roles.",
         "x-vrata-permission": "read",
         "parameters": [
           {
@@ -1018,7 +1201,7 @@
         ],
         "responses": {
           "200": {
-            "description": "People who work in an organization, with their role.",
+            "description": "People who work in an organization, with their roles.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1045,7 +1228,7 @@
     "/v1/realms/{realm}/members/{userId}": {
       "put": {
         "operationId": "updateMember",
-        "summary": "Gives a member another role.",
+        "summary": "Replaces the roles of a member. Only roles and people below the caller.",
         "x-vrata-permission": "manage_members",
         "parameters": [
           {
@@ -1072,14 +1255,14 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/MemberUpdate"
+                "$ref": "#/components/schemas/RolesUpdate"
               }
             }
           }
         },
         "responses": {
           "200": {
-            "description": "Gives a member another role.",
+            "description": "Replaces the roles of a member. Only roles and people below the caller.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1554,11 +1737,557 @@
         }
       }
     },
+    "/v1/realms/{realm}/users/{userId}/password": {
+      "put": {
+        "operationId": "setUserPassword",
+        "summary": "Sets the password of a user, signs them out and tells them by e-mail.",
+        "x-vrata-permission": "manage_credentials",
+        "parameters": [
+          {
+            "name": "realm",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,62}$"
+            }
+          },
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UserPassword"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Sets the password of a user, signs them out and tells them by e-mail.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserSessionsRevoked"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/invalid_request"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/not_found"
+          },
+          "413": {
+            "$ref": "#/components/responses/request_too_large"
+          },
+          "415": {
+            "$ref": "#/components/responses/unsupported_media_type"
+          },
+          "422": {
+            "description": "The password is too short, too long or a common one.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WeakPassword"
+                }
+              }
+            }
+          },
+          "503": {
+            "$ref": "#/components/responses/service_unavailable"
+          }
+        }
+      }
+    },
+    "/v1/realms/{realm}/users/{userId}/mfa": {
+      "delete": {
+        "operationId": "removeUserFactors",
+        "summary": "Removes the authenticator app of a user and signs them out.",
+        "x-vrata-permission": "manage_credentials",
+        "parameters": [
+          {
+            "name": "realm",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,62}$"
+            }
+          },
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Removes the authenticator app of a user and signs them out.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserSessionsRevoked"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/invalid_request"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/not_found"
+          }
+        }
+      }
+    },
+    "/v1/realms/{realm}/users/{userId}/roles": {
+      "put": {
+        "operationId": "setUserRoles",
+        "summary": "Replaces the roles of a user, which the site reads from the claim `roles`.",
+        "x-vrata-permission": "manage_users",
+        "parameters": [
+          {
+            "name": "realm",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,62}$"
+            }
+          },
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RolesUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Replaces the roles of a user, which the site reads from the claim `roles`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberChanged"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/invalid_request"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/not_found"
+          },
+          "413": {
+            "$ref": "#/components/responses/request_too_large"
+          },
+          "415": {
+            "$ref": "#/components/responses/unsupported_media_type"
+          }
+        }
+      }
+    },
+    "/v1/realms/{realm}/roles": {
+      "get": {
+        "operationId": "listRoles",
+        "summary": "Roles and groups of roles of an organization, from the strongest.",
+        "x-vrata-permission": "read",
+        "parameters": [
+          {
+            "name": "realm",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,62}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Roles and groups of roles of an organization, from the strongest.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RolePage"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/invalid_request"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/not_found"
+          }
+        }
+      },
+      "post": {
+        "operationId": "createRole",
+        "summary": "Creates a role or a group of roles at the bottom.",
+        "x-vrata-permission": "manage_roles",
+        "parameters": [
+          {
+            "name": "realm",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,62}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RoleCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Creates a role or a group of roles at the bottom.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoleChanged"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/invalid_request"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/not_found"
+          },
+          "409": {
+            "description": "The name is taken, or there are 100 already.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "const": "conflict"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "413": {
+            "$ref": "#/components/responses/request_too_large"
+          },
+          "415": {
+            "$ref": "#/components/responses/unsupported_media_type"
+          }
+        }
+      }
+    },
+    "/v1/realms/{realm}/roles/{roleId}": {
+      "put": {
+        "operationId": "updateRole",
+        "summary": "Changes a role below the caller, with permissions that the caller has.",
+        "x-vrata-permission": "manage_roles",
+        "parameters": [
+          {
+            "name": "realm",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,62}$"
+            }
+          },
+          {
+            "name": "roleId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RoleUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Changes a role below the caller, with permissions that the caller has.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoleChanged"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/invalid_request"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/not_found"
+          },
+          "409": {
+            "description": "The name is taken, or it is the role of the owner.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "const": "conflict"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "413": {
+            "$ref": "#/components/responses/request_too_large"
+          },
+          "415": {
+            "$ref": "#/components/responses/unsupported_media_type"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteRole",
+        "summary": "Deletes a role below the caller. What was inside moves to where it was.",
+        "x-vrata-permission": "manage_roles",
+        "parameters": [
+          {
+            "name": "realm",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,62}$"
+            }
+          },
+          {
+            "name": "roleId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Deletes a role below the caller. What was inside moves to where it was.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoleChanged"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/invalid_request"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/not_found"
+          },
+          "409": {
+            "description": "It is the role of the owner.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "const": "conflict"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/realms/{realm}/role-order": {
+      "put": {
+        "operationId": "arrangeRoles",
+        "summary": "Puts the roles and groups below the caller in another order, or into each other.",
+        "x-vrata-permission": "manage_roles",
+        "parameters": [
+          {
+            "name": "realm",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,62}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RoleOrder"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Puts the roles and groups below the caller in another order, or into each other.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoleChanged"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/invalid_request"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/not_found"
+          },
+          "409": {
+            "description": "The list is not the stored one any more, or puts a role inside itself.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "const": "conflict"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "413": {
+            "$ref": "#/components/responses/request_too_large"
+          },
+          "415": {
+            "$ref": "#/components/responses/unsupported_media_type"
+          }
+        }
+      }
+    },
     "/v1/realms/{realm}/avatar": {
       "put": {
         "operationId": "setRealmAvatar",
         "summary": "Replaces the picture of an organization.",
-        "x-vrata-permission": "write",
+        "x-vrata-permission": "manage_organization",
         "parameters": [
           {
             "name": "realm",
@@ -1614,7 +2343,7 @@
       "delete": {
         "operationId": "removeRealmAvatar",
         "summary": "Removes the picture of an organization.",
-        "x-vrata-permission": "write",
+        "x-vrata-permission": "manage_organization",
         "parameters": [
           {
             "name": "realm",
@@ -1656,7 +2385,7 @@
       "put": {
         "operationId": "setClientAvatar",
         "summary": "Replaces the picture of an application.",
-        "x-vrata-permission": "write",
+        "x-vrata-permission": "manage_applications",
         "parameters": [
           {
             "name": "realm",
@@ -1740,7 +2469,7 @@
       "delete": {
         "operationId": "removeClientAvatar",
         "summary": "Removes the picture of an application.",
-        "x-vrata-permission": "write",
+        "x-vrata-permission": "manage_applications",
         "parameters": [
           {
             "name": "realm",
@@ -1810,7 +2539,7 @@
       "put": {
         "operationId": "setUserAvatar",
         "summary": "Replaces the picture of a user.",
-        "x-vrata-permission": "write",
+        "x-vrata-permission": "manage_users",
         "parameters": [
           {
             "name": "realm",
@@ -1875,7 +2604,7 @@
       "delete": {
         "operationId": "removeUserAvatar",
         "summary": "Removes the picture of a user.",
-        "x-vrata-permission": "write",
+        "x-vrata-permission": "manage_users",
         "parameters": [
           {
             "name": "realm",
@@ -2153,6 +2882,25 @@
                 "error": {
                   "type": "string",
                   "const": "unsupported_media_type"
+                }
+              },
+              "required": [
+                "error"
+              ]
+            }
+          }
+        }
+      },
+      "service_unavailable": {
+        "description": "Too many such requests at once; try again.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "properties": {
+                "error": {
+                  "type": "string",
+                  "const": "service_unavailable"
                 }
               },
               "required": [
@@ -2595,11 +3343,37 @@
             "type": "string"
           },
           "role": {
-            "type": "string",
-            "enum": [
-              "owner",
-              "admin",
-              "viewer"
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "color": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "isOwner": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "id",
+                  "name",
+                  "color",
+                  "isOwner"
+                ]
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "createdAt": {
@@ -2639,11 +3413,7 @@
           },
           "role": {
             "type": "string",
-            "enum": [
-              "owner",
-              "admin",
-              "viewer"
-            ]
+            "format": "uuid"
           }
         },
         "required": [
@@ -2668,11 +3438,37 @@
                   "type": "string"
                 },
                 "role": {
-                  "type": "string",
-                  "enum": [
-                    "owner",
-                    "admin",
-                    "viewer"
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "color": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "isOwner": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name",
+                        "color",
+                        "isOwner"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
                   ]
                 },
                 "createdAt": {
@@ -2780,6 +3576,36 @@
                   },
                   "mfa": {
                     "type": "boolean"
+                  },
+                  "roles": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "color": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "isOwner": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name",
+                        "color",
+                        "isOwner"
+                      ]
+                    }
                   }
                 },
                 "required": [
@@ -2792,7 +3618,8 @@
                   "createdAt",
                   "lastLoginAt",
                   "hasPassword",
-                  "mfa"
+                  "mfa",
+                  "roles"
                 ]
               },
               {
@@ -2848,13 +3675,35 @@
                     "null"
                   ]
                 },
-                "role": {
-                  "type": "string",
-                  "enum": [
-                    "owner",
-                    "admin",
-                    "viewer"
-                  ]
+                "roles": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "color": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "isOwner": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "name",
+                      "color",
+                      "isOwner"
+                    ]
+                  }
                 },
                 "joinedAt": {
                   "type": "string",
@@ -2866,7 +3715,7 @@
                 "email",
                 "displayName",
                 "avatar",
-                "role",
+                "roles",
                 "joinedAt"
               ]
             }
@@ -2883,20 +3732,24 @@
           "next"
         ]
       },
-      "MemberUpdate": {
+      "OwnProfile": {
         "type": "object",
         "properties": {
-          "role": {
-            "type": "string",
-            "enum": [
-              "owner",
-              "admin",
-              "viewer"
+          "displayName": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              {
+                "type": "null"
+              }
             ]
           }
         },
         "required": [
-          "role"
+          "displayName"
         ],
         "additionalProperties": false
       },
@@ -2919,20 +3772,70 @@
             "type": "string",
             "format": "date-time"
           },
-          "role": {
+          "roles": {
             "anyOf": [
               {
-                "type": "string",
-                "enum": [
-                  "owner",
-                  "admin",
-                  "viewer"
-                ]
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "color": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "isOwner": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "color",
+                    "isOwner"
+                  ]
+                }
               },
               {
                 "type": "null"
               }
             ]
+          },
+          "locale": {
+            "type": "string",
+            "enum": [
+              "en",
+              "cs",
+              "de",
+              "es",
+              "fr",
+              "id",
+              "it",
+              "nl",
+              "pl",
+              "pt",
+              "ro",
+              "vi",
+              "tr",
+              "ru",
+              "uk",
+              "ar",
+              "hi",
+              "zh",
+              "ja",
+              "ko"
+            ]
+          },
+          "registrationEnabled": {
+            "type": "boolean"
           },
           "permissions": {
             "type": "array",
@@ -2946,7 +3849,9 @@
           "displayName",
           "avatar",
           "createdAt",
-          "role",
+          "roles",
+          "locale",
+          "registrationEnabled",
           "permissions"
         ]
       },
@@ -2963,6 +3868,10 @@
             "minLength": 1,
             "maxLength": 100,
             "description": "Shown in e-mails. No web or e-mail address, and not Vrata itself."
+          },
+          "registrationEnabled": {
+            "type": "boolean",
+            "description": "Whether anybody may register."
           },
           "locale": {
             "default": "en",
@@ -2989,10 +3898,6 @@
               "ja",
               "ko"
             ]
-          },
-          "registrationEnabled": {
-            "type": "boolean",
-            "description": "Whether anybody may register. Permanent for now; without it the organization gets no users."
           },
           "session": {
             "type": "object",
@@ -3047,20 +3952,70 @@
                   "type": "string",
                   "format": "date-time"
                 },
-                "role": {
+                "roles": {
                   "anyOf": [
                     {
-                      "type": "string",
-                      "enum": [
-                        "owner",
-                        "admin",
-                        "viewer"
-                      ]
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "color": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "isOwner": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "color",
+                          "isOwner"
+                        ]
+                      }
                     },
                     {
                       "type": "null"
                     }
                   ]
+                },
+                "locale": {
+                  "type": "string",
+                  "enum": [
+                    "en",
+                    "cs",
+                    "de",
+                    "es",
+                    "fr",
+                    "id",
+                    "it",
+                    "nl",
+                    "pl",
+                    "pt",
+                    "ro",
+                    "vi",
+                    "tr",
+                    "ru",
+                    "uk",
+                    "ar",
+                    "hi",
+                    "zh",
+                    "ja",
+                    "ko"
+                  ]
+                },
+                "registrationEnabled": {
+                  "type": "boolean"
                 },
                 "permissions": {
                   "type": "array",
@@ -3074,7 +4029,9 @@
                 "displayName",
                 "avatar",
                 "createdAt",
-                "role",
+                "roles",
+                "locale",
+                "registrationEnabled",
                 "permissions"
               ]
             }
@@ -3090,6 +4047,52 @@
           "items",
           "next"
         ]
+      },
+      "RealmUpdate": {
+        "type": "object",
+        "properties": {
+          "displayName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "Shown in e-mails. No web or e-mail address, and not Vrata itself."
+          },
+          "registrationEnabled": {
+            "type": "boolean",
+            "description": "Whether anybody may register."
+          },
+          "locale": {
+            "type": "string",
+            "enum": [
+              "en",
+              "cs",
+              "de",
+              "es",
+              "fr",
+              "id",
+              "it",
+              "nl",
+              "pl",
+              "pt",
+              "ro",
+              "vi",
+              "tr",
+              "ru",
+              "uk",
+              "ar",
+              "hi",
+              "zh",
+              "ja",
+              "ko"
+            ]
+          }
+        },
+        "required": [
+          "displayName",
+          "registrationEnabled",
+          "locale"
+        ],
+        "additionalProperties": false
       },
       "ReceivedInvitationPage": {
         "type": "object",
@@ -3119,11 +4122,30 @@
                   ]
                 },
                 "role": {
-                  "type": "string",
-                  "enum": [
-                    "owner",
-                    "admin",
-                    "viewer"
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "color": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "isOwner": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "color",
+                    "isOwner"
                   ]
                 },
                 "invitedBy": {
@@ -3157,6 +4179,267 @@
           "items",
           "next"
         ]
+      },
+      "RoleChanged": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "RoleCreate": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "role",
+              "group"
+            ]
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 50
+          },
+          "color": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^#[0-9a-f]{6}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "permissions": {
+            "maxItems": 8,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "view_users",
+                "view_audit",
+                "manage_applications",
+                "manage_users",
+                "manage_credentials",
+                "manage_members",
+                "manage_roles",
+                "manage_organization"
+              ]
+            }
+          }
+        },
+        "required": [
+          "kind",
+          "name",
+          "color",
+          "permissions"
+        ],
+        "additionalProperties": false
+      },
+      "RoleOrder": {
+        "type": "object",
+        "properties": {
+          "moved": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "roles": {
+            "minItems": 1,
+            "maxItems": 100,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "parentId": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "parentId"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "moved",
+          "roles"
+        ],
+        "additionalProperties": false
+      },
+      "RolePage": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "color": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "isOwner": {
+                  "type": "boolean"
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "role",
+                    "group"
+                  ]
+                },
+                "parentId": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "permissions": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "members": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "users": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "below": {
+                  "type": "boolean"
+                },
+                "grantable": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "color",
+                "isOwner",
+                "kind",
+                "parentId",
+                "permissions",
+                "members",
+                "users",
+                "below",
+                "grantable"
+              ]
+            }
+          },
+          "next": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "next"
+        ]
+      },
+      "RoleUpdate": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 50
+          },
+          "color": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^#[0-9a-f]{6}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "permissions": {
+            "maxItems": 8,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "view_users",
+                "view_audit",
+                "manage_applications",
+                "manage_users",
+                "manage_credentials",
+                "manage_members",
+                "manage_roles",
+                "manage_organization"
+              ]
+            }
+          }
+        },
+        "required": [
+          "name",
+          "color",
+          "permissions"
+        ],
+        "additionalProperties": false
+      },
+      "RolesUpdate": {
+        "type": "object",
+        "properties": {
+          "roles": {
+            "maxItems": 100,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        },
+        "required": [
+          "roles"
+        ],
+        "additionalProperties": false
       },
       "User": {
         "type": "object",
@@ -3210,6 +4493,36 @@
           },
           "mfa": {
             "type": "boolean"
+          },
+          "roles": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "color": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "isOwner": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "color",
+                "isOwner"
+              ]
+            }
           }
         },
         "required": [
@@ -3222,7 +4535,8 @@
           "createdAt",
           "lastLoginAt",
           "hasPassword",
-          "mfa"
+          "mfa",
+          "roles"
         ]
       },
       "UserPage": {
@@ -3302,6 +4616,20 @@
           "next"
         ]
       },
+      "UserPassword": {
+        "type": "object",
+        "properties": {
+          "password": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4096
+          }
+        },
+        "required": [
+          "password"
+        ],
+        "additionalProperties": false
+      },
       "UserSessionsRevoked": {
         "type": "object",
         "properties": {
@@ -3313,6 +4641,48 @@
         },
         "required": [
           "revoked"
+        ]
+      },
+      "UserUpdate": {
+        "type": "object",
+        "properties": {
+          "displayName": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "email": {
+            "type": "string",
+            "maxLength": 254
+          },
+          "emailVerified": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "displayName",
+          "email",
+          "emailVerified"
+        ],
+        "additionalProperties": false
+      },
+      "WeakPassword": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "string",
+            "const": "weak_password"
+          }
+        },
+        "required": [
+          "error"
         ]
       }
     }

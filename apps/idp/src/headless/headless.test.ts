@@ -11,7 +11,7 @@ import type { AdapterPayload } from 'oidc-provider';
 import { createBlocklist } from '@vrata/domain';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createPasswordAuthenticator } from '../authn/password.js';
-import { BUSY } from '../authn/work-limiter.js';
+import { BUSY } from '@vrata/passwords';
 import { createIdpApps, type IdpApps } from '../bootstrap.js';
 import type { LimitEvent, LoginEvent } from '../interaction/services.js';
 import { createProviderRegistry } from '../oidc/registry.js';

@@ -110,12 +110,23 @@ describe('organizations of people (ADR-0024)', () => {
 		return { id, email };
 	};
 	const own = async (realm: string, people: readonly { id: string }[]) => {
-		for (const { id } of people)
+		for (const { id } of people) {
 			await owner.query(
 				`insert into vrata.realm_members (realm_id, user_id, role) values ($1, $2, 'owner')`,
 				[realm, id],
 			);
+			await owner.query(
+				`insert into vrata.member_roles (realm_id, user_id, role_id)
+         select realm_id, $2, id from vrata.roles where realm_id = $1 and is_owner`,
+				[realm, id],
+			);
+		}
 	};
+	const roleId = (realm: string, name: 'Owner' | 'Viewer') =>
+		scalar<string>(`select id as value from vrata.roles where realm_id = $1 and name = $2`, [
+			realm,
+			name,
+		]);
 
 	it('SEC-ORG-01: of two owners who remove each other one stays', async () => {
 		for (let round = 0; round < 10; round += 1) {
@@ -135,13 +146,14 @@ describe('organizations of people (ADR-0024)', () => {
 		const realm = await newRealm();
 		const [ann, bob] = [await person(), await person()];
 		await own(realm, [ann, bob]);
+		const role = await roleId(realm, 'Owner');
 		await race<unknown>(8, (index) =>
 			index === 3
 				? removeMember(admin.db, realm, bob.id, by(ann.id))
 				: createInvitation(
 						admin.db,
 						realm,
-						{ email: `bob-${String(index)}@example.test`, role: 'owner' },
+						{ email: `bob-${String(index)}@example.test`, roleId: role },
 						by(bob.id),
 					),
 		);
@@ -153,13 +165,14 @@ describe('organizations of people (ADR-0024)', () => {
 		const realm = await newRealm();
 		const [ann, bob] = [await person(), await person()];
 		await own(realm, [ann, bob]);
+		const role = await roleId(realm, 'Owner');
 		await race<unknown>(8, (index) =>
 			index === 3
 				? setUserStatus(admin.db, system, bob.id, 'disabled', by(ann.id))
 				: createInvitation(
 						admin.db,
 						realm,
-						{ email: `bob-${String(index)}@example.test`, role: 'owner' },
+						{ email: `bob-${String(index)}@example.test`, roleId: role },
 						by(bob.id),
 					),
 		);
@@ -174,7 +187,7 @@ describe('organizations of people (ADR-0024)', () => {
 		const sent = await createInvitation(
 			admin.db,
 			realm,
-			{ email: bob.email, role: 'viewer' },
+			{ email: bob.email, roleId: await roleId(realm, 'Viewer') },
 			by(ann.id),
 		);
 		if (!sent.ok) throw new Error(sent.reason);
