@@ -13,6 +13,7 @@
 | BFF session encryption keys | console, login | `.secrets/console_session_key`, `.secrets/account_session_key` | Docker secret | 90 days, key list |
 | Upstream IdP client secrets | idp (via DB, `_enc`) | admin enters | admin enters | per provider |
 | Signing keys | idp (via DB, `_enc`) | generated | generated | 90 days automatic |
+| S3 access key (only with `VRATA_STORAGE=s3`) | idp, admin-api | — (a local folder) | AWS IAM, limited to `avatars/*` of one bucket | yearly, or after a leak |
 | TLS certificates | Caddy | mkcert | ACME (Let's Encrypt) automatic | automatic |
 
 ## Rules

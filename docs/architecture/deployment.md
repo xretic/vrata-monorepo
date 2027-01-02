@@ -45,6 +45,16 @@ Networks: `edge` (Caddy only), `app` (Caddy + apps), `data` (apps + Postgres + V
 - Secrets are read from files (`*_FILE` variables pointing to `/run/secrets/...`), never
   from plain environment variables in production. See [secrets.md](../security/secrets.md).
 
+## Pictures
+
+idp and admin-api share the volume `media` (`VRATA_STORAGE_DIR`, `/data/media` in the images); the idp mounts it read-only.
+Include it in the backup together with the database ([ADR-0025](../adr/0025-object-storage-for-pictures.md)).
+
+For several servers, keep them in a private S3 bucket: add `-f compose.s3.yaml` and set `VRATA_S3_BUCKET`, `VRATA_S3_REGION`
+and `VRATA_S3_ACCESS_KEY_ID`, with the secret key in `/etc/vrata/secrets/s3_secret_access_key`. `VRATA_S3_ENDPOINT` names another
+server with the same protocol; it needs a public address and `https`. To move, copy the folder `avatars` into the bucket
+with the same paths.
+
 ## The console client
 
 The console signs its users in like any other application, as the OIDC client `console` of the `system`

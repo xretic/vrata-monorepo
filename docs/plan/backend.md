@@ -128,9 +128,9 @@ See [team-workflow.md](team-workflow.md) for zones.
 
 | ID | Task | Owner | Notes |
 |---|---|---|---|
-| B3.1 | Realm CRUD + settings schema (password/MFA policy, TTLs, registration on/off, allowed social providers) | M+C | provider cache invalidation on change |
+| B3.1 | Realm CRUD + settings schema (password/MFA policy, TTLs, registration on/off, allowed social providers) | M+C | provider cache invalidation on change. Done: name, picture, language of e-mails, registration (`PUT /v1/realms/{realm}`) |
 | B3.2 🔴 | PostgreSQL row-level security on `realm_id` for `vrata_admin`; `SET LOCAL` per transaction | M | cross-realm leakage test suite |
-| B3.3 | RBAC: realm roles, client roles, groups; claim mappers (roles → token claims, user attributes → claims) | M+C | |
+| B3.3 | RBAC: realm roles, client roles, groups; claim mappers (roles → token claims, user attributes → claims) | M+C | Done: roles and groups of an organization, the claim `roles` ([ADR-0026](../adr/0026-roles-of-an-organization.md)), pictures ([ADR-0025](../adr/0025-object-storage-for-pictures.md)), changing users. Left: roles per application, other claims |
 | B3.4 | Dropped: branding of hosted pages ([ADR-0023](../adr/0023-sites-use-the-api-only.md)) | — | |
 | B3.5 | Per-realm e-mail templates (texts editable, structure fixed) | C | |
 | B3.6 🔴 | Webhooks: subscriptions, HMAC-SHA256 signatures with timestamp, retries/backoff, dead-letter, delivery log, egress guard | M+C | SSRF test suite |

@@ -127,6 +127,11 @@ services:
       VRATA_DATABASE_PASSWORD_FILE: /run/secrets/pg_idp
       VRATA_KEK_FILE: /run/secrets/kek
       VRATA_COOKIE_KEYS_FILE: /run/secrets/cookie_keys
+      VRATA_STORAGE_DIR: /data/media
+    # The idp shows pictures, admin-api takes them (ADR-0025).
+    volumes:
+      - ./infra/certs/rootCA.pem:/certs/rootCA.pem:ro
+      - media:/data/media:ro
     secrets: [pg_idp, valkey_password, kek, cookie_keys]
     networks: [app, data]
     mem_limit: 768m # argon2id uses 64 MiB per concurrent hash
@@ -160,6 +165,10 @@ services:
       VRATA_KEK_FILE: /run/secrets/kek
       # Validates access tokens of the system realm through Caddy, like any resource server.
       VRATA_ADMIN_ISSUER: ${VRATA_PUBLIC_AUTH_URL:-https://auth.localhost}/realms/system
+      VRATA_STORAGE_DIR: /data/media
+    volumes:
+      - ./infra/certs/rootCA.pem:/certs/rootCA.pem:ro
+      - media:/data/media
     secrets: [pg_admin, valkey_password, kek]
     networks: [app, data]
     mem_limit: 512m
@@ -306,3 +315,6 @@ services:
     depends_on:
       idp:
         condition: service_healthy
+
+volumes:
+  media:

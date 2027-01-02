@@ -50,6 +50,8 @@ RUN turbo run build --filter="${PACKAGE}..."
 # Self-contained production folder: the package, its dist/ and production node_modules only.
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
     pnpm --filter "${PACKAGE}" deploy --prod --legacy /out
+# A new volume takes its owner from the folder it is mounted on (ADR-0025).
+RUN mkdir -p /skeleton/media
 
 # ---------------------------------------------------------------------------------------------
 FROM ${RUNTIME_IMAGE} AS runtime
@@ -59,6 +61,8 @@ WORKDIR /app
 # Files stay owned by root and are only readable by the service user: code cannot be modified
 # at runtime even if the process is compromised.
 COPY --from=build /out/ ./
+# The one folder the service user may write to, and only with a volume: the file system is read-only.
+COPY --from=build --chown=65532:65532 /skeleton/ /data/
 ENV NODE_ENV=production
 USER 65532:65532
 EXPOSE 3000

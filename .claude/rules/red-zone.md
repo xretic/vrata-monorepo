@@ -5,6 +5,8 @@ paths:
   - "packages/db/**"
   - "packages/domain/**"
   - "packages/server/**"
+  - "packages/storage/**"
+  - "packages/passwords/**"
   - "packages/next-kit/**"
   - "apps/idp/**"
   - "apps/admin-api/src/auth/**"

@@ -30,3 +30,5 @@ one. Template: [template.md](template.md). Create one with the `/adr` skill in C
 | [0022](0022-headless-sign-in-api.md) | Offer a headless sign-in API that only the site's own backend can call | Accepted (off by default and hosted pages for sites: replaced by 0023) |
 | [0023](0023-sites-use-the-api-only.md) | Let sites use Vrata only through the API of their own backend | **Proposed** |
 | [0024](0024-self-service-organizations.md) | Let people create organizations and invite others in the console | **Proposed** |
+| [0025](0025-object-storage-for-pictures.md) | Keep pictures in an object storage, a local folder or S3 | **Proposed** |
+| [0026](0026-roles-of-an-organization.md) | Give every organization its own roles in one tree | **Proposed** |

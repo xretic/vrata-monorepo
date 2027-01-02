@@ -29,6 +29,8 @@
 /packages/db/                       @xretic
 /packages/domain/                   @xretic
 /packages/server/                   @xretic
+/packages/storage/                  @xretic
+/packages/passwords/                @xretic
 /packages/next-kit/                 @xretic
 /apps/idp/                          @xretic
 /apps/admin-api/src/auth/           @xretic
