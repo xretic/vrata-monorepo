@@ -29,7 +29,8 @@
 			"conflict": "Bu, kayıtlı olanla çakışıyor. Sayfayı yenileyin.",
 			"invalid_request": "Sunucu bunu kabul etmedi. Alanları kontrol edip tekrar deneyin.",
 			"signed_out": "Oturumunuz sona erdi. Yeniden giriş yapılıyor…",
-			"too_many": "Çok fazla istek. Biraz bekleyip tekrar deneyin."
+			"too_many": "Çok fazla istek. Biraz bekleyip tekrar deneyin.",
+			"weak_password": "Bu parola çok kısa veya çok yaygın. Başka bir tane seçin."
 		},
 		"signOut": "Çıkış yap",
 		"breadcrumb": "Gezinti yolu",
@@ -38,13 +39,17 @@
 		"accountMenu": "Hesap menüsü",
 		"allOrganizations": "Tüm kuruluşlar",
 		"email": "E-posta",
-		"legal": "Gizlilik ve çerezler"
+		"legal": "Gizlilik ve çerezler",
+		"save": "Kaydet",
+		"saved": "Kaydedildi"
 	},
 	"nav": {
 		"applications": "Uygulamalar",
 		"users": "Kullanıcılar",
 		"members": "Ekip",
-		"audit": "Denetim günlüğü"
+		"audit": "Denetim günlüğü",
+		"roles": "Roller",
+		"settings": "Ayarlar"
 	},
 	"notFound": {
 		"title": "Bu sayfa yok",
@@ -174,7 +179,25 @@
 		"passwordOff": "Belirlenmedi",
 		"created": "Oluşturuldu",
 		"id": "Kimlik",
-		"details": "Ayrıntılar"
+		"details": "Ayrıntılar",
+		"name": "Ad",
+		"emailHint": "Başka bir adres, kullanıcının tüm oturumlarını kapatır.",
+		"emailConfirmed": "Adres onaylandı",
+		"emailTaken": "Bu adres başka bir kullanıcıda var.",
+		"credentials": "Parola ve ikinci faktör",
+		"newPassword": "Yeni parola",
+		"newPasswordHint": "En az 15 karakter ve yaygın olmayan bir parola. Kullanıcının tüm oturumları kapanır ve kendisine e-posta gider.",
+		"setPassword": "Parolayı belirle",
+		"passwordWasSet": "Parola belirlendi. Sonlandırılan oturum ve belirteç: {count}.",
+		"removeFactor": "Kimlik doğrulama uygulamasını kaldır",
+		"removeFactorTitle": "{email} kullanıcısının kimlik doğrulama uygulaması kaldırılsın mı?",
+		"removeFactorText": "Uygulamasını kaybedenler için. Tüm oturumları kapanır ve yenisini kurana kadar yalnızca parola yeter.",
+		"rolesText": "Siteniz bunları “roles” alanında alır. Bu konsolda hiçbir şey açmazlar.",
+		"tooHigh": "Bu kullanıcının rolü sizinki kadar yüksek veya daha yüksek. Bakabilir ama değiştiremezsiniz.",
+		"showPassword": "Göster",
+		"hidePassword": "Gizle",
+		"profile": "Profil",
+		"weakPassword": "Bu parola çok kısa veya çok yaygın. Başka bir tane seçin."
 	},
 	"audit": {
 		"title": "Denetim günlüğü",
@@ -226,7 +249,19 @@
 			"member_joined": "Ekibe katıldı",
 			"member_role_changed": "Rol değiştirildi",
 			"member_removed": "Ekipten çıkarıldı",
-			"member_left": "Ekipten ayrıldı"
+			"member_left": "Ekipten ayrıldı",
+			"realm_updated": "Kuruluş değiştirildi",
+			"realm_avatar_changed": "Kuruluşun resmi değiştirildi",
+			"role_created": "Rol oluşturuldu",
+			"role_updated": "Rol değiştirildi",
+			"role_moved": "Rol taşındı",
+			"role_deleted": "Rol silindi",
+			"client_avatar_changed": "Bir uygulamanın resmi değiştirildi",
+			"user_updated": "Kullanıcı değiştirildi",
+			"user_avatar_changed": "Bir kullanıcının resmi değiştirildi",
+			"user_password_set": "Parolayı bir yönetici belirledi",
+			"user_mfa_removed": "Kimlik doğrulama uygulaması kaldırıldı",
+			"user_roles_changed": "Bir kullanıcının rolleri değiştirildi"
 		}
 	},
 	"settings": {
@@ -239,18 +274,15 @@
 	"roles": {
 		"owner": {
 			"name": "Sahip",
-			"text": "Yöneticiler ve konsolun kendisi dahil her şeyi değiştirebilir.",
-			"member": "Buradaki her şeyi değiştirebilir ve ekipte kimin olacağına karar verebilir."
+			"text": "Yöneticiler ve konsolun kendisi dahil her şeyi değiştirebilir."
 		},
 		"admin": {
 			"name": "Yönetici",
-			"text": "Kuruluşları, uygulamalarını ve kullanıcılarını değiştirebilir. Diğer yöneticileri değiştiremez.",
-			"member": "Uygulamaları ve kullanıcıları değiştirebilir, ekibi değiştiremez."
+			"text": "Kuruluşları, uygulamalarını ve kullanıcılarını değiştirebilir. Diğer yöneticileri değiştiremez."
 		},
 		"viewer": {
 			"name": "İzleyici",
-			"text": "Her şeyi görüntüleyebilir, hiçbir şeyi değiştiremez.",
-			"member": "Her şeyi görüntüleyebilir, hiçbir şeyi değiştiremez."
+			"text": "Her şeyi görüntüleyebilir, hiçbir şeyi değiştiremez."
 		}
 	},
 	"organizations": {
@@ -272,7 +304,7 @@
 	"newOrganization": {
 		"title": "Yeni kuruluş",
 		"name": "Ad",
-		"nameHint": "Kullanıcılarınız bunu e-postalarda görür. Şimdilik değiştirilemez.",
+		"nameHint": "Kullanıcılarınız bunu e-postalarda görür.",
 		"nameMissing": "Bir ad girin.",
 		"nameInvalid": "Web veya e-posta adresi içermeyen bir ad kullanın. “Vrata” adı ayrılmıştır.",
 		"slug": "Kısa ad",
@@ -281,7 +313,7 @@
 		"slugTaken": "Bu kısa ad alınmış. Başka bir tane seçin.",
 		"locale": "E-postaların dili",
 		"registration": "İnsanlar kendileri kaydolabilir",
-		"registrationHint": "Sitenizde kayıt formu varsa bunu açık bırakın. Açık değilse kuruluşa kullanıcı gelmez ve şimdilik değiştirilemez.",
+		"registrationHint": "Sitenizde kayıt formu varsa bunu açık bırakın. Açık değilse yeni kimse kaydolamaz.",
 		"submit": "Kuruluş oluştur",
 		"tooMany": "Bir kişinin oluşturabileceği kadar kuruluşu zaten oluşturdunuz.",
 		"next": "Sonra ne olacak",
@@ -295,7 +327,6 @@
 		"people": "Kişiler",
 		"you": "Siz",
 		"role": "Rol",
-		"roleOf": "{email} rolü",
 		"remove": "Çıkar",
 		"removeOne": "{email} kişisini çıkar",
 		"askTitle": "{email} ekipten çıkarılsın mı?",
@@ -315,5 +346,56 @@
 		"leave": "Kuruluştan ayrıl",
 		"leaveTitle": "{name} kuruluşundan ayrılıyor musunuz?",
 		"leaveText": "Erişiminizi hemen kaybedersiniz. Sizi yalnızca bir sahip yeniden davet edebilir."
+	},
+	"picture": {
+		"title": "Resim",
+		"upload": "Resim yükle",
+		"remove": "Resmi kaldır",
+		"hint": "PNG, JPEG veya WebP. Ortasından kare kesilir.",
+		"unreadable": "Bu dosya kullanılamıyor. PNG, JPEG veya WebP seçin."
+	},
+	"roleEditor": {
+		"text": "Yukarıda duran, altındaki kişileri ve rolleri yönetir. Bir rol, içindeki tüm rollerin izinlerine de sahiptir.",
+		"order": "Sıra",
+		"none": "Rol yok",
+		"newRole": "Yeni rol",
+		"newGroup": "Yeni grup",
+		"name": "Ad",
+		"nameMissing": "Bir ad girin.",
+		"nameTaken": "Bu adda bir rol veya grup zaten var.",
+		"color": "Renk",
+		"permissions": "İzinler",
+		"included": "İçindeki bir rolden geliyor",
+		"ownerText": "Tüm izinlere sahiptir ve her zaman en üsttedir. Değiştirilemez veya silinemez.",
+		"groupText": "Grup, rolleri bir arada ve sıralı tutar. Kendi izni yoktur ve kimseye verilmez.",
+		"tooHigh": "Sizin rolünüz kadar yüksek veya daha yüksek. Bakabilir ama değiştiremezsiniz.",
+		"notAllowed": "Bu yapılamaz: kendi seviyenizdeki veya üstünüzdeki bir şeyi değiştirir ya da sizde olmayan bir izni verirdiniz.",
+		"tooMany": "Bu ad kullanılıyor veya çok fazla rol var. En fazla 100 olabilir.",
+		"stale": "Bu sırada başka biri rolleri değiştirdi. Sayfayı yenileyin.",
+		"moveHint": "Rolü tutamacından sürükleyin. İçine koymak için başka bir rolün veya grubun üzerine bırakın. Klavyede: tutamaçta ok tuşları.",
+		"move": "{name} taşı",
+		"moved": "{name} taşındı.",
+		"delete": "Sil",
+		"deleteTitle": "{name} silinsin mi?",
+		"deleteText": "Bu role sahip herkes onu kaybeder. İçindekiler onun yerine çıkar.",
+		"change": "Değiştir",
+		"changeOf": "{email} rollerini değiştir",
+		"of": "{email} rolleri",
+		"names": {
+			"view_users": "Kullanıcıları görme",
+			"view_audit": "Denetim günlüğünü görme",
+			"manage_applications": "Uygulamaları yönetme",
+			"manage_users": "Kullanıcıları yönetme",
+			"manage_credentials": "Parolaları ve adresleri yönetme",
+			"manage_members": "Ekibi yönetme",
+			"manage_roles": "Rolleri yönetme",
+			"manage_organization": "Kuruluşu yönetme"
+		},
+		"texts": {
+			"manage_credentials": "Alttaki her kullanıcının hesabına giden bir yol.",
+			"manage_members": "Kişileri davet etme, çıkarma ve onlara rol verme.",
+			"manage_roles": "Kendi rolünün altındaki rolleri oluşturma ve değiştirme."
+		},
+		"title": "Roller"
 	}
 }

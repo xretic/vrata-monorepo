@@ -29,7 +29,8 @@
 			"conflict": "Isto entra em conflito com o que já está salvo. Recarregue a página.",
 			"invalid_request": "O servidor não aceitou. Confira os campos e tente de novo.",
 			"signed_out": "Sua sessão terminou. Entrando de novo…",
-			"too_many": "Muitas solicitações. Espere um pouco e tente de novo."
+			"too_many": "Muitas solicitações. Espere um pouco e tente de novo.",
+			"weak_password": "Esta senha é curta demais ou comum demais. Escolha outra."
 		},
 		"signOut": "Sair",
 		"breadcrumb": "Trilha de navegação",
@@ -38,13 +39,17 @@
 		"accountMenu": "Menu da conta",
 		"allOrganizations": "Todas as organizações",
 		"email": "E-mail",
-		"legal": "Privacidade e cookies"
+		"legal": "Privacidade e cookies",
+		"save": "Salvar",
+		"saved": "Salvo"
 	},
 	"nav": {
 		"applications": "Aplicativos",
 		"users": "Usuários",
 		"members": "Equipe",
-		"audit": "Registro de auditoria"
+		"audit": "Registro de auditoria",
+		"roles": "Funções",
+		"settings": "Configurações"
 	},
 	"notFound": {
 		"title": "Esta página não existe",
@@ -174,7 +179,25 @@
 		"passwordOff": "Não definida",
 		"created": "Criado",
 		"id": "ID",
-		"details": "Detalhes"
+		"details": "Detalhes",
+		"name": "Nome",
+		"emailHint": "Outro endereço encerra todas as sessões do usuário.",
+		"emailConfirmed": "O endereço está confirmado",
+		"emailTaken": "Outro usuário já tem este endereço.",
+		"credentials": "Senha e segundo fator",
+		"newPassword": "Nova senha",
+		"newPasswordHint": "15 caracteres ou mais, e que não seja comum. O usuário é desconectado em todos os lugares e recebe um e-mail.",
+		"setPassword": "Definir senha",
+		"passwordWasSet": "Senha definida. Sessões e tokens encerrados: {count}.",
+		"removeFactor": "Remover aplicativo autenticador",
+		"removeFactorTitle": "Remover o aplicativo autenticador de {email}?",
+		"removeFactorText": "Para quem o perdeu. Todas as sessões são encerradas e só a senha basta até configurar outro.",
+		"rolesText": "Seu site as recebe na claim “roles”. Elas não abrem nada neste console.",
+		"tooHigh": "Este usuário tem uma função tão alta quanto a sua ou maior. Você pode ver, mas não alterar.",
+		"showPassword": "Mostrar",
+		"hidePassword": "Ocultar",
+		"profile": "Perfil",
+		"weakPassword": "Esta senha é curta demais ou comum demais. Escolha outra."
 	},
 	"audit": {
 		"title": "Registro de auditoria",
@@ -226,7 +249,19 @@
 			"member_joined": "Entrou na equipe",
 			"member_role_changed": "Função alterada",
 			"member_removed": "Removido da equipe",
-			"member_left": "Saiu da equipe"
+			"member_left": "Saiu da equipe",
+			"realm_updated": "Organização alterada",
+			"realm_avatar_changed": "Imagem da organização alterada",
+			"role_created": "Função criada",
+			"role_updated": "Função alterada",
+			"role_moved": "Função movida",
+			"role_deleted": "Função excluída",
+			"client_avatar_changed": "Imagem de um aplicativo alterada",
+			"user_updated": "Usuário alterado",
+			"user_avatar_changed": "Imagem de um usuário alterada",
+			"user_password_set": "Senha definida por um administrador",
+			"user_mfa_removed": "Aplicativo autenticador removido",
+			"user_roles_changed": "Funções de um usuário alteradas"
 		}
 	},
 	"settings": {
@@ -239,18 +274,15 @@
 	"roles": {
 		"owner": {
 			"name": "Proprietário",
-			"text": "Pode alterar tudo, inclusive os administradores e o próprio console.",
-			"member": "Pode alterar tudo aqui e decidir quem faz parte da equipe."
+			"text": "Pode alterar tudo, inclusive os administradores e o próprio console."
 		},
 		"admin": {
 			"name": "Administrador",
-			"text": "Pode alterar organizações, seus aplicativos e usuários. Não pode alterar outros administradores.",
-			"member": "Pode alterar aplicativos e usuários, mas não a equipe."
+			"text": "Pode alterar organizações, seus aplicativos e usuários. Não pode alterar outros administradores."
 		},
 		"viewer": {
 			"name": "Leitor",
-			"text": "Pode ver tudo e não alterar nada.",
-			"member": "Pode ver tudo e não alterar nada."
+			"text": "Pode ver tudo e não alterar nada."
 		}
 	},
 	"organizations": {
@@ -272,7 +304,7 @@
 	"newOrganization": {
 		"title": "Nova organização",
 		"name": "Nome",
-		"nameHint": "Seus usuários o veem nos e-mails. Ainda não é possível alterá-lo.",
+		"nameHint": "Seus usuários o veem nos e-mails.",
 		"nameMissing": "Digite um nome.",
 		"nameInvalid": "Use um nome sem endereços da web ou de e-mail. O nome “Vrata” é reservado.",
 		"slug": "Nome curto",
@@ -281,7 +313,7 @@
 		"slugTaken": "Este nome curto já está em uso. Escolha outro.",
 		"locale": "Idioma dos e-mails",
 		"registration": "As pessoas podem se cadastrar sozinhas",
-		"registrationHint": "Deixe ativado se o seu site tem um formulário de cadastro. Sem isso, a organização não recebe usuários, e ainda não é possível alterar.",
+		"registrationHint": "Deixe ativado se o seu site tem um formulário de cadastro. Sem isso, ninguém novo consegue se cadastrar.",
 		"submit": "Criar organização",
 		"tooMany": "Você já criou o número máximo de organizações por pessoa.",
 		"next": "O que acontece depois",
@@ -295,7 +327,6 @@
 		"people": "Pessoas",
 		"you": "Você",
 		"role": "Função",
-		"roleOf": "Função de {email}",
 		"remove": "Remover",
 		"removeOne": "Remover {email}",
 		"askTitle": "Remover {email} da equipe?",
@@ -315,5 +346,56 @@
 		"leave": "Sair da organização",
 		"leaveTitle": "Sair de {name}?",
 		"leaveText": "Você perde o acesso na hora. Só um proprietário pode convidar você de volta."
+	},
+	"picture": {
+		"title": "Imagem",
+		"upload": "Enviar imagem",
+		"remove": "Remover imagem",
+		"hint": "PNG, JPEG ou WebP. Um quadrado é recortado do centro.",
+		"unreadable": "Este arquivo não serve. Escolha um PNG, JPEG ou WebP."
+	},
+	"roleEditor": {
+		"text": "Quem está mais alto gerencia as pessoas e funções abaixo. Uma função também tem as permissões de todas as funções dentro dela.",
+		"order": "Ordem",
+		"none": "Sem função",
+		"newRole": "Nova função",
+		"newGroup": "Novo grupo",
+		"name": "Nome",
+		"nameMissing": "Digite um nome.",
+		"nameTaken": "Já existe uma função ou um grupo com este nome.",
+		"color": "Cor",
+		"permissions": "Permissões",
+		"included": "Vem de uma função dentro desta",
+		"ownerText": "Tem todas as permissões e fica sempre no topo. Não pode ser alterada nem excluída.",
+		"groupText": "Um grupo mantém funções juntas e em ordem. Não tem permissões próprias e não é dado a ninguém.",
+		"tooHigh": "Está tão alto quanto a sua função ou mais. Você pode ver, mas não alterar.",
+		"notAllowed": "Não é possível: você mudaria algo na sua altura ou acima, ou daria uma permissão que não tem.",
+		"tooMany": "O nome já está em uso ou já há funções demais. O máximo é 100.",
+		"stale": "Outra pessoa alterou as funções nesse meio-tempo. Recarregue a página.",
+		"moveHint": "Arraste uma função pela alça. Solte-a sobre outra função ou grupo para colocá-la dentro. No teclado: as setas na alça.",
+		"move": "Mover {name}",
+		"moved": "{name}: movido.",
+		"delete": "Excluir",
+		"deleteTitle": "Excluir {name}?",
+		"deleteText": "Quem a tem a perde. O que está dentro sobe para o lugar dela.",
+		"change": "Alterar",
+		"changeOf": "Alterar as funções de {email}",
+		"of": "Funções de {email}",
+		"names": {
+			"view_users": "Ver usuários",
+			"view_audit": "Ver o registro",
+			"manage_applications": "Gerenciar aplicativos",
+			"manage_users": "Gerenciar usuários",
+			"manage_credentials": "Gerenciar senhas e endereços",
+			"manage_members": "Gerenciar a equipe",
+			"manage_roles": "Gerenciar funções",
+			"manage_organization": "Gerenciar a organização"
+		},
+		"texts": {
+			"manage_credentials": "Dá acesso à conta de qualquer usuário abaixo.",
+			"manage_members": "Convidar e remover pessoas e dar funções a elas.",
+			"manage_roles": "Criar e alterar funções abaixo da própria."
+		},
+		"title": "Funções"
 	}
 }

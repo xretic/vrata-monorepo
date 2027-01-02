@@ -8,7 +8,7 @@ export const SETTINGS_HREF = '/settings';
 export const ORGANIZATIONS_HREF = '/organizations';
 export const NEW_ORGANIZATION_HREF = `${ORGANIZATIONS_HREF}/new`;
 
-export type Section = 'applications' | 'users' | 'members' | 'audit';
+export type Section = 'applications' | 'users' | 'members' | 'roles' | 'audit' | 'settings';
 
 export function sectionHref(realm: string, section: Section): string {
 	return `/realms/${encodeURIComponent(realm)}/${section}`;
@@ -25,4 +25,11 @@ export function newApplicationHref(realm: string): string {
 
 export function userHref(realm: string, userId: string): string {
 	return `${sectionHref(realm, 'users')}/${encodeURIComponent(userId)}`;
+}
+
+/** A picture from the storage, by the `avatar` of whoever it shows (ADR-0025). */
+export function pictureHref(avatar: string | null | undefined): string | undefined {
+	return typeof avatar === 'string'
+		? `/api/avatars/${avatar.split('/').map(encodeURIComponent).join('/')}`
+		: undefined;
 }

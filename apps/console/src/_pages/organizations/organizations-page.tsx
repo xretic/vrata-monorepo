@@ -13,11 +13,17 @@ import {
 import Link from 'next/link';
 import { useId } from 'react';
 import { useTranslations } from 'use-intl';
-import { RoleName, type ReceivedInvitation } from '../../entities/member';
+import type { ReceivedInvitation } from '../../entities/member';
+import { RoleBadge } from '../../entities/role';
 import { InvitationCard } from '../../features/answer-invitation';
 import type { OpenRealm } from '../../shared/lib/administrator';
 import { Page } from '../../shared/ui/page';
-import { NEW_ORGANIZATION_HREF, ORGANIZATIONS_HREF, sectionHref } from '../../shared/lib/links';
+import {
+	NEW_ORGANIZATION_HREF,
+	ORGANIZATIONS_HREF,
+	pictureHref,
+	sectionHref,
+} from '../../shared/lib/links';
 
 export interface OrganizationsPageProps {
 	readonly realms: readonly OpenRealm[];
@@ -82,20 +88,22 @@ export function OrganizationsPage({
 				</div>
 			) : (
 				<ul className="mt-6 divide-y divide-border overflow-clip rounded-xl border border-border bg-background shadow-raised">
-					{realms.map(({ slug, displayName, role }) => (
+					{realms.map(({ slug, displayName, avatar, roles }) => (
 						<li key={slug}>
 							<Link
 								href={sectionHref(slug, 'applications')}
 								className="flex min-h-18 items-center gap-4 px-4 py-3.5 transition-colors duration-150 -outline-offset-2 hover:bg-surface motion-reduce:transition-none sm:px-5"
 							>
-								<Arch>{initialsOf(displayName).slice(0, 1)}</Arch>
+								<Arch src={pictureHref(avatar)}>
+									{initialsOf(displayName).slice(0, 1)}
+								</Arch>
 								<span className="flex min-w-0 flex-1 flex-col">
 									<span className="font-medium wrap-anywhere">{displayName}</span>
 									<span className="font-mono text-sm wrap-anywhere text-muted-foreground">
 										{slug}
 									</span>
 								</span>
-								{role !== null && <RoleName role={role} />}
+								{roles?.[0] !== undefined && <RoleBadge role={roles[0]} />}
 								<SeparatorIcon className="size-4 flex-none text-muted-foreground" />
 							</Link>
 						</li>

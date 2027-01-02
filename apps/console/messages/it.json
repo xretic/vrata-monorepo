@@ -29,7 +29,8 @@
 			"conflict": "È in conflitto con quanto già salvato. Ricarica la pagina.",
 			"invalid_request": "Il server non ha accettato la richiesta. Controlla i campi e riprova.",
 			"signed_out": "La sessione è terminata. Nuovo accesso in corso…",
-			"too_many": "Troppe richieste. Aspetta un po’ e riprova."
+			"too_many": "Troppe richieste. Aspetta un po’ e riprova.",
+			"weak_password": "Questa password è troppo corta o troppo comune. Scegline un’altra."
 		},
 		"signOut": "Esci",
 		"breadcrumb": "Percorso di navigazione",
@@ -38,13 +39,17 @@
 		"accountMenu": "Menu dell’account",
 		"allOrganizations": "Tutte le organizzazioni",
 		"email": "Email",
-		"legal": "Privacy e cookie"
+		"legal": "Privacy e cookie",
+		"save": "Salva",
+		"saved": "Salvato"
 	},
 	"nav": {
 		"applications": "Applicazioni",
 		"users": "Utenti",
 		"members": "Team",
-		"audit": "Registro di controllo"
+		"audit": "Registro di controllo",
+		"roles": "Ruoli",
+		"settings": "Impostazioni"
 	},
 	"notFound": {
 		"title": "Questa pagina non esiste",
@@ -174,7 +179,25 @@
 		"passwordOff": "Non impostata",
 		"created": "Creato",
 		"id": "ID",
-		"details": "Dettagli"
+		"details": "Dettagli",
+		"name": "Nome",
+		"emailHint": "Un altro indirizzo disconnette l’utente ovunque.",
+		"emailConfirmed": "L’indirizzo è confermato",
+		"emailTaken": "Un altro utente ha già questo indirizzo.",
+		"credentials": "Password e secondo fattore",
+		"newPassword": "Nuova password",
+		"newPasswordHint": "Almeno 15 caratteri e non comune. L’utente viene disconnesso ovunque e riceve un’email.",
+		"setPassword": "Imposta password",
+		"passwordWasSet": "Password impostata. Sessioni e token terminati: {count}.",
+		"removeFactor": "Rimuovi app di autenticazione",
+		"removeFactorTitle": "Rimuovere l’app di autenticazione di {email}?",
+		"removeFactorText": "Per chi l’ha persa. Viene disconnesso ovunque e gli basta la password finché non ne configura un’altra.",
+		"rolesText": "Il tuo sito li riceve nel claim “roles”. In questa console non aprono nulla.",
+		"tooHigh": "Questo utente ha un ruolo alto quanto il tuo o di più. Puoi guardare, non modificare.",
+		"showPassword": "Mostra",
+		"hidePassword": "Nascondi",
+		"profile": "Profilo",
+		"weakPassword": "Questa password è troppo corta o troppo comune. Scegline un’altra."
 	},
 	"audit": {
 		"title": "Registro di controllo",
@@ -226,7 +249,19 @@
 			"member_joined": "Entrato nel team",
 			"member_role_changed": "Ruolo modificato",
 			"member_removed": "Rimosso dal team",
-			"member_left": "Uscito dal team"
+			"member_left": "Uscito dal team",
+			"realm_updated": "Organizzazione modificata",
+			"realm_avatar_changed": "Immagine dell’organizzazione modificata",
+			"role_created": "Ruolo creato",
+			"role_updated": "Ruolo modificato",
+			"role_moved": "Ruolo spostato",
+			"role_deleted": "Ruolo eliminato",
+			"client_avatar_changed": "Immagine di un’applicazione modificata",
+			"user_updated": "Utente modificato",
+			"user_avatar_changed": "Immagine di un utente modificata",
+			"user_password_set": "Password impostata da un amministratore",
+			"user_mfa_removed": "App di autenticazione rimossa",
+			"user_roles_changed": "Ruoli di un utente modificati"
 		}
 	},
 	"settings": {
@@ -239,18 +274,15 @@
 	"roles": {
 		"owner": {
 			"name": "Proprietario",
-			"text": "Può modificare tutto, compresi gli amministratori e la console stessa.",
-			"member": "Può modificare tutto qui e decidere chi fa parte del team."
+			"text": "Può modificare tutto, compresi gli amministratori e la console stessa."
 		},
 		"admin": {
 			"name": "Amministratore",
-			"text": "Può modificare le organizzazioni, le loro applicazioni e i loro utenti. Non può modificare altri amministratori.",
-			"member": "Può modificare applicazioni e utenti, ma non il team."
+			"text": "Può modificare le organizzazioni, le loro applicazioni e i loro utenti. Non può modificare altri amministratori."
 		},
 		"viewer": {
 			"name": "Osservatore",
-			"text": "Può vedere tutto e non modificare nulla.",
-			"member": "Può vedere tutto e non modificare nulla."
+			"text": "Può vedere tutto e non modificare nulla."
 		}
 	},
 	"organizations": {
@@ -272,7 +304,7 @@
 	"newOrganization": {
 		"title": "Nuova organizzazione",
 		"name": "Nome",
-		"nameHint": "I tuoi utenti lo vedono nelle email. Per ora non si può modificare.",
+		"nameHint": "I tuoi utenti lo vedono nelle email.",
 		"nameMissing": "Inserisci un nome.",
 		"nameInvalid": "Usa un nome senza indirizzi web o email. Il nome “Vrata” è riservato.",
 		"slug": "Nome breve",
@@ -281,7 +313,7 @@
 		"slugTaken": "Questo nome breve è già in uso. Scegline un altro.",
 		"locale": "Lingua delle email",
 		"registration": "Le persone possono registrarsi da sole",
-		"registrationHint": "Lascia attivo se il tuo sito ha un modulo di registrazione. Senza, l’organizzazione non riceve utenti, e per ora non si può modificare.",
+		"registrationHint": "Lascia attivo se il tuo sito ha un modulo di registrazione. Senza, nessuno di nuovo può registrarsi.",
 		"submit": "Crea organizzazione",
 		"tooMany": "Hai già creato il numero massimo di organizzazioni per persona.",
 		"next": "Cosa succede dopo",
@@ -295,7 +327,6 @@
 		"people": "Persone",
 		"you": "Tu",
 		"role": "Ruolo",
-		"roleOf": "Ruolo di {email}",
 		"remove": "Rimuovi",
 		"removeOne": "Rimuovi {email}",
 		"askTitle": "Rimuovere {email} dal team?",
@@ -315,5 +346,56 @@
 		"leave": "Lascia l’organizzazione",
 		"leaveTitle": "Lasciare {name}?",
 		"leaveText": "Perdi subito l’accesso. Solo un proprietario può invitarti di nuovo."
+	},
+	"picture": {
+		"title": "Immagine",
+		"upload": "Carica immagine",
+		"remove": "Rimuovi immagine",
+		"hint": "PNG, JPEG o WebP. Viene ritagliato un quadrato al centro.",
+		"unreadable": "Questo file non va bene. Scegli un PNG, JPEG o WebP."
+	},
+	"roleEditor": {
+		"text": "Chi sta più in alto gestisce le persone e i ruoli sottostanti. Un ruolo ha anche i permessi di tutti i ruoli al suo interno.",
+		"order": "Ordine",
+		"none": "Nessun ruolo",
+		"newRole": "Nuovo ruolo",
+		"newGroup": "Nuovo gruppo",
+		"name": "Nome",
+		"nameMissing": "Inserisci un nome.",
+		"nameTaken": "Esiste già un ruolo o un gruppo con questo nome.",
+		"color": "Colore",
+		"permissions": "Permessi",
+		"included": "Viene da un ruolo al suo interno",
+		"ownerText": "Ha tutti i permessi e sta sempre in cima. Non si può modificare né eliminare.",
+		"groupText": "Un gruppo tiene insieme i ruoli e il loro ordine. Non ha permessi propri e non si assegna a nessuno.",
+		"tooHigh": "Sta in alto quanto il tuo ruolo o di più. Puoi guardare, non modificare.",
+		"notAllowed": "Non si può: cambieresti qualcosa alla tua altezza o sopra, o daresti un permesso che non hai.",
+		"tooMany": "Il nome è già usato o ci sono già troppi ruoli. Il massimo è 100.",
+		"stale": "Qualcun altro ha cambiato i ruoli nel frattempo. Ricarica la pagina.",
+		"moveHint": "Trascina un ruolo dalla maniglia. Rilascialo su un altro ruolo o gruppo per metterlo dentro. Da tastiera: le frecce sulla maniglia.",
+		"move": "Sposta {name}",
+		"moved": "{name}: spostato.",
+		"delete": "Elimina",
+		"deleteTitle": "Eliminare {name}?",
+		"deleteText": "Chi ce l’ha lo perde. Ciò che contiene sale al suo posto.",
+		"change": "Modifica",
+		"changeOf": "Modifica i ruoli di {email}",
+		"of": "Ruoli di {email}",
+		"names": {
+			"view_users": "Vedere gli utenti",
+			"view_audit": "Vedere il registro",
+			"manage_applications": "Gestire le applicazioni",
+			"manage_users": "Gestire gli utenti",
+			"manage_credentials": "Gestire password e indirizzi",
+			"manage_members": "Gestire il team",
+			"manage_roles": "Gestire i ruoli",
+			"manage_organization": "Gestire l’organizzazione"
+		},
+		"texts": {
+			"manage_credentials": "Dà accesso all’account di ogni utente sottostante.",
+			"manage_members": "Invitare e rimuovere persone e dare loro ruoli.",
+			"manage_roles": "Creare e modificare ruoli sotto il proprio."
+		},
+		"title": "Ruoli"
 	}
 }

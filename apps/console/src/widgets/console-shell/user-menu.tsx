@@ -18,8 +18,8 @@ import { usePathname } from 'next/navigation';
 import { useTranslations } from 'use-intl';
 import { ChooseTheme } from '../../features/choose-theme';
 import { SignOutButton } from '../../features/sign-out';
-import type { AdministratorRole, SignedInAdministrator } from '../../shared/lib/administrator';
-import { ORGANIZATIONS_HREF, SETTINGS_HREF } from '../../shared/lib/links';
+import type { SignedInAdministrator } from '../../shared/lib/administrator';
+import { ORGANIZATIONS_HREF, pictureHref, SETTINGS_HREF } from '../../shared/lib/links';
 
 const PLACES = [
 	[ORGANIZATIONS_HREF, 'organizations.title', OrganizationIcon],
@@ -28,8 +28,8 @@ const PLACES = [
 
 export interface UserMenuProps {
 	readonly administrator: SignedInAdministrator;
-	/** In the organization that is open. */
-	readonly memberRole: AdministratorRole | null;
+	/** Name of their highest role in the organization that is open. */
+	readonly memberRole: string | undefined;
 	readonly locale: Locale;
 	readonly theme: Theme;
 	readonly legalUrl: string;
@@ -48,8 +48,9 @@ export function UserMenu({
 }: UserMenuProps) {
 	const t = useTranslations();
 	const pathname = usePathname();
-	const role = memberRole ?? operatorRole;
-	const roleName = role === null ? undefined : t(`roles.${role}.name`);
+	const roleName =
+		memberRole ?? (operatorRole === null ? undefined : t(`roles.${operatorRole}.name`));
+	const picture = pictureHref(profile?.avatar);
 	const name = profile?.name ?? profile?.email ?? t('common.noName');
 	return (
 		<>
@@ -61,7 +62,7 @@ export function UserMenu({
 					beside && 'lg:w-full lg:rounded-ui lg:px-2.5 lg:py-2',
 				)}
 			>
-				<Avatar name={name} size="sm" tone="primary" />
+				<Avatar name={name} src={picture} size="sm" tone="primary" />
 				<span className="sr-only">{t('common.accountMenu')}</span>
 				<span
 					className={cn(
@@ -88,7 +89,7 @@ export function UserMenu({
 				)}
 			>
 				<div className="flex items-start gap-3 px-3 pt-3 pb-4">
-					<Avatar name={name} tone="primary" />
+					<Avatar name={name} src={picture} tone="primary" />
 					<div className="min-w-0 flex-1">
 						<p className="truncate font-medium">{name}</p>
 						{typeof profile?.name === 'string' && (

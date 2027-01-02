@@ -29,7 +29,8 @@
 			"conflict": "이미 저장된 내용과 충돌합니다. 페이지를 새로고침하세요.",
 			"invalid_request": "서버가 받아들이지 않았습니다. 입력란을 확인하고 다시 시도하세요.",
 			"signed_out": "세션이 종료되었습니다. 다시 로그인하는 중…",
-			"too_many": "요청이 너무 많습니다. 잠시 후 다시 시도하세요."
+			"too_many": "요청이 너무 많습니다. 잠시 후 다시 시도하세요.",
+			"weak_password": "비밀번호가 너무 짧거나 너무 흔합니다. 다른 것을 선택하세요."
 		},
 		"signOut": "로그아웃",
 		"breadcrumb": "탐색 경로",
@@ -38,13 +39,17 @@
 		"accountMenu": "계정 메뉴",
 		"allOrganizations": "모든 조직",
 		"email": "이메일",
-		"legal": "개인정보와 쿠키"
+		"legal": "개인정보와 쿠키",
+		"save": "저장",
+		"saved": "저장됨"
 	},
 	"nav": {
 		"applications": "애플리케이션",
 		"users": "사용자",
 		"members": "팀",
-		"audit": "감사 로그"
+		"audit": "감사 로그",
+		"roles": "역할",
+		"settings": "설정"
 	},
 	"notFound": {
 		"title": "존재하지 않는 페이지입니다",
@@ -174,7 +179,25 @@
 		"passwordOff": "설정 안 됨",
 		"created": "생성일",
 		"id": "ID",
-		"details": "세부 정보"
+		"details": "세부 정보",
+		"name": "이름",
+		"emailHint": "주소를 바꾸면 사용자가 모든 곳에서 로그아웃됩니다.",
+		"emailConfirmed": "주소 확인됨",
+		"emailTaken": "다른 사용자가 이미 이 주소를 쓰고 있습니다.",
+		"credentials": "비밀번호와 2단계 인증",
+		"newPassword": "새 비밀번호",
+		"newPasswordHint": "15자 이상이며 흔하지 않아야 합니다. 사용자는 모든 곳에서 로그아웃되고 이메일로 안내를 받습니다.",
+		"setPassword": "비밀번호 설정",
+		"passwordWasSet": "비밀번호를 설정했습니다. 종료된 세션과 토큰: {count}.",
+		"removeFactor": "인증 앱 제거",
+		"removeFactorTitle": "{email}의 인증 앱을 제거할까요?",
+		"removeFactorText": "앱을 잃어버린 사람을 위한 기능입니다. 모든 세션이 종료되며, 새로 설정할 때까지 비밀번호만으로 로그인합니다.",
+		"rolesText": "사이트는 “roles” 클레임으로 받습니다. 이 콘솔에서는 아무것도 열지 않습니다.",
+		"tooHigh": "이 사용자의 역할은 내 역할과 같거나 더 높습니다. 볼 수만 있고 변경할 수 없습니다.",
+		"showPassword": "표시",
+		"hidePassword": "숨기기",
+		"profile": "프로필",
+		"weakPassword": "비밀번호가 너무 짧거나 너무 흔합니다. 다른 것을 선택하세요."
 	},
 	"audit": {
 		"title": "감사 로그",
@@ -226,7 +249,19 @@
 			"member_joined": "팀 참여",
 			"member_role_changed": "역할 변경",
 			"member_removed": "팀에서 삭제",
-			"member_left": "팀 탈퇴"
+			"member_left": "팀 탈퇴",
+			"realm_updated": "조직 변경",
+			"realm_avatar_changed": "조직 사진 변경",
+			"role_created": "역할 생성",
+			"role_updated": "역할 변경",
+			"role_moved": "역할 이동",
+			"role_deleted": "역할 삭제",
+			"client_avatar_changed": "애플리케이션 사진 변경",
+			"user_updated": "사용자 변경",
+			"user_avatar_changed": "사용자 사진 변경",
+			"user_password_set": "관리자가 비밀번호 설정",
+			"user_mfa_removed": "인증 앱 제거",
+			"user_roles_changed": "사용자 역할 변경"
 		}
 	},
 	"settings": {
@@ -239,18 +274,15 @@
 	"roles": {
 		"owner": {
 			"name": "소유자",
-			"text": "관리자와 콘솔 자체를 포함해 모든 것을 변경할 수 있습니다.",
-			"member": "여기의 모든 것을 변경하고 팀 구성원을 정할 수 있습니다."
+			"text": "관리자와 콘솔 자체를 포함해 모든 것을 변경할 수 있습니다."
 		},
 		"admin": {
 			"name": "관리자",
-			"text": "조직과 조직의 애플리케이션 및 사용자를 변경할 수 있습니다. 다른 관리자는 변경할 수 없습니다.",
-			"member": "애플리케이션과 사용자를 변경할 수 있지만 팀은 변경할 수 없습니다."
+			"text": "조직과 조직의 애플리케이션 및 사용자를 변경할 수 있습니다. 다른 관리자는 변경할 수 없습니다."
 		},
 		"viewer": {
 			"name": "뷰어",
-			"text": "모든 것을 볼 수 있지만 변경할 수 없습니다.",
-			"member": "모든 것을 볼 수 있지만 변경할 수 없습니다."
+			"text": "모든 것을 볼 수 있지만 변경할 수 없습니다."
 		}
 	},
 	"organizations": {
@@ -272,7 +304,7 @@
 	"newOrganization": {
 		"title": "새 조직",
 		"name": "이름",
-		"nameHint": "사용자가 이메일에서 보게 됩니다. 아직은 변경할 수 없습니다.",
+		"nameHint": "사용자가 이메일에서 보게 됩니다.",
 		"nameMissing": "이름을 입력하세요.",
 		"nameInvalid": "웹 주소나 이메일 주소가 없는 이름을 사용하세요. ‘Vrata’는 예약된 이름입니다.",
 		"slug": "짧은 이름",
@@ -281,7 +313,7 @@
 		"slugTaken": "이미 사용 중인 짧은 이름입니다. 다른 이름을 선택하세요.",
 		"locale": "이메일 언어",
 		"registration": "사용자가 직접 가입할 수 있음",
-		"registrationHint": "사이트에 가입 양식이 있다면 켜 두세요. 끄면 조직에 사용자가 생기지 않으며, 아직은 나중에 변경할 수 없습니다.",
+		"registrationHint": "사이트에 가입 양식이 있다면 켜 두세요. 끄면 새로운 사람이 가입할 수 없습니다.",
 		"submit": "조직 만들기",
 		"tooMany": "한 사람이 만들 수 있는 조직을 이미 모두 만들었습니다.",
 		"next": "다음 단계",
@@ -295,7 +327,6 @@
 		"people": "구성원",
 		"you": "나",
 		"role": "역할",
-		"roleOf": "{email}의 역할",
 		"remove": "삭제",
 		"removeOne": "{email} 삭제",
 		"askTitle": "{email} 님을 팀에서 삭제할까요?",
@@ -315,5 +346,56 @@
 		"leave": "조직 나가기",
 		"leaveTitle": "{name}에서 나갈까요?",
 		"leaveText": "접근 권한이 즉시 사라집니다. 소유자만 다시 초대할 수 있습니다."
+	},
+	"picture": {
+		"title": "사진",
+		"upload": "사진 올리기",
+		"remove": "사진 제거",
+		"hint": "PNG, JPEG 또는 WebP. 가운데가 정사각형으로 잘립니다.",
+		"unreadable": "사용할 수 없는 파일입니다. PNG, JPEG 또는 WebP를 선택하세요."
+	},
+	"roleEditor": {
+		"text": "위에 있는 사람이 아래의 사람과 역할을 관리합니다. 역할은 안에 있는 모든 역할의 권한도 가집니다.",
+		"order": "순서",
+		"none": "역할 없음",
+		"newRole": "새 역할",
+		"newGroup": "새 그룹",
+		"name": "이름",
+		"nameMissing": "이름을 입력하세요.",
+		"nameTaken": "같은 이름의 역할이나 그룹이 이미 있습니다.",
+		"color": "색상",
+		"permissions": "권한",
+		"included": "안에 있는 역할에서 온 권한입니다",
+		"ownerText": "모든 권한을 가지며 항상 맨 위에 있습니다. 변경하거나 삭제할 수 없습니다.",
+		"groupText": "그룹은 역할을 모아 순서를 유지합니다. 자체 권한이 없고 누구에게도 줄 수 없습니다.",
+		"tooHigh": "내 역할과 같거나 더 높습니다. 볼 수만 있고 변경할 수 없습니다.",
+		"notAllowed": "할 수 없습니다. 나와 같거나 더 높은 것이 바뀌거나, 내게 없는 권한을 주게 됩니다.",
+		"tooMany": "이름이 이미 쓰이고 있거나 역할이 너무 많습니다. 최대 100개입니다.",
+		"stale": "그사이 다른 사람이 역할을 변경했습니다. 페이지를 새로 고치세요.",
+		"moveHint": "손잡이를 잡고 역할을 끌어 옮기세요. 다른 역할이나 그룹 위에 놓으면 안으로 들어갑니다. 키보드에서는 손잡이에서 화살표 키를 쓰세요.",
+		"move": "{name} 이동",
+		"moved": "{name} 이동됨.",
+		"delete": "삭제",
+		"deleteTitle": "{name}을(를) 삭제할까요?",
+		"deleteText": "이 역할을 가진 모든 사람이 잃게 됩니다. 안에 있는 것은 그 자리로 올라갑니다.",
+		"change": "변경",
+		"changeOf": "{email}의 역할 변경",
+		"of": "{email}의 역할",
+		"names": {
+			"view_users": "사용자 보기",
+			"view_audit": "감사 로그 보기",
+			"manage_applications": "애플리케이션 관리",
+			"manage_users": "사용자 관리",
+			"manage_credentials": "비밀번호와 주소 관리",
+			"manage_members": "팀 관리",
+			"manage_roles": "역할 관리",
+			"manage_organization": "조직 관리"
+		},
+		"texts": {
+			"manage_credentials": "아래에 있는 모든 사용자의 계정에 들어갈 수 있게 됩니다.",
+			"manage_members": "사람을 초대하고 내보내며 역할을 줍니다.",
+			"manage_roles": "자신보다 아래의 역할을 만들고 변경합니다."
+		},
+		"title": "역할"
 	}
 }

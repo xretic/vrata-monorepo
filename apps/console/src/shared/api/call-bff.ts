@@ -9,6 +9,7 @@ const ERROR_CODES = [
 	'not_found',
 	'conflict',
 	'too_many',
+	'weak_password',
 	'unavailable',
 ] as const;
 export type BffErrorCode = (typeof ERROR_CODES)[number];

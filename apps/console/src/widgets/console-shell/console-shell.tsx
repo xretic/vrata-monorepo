@@ -10,6 +10,8 @@ import {
 	cn,
 	Logo,
 	MenuIcon,
+	RolesIcon,
+	SettingsIcon,
 	TeamIcon,
 	UsersIcon,
 	type Icon,
@@ -20,7 +22,7 @@ import type { ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 import { isConsoleClient } from '../../entities/client';
 import { RealmSwitcher } from '../../features/switch-realm';
-import type { OpenRealm } from '../../shared/lib/administrator';
+import { may, type OpenRealm, type Right } from '../../shared/lib/administrator';
 import {
 	newApplicationHref,
 	ORGANIZATIONS_HREF,
@@ -33,8 +35,17 @@ const SECTIONS: readonly (readonly [Section, Icon])[] = [
 	['applications', ApplicationsIcon],
 	['users', UsersIcon],
 	['members', TeamIcon],
+	['roles', RolesIcon],
 	['audit', AuditIcon],
+	['settings', SettingsIcon],
 ];
+
+const FOR_ORGANIZATIONS: readonly Section[] = ['members', 'roles', 'settings'];
+/** Everybody in the team sees the others. */
+const NEEDED: Readonly<Partial<Record<Section, Right>>> = {
+	users: 'view_users',
+	audit: 'view_audit',
+};
 
 export interface ConsoleShellProps extends Omit<UserMenuProps, 'memberRole'> {
 	/** Absent on pages that belong to no organization. */
@@ -44,7 +55,7 @@ export interface ConsoleShellProps extends Omit<UserMenuProps, 'memberRole'> {
 }
 
 export function ConsoleShell({ realm, realms, children, ...user }: ConsoleShellProps) {
-	const memberRole = realms.find(({ slug }) => slug === realm)?.role ?? null;
+	const memberRole = realms.find(({ slug }) => slug === realm)?.roles?.[0]?.name;
 	// Inside an organization its sections stand beside the page; elsewhere there is nothing to put there.
 	const inside = realm !== undefined;
 	const withWayBack = usePathname() !== ORGANIZATIONS_HREF && !inside;
@@ -114,21 +125,25 @@ function Navigation({
 }: { readonly realm: string } & Pick<ConsoleShellProps, 'realms'>) {
 	const t = useTranslations();
 	const pathname = usePathname();
-	const sections = SECTIONS.filter(
-		([section]) => section !== 'members' || !isConsoleClient(realm),
-	);
+	const open = realms.find(({ slug }) => slug === realm);
+	const sections = SECTIONS.filter(([section]) => {
+		// That realm has operators instead of a team, and the installation decides about it.
+		if (isConsoleClient(realm) && FOR_ORGANIZATIONS.includes(section)) return false;
+		const right = NEEDED[section];
+		return right === undefined || (open !== undefined && may(open, right));
+	});
 	const isOpen = (section: Section) =>
 		pathname.startsWith(sectionHref(realm, section)) ||
 		(section === 'applications' && pathname === newApplicationHref(realm));
 	const openSection = SECTIONS.find(([section]) => isOpen(section))?.[0] ?? 'applications';
 	const switcher = { realms, current: realm, section: openSection };
 	const links = sections.map(([section, SectionIcon]) => {
-		const open = isOpen(section);
+		const isCurrent = isOpen(section);
 		return (
 			<Link
 				key={section}
 				href={sectionHref(realm, section)}
-				aria-current={open ? 'page' : undefined}
+				aria-current={isCurrent ? 'page' : undefined}
 				className={buttonClasses({
 					variant: 'link',
 					className:
@@ -136,8 +151,8 @@ function Navigation({
 				})}
 			>
 				<SectionIcon
-					className={cn('size-5 flex-none', open && 'text-primary')}
-					weight={open ? 'fill' : 'regular'}
+					className={cn('size-5 flex-none', isCurrent && 'text-primary')}
+					weight={isCurrent ? 'fill' : 'regular'}
 				/>
 				{t(`nav.${section}`)}
 			</Link>

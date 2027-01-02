@@ -5,6 +5,7 @@ import { ApplicationPage } from '../../../../../_pages/application';
 import { openRealm, orNotFound } from '../../../../../server/admin-api';
 import { siteApiUrl } from '../../../../../server/config';
 import { pathParams } from '../../../../../server/params';
+import { may } from '../../../../../shared/lib/administrator';
 
 const path = z.object({ realm: realmSlug, clientId: clientIdParam });
 
@@ -19,7 +20,7 @@ export default async function Page({
 			realm={realm}
 			client={client}
 			apiUrl={siteApiUrl(realm)}
-			canWrite={open.canWrite}
+			canWrite={may(open, 'manage_applications')}
 		/>
 	);
 }

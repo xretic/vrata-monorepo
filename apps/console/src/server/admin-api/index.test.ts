@@ -75,10 +75,16 @@ describe('openRealm', () => {
 		vi.stubEnv('NODE_ENV', 'development');
 		await expect(openRealm('somebody-elses')).rejects.toThrow('404');
 		await expect(openRealm('system')).resolves.toMatchObject({
-			realm: { role: null, canWrite: true, canManageMembers: false },
+			realm: {
+				roles: null,
+				rights: expect.not.arrayContaining(['manage_members']) as unknown,
+			},
 		});
 		await expect(openRealm('default')).resolves.toMatchObject({
-			realm: { role: 'owner', canWrite: true, canManageMembers: true },
+			realm: {
+				roles: [{ name: 'Owner' }],
+				rights: expect.arrayContaining(['manage_members', 'manage_roles']) as unknown,
+			},
 		});
 	});
 

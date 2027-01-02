@@ -29,7 +29,8 @@
 			"conflict": "Je to v rozporu s tím, co je uloženo. Načtěte stránku znovu.",
 			"invalid_request": "Server to nepřijal. Zkontrolujte pole a zkuste to znovu.",
 			"signed_out": "Relace skončila. Přihlašujeme vás znovu…",
-			"too_many": "Příliš mnoho požadavků. Chvíli počkejte a zkuste to znovu."
+			"too_many": "Příliš mnoho požadavků. Chvíli počkejte a zkuste to znovu.",
+			"weak_password": "Toto heslo je příliš krátké nebo příliš běžné. Zvolte jiné."
 		},
 		"signOut": "Odhlásit se",
 		"breadcrumb": "Drobečková navigace",
@@ -38,13 +39,17 @@
 		"accountMenu": "Nabídka účtu",
 		"allOrganizations": "Všechny organizace",
 		"email": "E-mail",
-		"legal": "Soukromí a cookies"
+		"legal": "Soukromí a cookies",
+		"save": "Uložit",
+		"saved": "Uloženo"
 	},
 	"nav": {
 		"applications": "Aplikace",
 		"users": "Uživatelé",
 		"members": "Tým",
-		"audit": "Protokol"
+		"audit": "Protokol",
+		"roles": "Role",
+		"settings": "Nastavení"
 	},
 	"notFound": {
 		"title": "Tato stránka neexistuje",
@@ -174,7 +179,25 @@
 		"passwordOff": "Nenastaveno",
 		"created": "Vytvořen",
 		"id": "ID",
-		"details": "Podrobnosti"
+		"details": "Podrobnosti",
+		"name": "Jméno",
+		"emailHint": "Jiná adresa uživatele všude odhlásí.",
+		"emailConfirmed": "Adresa je potvrzená",
+		"emailTaken": "Tuto adresu už má jiný uživatel.",
+		"credentials": "Heslo a druhý faktor",
+		"newPassword": "Nové heslo",
+		"newPasswordHint": "Alespoň 15 znaků a žádné běžné heslo. Uživatel bude všude odhlášen a dostane o tom e-mail.",
+		"setPassword": "Nastavit heslo",
+		"passwordWasSet": "Heslo nastaveno. Ukončené relace a tokeny: {count}.",
+		"removeFactor": "Odebrat ověřovací aplikaci",
+		"removeFactorTitle": "Odebrat ověřovací aplikaci uživatele {email}?",
+		"removeFactorText": "Pro toho, kdo ji ztratil. Bude všude odhlášen a do nového nastavení mu stačí jen heslo.",
+		"rolesText": "Váš web je dostane v údaji „roles“. V této konzoli nic neotevírají.",
+		"tooHigh": "Tento uživatel má roli stejně vysokou jako vy nebo vyšší. Můžete se dívat, ale nic neměnit.",
+		"showPassword": "Zobrazit",
+		"hidePassword": "Skrýt",
+		"profile": "Profil",
+		"weakPassword": "Toto heslo je příliš krátké nebo příliš běžné. Zvolte jiné."
 	},
 	"audit": {
 		"title": "Protokol",
@@ -226,7 +249,19 @@
 			"member_joined": "Vstup do týmu",
 			"member_role_changed": "Změna role",
 			"member_removed": "Odebrání z týmu",
-			"member_left": "Odchod z týmu"
+			"member_left": "Odchod z týmu",
+			"realm_updated": "Organizace změněna",
+			"realm_avatar_changed": "Obrázek organizace změněn",
+			"role_created": "Role vytvořena",
+			"role_updated": "Role změněna",
+			"role_moved": "Role přesunuta",
+			"role_deleted": "Role smazána",
+			"client_avatar_changed": "Obrázek aplikace změněn",
+			"user_updated": "Uživatel změněn",
+			"user_avatar_changed": "Obrázek uživatele změněn",
+			"user_password_set": "Heslo nastavil správce",
+			"user_mfa_removed": "Ověřovací aplikace odebrána",
+			"user_roles_changed": "Role uživatele změněny"
 		}
 	},
 	"settings": {
@@ -239,18 +274,15 @@
 	"roles": {
 		"owner": {
 			"name": "Vlastník",
-			"text": "Může měnit všechno včetně správců a samotné konzole.",
-			"member": "Může tu měnit všechno a rozhoduje, kdo je v týmu."
+			"text": "Může měnit všechno včetně správců a samotné konzole."
 		},
 		"admin": {
 			"name": "Správce",
-			"text": "Může měnit organizace, jejich aplikace a uživatele. Nemůže měnit jiné správce.",
-			"member": "Může měnit aplikace a uživatele, ale ne tým."
+			"text": "Může měnit organizace, jejich aplikace a uživatele. Nemůže měnit jiné správce."
 		},
 		"viewer": {
 			"name": "Čtenář",
-			"text": "Může si vše prohlížet, ale nic měnit.",
-			"member": "Může si vše prohlížet, ale nic měnit."
+			"text": "Může si vše prohlížet, ale nic měnit."
 		}
 	},
 	"organizations": {
@@ -272,7 +304,7 @@
 	"newOrganization": {
 		"title": "Nová organizace",
 		"name": "Název",
-		"nameHint": "Uživatelé ho uvidí v e-mailech. Zatím ho nelze změnit.",
+		"nameHint": "Uživatelé ho uvidí v e-mailech.",
 		"nameMissing": "Zadejte název.",
 		"nameInvalid": "Použijte název bez webové nebo e-mailové adresy. Samotné „Vrata“ je vyhrazené.",
 		"slug": "Krátký název",
@@ -281,7 +313,7 @@
 		"slugTaken": "Tento krátký název je obsazený. Zvolte jiný.",
 		"locale": "Jazyk e-mailů",
 		"registration": "Lidé se mohou sami registrovat",
-		"registrationHint": "Nechte zapnuté, pokud má váš web registrační formulář. Bez toho organizace nezíská uživatele a zatím to nelze změnit.",
+		"registrationHint": "Nechte zapnuté, pokud má váš web registrační formulář. Bez toho se nikdo nový nezaregistruje.",
 		"submit": "Vytvořit organizaci",
 		"tooMany": "Už jste vytvořili tolik organizací, kolik jedna osoba může.",
 		"next": "Co bude dál",
@@ -295,7 +327,6 @@
 		"people": "Lidé",
 		"you": "Vy",
 		"role": "Role",
-		"roleOf": "Role: {email}",
 		"remove": "Odebrat",
 		"removeOne": "Odebrat {email}",
 		"askTitle": "Odebrat {email} z týmu?",
@@ -315,5 +346,56 @@
 		"leave": "Opustit organizaci",
 		"leaveTitle": "Opustit {name}?",
 		"leaveText": "Okamžitě ztratíte přístup. Zpět vás může pozvat jen vlastník."
+	},
+	"picture": {
+		"title": "Obrázek",
+		"upload": "Nahrát obrázek",
+		"remove": "Odebrat obrázek",
+		"hint": "PNG, JPEG nebo WebP. Ze středu se vyřízne čtverec.",
+		"unreadable": "Tento soubor nelze použít. Vyberte PNG, JPEG nebo WebP."
+	},
+	"roleEditor": {
+		"text": "Kdo stojí výš, spravuje lidi a role pod sebou. Role má i oprávnění všech rolí uvnitř.",
+		"order": "Pořadí",
+		"none": "Bez role",
+		"newRole": "Nová role",
+		"newGroup": "Nová skupina",
+		"name": "Název",
+		"nameMissing": "Zadejte název.",
+		"nameTaken": "Role nebo skupina s tímto názvem už existuje.",
+		"color": "Barva",
+		"permissions": "Oprávnění",
+		"included": "Pochází z role uvnitř",
+		"ownerText": "Má všechna oprávnění a vždy stojí nahoře. Nelze ji změnit ani smazat.",
+		"groupText": "Skupina drží role pohromadě a v pořadí. Sama nemá žádná oprávnění a nelze ji nikomu dát.",
+		"tooHigh": "Stojí stejně vysoko jako vaše role nebo výš. Můžete se dívat, ale nic neměnit.",
+		"notAllowed": "To nejde: změnili byste něco ve své výšce nebo nad sebou, nebo předali oprávnění, které nemáte.",
+		"tooMany": "Název je obsazený, nebo už je rolí příliš mnoho. Nejvíc jich může být 100.",
+		"stale": "Role mezitím změnil někdo jiný. Načtěte stránku znovu.",
+		"moveHint": "Přetáhněte roli za úchyt. Puštěním na jinou roli nebo skupinu ji vložíte dovnitř. Na klávesnici použijte na úchytu šipky.",
+		"move": "Přesunout {name}",
+		"moved": "{name}: přesunuto.",
+		"delete": "Smazat",
+		"deleteTitle": "Smazat {name}?",
+		"deleteText": "Všichni, kdo ji mají, o ni přijdou. Co je uvnitř, se posune na její místo.",
+		"change": "Změnit",
+		"changeOf": "Změnit role uživatele {email}",
+		"of": "Role uživatele {email}",
+		"names": {
+			"view_users": "Vidět uživatele",
+			"view_audit": "Vidět protokol",
+			"manage_applications": "Spravovat aplikace",
+			"manage_users": "Spravovat uživatele",
+			"manage_credentials": "Spravovat hesla a adresy",
+			"manage_members": "Spravovat tým",
+			"manage_roles": "Spravovat role",
+			"manage_organization": "Spravovat organizaci"
+		},
+		"texts": {
+			"manage_credentials": "Cesta do účtu kteréhokoli uživatele níž.",
+			"manage_members": "Zvát a odebírat lidi a dávat jim role.",
+			"manage_roles": "Vytvářet a měnit role pod svou vlastní."
+		},
+		"title": "Role"
 	}
 }

@@ -682,9 +682,15 @@ importers:
       '@vrata/contracts':
         specifier: workspace:*
         version: link:../packages/contracts
+      '@vrata/domain':
+        specifier: workspace:*
+        version: link:../packages/domain
       '@vrata/eslint-config':
         specifier: workspace:*
         version: link:../packages/eslint-config
+      '@vrata/storage':
+        specifier: workspace:*
+        version: link:../packages/storage
       eslint:
         specifier: ^10.16.0
         version: 10.16.0(jiti@2.7.0)(supports-color@7.2.0)

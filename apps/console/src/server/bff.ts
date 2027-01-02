@@ -14,6 +14,7 @@ const STATUS: Readonly<Record<AdminApiErrorCode, number>> = {
 	forbidden: 403,
 	not_found: 404,
 	conflict: 409,
+	weak_password: 422,
 	too_many: 429,
 	unavailable: 503,
 };
@@ -47,5 +48,23 @@ export async function respond(work: () => Promise<object>): Promise<Response> {
 	} catch (error) {
 		if (!(error instanceof AdminApiError)) throw error;
 		return Response.json({ error: error.code }, { status: STATUS[error.code], headers });
+	}
+}
+
+/** Passes a picture on. The browser keeps it: every picture has a name of its own (ADR-0025). */
+export async function respondPicture(
+	work: () => Promise<{ readonly bytes: ArrayBuffer; readonly type: string }>,
+): Promise<Response> {
+	try {
+		const { bytes, type } = await work();
+		return new Response(bytes, {
+			headers: { 'Content-Type': type, 'Cache-Control': 'private, max-age=86400, immutable' },
+		});
+	} catch (error) {
+		if (!(error instanceof AdminApiError)) throw error;
+		return new Response(null, {
+			status: STATUS[error.code],
+			headers: { 'Cache-Control': 'no-store' },
+		});
 	}
 }

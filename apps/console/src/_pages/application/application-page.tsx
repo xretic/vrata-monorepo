@@ -12,6 +12,9 @@ import {
 	useDraft,
 } from '../../features/edit-application';
 import { ClientSecret } from '../../features/rotate-secret';
+import { AvatarField } from '../../features/change-avatar';
+import { bffPath } from '../../shared/api/call-bff';
+import { pictureHref } from '../../shared/lib/links';
 import { CopyField } from '../../shared/ui/copy-field';
 import { Trail } from '../../shared/ui/trail';
 import { RequestExample } from './request-example';
@@ -27,12 +30,18 @@ export interface ApplicationPageProps {
 export function ApplicationPage({ client, ...rest }: ApplicationPageProps) {
 	return (
 		<DraftProvider key={client.clientId} client={client}>
-			<Application {...rest} />
+			<Application avatar={client.avatar} {...rest} />
 		</DraftProvider>
 	);
 }
 
-function Application({ realm, apiUrl, canWrite }: Omit<ApplicationPageProps, 'client'>) {
+function Application({
+	realm,
+	avatar,
+	apiUrl,
+	canWrite,
+}: Omit<ApplicationPageProps, 'client'> & Pick<ClientResponse, 'avatar'>) {
+	const pictureTitle = useTranslations('picture')('title');
 	const t = useTranslations('application');
 	const readOnlyText = useTranslations('common')('readOnly');
 	const saved = useDraft((draft) => draft.saved);
@@ -41,7 +50,7 @@ function Application({ realm, apiUrl, canWrite }: Omit<ApplicationPageProps, 'cl
 		<>
 			<Trail realm={realm} section="applications" page={saved.name} />
 			<div className="flex items-center gap-4">
-				<Arch>
+				<Arch src={pictureHref(avatar)}>
 					<ApplicationsIcon className="size-5" />
 				</Arch>
 				<div className="min-w-0">
@@ -70,6 +79,18 @@ function Application({ realm, apiUrl, canWrite }: Omit<ApplicationPageProps, 'cl
 							appName={saved.name}
 							readOnly={!canWrite}
 						/>
+						{canWrite && (
+							<Card title={pictureTitle}>
+								<AvatarField
+									path={bffPath(realm, 'clients', saved.clientId, 'avatar')}
+									hasPicture={avatar !== null}
+								>
+									<Arch size="lg" src={pictureHref(avatar)}>
+										<ApplicationsIcon className="size-7" />
+									</Arch>
+								</AvatarField>
+							</Card>
+						)}
 						<ApplicationFields readOnly={!canWrite} />
 					</div>
 					<SaveBar realm={realm} />

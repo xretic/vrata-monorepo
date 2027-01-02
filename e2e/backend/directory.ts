@@ -9,8 +9,11 @@ import { ORIGINS, readGenerated, type Realm } from './settings.ts';
 export interface Person {
 	readonly id: string;
 	readonly realm: Realm;
-	readonly email: string;
-	readonly name: string | null;
+	email: string;
+	name: string | null;
+	avatar: string | null;
+	/** IDs of roles of the organization, for a user of its sites. */
+	roles: readonly string[];
 	password: string | undefined;
 	verified: boolean;
 	disabled: boolean;
@@ -34,6 +37,8 @@ const person = (
 	realm,
 	email,
 	name,
+	avatar: null,
+	roles: [],
 	password,
 	verified: true,
 	disabled: false,

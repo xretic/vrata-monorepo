@@ -15,14 +15,22 @@ import type {
 	invitationResponse,
 	memberChangedResponse,
 	memberResponse,
-	MemberRole,
+	OwnProfileRequest,
 	RealmCreateRequest,
 	realmResponse,
+	RealmUpdateRequest,
 	receivedInvitationResponse,
+	roleChangedResponse,
+	RoleCreateRequest,
+	RoleOrderRequest,
+	RoleResponse,
+	RoleUpdateRequest,
 	userCommandResponse,
 	userDetailsResponse,
 	userResponse,
 	userSearchQuery,
+	UserUpdateRequest,
+	AvatarResponse,
 } from '@vrata/contracts/admin';
 import type { z } from 'zod';
 import type { AdministratorRole } from '../../shared/lib/administrator';
@@ -47,6 +55,19 @@ export interface Administrator {
 	readonly account: z.infer<typeof userDetailsResponse> | null;
 }
 
+type RoleChanged = z.infer<typeof roleChangedResponse>;
+
+/** Whose picture it is; `me` is the person who is signed in. */
+export type AvatarOwner =
+	| { readonly type: 'me' }
+	| { readonly type: 'realm'; readonly realm: string }
+	| { readonly type: 'client' | 'user'; readonly realm: string; readonly id: string };
+
+export interface Picture {
+	readonly bytes: ArrayBuffer;
+	readonly type: string;
+}
+
 export type Realm = z.infer<typeof realmResponse>;
 
 export interface AdminApi {
@@ -54,9 +75,19 @@ export interface AdminApi {
 	/** The organizations of the caller, in pages by slug; an operator gets every one, which may be many. */
 	listRealms(after?: string): Promise<Page<Realm>>;
 	getRealm(realm: string): Promise<Realm>;
+	updateRealm(realm: string, input: RealmUpdateRequest): Promise<Realm>;
+	updateMe(input: OwnProfileRequest): Promise<Administrator>;
+	/** `null` removes the picture. `image` is base64. */
+	setAvatar(owner: AvatarOwner, image: string | null): Promise<AvatarResponse>;
+	readAvatar(owner: string, name: string): Promise<Picture>;
+	listRoles(realm: string): Promise<Page<RoleResponse>>;
+	createRole(realm: string, input: RoleCreateRequest): Promise<RoleChanged>;
+	updateRole(realm: string, roleId: string, input: RoleUpdateRequest): Promise<RoleChanged>;
+	deleteRole(realm: string, roleId: string): Promise<RoleChanged>;
+	arrangeRoles(realm: string, input: RoleOrderRequest): Promise<RoleChanged>;
 	createRealm(input: RealmCreateRequest): Promise<Realm>;
 	listMembers(realm: string): Promise<Page<z.infer<typeof memberResponse>>>;
-	setMemberRole(realm: string, userId: string, role: MemberRole): Promise<Done>;
+	setMemberRoles(realm: string, userId: string, roles: readonly string[]): Promise<Done>;
 	removeMember(realm: string, userId: string): Promise<Done>;
 	/** The caller leaves. */
 	leaveRealm(realm: string): Promise<Done>;
@@ -87,6 +118,18 @@ export interface AdminApi {
 		query: z.infer<typeof userSearchQuery>,
 	): Promise<Page<z.infer<typeof userResponse>>>;
 	getUser(realm: string, userId: string): Promise<z.infer<typeof userDetailsResponse>>;
+	updateUser(
+		realm: string,
+		userId: string,
+		input: UserUpdateRequest,
+	): Promise<z.infer<typeof userDetailsResponse>>;
+	setUserPassword(
+		realm: string,
+		userId: string,
+		password: string,
+	): Promise<z.infer<typeof userCommandResponse>>;
+	removeUserFactors(realm: string, userId: string): Promise<z.infer<typeof userCommandResponse>>;
+	setUserRoles(realm: string, userId: string, roles: readonly string[]): Promise<Done>;
 	commandUser(
 		realm: string,
 		userId: string,
@@ -105,6 +148,7 @@ export type AdminApiErrorCode =
 	| 'not_found'
 	| 'conflict'
 	| 'too_many'
+	| 'weak_password'
 	| 'unavailable';
 
 /** Carries a code only: admin-api error internals never reach the browser. */

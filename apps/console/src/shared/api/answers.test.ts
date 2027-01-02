@@ -18,6 +18,7 @@ const client = {
 	name: 'Shop',
 	verifyEmailUri: 'https://shop.example.test/verify',
 	resetPasswordUri: null,
+	avatar: null,
 	createdAt: at,
 	updatedAt: at,
 };
@@ -26,6 +27,7 @@ const user = {
 	email: 'alice@example.test',
 	emailVerified: true,
 	displayName: null,
+	avatar: null,
 	status: 'active',
 	createdAt: at,
 	lastLoginAt: null,
@@ -55,7 +57,11 @@ describe('answers of a newer server (ADR-0016)', () => {
 		['a new client', clientCreatedResponse, { client, clientSecret: 'shown-once' }],
 		['a new secret', clientSecretResponse, { clientSecret: 'shown-once' }],
 		['a user', userResponse, user],
-		['details of a user', userDetailsResponse, { ...user, hasPassword: true, mfa: false }],
+		[
+			'details of a user',
+			userDetailsResponse,
+			{ ...user, hasPassword: true, mfa: false, roles: [] },
+		],
 		['a finished command', userCommandResponse, { revoked: 2 }],
 		['an audit event', auditEventResponse, event],
 		['a page', pageOf(userResponse), { items: [user], next: null }],
@@ -68,6 +74,13 @@ describe('answers of a newer server (ADR-0016)', () => {
 		vi.stubGlobal('fetch', () => Promise.resolve(Response.json(answer)));
 		const created = await callBff('/api/realms/default/clients', clientCreatedResponse);
 		expect(created).toEqual({ client, clientSecret: 'shown-once' });
+	});
+
+	it('an older server, which knows nothing about pictures, is understood too', () => {
+		const before: Partial<typeof client> = { ...client };
+		delete before.avatar;
+		const answer = { client: before, clientSecret: 'shown-once' };
+		expect(clientCreatedResponse.parse(answer)).toEqual({ client, clientSecret: 'shown-once' });
 	});
 
 	it('still refuses an answer without a field it needs', () => {

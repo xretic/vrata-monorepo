@@ -13,7 +13,6 @@ import { Failure } from '../../shared/ui/failure';
 
 export function InvitationCard({ invitation }: { readonly invitation: ReceivedInvitation }) {
 	const t = useTranslations('organizations');
-	const roles = useTranslations('roles');
 	const format = useFormatter();
 	const router = useRouter();
 	const { id, realm, role, invitedBy, expiresAt } = invitation;
@@ -38,8 +37,8 @@ export function InvitationCard({ invitation }: { readonly invitation: ReceivedIn
 					<p className="font-medium wrap-anywhere">{realm.displayName}</p>
 					<p className="mt-1 wrap-anywhere text-muted-foreground">
 						{invitedBy === null
-							? t('invitedAs', { role: roles(`${role}.name`) })
-							: t('invitedBy', { email: invitedBy, role: roles(`${role}.name`) })}
+							? t('invitedAs', { role: role.name })
+							: t('invitedBy', { email: invitedBy, role: role.name })}
 					</p>
 					<p className="mt-1 text-sm text-muted-foreground">
 						{t('validUntil', {

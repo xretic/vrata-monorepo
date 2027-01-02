@@ -41,6 +41,7 @@ const client = (clientId: string, name: string, site: string): ClientResponse =>
 	name,
 	verifyEmailUri: `${site}/account/verify-email`,
 	resetPasswordUri: `${site}/account/reset-password`,
+	avatar: null,
 	createdAt: day(3),
 	updatedAt: day(20),
 });

@@ -29,7 +29,8 @@
 			"conflict": "保存済みの内容と競合しています。ページを再読み込みしてください。",
 			"invalid_request": "サーバーが受け付けませんでした。各項目を確認して、もう一度お試しください。",
 			"signed_out": "セッションが終了しました。もう一度ログインしています…",
-			"too_many": "リクエストが多すぎます。少し待ってから、もう一度お試しください。"
+			"too_many": "リクエストが多すぎます。少し待ってから、もう一度お試しください。",
+			"weak_password": "このパスワードは短すぎるか、よく使われるものです。別のものを選んでください。"
 		},
 		"signOut": "ログアウト",
 		"breadcrumb": "パンくずリスト",
@@ -38,13 +39,17 @@
 		"accountMenu": "アカウントメニュー",
 		"allOrganizations": "すべての組織",
 		"email": "メールアドレス",
-		"legal": "プライバシーと Cookie"
+		"legal": "プライバシーと Cookie",
+		"save": "保存",
+		"saved": "保存しました"
 	},
 	"nav": {
 		"applications": "アプリケーション",
 		"users": "ユーザー",
 		"members": "チーム",
-		"audit": "監査ログ"
+		"audit": "監査ログ",
+		"roles": "ロール",
+		"settings": "設定"
 	},
 	"notFound": {
 		"title": "このページは存在しません",
@@ -174,7 +179,25 @@
 		"passwordOff": "未設定",
 		"created": "作成日時",
 		"id": "ID",
-		"details": "詳細"
+		"details": "詳細",
+		"name": "名前",
+		"emailHint": "アドレスを変更すると、ユーザーはすべてサインアウトされます。",
+		"emailConfirmed": "アドレスは確認済み",
+		"emailTaken": "このアドレスは別のユーザーが使っています。",
+		"credentials": "パスワードと第 2 要素",
+		"newPassword": "新しいパスワード",
+		"newPasswordHint": "15 文字以上で、よく使われるものは不可。ユーザーはすべてサインアウトされ、メールで通知されます。",
+		"setPassword": "パスワードを設定",
+		"passwordWasSet": "パスワードを設定しました。終了したセッションとトークン: {count}。",
+		"removeFactor": "認証アプリを解除",
+		"removeFactorTitle": "{email} の認証アプリを解除しますか?",
+		"removeFactorText": "アプリを失った人のための操作です。すべてのセッションが終了し、再設定するまではパスワードだけでサインインできます。",
+		"rolesText": "サイトは「roles」クレームで受け取ります。このコンソールでは何の権限にもなりません。",
+		"tooHigh": "このユーザーのロールはあなたと同じかそれより上です。閲覧のみできます。",
+		"showPassword": "表示",
+		"hidePassword": "非表示",
+		"profile": "プロフィール",
+		"weakPassword": "このパスワードは短すぎるか、よく使われるものです。別のものを選んでください。"
 	},
 	"audit": {
 		"title": "監査ログ",
@@ -226,7 +249,19 @@
 			"member_joined": "チームに参加",
 			"member_role_changed": "ロールを変更",
 			"member_removed": "チームから削除",
-			"member_left": "チームを脱退"
+			"member_left": "チームを脱退",
+			"realm_updated": "組織を変更",
+			"realm_avatar_changed": "組織の画像を変更",
+			"role_created": "ロールを作成",
+			"role_updated": "ロールを変更",
+			"role_moved": "ロールを移動",
+			"role_deleted": "ロールを削除",
+			"client_avatar_changed": "アプリケーションの画像を変更",
+			"user_updated": "ユーザーを変更",
+			"user_avatar_changed": "ユーザーの画像を変更",
+			"user_password_set": "管理者がパスワードを設定",
+			"user_mfa_removed": "認証アプリを解除",
+			"user_roles_changed": "ユーザーのロールを変更"
 		}
 	},
 	"settings": {
@@ -239,18 +274,15 @@
 	"roles": {
 		"owner": {
 			"name": "オーナー",
-			"text": "管理者やコンソール自体を含め、すべてを変更できます。",
-			"member": "ここにあるものをすべて変更し、チームのメンバーを決めることができます。"
+			"text": "管理者やコンソール自体を含め、すべてを変更できます。"
 		},
 		"admin": {
 			"name": "管理者",
-			"text": "組織と、そのアプリケーションやユーザーを変更できます。他の管理者は変更できません。",
-			"member": "アプリケーションとユーザーを変更できますが、チームは変更できません。"
+			"text": "組織と、そのアプリケーションやユーザーを変更できます。他の管理者は変更できません。"
 		},
 		"viewer": {
 			"name": "閲覧者",
-			"text": "すべてを閲覧できますが、何も変更できません。",
-			"member": "すべてを閲覧できますが、何も変更できません。"
+			"text": "すべてを閲覧できますが、何も変更できません。"
 		}
 	},
 	"organizations": {
@@ -272,7 +304,7 @@
 	"newOrganization": {
 		"title": "新しい組織",
 		"name": "名前",
-		"nameHint": "ユーザーにはメールの中で表示されます。現在は変更できません。",
+		"nameHint": "ユーザーにはメールの中で表示されます。",
 		"nameMissing": "名前を入力してください。",
 		"nameInvalid": "Web アドレスやメールアドレスを含まない名前にしてください。「Vrata」は予約されています。",
 		"slug": "短縮名",
@@ -281,7 +313,7 @@
 		"slugTaken": "この短縮名は使用されています。別のものを選んでください。",
 		"locale": "メールの言語",
 		"registration": "ユーザーが自分で登録できる",
-		"registrationHint": "サイトに登録フォームがある場合は、オンのままにしてください。オフにすると組織にユーザーが増えず、現在は後から変更できません。",
+		"registrationHint": "サイトに登録フォームがある場合は、オンのままにしてください。オフにすると新しい人は登録できません。",
 		"submit": "組織を作成",
 		"tooMany": "1 人が作成できる組織の上限に達しています。",
 		"next": "次のステップ",
@@ -295,7 +327,6 @@
 		"people": "メンバー",
 		"you": "あなた",
 		"role": "ロール",
-		"roleOf": "{email} のロール",
 		"remove": "削除",
 		"removeOne": "{email} を削除",
 		"askTitle": "{email} をチームから削除しますか？",
@@ -315,5 +346,56 @@
 		"leave": "組織から脱退",
 		"leaveTitle": "{name} から脱退しますか？",
 		"leaveText": "すぐにアクセスできなくなります。再び招待できるのはオーナーだけです。"
+	},
+	"picture": {
+		"title": "画像",
+		"upload": "画像をアップロード",
+		"remove": "画像を削除",
+		"hint": "PNG、JPEG、WebP。中央が正方形に切り抜かれます。",
+		"unreadable": "このファイルは使えません。PNG、JPEG、WebP を選んでください。"
+	},
+	"roleEditor": {
+		"text": "上にいる人が、下の人とロールを管理します。ロールは、その中にあるすべてのロールの権限も持ちます。",
+		"order": "順序",
+		"none": "ロールなし",
+		"newRole": "新しいロール",
+		"newGroup": "新しいグループ",
+		"name": "名前",
+		"nameMissing": "名前を入力してください。",
+		"nameTaken": "同じ名前のロールまたはグループがあります。",
+		"color": "色",
+		"permissions": "権限",
+		"included": "中にあるロールの権限です",
+		"ownerText": "すべての権限を持ち、常に一番上です。変更も削除もできません。",
+		"groupText": "グループはロールをまとめて順序を保ちます。自身の権限はなく、人に付けることもできません。",
+		"tooHigh": "あなたのロールと同じ高さかそれより上です。閲覧のみできます。",
+		"notAllowed": "できません。自分と同じ高さかそれより上のものが変わるか、自分にない権限を渡すことになります。",
+		"tooMany": "名前が使われているか、ロールが多すぎます。上限は 100 です。",
+		"stale": "その間にほかの人がロールを変更しました。ページを再読み込みしてください。",
+		"moveHint": "ハンドルをドラッグしてロールを移動します。別のロールやグループの上で離すと中に入ります。キーボードではハンドルで矢印キーを使います。",
+		"move": "{name} を移動",
+		"moved": "{name} を移動しました。",
+		"delete": "削除",
+		"deleteTitle": "{name} を削除しますか?",
+		"deleteText": "持っている人全員から外れます。中にあるものはその場所に移ります。",
+		"change": "変更",
+		"changeOf": "{email} のロールを変更",
+		"of": "{email} のロール",
+		"names": {
+			"view_users": "ユーザーの閲覧",
+			"view_audit": "監査ログの閲覧",
+			"manage_applications": "アプリケーションの管理",
+			"manage_users": "ユーザーの管理",
+			"manage_credentials": "パスワードとアドレスの管理",
+			"manage_members": "チームの管理",
+			"manage_roles": "ロールの管理",
+			"manage_organization": "組織の管理"
+		},
+		"texts": {
+			"manage_credentials": "下にいるすべてのユーザーのアカウントに入れるようになります。",
+			"manage_members": "人の招待と削除、ロールの付与。",
+			"manage_roles": "自分より下のロールの作成と変更。"
+		},
+		"title": "ロール"
 	}
 }

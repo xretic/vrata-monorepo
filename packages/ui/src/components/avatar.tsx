@@ -13,12 +13,22 @@ const SIZES = { sm: 'size-8 text-xs', default: 'size-10 text-sm', lg: 'size-14 t
 export interface AvatarProps {
 	readonly name: string;
 	readonly size?: keyof typeof SIZES | undefined;
+	/** Address of their picture, on our own origin. Without one their initials stand there. */
+	readonly src?: string | undefined;
 	/** "primary" is the person who is signed in. */
 	readonly tone?: 'neutral' | 'primary' | undefined;
 }
 
-/** A person's initials. No picture is loaded from anywhere. */
-export function Avatar({ name, size = 'default', tone = 'neutral' }: AvatarProps) {
+/** A person: their picture or their initials. Decoration: the name stands beside it. */
+export function Avatar({ name, src, size = 'default', tone = 'neutral' }: AvatarProps) {
+	if (src !== undefined)
+		return (
+			<img
+				src={src}
+				alt=""
+				className={cn('flex-none rounded-full bg-muted object-cover', SIZES[size])}
+			/>
+		);
 	return (
 		<span
 			aria-hidden="true"

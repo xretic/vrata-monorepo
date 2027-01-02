@@ -27,7 +27,7 @@ export function OpenInvitations({ realm, invitations }: OpenInvitationsProps) {
 
 function Row({ realm, invitation }: { readonly realm: string; readonly invitation: Invitation }) {
 	const t = useTranslations('members');
-	const roles = useTranslations('roles');
+	const noRole = useTranslations('roleEditor')('none');
 	const format = useFormatter();
 	const router = useRouter();
 	const { id, email, role, expiresAt } = invitation;
@@ -48,7 +48,7 @@ function Row({ realm, invitation }: { readonly realm: string; readonly invitatio
 					<p className="font-medium wrap-anywhere">{email}</p>
 					<p className="text-sm text-muted-foreground">
 						{t('waiting', {
-							role: roles(`${role}.name`),
+							role: role?.name ?? noRole,
 							date: format.dateTime(new Date(expiresAt), { dateStyle: 'medium' }),
 						})}
 					</p>
