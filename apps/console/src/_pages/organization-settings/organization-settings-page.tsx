@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 'use client';
 
-import { Arch, Card, initialsOf } from '@vrata/ui';
+import { Arch, Card, initialOf } from '@vrata/ui';
 import { useTranslations } from 'use-intl';
 import { AvatarField } from '../../features/change-avatar';
 import { OrganizationForm } from '../../features/edit-organization';
@@ -16,7 +16,7 @@ export function OrganizationSettingsPage({ realm }: { readonly realm: OpenRealm 
 	const readOnly = !may(realm, 'manage_organization');
 	const arch = (
 		<Arch size="lg" src={pictureHref(realm.avatar)}>
-			{initialsOf(realm.displayName).slice(0, 1)}
+			{initialOf(realm.displayName)}
 		</Arch>
 	);
 	return (

@@ -334,6 +334,21 @@ const SAMPLE_SECRET = 'example-secret-shown-once';
 
 const now = () => new Date().toISOString();
 
+/** What is left out of a change stays as it was. */
+const changed = <T extends object>(
+	before: T,
+	change: { readonly [Key in keyof T]?: T[Key] | undefined },
+): T => ({
+	...before,
+	...Object.fromEntries(Object.entries(change).filter(([, value]) => value !== undefined)),
+});
+
+const withPermissions = (
+	held: readonly string[],
+	grant: readonly string[],
+	revoke: readonly string[],
+): string[] => [...new Set([...held, ...grant])].filter((one) => !revoke.includes(one));
+
 /** admin-api answers asynchronously and refuses by rejecting; so does this. */
 const answer = <T>(work: () => T): Promise<T> =>
 	new Promise((resolve) => {
@@ -442,7 +457,7 @@ const api: AdminApi = {
 	updateRealm: (slug, input) =>
 		answer(() => {
 			const index = realms.findIndex((one) => one.slug === slug);
-			const after: Realm = { ...found(realms[index]), ...input };
+			const after = changed(found(realms[index]), input);
 			realms[index] = after;
 			return after;
 		}),
@@ -462,13 +477,19 @@ const api: AdminApi = {
 			store.roles = [...store.roles, created];
 			return { id };
 		}),
-	updateRole: (realm, roleId, { name, color, permissions }) =>
+	updateRole: (realm, roleId, { name, color, grant = [], revoke = [] }) =>
 		answer(() => {
 			const store = open(realm);
 			if (store.roles.some((one) => one.id !== roleId && one.name === name))
 				throw new AdminApiError('conflict');
 			store.roles = store.roles.map((one) =>
-				one.id === roleId ? { ...one, name, color, permissions } : one,
+				one.id === roleId
+					? changed(one, {
+							name,
+							color,
+							permissions: withPermissions(one.permissions, grant, revoke),
+						})
+					: one,
 			);
 			refreshLabels(store);
 			return { id: roleId };
@@ -584,7 +605,7 @@ const api: AdminApi = {
 		answer(() => {
 			const store = site(realm);
 			const before = found(store.clients.find((item) => item.clientId === clientId));
-			const after: ClientResponse = { ...before, ...input, updatedAt: now() };
+			const after = changed(before, { ...input, updatedAt: now() });
 			store.clients = store.clients.map((item) => (item === before ? after : item));
 			record(store, now(), 'client.updated', ADMIN_ID, clientId);
 			return after;

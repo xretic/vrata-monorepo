@@ -131,6 +131,11 @@ test('an organization gets a picture and another name', async ({ page }) => {
 	await expect(page.getByRole('banner').getByText('Renamed').first()).toBeVisible();
 	await checkAccessibility(page);
 
+	// The browser keeps a picture: every new one has another address (ADR-0025).
+	const address = await page.getByRole('main').locator('img').first().getAttribute('src');
+	const answer = await page.request.get(new URL(address ?? '', ORIGINS.console).href);
+	expect(answer.headers()['cache-control']).toBe('private, max-age=86400, immutable');
+
 	await page.getByRole('button', { name: 'Remove picture' }).click();
 	await expect(shown).toHaveCount(0);
 });

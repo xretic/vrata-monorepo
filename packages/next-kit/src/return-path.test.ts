@@ -9,6 +9,13 @@ describe('safeReturnPath', () => {
 		);
 	});
 
+	it('SEC-WEB-06: keeps a single page, with its query and nothing below it', () => {
+		const keep = (value: string) => safeReturnPath(value, ['/realms/'], ['/settings']);
+		expect(keep('/settings?tab=1')).toBe('/settings?tab=1');
+		for (const other of ['/settings/x', '/settingsx', '/settings/../auth/logout'])
+			expect(keep(other)).toBeUndefined();
+	});
+
 	it.each([
 		undefined,
 		['/realms/a'],

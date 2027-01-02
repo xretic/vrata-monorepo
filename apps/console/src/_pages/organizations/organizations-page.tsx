@@ -6,7 +6,7 @@ import {
 	Arch,
 	buttonClasses,
 	EmptyState,
-	initialsOf,
+	initialOf,
 	OrganizationIcon,
 	SeparatorIcon,
 } from '@vrata/ui';
@@ -94,9 +94,7 @@ export function OrganizationsPage({
 								href={sectionHref(slug, 'applications')}
 								className="flex min-h-18 items-center gap-4 px-4 py-3.5 transition-colors duration-150 -outline-offset-2 hover:bg-surface motion-reduce:transition-none sm:px-5"
 							>
-								<Arch src={pictureHref(avatar)}>
-									{initialsOf(displayName).slice(0, 1)}
-								</Arch>
+								<Arch src={pictureHref(avatar)}>{initialOf(displayName)}</Arch>
 								<span className="flex min-w-0 flex-1 flex-col">
 									<span className="font-medium wrap-anywhere">{displayName}</span>
 									<span className="font-mono text-sm wrap-anywhere text-muted-foreground">

@@ -5,18 +5,25 @@ import type { ClientResponse, ClientUpdateRequest } from '@vrata/contracts/admin
 import { createStore } from 'zustand/vanilla';
 import { PAGE_FIELDS, pageProblem } from '../../../entities/client';
 
+/** What the fields hold. */
+type ApplicationValues = Readonly<Record<'name' | (typeof PAGE_FIELDS)[number], string>>;
+
 export interface DraftState {
 	readonly saved: ClientResponse;
-	readonly values: ClientUpdateRequest;
+	readonly values: ApplicationValues;
 	/** The last save went through and nothing was edited since. */
 	readonly justSaved: boolean;
-	readonly edit: (change: Partial<ClientUpdateRequest>) => void;
+	readonly edit: (change: Partial<ApplicationValues>) => void;
 	readonly discard: () => void;
 	/** Takes what the server stored as the new starting point. */
 	readonly commit: (client: ClientResponse) => void;
 }
 
-const valuesOf = ({ name, verifyEmailUri, resetPasswordUri }: ClientResponse) => ({
+const valuesOf = ({
+	name,
+	verifyEmailUri,
+	resetPasswordUri,
+}: ClientResponse): ApplicationValues => ({
 	name,
 	verifyEmailUri: verifyEmailUri ?? '',
 	resetPasswordUri: resetPasswordUri ?? '',
@@ -42,9 +49,19 @@ export type DraftStore = ReturnType<typeof createDraftStore>;
 
 type Draft = Pick<DraftState, 'saved' | 'values'>;
 
-export function isDirty({ saved, values }: Draft): boolean {
+/** Only what was edited here: the rest may have been changed by somebody else since the page was opened. */
+export function changesOf({ saved, values }: Draft): ClientUpdateRequest {
 	const before = valuesOf(saved);
-	return values.name !== before.name || PAGE_FIELDS.some((page) => values[page] !== before[page]);
+	const fields = ['name', ...PAGE_FIELDS] as const;
+	return Object.fromEntries(
+		fields
+			.filter((field) => values[field] !== before[field])
+			.map((field) => [field, values[field]]),
+	);
+}
+
+export function isDirty(draft: Draft): boolean {
+	return Object.keys(changesOf(draft)).length > 0;
 }
 
 export function canSave({ values }: Draft): boolean {

@@ -29,14 +29,27 @@ export function OrganizationForm({ realm, readOnly }: OrganizationFormProps) {
 	const { displayName, locale, registrationEnabled } = realm;
 	const form = useForm<RealmUpdateRequest>({
 		resolver: zodResolver(realmUpdateRequest),
-		defaultValues: { displayName, locale, registrationEnabled },
+		// What the server says now, except in fields that are being changed.
+		values: { displayName, locale, registrationEnabled },
+		resetOptions: { keepDirtyValues: true },
 	});
-	const { errors, isSubmitting } = form.formState;
+	const { errors, isSubmitting, isDirty, dirtyFields } = form.formState;
 	const save = async (input: RealmUpdateRequest) => {
 		setError(undefined);
 		setSaved(false);
 		try {
-			await callBff(bffPath(realm.slug), realmResponse, { method: 'PUT', body: input });
+			await callBff(bffPath(realm.slug), realmResponse, {
+				method: 'PUT',
+				// Only what was changed here: somebody else may have changed the rest since the page was opened.
+				body: {
+					...(dirtyFields.displayName === true && { displayName: input.displayName }),
+					...(dirtyFields.locale === true && { locale: input.locale }),
+					...(dirtyFields.registrationEnabled === true && {
+						registrationEnabled: input.registrationEnabled,
+					}),
+				},
+			});
+			form.reset(input);
 			setSaved(true);
 			router.refresh();
 		} catch (failure) {
@@ -110,7 +123,7 @@ export function OrganizationForm({ realm, readOnly }: OrganizationFormProps) {
 						{common('save')}
 					</Button>
 					<p role="status" className="font-medium text-primary">
-						{saved && common('saved')}
+						{saved && !isDirty && common('saved')}
 					</p>
 				</div>
 			)}

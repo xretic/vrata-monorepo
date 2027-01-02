@@ -10,7 +10,7 @@ import { clientResponse } from '../../../shared/api/answers';
 import { bffPath, callBff } from '../../../shared/api/call-bff';
 import { Failure } from '../../../shared/ui/failure';
 import { useDraft } from '../model/draft-context';
-import { canSave, isDirty } from '../model/draft-store';
+import { canSave, changesOf, isDirty } from '../model/draft-store';
 
 export interface SaveBarProps {
 	readonly realm: string;
@@ -25,7 +25,7 @@ export function SaveBar({ realm }: SaveBarProps) {
 		mutationFn: () =>
 			callBff(bffPath(realm, 'clients', saved.clientId), clientResponse, {
 				method: 'PUT',
-				body: clientUpdateRequest.parse(draft.values),
+				body: clientUpdateRequest.parse(changesOf(draft)),
 			}),
 		onSuccess: (client) => {
 			draft.commit(client);

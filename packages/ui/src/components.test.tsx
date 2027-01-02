@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { initialsOf } from './components/avatar.js';
+import { initialOf, initialsOf } from './components/avatar.js';
 import {
 	AddIcon,
 	Arch,
@@ -99,6 +99,8 @@ describe('Avatar', () => {
 		expect(initialsOf('alice@example.test')).toBe('A');
 		expect(initialsOf('Žofie')).toBe('Ž');
 		expect(initialsOf('')).toBe('');
+		expect(initialOf('Alice Novak')).toBe('A');
+		expect(initialOf('\u{1F6D2} Shop')).toBe('\u{1F6D2}');
 		const html = renderToStaticMarkup(<Avatar name="Alice Novak" />);
 		expect(html).toContain('aria-hidden="true"');
 		expect(html).not.toContain('style=');

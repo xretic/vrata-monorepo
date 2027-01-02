@@ -110,6 +110,15 @@ interface Invitation {
 let members: Member[] = [];
 let invitations: Invitation[] = [];
 
+/** What is left out of a change stays as it was. */
+const changed = <T extends object>(
+	before: T,
+	change: { readonly [Key in keyof T]?: T[Key] | undefined },
+): T => ({
+	...before,
+	...Object.fromEntries(Object.entries(change).filter(([, value]) => value !== undefined)),
+});
+
 const memberOf = (person: Person, realm?: string) =>
 	members.find((one) => one.realm === realm && one.person === person);
 const standing = (person: Person, realm: string) =>
@@ -450,8 +459,13 @@ async function handle(
 			record(realm, admin, 'role.deleted', 'role', id);
 			return result;
 		}
-		const spec = roleUpdateRequest.parse(body);
-		const next = stored.map((one) => (one === role ? { ...one, ...spec } : one));
+		const { grant = [], revoke = [], ...spec } = roleUpdateRequest.parse(body);
+		const permissions = [...new Set([...role.permissions, ...grant])].filter(
+			(one) => !revoke.includes(one),
+		);
+		const next = stored.map((one) =>
+			one === role ? changed(one, { ...spec, permissions }) : one,
+		);
 		const result = changeRoles(realm, admin, next, id);
 		record(realm, admin, 'role.updated', 'role', id);
 		return result;
@@ -541,7 +555,10 @@ async function handle(
 			});
 		if (method === 'GET') return client;
 		if (action !== undefined) throw new Refused(404, 'not_found');
-		const updated = { ...client, ...clientUpdateRequest.parse(body), updatedAt: now() };
+		const updated = changed(client, {
+			...clientUpdateRequest.parse(body),
+			updatedAt: now(),
+		});
 		list.set(id, updated);
 		record(realm, admin, 'client.updated', 'client', id);
 		return updated;

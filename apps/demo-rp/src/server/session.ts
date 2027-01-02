@@ -31,8 +31,10 @@ const MAX_SESSIONS = 1_000;
 // Next.js loads this module separately for pages and for route handlers.
 const shared = globalThis as typeof globalThis & {
 	demoSessions?: Map<string, { session: Session; expiresAt: number }>;
+	demoRefreshes?: Map<string, Promise<void>>;
 };
 const sessions = (shared.demoSessions ??= new Map());
+const refreshes = (shared.demoRefreshes ??= new Map());
 
 export async function readSession(): Promise<Session | undefined> {
 	const id = (await cookies()).get(COOKIE)?.value;
@@ -49,6 +51,29 @@ export async function startSession(session: Session): Promise<void> {
 	const id = randomState();
 	sessions.set(id, { session, expiresAt: Date.now() + LIFETIME_MS });
 	store.set(COOKIE, id, COOKIE_OPTIONS);
+}
+
+/**
+ * Replaces the tokens of the session. A refresh token works once, and Vrata takes the second use for theft: two tabs
+ * that ask at the same time share one refresh. With several servers this takes a lock in the database or cache.
+ */
+export async function refreshSession(
+	refresh: (signedIn: SignedIn) => Promise<SignedIn>,
+): Promise<void> {
+	const id = (await cookies()).get(COOKIE)?.value ?? '';
+	const entry = sessions.get(id);
+	if (entry === undefined || !('signedIn' in entry.session)) return;
+	const { signedIn } = entry.session;
+	let running = refreshes.get(id);
+	if (running === undefined) {
+		running = refresh(signedIn)
+			.then((next) => {
+				entry.session = { signedIn: next };
+			})
+			.finally(() => refreshes.delete(id));
+		refreshes.set(id, running);
+	}
+	await running;
 }
 
 export async function endSession(): Promise<void> {
