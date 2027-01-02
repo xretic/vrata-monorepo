@@ -31,9 +31,9 @@ const OPENING: Readonly<Record<Step['name'], GateOpening>> = {
 	'sign-up-sent': 'enter',
 	forgot: 'enter',
 	'forgot-sent': 'enter',
-	expired: 'enter',
+	expired: 'shut',
 	code: 'code',
-	locked: 'code',
+	locked: 'shut',
 	authenticator: 'code',
 	return: 'return',
 };

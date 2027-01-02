@@ -14,7 +14,7 @@ export interface MessagePageProps {
 export function MessagePage({ about }: MessagePageProps) {
 	const t = useTranslations(about);
 	return (
-		<GateLayout>
+		<GateLayout open={about === 'home' ? 'enter' : 'shut'}>
 			<Screen title={t('title')} text={t('text')} />
 		</GateLayout>
 	);
@@ -29,7 +29,7 @@ export interface FailedPageProps {
 export function FailedPage({ reference }: FailedPageProps) {
 	const t = useTranslations('failedPage');
 	return (
-		<GateLayout>
+		<GateLayout open="shut">
 			<Screen announce title={t('title')} text={t('text')}>
 				<Button
 					size="lg"

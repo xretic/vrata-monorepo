@@ -69,7 +69,9 @@
 		"submit": "Crea account",
 		"have": "Ho già un account",
 		"closed": "Al momento questa app non accetta nuovi account.",
-		"invited": "I nuovi account sono solo su invito. Usa l’indirizzo a cui è stato inviato l’invito."
+		"invited": "I nuovi account sono solo su invito. Usa l’indirizzo a cui è stato inviato l’invito.",
+		"terms": "Creando un account accetti le <link>condizioni</link>.",
+		"privacy": "La nostra <link>informativa sulla privacy</link> spiega cosa conserviamo."
 	},
 	"newPassword": {
 		"label": "Nuova password",
@@ -129,5 +131,46 @@
 	"expired": {
 		"title": "Questo accesso è scaduto",
 		"text": "Torna alla tua app e ricomincia. Non hai perso nulla."
+	},
+	"legal": {
+		"cookies": "Cookie",
+		"privacy": "Privacy",
+		"terms": "Condizioni",
+		"newTab": "(si apre in una nuova scheda)",
+		"bannerText": "Usiamo solo i cookie necessari: per l’accesso e per la tua lingua. Nessun tracciamento, nessuna pubblicità.",
+		"bannerMore": "Quali sono",
+		"bannerOk": "Ho capito",
+		"cookiesText": "Vrata imposta solo i cookie che servono al suo funzionamento o che ricordano una tua scelta. Nessuno ti traccia e nessun’altra azienda imposta cookie qui. Puoi eliminarli nel browser in qualsiasi momento: uscirai dall’account e lingua e tema torneranno a quelli iniziali.",
+		"cookieName": "Nome",
+		"cookiePurpose": "A cosa serve",
+		"cookieTime": "Durata massima",
+		"cookieSession": "Mantiene attivo l’accesso.",
+		"cookieSteps": "Collega i passaggi di un accesso.",
+		"cookieLocale": "Ricorda la tua lingua.",
+		"cookieTheme": "Ricorda il tema chiaro o scuro.",
+		"cookieNotice": "Ricorda che hai chiuso l’avviso sui cookie.",
+		"privacyText": "Questa pagina riguarda gli account della console Vrata e le sue pagine di accesso. Se hai un account su un sito che usa Vrata, è quel sito a rispondere dei tuoi dati.",
+		"dataTitle": "Cosa conserviamo",
+		"dataAccount": "Il tuo account: indirizzo email, nome, ruolo, organizzazioni e ora dell’ultimo accesso. La password è conservata solo come hash, la chiave dell’app di autenticazione è cifrata.",
+		"dataLog": "Un registro: accessi e modifiche, con ora, indirizzo IP e browser.",
+		"whyTitle": "Perché",
+		"whyText": "L’indirizzo email e la password servono per far funzionare l’account (art. 6, par. 1, lett. b) GDPR); senza non c’è account. Il registro protegge gli account dagli abusi, che è un nostro legittimo interesse (art. 6, par. 1, lett. f) GDPR).",
+		"shareTitle": "Chi li vede",
+		"shareText": "Le altre persone del team della tua organizzazione vedono nome, indirizzo email e ruolo. I nostri fornitori di hosting e posta trattano i dati per nostro conto. Non li vendiamo e non li usiamo per la pubblicità.",
+		"keepTitle": "Per quanto tempo",
+		"keepText": "L’account resta finché non viene eliminato. Le voci del registro sono conservate più a lungo, perché servono ad analizzare gli incidenti. Accessi, link e inviti scaduti vengono eliminati automaticamente.",
+		"rightsTitle": "I tuoi diritti",
+		"rightsText": "Puoi chiederci una copia dei tuoi dati, farli correggere, eliminare, limitare o consegnare a te, e opporti al loro uso. Puoi anche presentare un reclamo a un’autorità per la protezione dei dati.",
+		"termsText": "Con la console Vrata amministri le applicazioni della tua organizzazione, i suoi utenti e il loro accesso. Creando un account accetti queste condizioni.",
+		"accountTitle": "Il tuo account",
+		"accountText": "Usa il tuo indirizzo email. Non condividere la password né l’app di autenticazione. Se qualcun altro è entrato nel tuo account, cambia subito la password.",
+		"rulesTitle": "Cosa non è consentito",
+		"rulesText": "Non attaccare e non sovraccaricare il servizio, non usarlo per inviare spam né per qualcosa di illegale.",
+		"usersTitle": "Dati dei tuoi utenti",
+		"usersText": "La tua organizzazione decide quali dati dei suoi utenti sono conservati qui e ne risponde. Noi li trattiamo solo per far funzionare il servizio.",
+		"uptimeTitle": "Disponibilità",
+		"uptimeText": "Facciamo il possibile perché il servizio funzioni, ma non promettiamo che sia sempre disponibile. I diritti che la legge ti riconosce restano invariati.",
+		"endTitle": "Conclusione",
+		"endText": "Puoi smettere in qualsiasi momento e chiederci di eliminare l’account. Possiamo chiudere gli account che violano queste condizioni."
 	}
 }

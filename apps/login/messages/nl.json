@@ -69,7 +69,9 @@
 		"submit": "Account maken",
 		"have": "Ik heb al een account",
 		"closed": "Deze app accepteert op dit moment geen nieuwe accounts.",
-		"invited": "Nieuwe accounts zijn alleen op uitnodiging. Gebruik het adres waar je uitnodiging naartoe is gestuurd."
+		"invited": "Nieuwe accounts zijn alleen op uitnodiging. Gebruik het adres waar je uitnodiging naartoe is gestuurd.",
+		"terms": "Door een account te maken ga je akkoord met de <link>voorwaarden</link>.",
+		"privacy": "In ons <link>privacybeleid</link> staat wat we bewaren."
 	},
 	"newPassword": {
 		"label": "Nieuw wachtwoord",
@@ -129,5 +131,46 @@
 	"expired": {
 		"title": "Deze inlogpoging is verlopen",
 		"text": "Ga terug naar je app en begin opnieuw. Er is niets verloren gegaan."
+	},
+	"legal": {
+		"cookies": "Cookies",
+		"privacy": "Privacy",
+		"terms": "Voorwaarden",
+		"newTab": "(opent in een nieuw tabblad)",
+		"bannerText": "We gebruiken alleen noodzakelijke cookies: voor het inloggen en je taal. Geen tracking, geen advertenties.",
+		"bannerMore": "Welke zijn dat",
+		"bannerOk": "Begrepen",
+		"cookiesText": "Vrata plaatst alleen cookies die nodig zijn om te werken of die een keuze van je onthouden. Geen ervan volgt je, en geen ander bedrijf plaatst hier cookies. Je kunt ze altijd in je browser verwijderen: je wordt dan uitgelogd, en je taal en thema beginnen opnieuw.",
+		"cookieName": "Naam",
+		"cookiePurpose": "Waarvoor",
+		"cookieTime": "Hoogstens bewaard",
+		"cookieSession": "Houdt je ingelogd.",
+		"cookieSteps": "Verbindt de stappen van één keer inloggen.",
+		"cookieLocale": "Onthoudt je taal.",
+		"cookieTheme": "Onthoudt het lichte of donkere thema.",
+		"cookieNotice": "Onthoudt dat je de melding over cookies hebt gesloten.",
+		"privacyText": "Dit gaat over accounts van de Vrata-console en de inlogpagina’s ervan. Heb je een account bij een site die Vrata gebruikt, dan is die site verantwoordelijk voor je gegevens.",
+		"dataTitle": "Wat we bewaren",
+		"dataAccount": "Je account: e-mailadres, naam, rol, organisaties en het moment van je laatste login. Het wachtwoord wordt alleen als hash bewaard, de sleutel van je authenticator-app versleuteld.",
+		"dataLog": "Een logboek: logins en wijzigingen, met tijd, IP-adres en browser.",
+		"whyTitle": "Waarom",
+		"whyText": "We hebben het e-mailadres en het wachtwoord nodig voor je account (art. 6 lid 1 onder b AVG); zonder is er geen account. Het logboek beschermt accounts tegen misbruik, dat is ons gerechtvaardigd belang (art. 6 lid 1 onder f AVG).",
+		"shareTitle": "Wie ze ziet",
+		"shareText": "Anderen in het team van je organisatie zien je naam, e-mailadres en rol. Onze aanbieders van hosting en e-mail verwerken de gegevens voor ons. We verkopen ze niet en gebruiken ze niet voor advertenties.",
+		"keepTitle": "Hoelang we ze bewaren",
+		"keepText": "Je account blijft bestaan tot het wordt verwijderd. Het logboek bewaren we langer, omdat het nodig is om incidenten te onderzoeken. Verlopen logins, links en uitnodigingen worden automatisch verwijderd.",
+		"rightsTitle": "Je rechten",
+		"rightsText": "Je kunt ons om een kopie van je gegevens vragen, ze laten verbeteren, verwijderen, beperken of aan je laten overdragen, en bezwaar maken tegen het gebruik. Je kunt ook een klacht indienen bij een toezichthouder voor gegevensbescherming.",
+		"termsText": "Met de Vrata-console beheer je de applicaties van je organisatie, de gebruikers ervan en hoe zij inloggen. Door een account te maken ga je akkoord met deze voorwaarden.",
+		"accountTitle": "Je account",
+		"accountText": "Gebruik je eigen e-mailadres. Deel je wachtwoord en je authenticator-app met niemand. Is iemand anders in je account gekomen, verander dan meteen je wachtwoord.",
+		"rulesTitle": "Wat niet mag",
+		"rulesText": "Val de dienst niet aan en overbelast hem niet, verstuur er geen spam mee en gebruik hem niet voor iets illegaals.",
+		"usersTitle": "Gegevens van je gebruikers",
+		"usersText": "Je organisatie bepaalt welke gegevens van haar gebruikers hier staan en is daarvoor verantwoordelijk. Wij verwerken ze alleen om de dienst te laten werken.",
+		"uptimeTitle": "Beschikbaarheid",
+		"uptimeText": "We houden de dienst zo goed mogelijk draaiend, maar beloven niet dat hij altijd beschikbaar is. Rechten die de wet je geeft, blijven gelden.",
+		"endTitle": "Stoppen",
+		"endText": "Je kunt op elk moment stoppen en ons vragen je account te verwijderen. Accounts die deze voorwaarden schenden, mogen we sluiten."
 	}
 }

@@ -15,6 +15,7 @@ import type { ApiFailure, ApiResult } from '../../shared/api/result';
 import { newPasswordSchema, weakReason } from '../../shared/lib/new-password-schema';
 import { useAction } from '../../shared/lib/use-action';
 import { FormError } from '../../shared/ui/form-error';
+import { LegalLink } from '../../shared/ui/legal';
 import { NewPasswordField } from '../../shared/ui/new-password-field';
 
 export interface SignUpFormProps {
@@ -81,6 +82,14 @@ export function SignUpForm({ register, minPasswordLength, onDone, onFailure }: S
 			<Button type="submit" size="lg" disabled={busy}>
 				{t('submit')}
 			</Button>
+			<p className="text-sm text-muted-foreground">
+				{t.rich('terms', {
+					link: (chunks) => <LegalLink to="terms">{chunks}</LegalLink>,
+				})}{' '}
+				{t.rich('privacy', {
+					link: (chunks) => <LegalLink to="privacy">{chunks}</LegalLink>,
+				})}
+			</p>
 		</form>
 	);
 }

@@ -101,5 +101,10 @@ export function ResetPasswordPage({
 				);
 		}
 	};
-	return <GateLayout>{content()}</GateLayout>;
+	const opening = () => {
+		if (step.name === 'done') return 'return';
+		const dead = step.name === 'dead' || (step.name === 'form' && token === null);
+		return dead ? 'shut' : 'enter';
+	};
+	return <GateLayout open={opening()}>{content()}</GateLayout>;
 }

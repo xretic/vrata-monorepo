@@ -69,7 +69,9 @@
 		"submit": "Crear cuenta",
 		"have": "Ya tengo una cuenta",
 		"closed": "Esta aplicación no acepta cuentas nuevas en este momento.",
-		"invited": "Las cuentas nuevas son por invitación. Usa la dirección a la que se envió tu invitación."
+		"invited": "Las cuentas nuevas son por invitación. Usa la dirección a la que se envió tu invitación.",
+		"terms": "Al crear una cuenta aceptas las <link>condiciones</link>.",
+		"privacy": "Nuestra <link>política de privacidad</link> explica qué guardamos."
 	},
 	"newPassword": {
 		"label": "Nueva contraseña",
@@ -129,5 +131,46 @@
 	"expired": {
 		"title": "Este inicio de sesión ha caducado",
 		"text": "Vuelve a tu aplicación y empieza de nuevo. No se ha perdido nada."
+	},
+	"legal": {
+		"cookies": "Cookies",
+		"privacy": "Privacidad",
+		"terms": "Condiciones",
+		"newTab": "(se abre en una pestaña nueva)",
+		"bannerText": "Solo usamos las cookies necesarias: para iniciar sesión y para tu idioma. Sin seguimiento ni anuncios.",
+		"bannerMore": "Cuáles son",
+		"bannerOk": "Entendido",
+		"cookiesText": "Vrata solo guarda las cookies que necesita para funcionar o que recuerdan algo que elegiste. Ninguna te rastrea y ninguna otra empresa guarda cookies aquí. Puedes borrarlas en el navegador cuando quieras: se cerrará tu sesión y el idioma y el tema volverán al inicio.",
+		"cookieName": "Nombre",
+		"cookiePurpose": "Para qué sirve",
+		"cookieTime": "Duración máxima",
+		"cookieSession": "Mantiene tu sesión abierta.",
+		"cookieSteps": "Une los pasos de un inicio de sesión.",
+		"cookieLocale": "Recuerda tu idioma.",
+		"cookieTheme": "Recuerda el tema claro u oscuro.",
+		"cookieNotice": "Recuerda que cerraste el aviso de cookies.",
+		"privacyText": "Esta página trata de las cuentas de la consola de Vrata y sus páginas de inicio de sesión. Si tienes una cuenta en un sitio que usa Vrata, ese sitio responde de tus datos.",
+		"dataTitle": "Qué guardamos",
+		"dataAccount": "Tu cuenta: correo electrónico, nombre, rol, organizaciones y la hora del último inicio de sesión. La contraseña se guarda solo como hash y la clave de tu aplicación de autenticación, cifrada.",
+		"dataLog": "Un registro: inicios de sesión y cambios, con la hora, la dirección IP y el navegador.",
+		"whyTitle": "Por qué",
+		"whyText": "Necesitamos el correo y la contraseña para que la cuenta funcione (art. 6.1.b del RGPD); sin ellos no hay cuenta. El registro protege las cuentas frente a abusos, que es nuestro interés legítimo (art. 6.1.f del RGPD).",
+		"shareTitle": "Quién los ve",
+		"shareText": "Otras personas del equipo de tu organización ven tu nombre, correo y rol. Nuestros proveedores de alojamiento y correo tratan los datos por encargo nuestro. No los vendemos ni los usamos para publicidad.",
+		"keepTitle": "Cuánto tiempo los guardamos",
+		"keepText": "Tu cuenta se guarda hasta que se elimine. Las entradas del registro se conservan más tiempo, porque hacen falta para investigar incidentes. Los inicios de sesión, enlaces e invitaciones caducados se borran automáticamente.",
+		"rightsTitle": "Tus derechos",
+		"rightsText": "Puedes pedir una copia de tus datos, que los corrijamos, borremos, limitemos o te los entreguemos, y oponerte a su uso. También puedes reclamar ante una autoridad de protección de datos.",
+		"termsText": "Con la consola de Vrata administras las aplicaciones de tu organización, sus usuarios y su inicio de sesión. Al crear una cuenta aceptas estas condiciones.",
+		"accountTitle": "Tu cuenta",
+		"accountText": "Usa tu propio correo electrónico. No compartas tu contraseña ni tu aplicación de autenticación. Si otra persona entró en tu cuenta, cambia enseguida la contraseña.",
+		"rulesTitle": "Qué no está permitido",
+		"rulesText": "No ataques ni sobrecargues el servicio, no envíes spam con él y no lo uses para nada ilegal.",
+		"usersTitle": "Datos de tus usuarios",
+		"usersText": "Tu organización decide qué datos de sus usuarios se guardan aquí y responde de ellos. Nosotros los tratamos solo para que el servicio funcione.",
+		"uptimeTitle": "Disponibilidad",
+		"uptimeText": "Hacemos lo posible para que el servicio funcione, pero no prometemos que esté siempre disponible. Los derechos que te da la ley no cambian.",
+		"endTitle": "Finalización",
+		"endText": "Puedes dejarlo cuando quieras y pedirnos que eliminemos tu cuenta. Podemos cerrar las cuentas que incumplan estas condiciones."
 	}
 }

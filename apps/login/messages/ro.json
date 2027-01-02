@@ -69,7 +69,9 @@
 		"submit": "Creează contul",
 		"have": "Am deja un cont",
 		"closed": "Această aplicație nu acceptă conturi noi în acest moment.",
-		"invited": "Conturile noi se fac doar pe bază de invitație. Folosiți adresa la care v-a fost trimisă invitația."
+		"invited": "Conturile noi se fac doar pe bază de invitație. Folosiți adresa la care v-a fost trimisă invitația.",
+		"terms": "Prin crearea unui cont acceptați <link>termenii</link>.",
+		"privacy": "<link>Politica de confidențialitate</link> arată ce păstrăm."
 	},
 	"newPassword": {
 		"label": "Parolă nouă",
@@ -129,5 +131,46 @@
 	"expired": {
 		"title": "Această conectare a expirat",
 		"text": "Reveniți în aplicație și începeți din nou. Nu s-a pierdut nimic."
+	},
+	"legal": {
+		"cookies": "Cookie-uri",
+		"privacy": "Confidențialitate",
+		"terms": "Termeni",
+		"newTab": "(se deschide într-o filă nouă)",
+		"bannerText": "Folosim doar cookie-urile necesare: pentru conectare și pentru limba dvs. Fără urmărire, fără reclame.",
+		"bannerMore": "Care anume",
+		"bannerOk": "Am înțeles",
+		"cookiesText": "Vrata salvează doar cookie-urile de care are nevoie ca să funcționeze sau care rețin o alegere a dvs. Niciunul nu vă urmărește și nicio altă companie nu salvează cookie-uri aici. Le puteți șterge oricând din browser: veți fi deconectat, iar limba și tema vor reveni la început.",
+		"cookieName": "Nume",
+		"cookiePurpose": "La ce folosește",
+		"cookieTime": "Păstrat cel mult",
+		"cookieSession": "Vă păstrează conectat.",
+		"cookieSteps": "Leagă pașii unei conectări.",
+		"cookieLocale": "Reține limba dvs.",
+		"cookieTheme": "Reține tema deschisă sau întunecată.",
+		"cookieNotice": "Reține că ați închis anunțul despre cookie-uri.",
+		"privacyText": "Această pagină se referă la conturile consolei Vrata și la paginile ei de conectare. Dacă aveți un cont pe un site care folosește Vrata, acel site răspunde de datele dvs.",
+		"dataTitle": "Ce păstrăm",
+		"dataAccount": "Contul dvs.: adresa de e-mail, numele, rolul, organizațiile și ora ultimei conectări. Parola este păstrată doar ca hash, iar cheia aplicației de autentificare este criptată.",
+		"dataLog": "Un jurnal: conectări și modificări, cu ora, adresa IP și browserul.",
+		"whyTitle": "De ce",
+		"whyText": "Avem nevoie de adresa de e-mail și de parolă pentru funcționarea contului (art. 6 alin. (1) lit. b) RGPD); fără ele nu există cont. Jurnalul protejează conturile împotriva abuzurilor, ceea ce este interesul nostru legitim (art. 6 alin. (1) lit. f) RGPD).",
+		"shareTitle": "Cine le vede",
+		"shareText": "Ceilalți membri ai echipei organizației dvs. vă văd numele, adresa de e-mail și rolul. Furnizorii noștri de găzduire și e-mail prelucrează datele pentru noi. Nu le vindem și nu le folosim pentru reclame.",
+		"keepTitle": "Cât timp le păstrăm",
+		"keepText": "Contul rămâne până când este șters. Înregistrările din jurnal sunt păstrate mai mult, fiindcă sunt necesare la investigarea incidentelor. Conectările, linkurile și invitațiile expirate se șterg automat.",
+		"rightsTitle": "Drepturile dvs.",
+		"rightsText": "Ne puteți cere o copie a datelor, corectarea, ștergerea, restricționarea sau transmiterea lor către dvs. și vă puteți opune folosirii lor. Puteți depune și o plângere la o autoritate de protecție a datelor.",
+		"termsText": "Cu consola Vrata gestionați aplicațiile organizației dvs., utilizatorii ei și conectarea lor. Prin crearea unui cont acceptați acești termeni.",
+		"accountTitle": "Contul dvs.",
+		"accountText": "Folosiți propria adresă de e-mail. Nu dați nimănui parola sau aplicația de autentificare. Dacă altcineva a intrat în contul dvs., schimbați imediat parola.",
+		"rulesTitle": "Ce nu este permis",
+		"rulesText": "Nu atacați și nu supraîncărcați serviciul, nu trimiteți spam prin el și nu îl folosiți pentru nimic ilegal.",
+		"usersTitle": "Datele utilizatorilor dvs.",
+		"usersText": "Organizația dvs. decide ce date ale utilizatorilor ei sunt păstrate aici și răspunde de ele. Noi le prelucrăm doar pentru funcționarea serviciului.",
+		"uptimeTitle": "Disponibilitate",
+		"uptimeText": "Facem tot posibilul ca serviciul să funcționeze, dar nu promitem că este mereu disponibil. Drepturile pe care vi le dă legea rămân neschimbate.",
+		"endTitle": "Încetare",
+		"endText": "Puteți renunța oricând și ne puteți cere să vă ștergem contul. Putem închide conturile care încalcă acești termeni."
 	}
 }

@@ -18,10 +18,22 @@ export interface LogoutPageProps {
 }
 
 export function LogoutPage({ request, api, leave }: LogoutPageProps) {
+	const [out, setOut] = useState(false);
 	if (request === undefined) return <GateLayout>{null}</GateLayout>;
 	return (
-		<GateLayout>
-			{request === null ? <Expired /> : <SignOut request={request} api={api} leave={leave} />}
+		<GateLayout open={request === null || out ? 'shut' : 'enter'}>
+			{request === null ? (
+				<Expired />
+			) : (
+				<SignOut
+					request={request}
+					api={api}
+					leave={leave}
+					onOut={() => {
+						setOut(true);
+					}}
+				/>
+			)}
 		</GateLayout>
 	);
 }
@@ -33,9 +45,11 @@ function Expired({ announce = false }: { readonly announce?: boolean }) {
 
 interface SignOutProps extends Omit<LogoutPageProps, 'request'> {
 	readonly request: LogoutPageParameters;
+	/** The gate closes behind whoever leaves. */
+	readonly onOut: () => void;
 }
 
-function SignOut({ request, api, leave }: SignOutProps) {
+function SignOut({ request, api, leave, onOut }: SignOutProps) {
 	const t = useTranslations('signOut');
 	const action = useAction();
 	const [leaving, setLeaving] = useState(false);
@@ -46,6 +60,7 @@ function SignOut({ request, api, leave }: SignOutProps) {
 			() => api.finish(xsrf, signOut),
 			({ redirectTo }) => {
 				setLeaving(true);
+				if (signOut) onOut();
 				leave(redirectTo);
 			},
 		);

@@ -69,7 +69,9 @@
 		"submit": "Criar conta",
 		"have": "Já tenho uma conta",
 		"closed": "Este aplicativo não está aceitando novas contas no momento.",
-		"invited": "Novas contas são só por convite. Use o endereço para o qual seu convite foi enviado."
+		"invited": "Novas contas são só por convite. Use o endereço para o qual seu convite foi enviado.",
+		"terms": "Ao criar uma conta, você aceita os <link>termos</link>.",
+		"privacy": "Nossa <link>política de privacidade</link> explica o que guardamos."
 	},
 	"newPassword": {
 		"label": "Nova senha",
@@ -129,5 +131,46 @@
 	"expired": {
 		"title": "Esta tentativa de entrar expirou",
 		"text": "Volte ao seu aplicativo e comece de novo. Nada foi perdido."
+	},
+	"legal": {
+		"cookies": "Cookies",
+		"privacy": "Privacidade",
+		"terms": "Termos",
+		"newTab": "(abre em uma nova aba)",
+		"bannerText": "Usamos apenas os cookies necessários: para entrar e para o seu idioma. Sem rastreamento, sem anúncios.",
+		"bannerMore": "Quais são",
+		"bannerOk": "Entendi",
+		"cookiesText": "O Vrata grava apenas os cookies de que precisa para funcionar ou que guardam uma escolha sua. Nenhum rastreia você, e nenhuma outra empresa grava cookies aqui. Você pode apagá-los no navegador quando quiser: sua sessão será encerrada, e o idioma e o tema voltarão ao início.",
+		"cookieName": "Nome",
+		"cookiePurpose": "Para que serve",
+		"cookieTime": "Guardado por até",
+		"cookieSession": "Mantém você conectado.",
+		"cookieSteps": "Liga as etapas de uma mesma entrada.",
+		"cookieLocale": "Lembra o seu idioma.",
+		"cookieTheme": "Lembra o tema claro ou escuro.",
+		"cookieNotice": "Lembra que você fechou o aviso sobre cookies.",
+		"privacyText": "Esta página trata das contas do console do Vrata e das páginas de entrada dele. Se você tem uma conta em um site que usa o Vrata, esse site responde pelos seus dados.",
+		"dataTitle": "O que guardamos",
+		"dataAccount": "Sua conta: endereço de e-mail, nome, função, organizações e a hora da última entrada. A senha é guardada apenas como hash, e a chave do seu aplicativo autenticador, criptografada.",
+		"dataLog": "Um registro: entradas e alterações, com hora, endereço IP e navegador.",
+		"whyTitle": "Por quê",
+		"whyText": "Precisamos do e-mail e da senha para a conta funcionar (art. 6.º, n.º 1, b) do RGPD); sem eles não há conta. O registro protege as contas contra abusos, que é o nosso interesse legítimo (art. 6.º, n.º 1, f) do RGPD).",
+		"shareTitle": "Quem vê",
+		"shareText": "Outras pessoas da equipe da sua organização veem seu nome, e-mail e função. Nossos provedores de hospedagem e de e-mail tratam os dados para nós. Não os vendemos nem os usamos para anúncios.",
+		"keepTitle": "Por quanto tempo guardamos",
+		"keepText": "Sua conta fica guardada até ser excluída. Os itens do registro são mantidos por mais tempo, porque são necessários para investigar incidentes. Entradas, links e convites expirados são apagados automaticamente.",
+		"rightsTitle": "Seus direitos",
+		"rightsText": "Você pode pedir uma cópia dos seus dados, a correção, a exclusão, a limitação ou a entrega deles a você, e se opor ao uso. Você também pode reclamar a uma autoridade de proteção de dados.",
+		"termsText": "Com o console do Vrata você administra os aplicativos da sua organização, os usuários dela e a entrada deles. Ao criar uma conta, você aceita estes termos.",
+		"accountTitle": "Sua conta",
+		"accountText": "Use o seu próprio e-mail. Não compartilhe sua senha nem seu aplicativo autenticador. Se outra pessoa entrou na sua conta, troque a senha imediatamente.",
+		"rulesTitle": "O que não é permitido",
+		"rulesText": "Não ataque nem sobrecarregue o serviço, não envie spam com ele e não o use para nada ilegal.",
+		"usersTitle": "Dados dos seus usuários",
+		"usersText": "Sua organização decide quais dados dos usuários dela ficam guardados aqui e responde por eles. Nós os tratamos apenas para o serviço funcionar.",
+		"uptimeTitle": "Disponibilidade",
+		"uptimeText": "Fazemos o possível para manter o serviço funcionando, mas não prometemos que ele esteja sempre disponível. Os direitos que a lei lhe dá continuam valendo.",
+		"endTitle": "Encerramento",
+		"endText": "Você pode parar quando quiser e pedir que excluamos sua conta. Podemos encerrar contas que violem estes termos."
 	}
 }

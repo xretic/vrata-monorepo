@@ -69,7 +69,9 @@
 		"submit": "Buat akun",
 		"have": "Saya sudah punya akun",
 		"closed": "Saat ini aplikasi ini tidak menerima akun baru.",
-		"invited": "Akun baru hanya melalui undangan. Gunakan alamat tempat undangan Anda dikirim."
+		"invited": "Akun baru hanya melalui undangan. Gunakan alamat tempat undangan Anda dikirim.",
+		"terms": "Dengan membuat akun, Anda menerima <link>ketentuan</link>.",
+		"privacy": "<link>Kebijakan privasi</link> kami menjelaskan apa yang kami simpan."
 	},
 	"newPassword": {
 		"label": "Kata sandi baru",
@@ -129,5 +131,46 @@
 	"expired": {
 		"title": "Proses masuk ini sudah kedaluwarsa",
 		"text": "Kembali ke aplikasi Anda dan mulai lagi. Tidak ada yang hilang."
+	},
+	"legal": {
+		"cookies": "Cookie",
+		"privacy": "Privasi",
+		"terms": "Ketentuan",
+		"newTab": "(terbuka di tab baru)",
+		"bannerText": "Kami hanya memakai cookie yang diperlukan: untuk masuk dan untuk bahasa Anda. Tanpa pelacakan, tanpa iklan.",
+		"bannerMore": "Yang mana saja",
+		"bannerOk": "Mengerti",
+		"cookiesText": "Vrata hanya menyimpan cookie yang diperlukan agar berfungsi atau yang mengingat pilihan Anda. Tidak ada yang melacak Anda, dan tidak ada perusahaan lain yang menyimpan cookie di sini. Anda dapat menghapusnya di browser kapan saja: Anda akan keluar, dan bahasa serta tema kembali ke awal.",
+		"cookieName": "Nama",
+		"cookiePurpose": "Kegunaan",
+		"cookieTime": "Disimpan paling lama",
+		"cookieSession": "Menjaga Anda tetap masuk.",
+		"cookieSteps": "Menghubungkan langkah-langkah satu kali masuk.",
+		"cookieLocale": "Mengingat bahasa Anda.",
+		"cookieTheme": "Mengingat tema terang atau gelap.",
+		"cookieNotice": "Mengingat bahwa Anda menutup pemberitahuan cookie.",
+		"privacyText": "Halaman ini tentang akun konsol Vrata dan halaman masuknya. Jika Anda punya akun di situs yang memakai Vrata, situs itulah yang bertanggung jawab atas data Anda.",
+		"dataTitle": "Apa yang kami simpan",
+		"dataAccount": "Akun Anda: alamat email, nama, peran, organisasi, dan waktu terakhir masuk. Kata sandi hanya disimpan sebagai hash, kunci aplikasi autentikator Anda dienkripsi.",
+		"dataLog": "Catatan: aktivitas masuk dan perubahan, dengan waktu, alamat IP, dan browser.",
+		"whyTitle": "Mengapa",
+		"whyText": "Kami memerlukan alamat email dan kata sandi untuk menjalankan akun Anda (Pasal 6(1)(b) GDPR); tanpa keduanya tidak ada akun. Catatan melindungi akun dari penyalahgunaan, yang merupakan kepentingan sah kami (Pasal 6(1)(f) GDPR).",
+		"shareTitle": "Siapa yang melihatnya",
+		"shareText": "Orang lain dalam tim organisasi Anda melihat nama, alamat email, dan peran Anda. Penyedia hosting dan email kami memproses data untuk kami. Kami tidak menjualnya dan tidak memakainya untuk iklan.",
+		"keepTitle": "Berapa lama kami menyimpannya",
+		"keepText": "Akun Anda disimpan sampai dihapus. Isi catatan disimpan lebih lama karena diperlukan untuk menyelidiki insiden. Sesi masuk, tautan, dan undangan yang kedaluwarsa dihapus secara otomatis.",
+		"rightsTitle": "Hak Anda",
+		"rightsText": "Anda dapat meminta salinan data Anda, memintanya diperbaiki, dihapus, dibatasi, atau diserahkan kepada Anda, dan menolak penggunaannya. Anda juga dapat mengadu ke otoritas perlindungan data.",
+		"termsText": "Dengan konsol Vrata Anda mengelola aplikasi organisasi Anda, penggunanya, dan cara mereka masuk. Dengan membuat akun, Anda menerima ketentuan ini.",
+		"accountTitle": "Akun Anda",
+		"accountText": "Gunakan alamat email Anda sendiri. Jangan berikan kata sandi dan aplikasi autentikator Anda kepada siapa pun. Jika orang lain masuk ke akun Anda, segera ganti kata sandi Anda.",
+		"rulesTitle": "Apa yang dilarang",
+		"rulesText": "Jangan menyerang atau membebani layanan, jangan mengirim spam dengannya, dan jangan memakainya untuk hal yang melanggar hukum.",
+		"usersTitle": "Data pengguna Anda",
+		"usersText": "Organisasi Anda menentukan data pengguna mana yang disimpan di sini dan bertanggung jawab atasnya. Kami memprosesnya hanya untuk menjalankan layanan.",
+		"uptimeTitle": "Ketersediaan",
+		"uptimeText": "Kami berusaha sebaik mungkin agar layanan berjalan, tetapi tidak menjanjikan layanan selalu tersedia. Hak yang diberikan hukum kepada Anda tetap berlaku.",
+		"endTitle": "Pengakhiran",
+		"endText": "Anda dapat berhenti kapan saja dan meminta kami menghapus akun Anda. Kami dapat menutup akun yang melanggar ketentuan ini."
 	}
 }

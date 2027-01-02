@@ -69,7 +69,9 @@
 		"submit": "Hesap oluştur",
 		"have": "Zaten hesabım var",
 		"closed": "Bu uygulama şu anda yeni hesap kabul etmiyor.",
-		"invited": "Yeni hesaplar yalnızca davetle açılır. Davetinizin gönderildiği adresi kullanın."
+		"invited": "Yeni hesaplar yalnızca davetle açılır. Davetinizin gönderildiği adresi kullanın.",
+		"terms": "Hesap oluşturarak <link>koşulları</link> kabul edersiniz.",
+		"privacy": "Neleri sakladığımızı <link>gizlilik politikamız</link> anlatır."
 	},
 	"newPassword": {
 		"label": "Yeni şifre",
@@ -129,5 +131,46 @@
 	"expired": {
 		"title": "Bu giriş isteğinin süresi doldu",
 		"text": "Uygulamanıza dönüp yeniden başlayın. Hiçbir şey kaybolmadı."
+	},
+	"legal": {
+		"cookies": "Çerezler",
+		"privacy": "Gizlilik",
+		"terms": "Koşullar",
+		"newTab": "(yeni sekmede açılır)",
+		"bannerText": "Yalnızca gerekli çerezleri kullanıyoruz: giriş ve diliniz için. Takip yok, reklam yok.",
+		"bannerMore": "Hangileri",
+		"bannerOk": "Anladım",
+		"cookiesText": "Vrata yalnızca çalışması için gereken veya yaptığınız bir seçimi hatırlayan çerezleri kaydeder. Hiçbiri sizi takip etmez ve başka hiçbir şirket burada çerez kaydetmez. Onları istediğiniz zaman tarayıcınızdan silebilirsiniz: oturumunuz kapanır, dil ve tema başa döner.",
+		"cookieName": "Ad",
+		"cookiePurpose": "Ne işe yarar",
+		"cookieTime": "En fazla saklama süresi",
+		"cookieSession": "Oturumunuzu açık tutar.",
+		"cookieSteps": "Tek bir girişin adımlarını birbirine bağlar.",
+		"cookieLocale": "Dilinizi hatırlar.",
+		"cookieTheme": "Açık veya koyu temayı hatırlar.",
+		"cookieNotice": "Çerez bildirimini kapattığınızı hatırlar.",
+		"privacyText": "Bu sayfa Vrata konsolunun hesapları ve giriş sayfaları hakkındadır. Vrata kullanan bir sitede hesabınız varsa verilerinizden o site sorumludur.",
+		"dataTitle": "Neleri saklıyoruz",
+		"dataAccount": "Hesabınız: e-posta adresi, ad, rol, kuruluşlar ve son giriş zamanı. Parola yalnızca karma (hash) olarak, kimlik doğrulama uygulamanızın anahtarı ise şifrelenmiş olarak saklanır.",
+		"dataLog": "Bir günlük: girişler ve değişiklikler; zaman, IP adresi ve tarayıcı ile birlikte.",
+		"whyTitle": "Neden",
+		"whyText": "E-posta adresi ve parola hesabınızın çalışması için gereklidir (GDPR md. 6(1)(b)); bunlar olmadan hesap olmaz. Günlük, hesapları kötüye kullanıma karşı korur; bu bizim meşru menfaatimizdir (GDPR md. 6(1)(f)).",
+		"shareTitle": "Kimler görür",
+		"shareText": "Kuruluşunuzun ekibindeki diğer kişiler adınızı, e-posta adresinizi ve rolünüzü görür. Barındırma ve e-posta sağlayıcılarımız verileri bizim adımıza işler. Verileri satmayız ve reklam için kullanmayız.",
+		"keepTitle": "Ne kadar saklıyoruz",
+		"keepText": "Hesabınız silinene kadar kalır. Günlük kayıtları daha uzun saklanır, çünkü olayları incelemek için gereklidir. Süresi dolan girişler, bağlantılar ve davetler otomatik olarak silinir.",
+		"rightsTitle": "Haklarınız",
+		"rightsText": "Verilerinizin bir kopyasını isteyebilir, düzeltilmesini, silinmesini, kısıtlanmasını veya size verilmesini talep edebilir ve kullanılmasına itiraz edebilirsiniz. Bir veri koruma kurumuna şikâyette de bulunabilirsiniz.",
+		"termsText": "Vrata konsolu ile kuruluşunuzun uygulamalarını, kullanıcılarını ve onların girişini yönetirsiniz. Hesap oluşturarak bu koşulları kabul edersiniz.",
+		"accountTitle": "Hesabınız",
+		"accountText": "Kendi e-posta adresinizi kullanın. Parolanızı ve kimlik doğrulama uygulamanızı kimseyle paylaşmayın. Hesabınıza başka biri girdiyse parolanızı hemen değiştirin.",
+		"rulesTitle": "Neler yasak",
+		"rulesText": "Hizmete saldırmayın, aşırı yüklemeyin, onunla spam göndermeyin ve yasa dışı hiçbir şey için kullanmayın.",
+		"usersTitle": "Kullanıcılarınızın verileri",
+		"usersText": "Kullanıcılarının hangi verilerinin burada saklanacağına kuruluşunuz karar verir ve bundan sorumludur. Biz onları yalnızca hizmeti çalıştırmak için işleriz.",
+		"uptimeTitle": "Erişilebilirlik",
+		"uptimeText": "Hizmeti elimizden geldiğince çalışır tutarız, ancak her zaman erişilebilir olacağına söz vermeyiz. Yasaların size tanıdığı haklar saklıdır.",
+		"endTitle": "Sona erme",
+		"endText": "İstediğiniz zaman bırakabilir ve hesabınızı silmemizi isteyebilirsiniz. Bu koşulları ihlal eden hesapları kapatabiliriz."
 	}
 }

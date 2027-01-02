@@ -69,7 +69,9 @@
 		"submit": "Utwórz konto",
 		"have": "Mam już konto",
 		"closed": "Ta aplikacja nie przyjmuje teraz nowych kont.",
-		"invited": "Nowe konta są tylko na zaproszenie. Użyj adresu, na który wysłano zaproszenie."
+		"invited": "Nowe konta są tylko na zaproszenie. Użyj adresu, na który wysłano zaproszenie.",
+		"terms": "Tworząc konto, akceptujesz <link>warunki</link>.",
+		"privacy": "Co przechowujemy, opisuje <link>polityka prywatności</link>."
 	},
 	"newPassword": {
 		"label": "Nowe hasło",
@@ -129,5 +131,46 @@
 	"expired": {
 		"title": "To logowanie wygasło",
 		"text": "Wróć do aplikacji i zacznij od nowa. Nic nie przepadło."
+	},
+	"legal": {
+		"cookies": "Pliki cookie",
+		"privacy": "Prywatność",
+		"terms": "Warunki",
+		"newTab": "(otwiera się w nowej karcie)",
+		"bannerText": "Używamy tylko niezbędnych plików cookie: do logowania i zapamiętania języka. Bez śledzenia i reklam.",
+		"bannerMore": "Jakich",
+		"bannerOk": "Rozumiem",
+		"cookiesText": "Vrata zapisuje tylko pliki cookie, których potrzebuje do działania lub które pamiętają Twój wybór. Żaden Cię nie śledzi i żadna inna firma nie zapisuje tu plików cookie. Możesz je w każdej chwili usunąć w przeglądarce: nastąpi wylogowanie, a język i motyw wrócą do ustawień początkowych.",
+		"cookieName": "Nazwa",
+		"cookiePurpose": "Do czego służy",
+		"cookieTime": "Przechowywany najwyżej",
+		"cookieSession": "Utrzymuje zalogowanie.",
+		"cookieSteps": "Łączy kroki jednego logowania.",
+		"cookieLocale": "Pamięta Twój język.",
+		"cookieTheme": "Pamięta jasny lub ciemny motyw.",
+		"cookieNotice": "Pamięta, że powiadomienie o plikach cookie zostało zamknięte.",
+		"privacyText": "Ta strona dotyczy kont w konsoli Vrata i jej stron logowania. Jeśli masz konto w witrynie, która używa Vrata, za Twoje dane odpowiada ta witryna.",
+		"dataTitle": "Co przechowujemy",
+		"dataAccount": "Twoje konto: adres e-mail, imię i nazwisko, rolę, organizacje i czas ostatniego logowania. Hasło jest przechowywane tylko jako skrót, a klucz aplikacji uwierzytelniającej jest zaszyfrowany.",
+		"dataLog": "Dziennik: logowania i zmiany z czasem, adresem IP i przeglądarką.",
+		"whyTitle": "Dlaczego",
+		"whyText": "Adres e-mail i hasło są potrzebne do działania konta (art. 6 ust. 1 lit. b RODO); bez nich konto nie powstanie. Dziennik chroni konta przed nadużyciami, co jest naszym prawnie uzasadnionym interesem (art. 6 ust. 1 lit. f RODO).",
+		"shareTitle": "Kto je widzi",
+		"shareText": "Inne osoby z zespołu Twojej organizacji widzą Twoje imię i nazwisko, adres e-mail i rolę. Nasi dostawcy hostingu i poczty przetwarzają dane w naszym imieniu. Nie sprzedajemy ich i nie używamy do reklam.",
+		"keepTitle": "Jak długo je przechowujemy",
+		"keepText": "Konto istnieje, dopóki nie zostanie usunięte. Wpisy dziennika przechowujemy dłużej, bo są potrzebne do wyjaśniania incydentów. Wygasłe logowania, linki i zaproszenia są usuwane automatycznie.",
+		"rightsTitle": "Twoje prawa",
+		"rightsText": "Możesz poprosić o kopię swoich danych, ich poprawienie, usunięcie, ograniczenie lub przekazanie Tobie oraz sprzeciwić się ich używaniu. Możesz też złożyć skargę do organu ochrony danych.",
+		"termsText": "W konsoli Vrata zarządzasz aplikacjami swojej organizacji, jej użytkownikami i ich logowaniem. Tworząc konto, akceptujesz te warunki.",
+		"accountTitle": "Twoje konto",
+		"accountText": "Używaj własnego adresu e-mail. Nie udostępniaj nikomu hasła ani aplikacji uwierzytelniającej. Jeśli ktoś inny dostał się na Twoje konto, od razu zmień hasło.",
+		"rulesTitle": "Czego nie wolno",
+		"rulesText": "Nie atakuj ani nie przeciążaj usługi, nie wysyłaj przez nią spamu i nie używaj jej do niczego nielegalnego.",
+		"usersTitle": "Dane Twoich użytkowników",
+		"usersText": "Twoja organizacja decyduje, jakie dane jej użytkowników są tu przechowywane, i za nie odpowiada. My przetwarzamy je tylko po to, by usługa działała.",
+		"uptimeTitle": "Dostępność",
+		"uptimeText": "Dbamy o działanie usługi, ale nie obiecujemy, że będzie zawsze dostępna. Prawa, które daje Ci ustawa, pozostają bez zmian.",
+		"endTitle": "Zakończenie",
+		"endText": "Możesz w każdej chwili przestać korzystać z usługi i poprosić o usunięcie konta. Możemy zamknąć konta, które naruszają te warunki."
 	}
 }

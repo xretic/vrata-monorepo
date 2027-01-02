@@ -69,7 +69,9 @@
 		"submit": "Vytvořit účet",
 		"have": "Už účet mám",
 		"closed": "Tato aplikace teď nové účty nepřijímá.",
-		"invited": "Účet si může vytvořit jen ten, kdo dostal pozvánku. Použijte adresu, na kterou přišla."
+		"invited": "Účet si může vytvořit jen ten, kdo dostal pozvánku. Použijte adresu, na kterou přišla.",
+		"terms": "Vytvořením účtu přijímáte <link>podmínky</link>.",
+		"privacy": "Co ukládáme, najdete v <link>zásadách ochrany soukromí</link>."
 	},
 	"newPassword": {
 		"label": "Nové heslo",
@@ -129,5 +131,46 @@
 	"expired": {
 		"title": "Platnost přihlášení vypršela",
 		"text": "Vraťte se do aplikace a začněte znovu. O nic jste nepřišli."
+	},
+	"legal": {
+		"cookies": "Cookies",
+		"privacy": "Soukromí",
+		"terms": "Podmínky",
+		"newTab": "(otevře se na nové kartě)",
+		"bannerText": "Používáme jen nezbytné cookies: pro přihlášení a váš jazyk. Žádné sledování, žádné reklamy.",
+		"bannerMore": "Které to jsou",
+		"bannerOk": "Rozumím",
+		"cookiesText": "Vrata ukládá jen cookies, bez kterých nefunguje, a ty, které si pamatují vaši volbu. Žádná vás nesleduje a žádná jiná firma tu cookies neukládá. V prohlížeči je můžete kdykoli smazat: odhlásíte se a jazyk i vzhled se vrátí do výchozího stavu.",
+		"cookieName": "Název",
+		"cookiePurpose": "K čemu slouží",
+		"cookieTime": "Uloženo nejdéle",
+		"cookieSession": "Udržuje vás přihlášené.",
+		"cookieSteps": "Spojuje kroky jednoho přihlášení.",
+		"cookieLocale": "Pamatuje si váš jazyk.",
+		"cookieTheme": "Pamatuje si světlý nebo tmavý vzhled.",
+		"cookieNotice": "Pamatuje si, že jste zavřeli oznámení o cookies.",
+		"privacyText": "Týká se to účtů konzole Vrata a jejích přihlašovacích stránek. Pokud máte účet na webu, který Vrata používá, za vaše údaje odpovídá tento web.",
+		"dataTitle": "Co ukládáme",
+		"dataAccount": "Váš účet: e-mailovou adresu, jméno, roli, organizace a čas posledního přihlášení. Heslo je uložené jen jako hash, klíč ověřovací aplikace je zašifrovaný.",
+		"dataLog": "Protokol: přihlášení a změny s časem, IP adresou a prohlížečem.",
+		"whyTitle": "Proč",
+		"whyText": "E-mailovou adresu a heslo potřebujeme k provozu účtu (čl. 6 odst. 1 písm. b) GDPR), bez nich účet nevznikne. Protokol chrání účty před zneužitím, což je náš oprávněný zájem (čl. 6 odst. 1 písm. f) GDPR).",
+		"shareTitle": "Kdo je vidí",
+		"shareText": "Ostatní členové týmu vaší organizace vidí vaše jméno, e-mailovou adresu a roli. Poskytovatelé hostingu a e-mailu zpracovávají údaje pro nás. Neprodáváme je a nepoužíváme je k reklamě.",
+		"keepTitle": "Jak dlouho je uchováváme",
+		"keepText": "Účet zůstává, dokud není smazán. Záznamy protokolu uchováváme déle, protože jsou potřeba k vyšetření incidentů. Prošlá přihlášení, odkazy a pozvánky se mažou automaticky.",
+		"rightsTitle": "Vaše práva",
+		"rightsText": "Můžete nás požádat o kopii svých údajů, o jejich opravu, výmaz, omezení nebo předání a vznést námitku proti jejich použití. Můžete si také stěžovat u úřadu pro ochranu osobních údajů.",
+		"termsText": "V konzoli Vrata spravujete aplikace své organizace, její uživatele a jejich přihlášení. Vytvořením účtu přijímáte tyto podmínky.",
+		"accountTitle": "Váš účet",
+		"accountText": "Používejte vlastní e-mailovou adresu. Heslo a ověřovací aplikaci nikomu nedávejte. Pokud se do vašeho účtu dostal někdo jiný, hned si změňte heslo.",
+		"rulesTitle": "Co není dovoleno",
+		"rulesText": "Neútočte na službu a nepřetěžujte ji, neposílejte přes ni spam a nepoužívejte ji k ničemu nezákonnému.",
+		"usersTitle": "Údaje vašich uživatelů",
+		"usersText": "Vaše organizace rozhoduje, jaké údaje jejích uživatelů jsou zde uloženy, a odpovídá za ně. My je zpracováváme jen kvůli provozu služby.",
+		"uptimeTitle": "Dostupnost",
+		"uptimeText": "Snažíme se, aby služba fungovala, ale neslibujeme, že bude dostupná vždy. Práva, která vám dává zákon, zůstávají zachována.",
+		"endTitle": "Ukončení",
+		"endText": "Službu můžete kdykoli přestat používat a požádat o smazání účtu. Účty, které tyto podmínky porušují, můžeme zavřít."
 	}
 }
