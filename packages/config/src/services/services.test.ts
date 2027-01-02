@@ -14,7 +14,7 @@ import { adminApiConfig } from './admin-api.js';
 import { consoleConfig } from './console.js';
 import { consoleClientConfig } from './console-client.js';
 import { demoRpConfig } from './demo-rp.js';
-import { loginConfig } from './login.js';
+import { legalConfig, loginConfig } from './login.js';
 import { idpConfig } from './idp.js';
 import { migrateConfig } from './migrate.js';
 import { recoverAdminConfig } from './recover-admin.js';
@@ -327,6 +327,35 @@ describe('loginConfig', () => {
 		).toBe('http://idp:3010');
 		for (const field of Object.values(loginConfig.fields)) expect(field.source).toBe('inline');
 	});
+});
+
+describe('legalConfig', () => {
+	const problemsOf = (env: Environment) => {
+		const result = loadConfig(legalConfig, {
+			env: { VRATA_ENV: 'production', ...env },
+			readFile: () => '',
+		});
+		return result.ok ? [] : result.problems.map(({ variable }) => variable);
+	};
+
+	it('SEC-WEB-05: has no secret fields, as everybody can read what it says', () => {
+		for (const field of Object.values(legalConfig.fields)) expect(field.source).toBe('inline');
+	});
+
+	it('has pages of its own only when told so', () => {
+		expect(load(legalConfig, { VRATA_ENV: 'production' })).toEqual({});
+		const url = 'https://corp.internal/privacy';
+		expect(load(legalConfig, { VRATA_ENV: 'production', VRATA_PRIVACY_URL: url })).toEqual({
+			privacyUrl: url,
+		});
+	});
+
+	it.each(['http://corp.internal/terms', 'data:text/html,terms', 'https://a:b@corp.internal/'])(
+		'takes no %s as the page of the terms',
+		(url) => {
+			expect(problemsOf({ VRATA_TERMS_URL: url })).toEqual(['VRATA_TERMS_URL']);
+		},
+	);
 });
 
 describe('consoleConfig', () => {

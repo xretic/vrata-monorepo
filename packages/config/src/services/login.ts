@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // `@vrata/config/login`: server side of the login app. No secrets in Phase 1 (ADR-0013).
-import { publicOrigin, serviceUrl } from '../fields.js';
+import { optional, pageUrl, publicOrigin, serviceUrl } from '../fields.js';
 import { defineConfig } from '../load.js';
 
 export interface LoginConfig {
@@ -23,6 +23,25 @@ export const loginConfig = defineConfig({
 		publicAuthUrl: values.VRATA_PUBLIC_AUTH_URL,
 		publicConsoleUrl: values.VRATA_PUBLIC_CONSOLE_URL,
 		idpInternalUrl: values.VRATA_IDP_INTERNAL_URL,
+	}),
+});
+
+/** Everybody can read it, and nothing about a sign-in depends on it. */
+export interface LegalConfig {
+	/** Pages of whoever runs the installation, instead of the built-in ones. */
+	readonly termsUrl: string | undefined;
+	readonly privacyUrl: string | undefined;
+}
+
+export const legalConfig = defineConfig({
+	service: 'login',
+	fields: {
+		VRATA_TERMS_URL: optional(pageUrl()),
+		VRATA_PRIVACY_URL: optional(pageUrl()),
+	},
+	build: (values): LegalConfig => ({
+		termsUrl: values.VRATA_TERMS_URL,
+		privacyUrl: values.VRATA_PRIVACY_URL,
 	}),
 });
 
