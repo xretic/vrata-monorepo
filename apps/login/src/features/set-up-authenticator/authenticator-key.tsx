@@ -63,9 +63,15 @@ export function AuthenticatorKey({ start, onFailure, children }: AuthenticatorKe
 				<Button
 					variant="link"
 					onClick={() => {
-						void navigator.clipboard.writeText(key.secret).then(() => {
-							setCopied(true);
-						});
+						navigator.clipboard.writeText(key.secret).then(
+							() => {
+								setCopied(true);
+							},
+							// Blocked by the browser: the key stands above, to be copied by hand.
+							() => {
+								setCopied(false);
+							},
+						);
 					}}
 				>
 					{copied ? (
