@@ -13,12 +13,14 @@ import {
 	findAccount,
 	findClient,
 	findPasswordLogin,
+	findRoleNames,
 	hasConfirmedTotp,
 	findRealmBySlug,
 	loadSigningKeys,
 	recordLogin,
 	completePasswordReset,
 	isInvited,
+	isUserAvatar,
 	registerUser,
 	startTotpEnrollment,
 	attemptTotp,
@@ -28,13 +30,13 @@ import {
 } from '@vrata/db';
 import type { HealthContributor } from '@vrata/extensions';
 import type { Logger } from '@vrata/logger';
+import { createWorkLimiter, loadCommonPasswords, PASSWORD_WORK } from '@vrata/passwords';
 import { dependencyCheck } from '@vrata/server';
+import { createAvatars, createObjectStore, isAvatarName, type Avatars } from '@vrata/storage';
 import type { AdapterFactory } from 'oidc-provider';
 import { createPasswordAuthenticator } from '../authn/password.js';
-import { createWorkLimiter, PASSWORD_WORK } from '../authn/work-limiter.js';
 import { AUTH_SESSION_MODEL, refuseLostConsumeRace } from './adapter.js';
 import { createTotpService } from '../authn/totp.js';
-import { loadCommonPasswords } from '../registration/common-passwords.js';
 import { createPasswordReset } from '../registration/password-reset.js';
 import { createRegistration } from '../registration/registration.js';
 import { createEmailVerification } from '../registration/verify-email.js';
@@ -51,6 +53,7 @@ export interface OidcRuntime {
 	readonly registry: ProviderRegistry;
 	readonly publicAuthUrl: string;
 	readonly interaction?: InteractionServices;
+	readonly avatars?: Pick<Avatars, 'read'>;
 	readonly health: readonly HealthContributor[];
 	close(): Promise<void>;
 }
@@ -63,7 +66,14 @@ const REALM_CACHE_MIN_AGE_MS = 1_000;
 /** The configuration the OIDC layer reads. */
 export type OidcRuntimeConfig = Pick<
 	IdpConfig,
-	'publicAuthUrl' | 'kekFile' | 'cookieKeys' | 'database' | 'valkey' | 'consoleRegistration'
+	| 'vrataEnv'
+	| 'publicAuthUrl'
+	| 'kekFile'
+	| 'storage'
+	| 'cookieKeys'
+	| 'database'
+	| 'valkey'
+	| 'consoleRegistration'
 >;
 
 /** SEC-PROT-04/05: who presented the token is the client; the account is the target. */
@@ -181,6 +191,8 @@ export async function createOidcRuntime(
 				});
 			});
 		};
+	const objects = createObjectStore(config.storage, config.vrataEnv);
+	const avatars = createAvatars(objects);
 	const invalidations = connectInvalidations(config.valkey, logger);
 	const registry = createProviderRegistry({
 		invalidations,
@@ -197,6 +209,7 @@ export async function createOidcRuntime(
 			adapterFor,
 			findClient: (realmId, clientId) => findClient(db, keyring, realmId, clientId),
 			findAccount: (realmId, sub) => findAccount(db, realmId, sub),
+			findRoles: (realmId, sub) => findRoleNames(db, realmId, sub),
 			hasTotp: (realmId, userId) => hasConfirmedTotp(db, realmId, userId),
 			auditSignOut: (realmId, event) => appendAuditEvent(db, signOutAudit(realmId, event)),
 			auditTokenReuse: (realmId, event) =>
@@ -216,6 +229,13 @@ export async function createOidcRuntime(
 	return {
 		registry,
 		publicAuthUrl: config.publicAuthUrl,
+		avatars: {
+			// The public route asks the database first: made-up names never reach the storage.
+			read: async (realmId, name) =>
+				isAvatarName(name) && (await isUserAvatar(db, realmId, name))
+					? avatars.read(realmId, name)
+					: undefined,
+		},
 		health: [dependencyCheck('database', () => database.ping())],
 		interaction: {
 			passwords,
@@ -263,6 +283,7 @@ export async function createOidcRuntime(
 			registry.close();
 			invalidations.close();
 			counters.close();
+			await objects.close();
 			await database.close();
 		},
 	};

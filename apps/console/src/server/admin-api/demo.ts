@@ -3,16 +3,25 @@
 // real one. It restarts with the server.
 import 'server-only';
 
+import { ROLE_PERMISSIONS } from '@vrata/contracts/admin';
 import type {
 	auditEventResponse,
 	ClientResponse,
 	InvitationResponse,
 	MemberResponse,
+	RoleLabel,
+	RoleResponse,
 	userDetailsResponse,
 	userResponse,
 } from '@vrata/contracts/admin';
 import type { z } from 'zod';
-import { AdminApiError, type AdminApi, type Page, type Realm } from './admin-api';
+import {
+	AdminApiError,
+	type AdminApi,
+	type Administrator,
+	type Page,
+	type Realm,
+} from './admin-api';
 
 type User = z.infer<typeof userDetailsResponse>;
 type AuditEvent = z.infer<typeof auditEventResponse>;
@@ -23,7 +32,67 @@ interface Store {
 	audit: AuditEvent[];
 	members: MemberResponse[];
 	invitations: InvitationResponse[];
+	/** In the order of the tree. */
+	roles: RoleResponse[];
 }
+
+const OWNER_ROLE: RoleLabel = {
+	id: '0192e0aa-0000-7e55-8d11-0c9a7be21f00',
+	name: 'Owner',
+	color: null,
+	isOwner: true,
+};
+const VIEWER_ROLE: RoleLabel = {
+	id: '0192e0aa-0000-7e55-8d11-0c9a7be21f05',
+	name: 'Viewer',
+	color: '#1f4b8f',
+	isOwner: false,
+};
+
+function role(
+	label: RoleLabel,
+	permissions: readonly string[],
+	more: Partial<RoleResponse> = {},
+): RoleResponse {
+	return {
+		...label,
+		kind: 'role',
+		parentId: null,
+		permissions: [...permissions],
+		members: 0,
+		users: 0,
+		below: true,
+		grantable: true,
+		...more,
+	};
+}
+
+/** Enough to try the order: a role inside another one, and a group. */
+function seedRoles(): RoleResponse[] {
+	const id = (end: string) => `0192e0aa-0000-7e55-8d11-0c9a7be21f${end}`;
+	const label = (end: string, name: string, color: string | null): RoleLabel => ({
+		id: id(end),
+		name,
+		color,
+		isOwner: false,
+	});
+	return [
+		role(OWNER_ROLE, [], { members: 1 }),
+		role(label('01', 'Administrator', '#14533f'), [
+			'view_users',
+			'view_audit',
+			'manage_applications',
+			'manage_users',
+			'manage_credentials',
+		]),
+		role(label('02', 'Support', null), [], { kind: 'group', grantable: false }),
+		role(label('03', 'Lead', '#7a4a00'), ['manage_users'], { parentId: id('02') }),
+		role(label('04', 'Agent', '#d9a441'), ['view_users'], { parentId: id('03') }),
+		role(VIEWER_ROLE, ['view_users', 'view_audit'], { members: 1 }),
+	];
+}
+
+const PROFILE = { avatar: null, locale: 'en', registrationEnabled: true } as const;
 
 const ADMIN_ID = '0192e0aa-31c7-7e55-8d11-0c9a7be21f01';
 const ADMIN: User = {
@@ -31,6 +100,8 @@ const ADMIN: User = {
 	email: 'olena@example.test',
 	emailVerified: true,
 	displayName: 'Olena Admin',
+	avatar: null,
+	roles: [],
 	status: 'active',
 	createdAt: '2026-10-01T08:00:00.000Z',
 	lastLoginAt: '2026-12-19T18:00:00.000Z',
@@ -47,6 +118,7 @@ function client(clientId: string, name: string, site: string): ClientResponse {
 		name,
 		verifyEmailUri: `${site}/account/verify-email`,
 		resetPasswordUri: `${site}/account/reset-password`,
+		avatar: null,
 		createdAt: at,
 		updatedAt: at,
 	};
@@ -67,6 +139,8 @@ function user(
 		email,
 		emailVerified,
 		displayName,
+		avatar: null,
+		roles: [],
 		status,
 		createdAt,
 		lastLoginAt,
@@ -153,18 +227,21 @@ function seed(): Store {
 				userId: ADMIN_ID,
 				email: ADMIN.email,
 				displayName: ADMIN.displayName,
-				role: 'owner',
+				avatar: null,
+				roles: [OWNER_ROLE],
 				joinedAt: ADMIN.createdAt,
 			},
 			{
 				userId: '0193c7d2-90ab-7b3c-a4d8-71ee05b3c9e1',
 				email: 'petr@example.test',
 				displayName: null,
-				role: 'viewer',
+				avatar: null,
+				roles: [VIEWER_ROLE],
 				joinedAt: '2026-12-10T09:00:00.000Z',
 			},
 		],
 		invitations: [],
+		roles: seedRoles(),
 	};
 	for (const event of EVENTS.toSorted(([a], [b]) => a.localeCompare(b))) record(store, ...event);
 	return store;
@@ -227,6 +304,7 @@ const stores = (holder.vrataDemo ??= new Map([
 			audit: [],
 			members: [],
 			invitations: [],
+			roles: [],
 		},
 	],
 ]));
@@ -235,15 +313,19 @@ const realms: Realm[] = [
 		slug: 'default',
 		displayName: 'Example Shop',
 		createdAt: '2026-10-01T08:00:00.000Z',
-		role: 'owner',
-		permissions: ['read', 'write', 'manage_members'],
+		...PROFILE,
+		roles: [OWNER_ROLE],
+		permissions: ['read', ...ROLE_PERMISSIONS],
+		rolePermissions: [...ROLE_PERMISSIONS],
 	},
 	{
 		slug: 'system',
 		displayName: 'Vrata administration',
 		createdAt: '2026-10-01T08:00:00.000Z',
-		role: null,
-		permissions: ['read', 'write'],
+		...PROFILE,
+		roles: null,
+		permissions: ['read', 'view_users', 'view_audit', 'manage_admins', 'manage_users'],
+		rolePermissions: [],
 	},
 ];
 const open = (realm: string): Store => found(stores.get(realm));
@@ -265,28 +347,153 @@ function site(realm: string): Store {
 }
 
 /** Refuses to leave an organization without an owner, like admin-api. */
-function changeMember(realm: string, userId: string, role: MemberResponse['role'] | undefined) {
+function changeMember(realm: string, userId: string, roleIds: readonly string[] | undefined) {
 	const store = open(realm);
 	const before = found(store.members.find((member) => member.userId === userId));
 	const others = store.members.filter((member) => member !== before);
-	if (role !== 'owner' && !others.some((member) => member.role === 'owner'))
+	const isOwner = ({ id }: RoleLabel) => id === OWNER_ROLE.id;
+	if (
+		!(roleIds ?? []).includes(OWNER_ROLE.id) &&
+		!others.some((member) => member.roles.some(isOwner))
+	)
 		throw new AdminApiError('conflict');
 	store.members =
-		role === undefined
+		roleIds === undefined
 			? others
-			: store.members.map((member) => (member === before ? { ...before, role } : member));
+			: store.members.map((member) =>
+					member === before ? { ...before, roles: labels(store, roleIds) } : member,
+				);
 	return { result: 'done' as const };
 }
 
+const labels = (store: Store, ids: readonly string[]): RoleLabel[] =>
+	store.roles
+		.filter(({ id }) => ids.includes(id))
+		.map(({ id, name, color, isOwner }) => ({ id, name, color, isOwner }));
+
+function changeUser(realm: string, userId: string, change: Partial<User>, action: string): User {
+	const store = open(realm);
+	const before = found(store.users.find((item) => item.id === userId));
+	const after = { ...before, ...change };
+	store.users = store.users.map((item) => (item === before ? after : item));
+	record(store, now(), action, ADMIN_ID, userId);
+	return after;
+}
+
+/** Everything that was given to somebody shows a new name or colour too. */
+function refreshLabels(store: Store): void {
+	const again = (held: readonly RoleLabel[]) =>
+		labels(
+			store,
+			held.map(({ id }) => id),
+		);
+	store.members = store.members.map((one) => ({ ...one, roles: again(one.roles) }));
+	store.users = store.users.map((one) => ({ ...one, roles: again(one.roles) }));
+}
+
+const pictures = new Map<string, string>();
+
+const me = (): Administrator => ({
+	subject: ADMIN_ID,
+	mfa: true,
+	role: 'owner',
+	canCreateRealms: true,
+	account: found(open('system').users[0]),
+});
+
 const api: AdminApi = {
-	me: () =>
+	me: () => answer(me),
+	updateMe: ({ displayName }) =>
+		answer(() => {
+			changeUser('system', ADMIN_ID, { displayName }, 'user.updated');
+			return me();
+		}),
+	setAvatar: (owner, image) =>
+		answer(() => {
+			const realm = owner.type === 'me' ? 'system' : owner.realm;
+			const name = `${crypto.randomUUID().replaceAll('-', '')}aaaaaaaaaaa.webp`;
+			const avatar = image === null ? null : `${realm}/${name}`;
+			if (image !== null) pictures.set(name, image);
+			const store = open(realm);
+			if (owner.type === 'realm')
+				realms.splice(
+					0,
+					realms.length,
+					...realms.map((one) => (one.slug === realm ? { ...one, avatar } : one)),
+				);
+			else if (owner.type === 'client')
+				store.clients = store.clients.map((one) =>
+					one.clientId === owner.id ? { ...one, avatar } : one,
+				);
+			else
+				changeUser(
+					realm,
+					owner.type === 'me' ? ADMIN_ID : owner.id,
+					{ avatar },
+					'user.avatar_changed',
+				);
+			return { avatar };
+		}),
+	readAvatar: (_owner, name) =>
 		answer(() => ({
-			subject: ADMIN_ID,
-			mfa: true,
-			role: 'owner' as const,
-			canCreateRealms: true,
-			account: ADMIN,
+			bytes: new Uint8Array(Buffer.from(found(pictures.get(name)), 'base64')).buffer,
+			type: 'image/webp',
 		})),
+	updateRealm: (slug, input) =>
+		answer(() => {
+			const index = realms.findIndex((one) => one.slug === slug);
+			const after: Realm = { ...found(realms[index]), ...input };
+			realms[index] = after;
+			return after;
+		}),
+	listRoles: (realm) => answer(() => ({ items: open(realm).roles, next: null })),
+	createRole: (realm, { kind, ...spec }) =>
+		answer(() => {
+			const store = open(realm);
+			const id = crypto.randomUUID();
+			const created = role(
+				{ id, isOwner: false, name: spec.name, color: spec.color },
+				spec.permissions,
+				{
+					kind,
+					grantable: kind === 'role',
+				},
+			);
+			store.roles = [...store.roles, created];
+			return { id };
+		}),
+	updateRole: (realm, roleId, { name, color, permissions }) =>
+		answer(() => {
+			const store = open(realm);
+			if (store.roles.some((one) => one.id !== roleId && one.name === name))
+				throw new AdminApiError('conflict');
+			store.roles = store.roles.map((one) =>
+				one.id === roleId ? { ...one, name, color, permissions } : one,
+			);
+			refreshLabels(store);
+			return { id: roleId };
+		}),
+	deleteRole: (realm, roleId) =>
+		answer(() => {
+			const store = open(realm);
+			const gone = found(store.roles.find(({ id }) => id === roleId));
+			store.roles = store.roles
+				.filter((one) => one !== gone)
+				.map((one) =>
+					one.parentId === roleId ? { ...one, parentId: gone.parentId } : one,
+				);
+			refreshLabels(store);
+			return { id: roleId };
+		}),
+	arrangeRoles: (realm, { moved, roles }) =>
+		answer(() => {
+			const store = open(realm);
+			store.roles = roles.map(({ id, parentId }) => ({
+				...found(store.roles.find((one) => one.id === id)),
+				parentId,
+			}));
+			return { id: moved };
+		}),
 	listRealms: () => answer(() => ({ items: realms, next: null })),
 	getRealm: (realm) =>
 		answer(() => {
@@ -294,7 +501,7 @@ const api: AdminApi = {
 			if (found === undefined) throw new AdminApiError('not_found');
 			return found;
 		}),
-	createRealm: ({ slug, displayName }) =>
+	createRealm: ({ slug, displayName, locale, registrationEnabled }) =>
 		answer(() => {
 			if (stores.has(slug)) throw new AdminApiError('conflict');
 			const { members } = seed();
@@ -304,23 +511,28 @@ const api: AdminApi = {
 				audit: [],
 				members: members.slice(0, 1),
 				invitations: [],
+				roles: seedRoles().filter(({ id }) => id === OWNER_ROLE.id),
 			});
 			const created: Realm = {
 				slug,
 				displayName,
 				createdAt: now(),
-				role: 'owner',
-				permissions: ['read', 'write', 'manage_members'],
+				avatar: null,
+				locale,
+				registrationEnabled,
+				roles: [OWNER_ROLE],
+				permissions: ['read', ...ROLE_PERMISSIONS],
+				rolePermissions: [...ROLE_PERMISSIONS],
 			};
 			realms.push(created);
 			return created;
 		}),
 	listMembers: (realm) => answer(() => ({ items: open(realm).members, next: null })),
-	setMemberRole: (realm, userId, role) => answer(() => changeMember(realm, userId, role)),
+	setMemberRoles: (realm, userId, roles) => answer(() => changeMember(realm, userId, roles)),
 	removeMember: (realm, userId) => answer(() => changeMember(realm, userId, undefined)),
 	leaveRealm: (realm) => answer(() => changeMember(realm, ADMIN_ID, undefined)),
 	listInvitations: (realm) => answer(() => ({ items: open(realm).invitations, next: null })),
-	createInvitation: (realm, { email, role }) =>
+	createInvitation: (realm, { email, role: roleId }) =>
 		answer(() => {
 			const store = open(realm);
 			if (store.members.some((member) => member.email === email))
@@ -328,7 +540,7 @@ const api: AdminApi = {
 			const created: InvitationResponse = {
 				id: crypto.randomUUID(),
 				email,
-				role,
+				role: found(labels(store, [roleId])[0]),
 				createdAt: now(),
 				expiresAt: new Date(Date.now() + 7 * 86_400_000).toISOString(),
 			};
@@ -356,7 +568,12 @@ const api: AdminApi = {
 			if (store.clients.some((item) => item.clientId === input.clientId)) {
 				throw new AdminApiError('conflict');
 			}
-			const created: ClientResponse = { ...input, createdAt: now(), updatedAt: now() };
+			const created: ClientResponse = {
+				...input,
+				avatar: null,
+				createdAt: now(),
+				updatedAt: now(),
+			};
 			store.clients = [...store.clients, created].sort((a, b) =>
 				a.clientId < b.clientId ? -1 : 1,
 			);
@@ -390,6 +607,7 @@ const api: AdminApi = {
 						email: address,
 						emailVerified,
 						displayName,
+						avatar,
 						status,
 						createdAt,
 						lastLoginAt,
@@ -398,6 +616,7 @@ const api: AdminApi = {
 						email: address,
 						emailVerified,
 						displayName,
+						avatar,
 						status,
 						createdAt,
 						lastLoginAt,
@@ -409,6 +628,30 @@ const api: AdminApi = {
 		}),
 	getUser: (realm, userId) =>
 		answer(() => found(open(realm).users.find((item) => item.id === userId))),
+	updateUser: (realm, userId, input) =>
+		answer(() => {
+			const { displayName, email, emailVerified } = input;
+			const address =
+				email === undefined || emailVerified === undefined ? {} : { email, emailVerified };
+			return changeUser(realm, userId, { displayName, ...address }, 'user.updated');
+		}),
+	setUserPassword: (realm, userId, password) =>
+		answer(() => {
+			if (password.length < 15) throw new AdminApiError('weak_password');
+			changeUser(realm, userId, { hasPassword: true }, 'user.password_set');
+			return { revoked: 2 };
+		}),
+	removeUserFactors: (realm, userId) =>
+		answer(() => {
+			changeUser(realm, userId, { mfa: false }, 'user.mfa_removed');
+			return { revoked: 2 };
+		}),
+	setUserRoles: (realm, userId, roles) =>
+		answer(() => {
+			const given = labels(open(realm), roles);
+			changeUser(realm, userId, { roles: given }, 'user.roles_changed');
+			return { result: 'done' as const };
+		}),
 	commandUser: (realm, userId, command) =>
 		answer(() => {
 			const store = open(realm);

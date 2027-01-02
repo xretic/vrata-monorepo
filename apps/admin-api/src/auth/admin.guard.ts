@@ -122,7 +122,7 @@ export class AdminGuard implements CanActivate {
 			// SEC-ORG-03: an owner's address stands in our mails, so it has to be theirs.
 			mayCreateRealms:
 				(this.#deps.openRegistration && access.emailVerified) ||
-				permissionsOf({ roles: access.roles }).has('write'),
+				permissionsOf({ roles: access.roles }).has('manage_organization'),
 		});
 		return true;
 	}

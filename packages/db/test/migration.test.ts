@@ -118,6 +118,7 @@ describe('migration', () => {
 				'audit_events',
 				'domain_events',
 				'email_tokens',
+				'member_roles',
 				'mfa_failures',
 				'oidc_clients',
 				'oidc_payloads',
@@ -175,6 +176,62 @@ describe('0013_realm_on_credentials', () => {
 	}, 60_000);
 });
 
+describe('0022_organization_roles', () => {
+	it('turns the roles that members and invitations had into rows', async () => {
+		const old = await createTestDatabase({ before: '0022_organization_roles' });
+		try {
+			await old.pg.exec(`
+        SET search_path = vrata;
+        INSERT INTO realms (slug, display_name) VALUES ('system', 'System'), ('acme', 'Acme'), ('beta', 'Beta');
+        INSERT INTO users (realm_id, email)
+          SELECT id, name || '@example.test' FROM realms, unnest(array['owner', 'admin', 'viewer']) name
+           WHERE slug = 'system';
+        INSERT INTO realm_members (realm_id, user_id, role)
+          SELECT r.id, u.id, split_part(u.email::text, '@', 1) FROM realms r, users u WHERE r.slug <> 'system';
+        INSERT INTO realm_invitations (realm_id, email, role, expires_at)
+          SELECT id, 'new@example.test', 'admin', now() FROM realms WHERE slug = 'acme';
+        RESET search_path;`);
+			await old.migrateRest();
+			const { rows } = await old.pg.query(
+				`select r.slug, split_part(u.email::text, '@', 1) as was, o.name, o.is_owner
+           from vrata.member_roles m
+           join vrata.realms r on r.id = m.realm_id
+           join vrata.users u on u.id = m.user_id
+           join vrata.roles o on o.id = m.role_id and o.realm_id = m.realm_id
+          order by 1, 2`,
+			);
+			const each = [
+				{ was: 'admin', name: 'Administrator', is_owner: false },
+				{ was: 'owner', name: 'Owner', is_owner: true },
+				{ was: 'viewer', name: 'Viewer', is_owner: false },
+			];
+			expect(rows).toEqual(
+				['acme', 'beta'].flatMap((slug) => each.map((row) => ({ slug, ...row }))),
+			);
+			// Nobody can set passwords who could not before.
+			expect(
+				await old.scalar<number>(
+					`select count(*)::int as value from vrata.roles where 'manage_credentials' = any (permissions)`,
+				),
+			).toBe(0);
+			expect(
+				await old.scalar(
+					`select o.name as value from vrata.realm_invitations i join vrata.roles o on o.id = i.role_id`,
+				),
+			).toBe('Administrator');
+			// Operators have theirs by name; that realm gets no others.
+			expect(
+				await old.scalar<number>(
+					`select count(*)::int as value from vrata.roles o join vrata.realms r on r.id = o.realm_id
+            where r.slug = 'system'`,
+				),
+			).toBe(0);
+		} finally {
+			await old.close();
+		}
+	}, 60_000);
+});
+
 describe('SEC-DATA-02: least-privilege grants', () => {
 	// The complete table-level matrix: any change to a grant must change this test.
 	const expected: Record<string, Record<Role, string>> = {
@@ -226,6 +283,11 @@ describe('SEC-DATA-02: least-privilege grants', () => {
 			vrata_worker: 'SELECT,DELETE',
 		},
 		realm_members: {
+			vrata_idp: '',
+			vrata_admin: 'SELECT,INSERT,DELETE',
+			vrata_worker: '',
+		},
+		member_roles: {
 			vrata_idp: '',
 			vrata_admin: 'SELECT,INSERT,DELETE',
 			vrata_worker: '',
@@ -359,6 +421,7 @@ describe('SEC-DATA-02: least-privilege grants', () => {
 		expect(await columnPrivilege('vrata_idp', 'users', 'email_verified_at', 'UPDATE')).toBe(
 			true,
 		);
+		expect(await columnPrivilege('vrata_idp', 'users', 'email_vouched', 'UPDATE')).toBe(true);
 		expect(await columnPrivilege('vrata_idp', 'users', 'status', 'UPDATE')).toBe(false);
 		// Set by revoke_user_grants for admin-api, never directly.
 		expect(await columnPrivilege('vrata_idp', 'users', 'sessions_revoked_at', 'UPDATE')).toBe(
@@ -570,14 +633,15 @@ describe('constraints', () => {
 		expect(tables.rows).toEqual(
 			[
 				'email_tokens',
+				'member_roles',
 				'mfa_failures',
 				'password_credentials',
 				'realm_members',
 				'totp_credentials',
 				'user_roles',
 				// ADR-0024: joins people of `system` to another realm on purpose. A trigger keeps everybody else
-				// out (SEC-ORG-01 in members.test.ts).
-			].map((name) => ({ name, bound: name !== 'realm_members' })),
+				// out (SEC-ORG-01 in members.test.ts). `member_roles` points to a row of it.
+			].map((name) => ({ name, bound: !['realm_members', 'member_roles'].includes(name) })),
 		);
 	});
 

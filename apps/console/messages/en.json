@@ -29,7 +29,8 @@
 			"conflict": "This conflicts with what is already saved. Reload the page.",
 			"invalid_request": "The server didn’t accept this. Check the fields and try again.",
 			"signed_out": "Your session has ended. Signing you in again…",
-			"too_many": "Too many requests. Wait a little and try again."
+			"too_many": "Too many requests. Wait a little and try again.",
+			"weak_password": "This password is too short or too common. Choose another one."
 		},
 		"signOut": "Sign out",
 		"breadcrumb": "Breadcrumb",
@@ -38,13 +39,17 @@
 		"accountMenu": "Account menu",
 		"allOrganizations": "All organizations",
 		"email": "Email",
-		"legal": "Privacy and cookies"
+		"legal": "Privacy and cookies",
+		"save": "Save",
+		"saved": "Saved"
 	},
 	"nav": {
 		"applications": "Applications",
 		"users": "Users",
 		"members": "Team",
-		"audit": "Audit log"
+		"audit": "Audit log",
+		"roles": "Roles",
+		"settings": "Settings"
 	},
 	"notFound": {
 		"title": "This page doesn’t exist",
@@ -174,7 +179,25 @@
 		"passwordOff": "Not set",
 		"created": "Created",
 		"id": "ID",
-		"details": "Details"
+		"details": "Details",
+		"name": "Name",
+		"emailHint": "Another address signs the user out everywhere. Confirming an address also removes the old password: anybody could have registered with it.",
+		"emailConfirmed": "The address is confirmed",
+		"emailTaken": "Another user already has this address.",
+		"credentials": "Password and second factor",
+		"newPassword": "New password",
+		"newPasswordHint": "15 characters or more, not a common one. The user is signed out everywhere and gets an email about it.",
+		"setPassword": "Set password",
+		"passwordWasSet": "Password set. Sessions and tokens ended: {count}.",
+		"removeFactor": "Remove authenticator app",
+		"removeFactorTitle": "Remove the authenticator app of {email}?",
+		"removeFactorText": "For someone who lost it. They’re signed out everywhere, and the password alone is enough until they set up a new one.",
+		"rolesText": "Your site gets them in the claim “roles”. They open nothing in this console.",
+		"tooHigh": "This user has a role as high as yours or higher. You can look but not change anything.",
+		"showPassword": "Show",
+		"hidePassword": "Hide",
+		"profile": "Profile",
+		"weakPassword": "This password is too short or too common. Choose another one."
 	},
 	"audit": {
 		"title": "Audit log",
@@ -226,7 +249,19 @@
 			"member_joined": "Joined the team",
 			"member_role_changed": "Role changed",
 			"member_removed": "Removed from the team",
-			"member_left": "Left the team"
+			"member_left": "Left the team",
+			"realm_updated": "Organization changed",
+			"realm_avatar_changed": "Picture of the organization changed",
+			"role_created": "Role created",
+			"role_updated": "Role changed",
+			"role_moved": "Role moved",
+			"role_deleted": "Role deleted",
+			"client_avatar_changed": "Picture of an application changed",
+			"user_updated": "User changed",
+			"user_avatar_changed": "Picture of a user changed",
+			"user_password_set": "Password set by an administrator",
+			"user_mfa_removed": "Authenticator app removed",
+			"user_roles_changed": "Roles of a user changed"
 		}
 	},
 	"settings": {
@@ -239,18 +274,15 @@
 	"roles": {
 		"owner": {
 			"name": "Owner",
-			"text": "Can change everything, including administrators and the console itself.",
-			"member": "Can change everything here and decide who is in the team."
+			"text": "Can change everything, including administrators and the console itself."
 		},
 		"admin": {
 			"name": "Administrator",
-			"text": "Can change organizations, their applications and users. Can’t change other administrators.",
-			"member": "Can change applications and users, but not the team."
+			"text": "Can change organizations, their applications and users. Can’t change other administrators."
 		},
 		"viewer": {
 			"name": "Viewer",
-			"text": "Can look at everything and change nothing.",
-			"member": "Can look at everything and change nothing."
+			"text": "Can look at everything and change nothing."
 		}
 	},
 	"organizations": {
@@ -272,7 +304,7 @@
 	"newOrganization": {
 		"title": "New organization",
 		"name": "Name",
-		"nameHint": "Your users see it in emails. You can’t change it yet.",
+		"nameHint": "Your users see it in emails.",
 		"nameMissing": "Enter a name.",
 		"nameInvalid": "Use a name without web or email addresses. “Vrata” itself is reserved.",
 		"slug": "Short name",
@@ -281,7 +313,7 @@
 		"slugTaken": "This short name is taken. Choose another one.",
 		"locale": "Language of emails",
 		"registration": "People can register themselves",
-		"registrationHint": "Leave this on if your site has a sign-up form. Without it the organization gets no users, and you can’t change it yet.",
+		"registrationHint": "Leave this on if your site has a sign-up form. Without it nobody new can register.",
 		"submit": "Create organization",
 		"tooMany": "You have already created as many organizations as one person can.",
 		"next": "What happens next",
@@ -295,7 +327,6 @@
 		"people": "People",
 		"you": "You",
 		"role": "Role",
-		"roleOf": "Role of {email}",
 		"remove": "Remove",
 		"removeOne": "Remove {email}",
 		"askTitle": "Remove {email} from the team?",
@@ -315,5 +346,57 @@
 		"leave": "Leave the organization",
 		"leaveTitle": "Leave {name}?",
 		"leaveText": "You lose access at once. Only an owner can invite you back."
+	},
+	"picture": {
+		"title": "Picture",
+		"upload": "Upload picture",
+		"remove": "Remove picture",
+		"hint": "PNG, JPEG or WebP. The middle of it is cut to a square.",
+		"unreadable": "This file isn’t a picture that can be used. Choose a PNG, JPEG or WebP."
+	},
+	"roleEditor": {
+		"text": "Whoever stands higher manages the people and roles below. A role also has the permissions of every role inside it.",
+		"order": "Order",
+		"none": "No role",
+		"newRole": "New role",
+		"newGroup": "New group",
+		"name": "Name",
+		"nameMissing": "Enter a name.",
+		"nameTaken": "There is already a role or a group with this name.",
+		"color": "Color",
+		"permissions": "Permissions",
+		"included": "Comes from a role inside this one",
+		"ownerText": "Has every permission and always stands on top. It can’t be changed or deleted.",
+		"groupText": "A group keeps roles together and in order. It has no permissions of its own, and nobody can have it.",
+		"tooHigh": "This stands as high as your own role or higher. You can look but not change anything.",
+		"notAllowed": "You can’t do this: you would change something at your own height or above, or pass on a permission that you don’t have.",
+		"tooMany": "This name is taken, or there are too many roles already. 100 is the most.",
+		"stale": "Someone else has changed the roles meanwhile. Reload the page.",
+		"moveHint": "Drag a role by its handle. Drop it on another role or a group to put it inside. On the keyboard, use the arrow keys on the handle.",
+		"move": "Move {name}",
+		"moved": "{name} moved.",
+		"delete": "Delete",
+		"deleteTitle": "Delete {name}?",
+		"deleteText": "Everyone who has it loses it. What is inside moves up to its place.",
+		"change": "Change",
+		"changeOf": "Change the roles of {email}",
+		"of": "Roles of {email}",
+		"names": {
+			"view_users": "See users",
+			"view_audit": "See the audit log",
+			"manage_applications": "Manage applications",
+			"manage_users": "Manage users",
+			"manage_credentials": "Manage passwords and addresses",
+			"manage_members": "Manage the team",
+			"manage_roles": "Manage roles",
+			"manage_organization": "Manage the organization"
+		},
+		"texts": {
+			"manage_applications": "Includes the pages that links to reset a password open. Whoever controls them can get into accounts.",
+			"manage_credentials": "A way into the account of any user below.",
+			"manage_members": "Invite and remove people, and give them roles.",
+			"manage_roles": "Create and change roles below their own."
+		},
+		"title": "Roles"
 	}
 }

@@ -7,7 +7,7 @@ import { hashPassword, randomToken } from '@vrata/crypto';
 import { createLogger } from '@vrata/logger';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { createPasswordAuthenticator } from '../authn/password.js';
-import { createWorkLimiter, PASSWORD_WORK } from '../authn/work-limiter.js';
+import { createWorkLimiter, PASSWORD_WORK } from '@vrata/passwords';
 import { createIdpApps, type IdpApps } from '../bootstrap.js';
 import { createProviderRegistry } from '../oidc/registry.js';
 import { ACCOUNT, PUBLIC_AUTH_URL, REDIRECT_URI, testRealmProvider } from '../oidc/test-support.js';

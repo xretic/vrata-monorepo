@@ -22,8 +22,8 @@ import {
 	invitationCreateRequest,
 	invitationIdParam,
 	memberPageQuery,
-	memberUpdateRequest,
 	realmSlug,
+	rolesUpdateRequest,
 	userIdParam,
 } from '@vrata/contracts/admin';
 import type { MemberResult } from '@vrata/db';
@@ -44,7 +44,7 @@ const DONE = { result: 'done' } as const;
 
 function done(result: MemberResult) {
 	if (result.ok) return DONE;
-	// Allowed when the request came in, and not any more.
+	// Not for somebody who stands this high (SEC-ORG-04), or allowed when the request came in and not any more.
 	if (result.reason === 'forbidden') throw new ForbiddenException();
 	// The last owner cannot go: nobody could invite the next one.
 	throw result.reason === 'last_owner' ? new ConflictException() : new NotFoundException();
@@ -82,8 +82,10 @@ export class MembersController {
 	) {
 		const id = await organizationId(this.#services, realm, realmSlug);
 		const target = parse(userIdParam, userId);
-		const { role } = parse(memberUpdateRequest, body);
-		return done(await this.#services.setMemberRole(id, target, role, actorOf(admin, request)));
+		const { roles } = parse(rolesUpdateRequest, body);
+		return done(
+			await this.#services.setMemberRoles(id, target, roles, actorOf(admin, request)),
+		);
 	}
 
 	@Delete('members/:userId')
@@ -130,7 +132,8 @@ export class MembersController {
 		@Req() request: FastifyRequest,
 	) {
 		const id = await organizationId(this.#services, realm, realmSlug);
-		const input = parse(invitationCreateRequest, body);
+		const { email, role: roleId } = parse(invitationCreateRequest, body);
+		const input = { email, roleId };
 		const result = await this.#services.createInvitation(id, input, actorOf(admin, request));
 		if (result.ok) return invitationBody(result.invitation);
 		if (result.reason === 'forbidden') throw new ForbiddenException();

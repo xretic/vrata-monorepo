@@ -282,7 +282,10 @@ test('an owner invites a person, who joins, and removes them again', async ({ pa
 	await expect(theirs.getByRole('button', { name: 'Send invitation' })).toBeHidden();
 
 	await page.reload();
-	await page.getByRole('combobox', { name: `Role of ${guest}` }).selectOption('admin');
+	await page.getByRole('button', { name: `Change the roles of ${guest}` }).click();
+	await page.getByRole('checkbox', { name: 'Administrator' }).check();
+	await page.getByRole('button', { name: 'Save' }).click();
+	await expect(page.getByRole('button', { name: `Change the roles of ${guest}` })).toBeVisible();
 	await theirs.goto(`${ORIGINS.console}/realms/${slug}/applications`);
 	await expect(theirs.getByRole('link', { name: 'Add application' })).toBeVisible();
 	await page.getByRole('button', { name: `Remove ${guest}` }).click();

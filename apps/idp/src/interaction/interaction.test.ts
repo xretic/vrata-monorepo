@@ -14,7 +14,7 @@ import {
 	type MfaFailureState,
 } from '@vrata/domain';
 import { createTotpService } from '../authn/totp.js';
-import { BUSY } from '../authn/work-limiter.js';
+import { BUSY } from '@vrata/passwords';
 import { createPasswordAuthenticator } from '../authn/password.js';
 import { createPasswordReset } from '../registration/password-reset.js';
 import { createRegistration } from '../registration/registration.js';

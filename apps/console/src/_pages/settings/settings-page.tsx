@@ -5,8 +5,11 @@ import { Avatar, Card, LocaleSwitcher, type Locale, type Theme } from '@vrata/ui
 import { useFormatter, useTranslations } from 'use-intl';
 import { ChooseTheme } from '../../features/choose-theme';
 import { SignOutButton } from '../../features/sign-out';
-import { RoleName } from '../../entities/member';
+import { RoleBadges } from '../../entities/role';
+import { AvatarField } from '../../features/change-avatar';
+import { OwnNameForm } from '../../features/edit-own-name';
 import type { OpenRealm, SignedInAdministrator } from '../../shared/lib/administrator';
+import { pictureHref } from '../../shared/lib/links';
 import { Facts } from '../../shared/ui/facts';
 import { Page } from '../../shared/ui/page';
 
@@ -26,11 +29,11 @@ export function SettingsPage({
 }: SettingsPageProps) {
 	const t = useTranslations();
 	const format = useFormatter();
-	const memberships = realms.flatMap(({ slug, displayName, role: own }) =>
+	const memberships = realms.flatMap(({ slug, displayName, roles: own }) =>
 		own === null
 			? []
 			: // Names are not unique; the slug is.
-				[[`${displayName} (${slug})`, <RoleName key="role" role={own} />] as const],
+				[[`${displayName} (${slug})`, <RoleBadges key="roles" roles={own} />] as const],
 	);
 	const date = (value: string) =>
 		`${format.dateTime(new Date(value), { dateStyle: 'long', timeStyle: 'short' })} UTC`;
@@ -40,17 +43,20 @@ export function SettingsPage({
 			<div className="mt-6 flex flex-col gap-5">
 				{profile !== null && (
 					<Card title={t('settings.profile')}>
-						<div className="mb-5 flex items-center gap-4">
-							<Avatar name={profile.name ?? profile.email} size="lg" tone="primary" />
-							<div className="min-w-0">
-								<p className="font-medium">{profile.name ?? t('common.noName')}</p>
-								<p className="wrap-anywhere text-muted-foreground">
-									{profile.email}
-								</p>
-							</div>
+						<div className="mb-6 flex flex-col gap-6">
+							<AvatarField path="/api/me/avatar" hasPicture={profile.avatar !== null}>
+								<Avatar
+									name={profile.name ?? profile.email}
+									src={pictureHref(profile.avatar)}
+									size="lg"
+									tone="primary"
+								/>
+							</AvatarField>
+							<OwnNameForm name={profile.name} />
 						</div>
 						<Facts
 							facts={[
+								[t('common.email'), profile.email],
 								[
 									t('user.secondFactor'),
 									profile.mfa ? t('user.mfaOn') : t('user.mfaOff'),

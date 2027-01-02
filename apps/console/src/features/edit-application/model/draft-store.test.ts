@@ -8,6 +8,7 @@ const client: ClientResponse = {
 	name: 'Partner reports',
 	verifyEmailUri: 'https://reports.example.com/verify',
 	resetPasswordUri: 'https://reports.example.com/reset',
+	avatar: null,
 	createdAt: '2026-12-01T00:00:00Z',
 	updatedAt: '2026-12-01T00:00:00Z',
 };

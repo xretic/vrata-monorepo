@@ -4,7 +4,7 @@
 
 import helmet from '@fastify/helmet';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
-import type { FastifyRequest } from 'fastify';
+import type { FastifyReply, FastifyRequest } from 'fastify';
 import { requestLogFields, runWithLogContext, type Logger } from '@vrata/logger';
 
 /** HSTS max-age: two years (SEC-WEB-02). */
@@ -18,6 +18,13 @@ const routeNames = new WeakMap<FastifyRequest, string>();
  */
 export function nameRoute(request: FastifyRequest, template: string): void {
 	routeNames.set(request, template);
+}
+
+const cacheable = new WeakMap<FastifyReply, string>();
+
+/** The one way around `no-store` (SEC-WEB-03): for answers without anything about the caller, such as a picture. */
+export function allowCaching(reply: FastifyReply, cacheControl: string): void {
+	cacheable.set(reply, cacheControl);
 }
 
 export async function applyHttpSecurity(
@@ -51,7 +58,9 @@ export async function applyHttpSecurity(
 	});
 
 	fastify.addHook('onSend', (_request, reply, payload, done) => {
-		void reply.header('cache-control', 'no-store');
+		// An error is never cached, whatever its route allowed before it failed.
+		const allowed = reply.statusCode === 200 ? cacheable.get(reply) : undefined;
+		void reply.header('cache-control', allowed ?? 'no-store');
 		done(null, payload);
 	});
 

@@ -8,11 +8,13 @@ import type { HealthContributor } from '@vrata/extensions';
 import { HealthModule, type MetricsSource } from '@vrata/server';
 import { ADMIN_AUTH, AdminGuard } from './auth/admin.guard.js';
 import { AuditController } from './manage/audit.controller.js';
+import { AvatarsController } from './manage/avatars.controller.js';
 import { CAPABILITIES, CapabilitiesController } from './manage/capabilities.controller.js';
 import { ClientsController } from './manage/clients.controller.js';
 import { ADMIN_SERVICES } from './manage/http.js';
 import { MembersController } from './manage/members.controller.js';
 import { RealmsController } from './manage/realms.controller.js';
+import { RolesController } from './manage/roles.controller.js';
 import { UsersController } from './manage/users.controller.js';
 import { InvitationsController } from './me/invitations.controller.js';
 import { MeController } from './me/me.controller.js';
@@ -31,6 +33,8 @@ class V1Module {
 				ClientsController,
 				UsersController,
 				AuditController,
+				AvatarsController,
+				RolesController,
 				MembersController,
 				InvitationsController,
 			],

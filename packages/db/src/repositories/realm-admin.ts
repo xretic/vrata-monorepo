@@ -1,26 +1,35 @@
 // SPDX-License-Identifier: Apache-2.0
 // Organizations (realms) for admin-api (B1.27, ADR-0022). A realm starts without users, clients or
-// signing keys: the idp generates the keys the first time it loads the realm. It stays as
-// created until realm settings can be edited (B3.1): vrata_admin may not update `realms`.
+// signing keys: the idp generates the keys the first time it loads the realm. The name,
+// the language and registration can be changed (vrata.set_realm_profile, migration 0021), nothing else yet (B3.1).
 
-import type { RealmSettings } from '@vrata/contracts/realm-settings';
+import { realmSettings, type RealmSettings } from '@vrata/contracts/realm-settings';
 import { and, asc, eq, gt, isNotNull, sql } from 'drizzle-orm';
-import { realmMembers, realms } from '../schema/index.js';
-import { isAdminRole, type AdminRole } from './admins.js';
+import { memberRoles, realmMembers, realms, roles } from '../schema/index.js';
+import { findMemberships, type MemberAccess } from './access.js';
 import type { Database } from './audit.js';
 import type { AdminActor } from './client-admin.js';
 import { realmIdOf } from './configured-client.js';
 import { withEvents } from './outbox.js';
+import { mayChange } from './role-tree.js';
 
 export interface RealmSummary {
 	readonly slug: string;
 	readonly displayName: string;
+	readonly avatar: string | null;
 	readonly createdAt: Date;
+}
+
+/** What an owner may change about it, besides the name and the picture. */
+export interface RealmProfile {
+	readonly locale: RealmSettings['locale'];
+	readonly registrationEnabled: boolean;
 }
 
 export interface RealmListItem extends RealmSummary {
 	/** Null for an operator who is not a member. */
-	readonly role: AdminRole | null;
+	readonly member: MemberAccess | null;
+	readonly settings: RealmProfile;
 }
 
 export interface NewRealm {
@@ -40,10 +49,16 @@ export type CreateRealmResult =
 const columns = {
 	slug: realms.slug,
 	displayName: realms.displayName,
+	avatar: realms.avatar,
 	createdAt: realms.createdAt,
 };
 
-/** Every realm, or those of one member. With the role that `memberId` has in each. */
+function profileOf(stored: unknown): RealmProfile {
+	const { locale, registration } = realmSettings.parse(stored);
+	return { locale, registrationEnabled: registration.enabled };
+}
+
+/** Every realm, or those of one member. With what `memberId` may do in each. */
 export async function listRealms(
 	db: Database,
 	query: {
@@ -56,7 +71,7 @@ export async function listRealms(
 	},
 ): Promise<readonly RealmListItem[]> {
 	const rows = await db
-		.select({ ...columns, role: realmMembers.role })
+		.select({ id: realms.id, settings: realms.settings, ...columns })
 		.from(realms)
 		.leftJoin(
 			realmMembers,
@@ -66,14 +81,20 @@ export async function listRealms(
 			and(
 				query.after === undefined ? undefined : gt(realms.slug, query.after),
 				query.slug === undefined ? undefined : eq(realms.slug, query.slug),
-				query.onlyTheirs ? isNotNull(realmMembers.role) : undefined,
+				query.onlyTheirs ? isNotNull(realmMembers.userId) : undefined,
 			),
 		)
 		.orderBy(asc(realms.slug))
 		.limit(query.limit);
-	return rows.map(({ role, ...realm }) => ({
+	const memberships = await findMemberships(
+		db,
+		query.memberId,
+		rows.map(({ id }) => id),
+	);
+	return rows.map(({ id, settings, ...realm }) => ({
 		...realm,
-		role: isAdminRole(role) ? role : null,
+		member: memberships.get(id) ?? null,
+		settings: profileOf(settings),
 	}));
 }
 
@@ -136,7 +157,15 @@ export function createRealm(
 			.returning({ id: realms.id, ...columns });
 		if (row === undefined) return refuse('slug_taken');
 		const { id, ...realm } = row;
-		await tx.insert(realmMembers).values({ realmId: id, userId: actor.adminId, role: 'owner' });
+		const member = { realmId: id, userId: actor.adminId };
+		await tx.insert(realmMembers).values({ ...member, role: 'owner' });
+		// The trigger of migration 0022 has just made the first roles.
+		const [owner] = await tx
+			.select({ id: roles.id })
+			.from(roles)
+			.where(and(eq(roles.realmId, id), roles.isOwner));
+		if (owner === undefined) throw new Error('a new organization without an owner role');
+		await tx.insert(memberRoles).values({ ...member, roleId: owner.id });
 		return {
 			result: { ok: true, realm },
 			audit: audit(id, 'success', {
@@ -144,6 +173,43 @@ export function createRealm(
 				...(input.session === undefined ? {} : { session: input.session }),
 			}),
 			events: [],
+		};
+	});
+}
+
+/** False for `system`, whose settings belong to the installation, and for who may not do it any more. */
+export function updateRealm(
+	db: Database,
+	realmId: string,
+	slug: string,
+	input: RealmProfile & { readonly displayName: string },
+	actor: AdminActor,
+): Promise<boolean> {
+	const { displayName, locale, registrationEnabled } = input;
+	return withEvents(db, async (tx) => {
+		const allowed = await mayChange(tx, realmId, actor.adminId, 'manage_organization');
+		const [row] = await tx
+			.select({
+				changed: sql<boolean>`vrata.set_realm_profile(${realms.id}, ${displayName}, ${locale}, ${registrationEnabled})`,
+			})
+			.from(realms)
+			.where(and(eq(realms.id, realmId), allowed ? undefined : sql`false`));
+		const changed = row?.changed === true;
+		return {
+			result: changed,
+			audit: {
+				realmId,
+				actorType: 'admin',
+				actorId: actor.adminId,
+				action: 'realm.updated',
+				targetType: 'realm',
+				targetId: slug,
+				outcome: changed ? 'success' : 'failure',
+				details: changed ? { displayName, locale, registrationEnabled } : {},
+				...(actor.requestId === undefined ? {} : { requestId: actor.requestId }),
+			},
+			// The idp keeps the settings in memory.
+			events: changed ? [{ type: 'realm.changed', payload: { slug } }] : [],
 		};
 	});
 }

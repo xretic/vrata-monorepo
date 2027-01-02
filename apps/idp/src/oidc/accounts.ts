@@ -10,6 +10,8 @@ export interface AccountView {
 	readonly email: string;
 	readonly emailVerified: boolean;
 	readonly displayName: string | null;
+	/** Name of the picture in the storage (ADR-0025). */
+	readonly avatar: string | null;
 	/** Sign-ins up to this moment are void (password reset, sign-out everywhere, disabled). */
 	readonly sessionsRevokedAt: Date | null;
 }
@@ -37,6 +39,12 @@ function signedInAt(
  */
 export function accountFinder(
 	lookup: (sub: string) => Promise<AccountView | undefined>,
+	/** Only for an organization: the console shows pictures and roles of its people itself. */
+	site?: {
+		/** Where the pictures of this realm are. */
+		readonly pictures: string;
+		findRoles(sub: string): Promise<readonly string[]>;
+	},
 ): FindAccount {
 	return async (ctx, sub, token): Promise<Account | undefined> => {
 		const account = await lookup(sub);
@@ -46,11 +54,18 @@ export function accountFinder(
 			return undefined;
 		return {
 			accountId: account.id,
-			claims: () => ({
+			claims: async (_use, scope) => ({
 				sub: account.id,
 				email: account.email,
 				email_verified: account.emailVerified,
 				...(account.displayName === null ? {} : { name: account.displayName }),
+				...(account.avatar === null || site === undefined
+					? {}
+					: { picture: `${site.pictures}/${account.avatar}` }),
+				// Read only for who asks: it takes two more queries.
+				...(site !== undefined && scope.split(' ').includes('roles')
+					? { roles: await site.findRoles(sub) }
+					: {}),
 			}),
 		};
 	};

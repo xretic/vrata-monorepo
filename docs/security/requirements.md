@@ -37,7 +37,7 @@ Legend: **[P1]** = must hold from Phase 1, **[P2]** = from Phase 2, and so on.
 | SEC-AUTH-03 [P1] | Login, registration and reset responses do not reveal whether an account exists: same status, same body, comparable timing (verify against a dummy hash when the user is unknown). |
 | SEC-AUTH-04 [P1] | Rate limits: per IP, per account and per (IP, account). Failed attempts trigger exponential backoff and, after a threshold, a proof-of-work challenge (the ALTCHA scheme; not on the headless API, see SEC-API-05). Hard account lockout is not used (it enables denial of service against users). |
 | SEC-AUTH-05 [P1] | argon2 work is bounded by a per-process concurrency limit; saturation returns 503 with `Retry-After`. Input passwords longer than 128 characters (after normalisation) are rejected before hashing. |
-| SEC-AUTH-06 [P1] | E-mail verification and reset tokens: 256-bit random, stored as SHA-256 hash, single use, TTL 24 h / 30 min. |
+| SEC-AUTH-06 [P1] | E-mail verification and reset tokens: 256-bit random, stored as SHA-256 hash, single use, TTL 24 h / 30 min. Worth nothing once the user has another address than the one the mail went to. |
 | SEC-AUTH-07 [P1] | Password reset revokes all sessions and refresh tokens of the user and sends a notification e-mail. |
 | SEC-AUTH-08 [P2] | MFA factors and rules as specified in [mfa.md](../architecture/mfa.md); TOTP codes cannot be replayed; WebAuthn challenges are single use and expire in 5 minutes. |
 | SEC-AUTH-09 [P2] | Sensitive account actions require recent authentication (≤ 5 minutes) and send a notification. |
@@ -50,20 +50,29 @@ Legend: **[P1]** = must hold from Phase 1, **[P2]** = from Phase 2, and so on.
 | ID | Rule |
 |---|---|
 | SEC-API-01 [P1] | Every call authenticates a confidential client with its secret. The realm of the call is the realm of that client; an identifier in the request never selects or changes it. A client of another realm, an unknown client, a wrong secret and a client without a secret get the same `401 invalid_client`, before any other work. |
-| SEC-API-02 [P1] | The API is the only way into a realm other than `system`: such a realm answers `404` at every address meant for a browser (authorization, pushed request, end session, interaction API, account pages) and its clients have no redirect URIs. The `system` realm has pages and no such API, and its clients are not managed through admin-api. |
+| SEC-API-02 [P1] | The API is the only way into a realm other than `system`: such a realm answers `404` at every address meant for a browser (authorization, pushed request, end session, interaction API, account pages), except for the pictures of its users (SEC-FILE-03), and its clients have no redirect URIs. The `system` realm has pages and no such API, and its clients are not managed through admin-api. |
 | SEC-API-03 [P1] | The API never returns tokens. A finished sign-in gives an authorization code (SEC-PROT-04) bound to the client and to a required `S256` PKCE challenge; only the token endpoint issues tokens. |
 | SEC-API-04 [P1] | A sign-in that needs a second factor gives no code before it is complete. The `auth_session` between the steps is 256-bit random, lives ≤ 10 minutes, is bound to realm, client, account and PKCE challenge, and ends when the user's sign-ins are revoked. |
 | SEC-API-05 [P1] | The user's address sent by a site is used only for limits and the audit log. Limits per address are counted per client, so a site that sends false addresses affects no other client; each client also has a total limit. |
 | SEC-API-06 [P1] | Links in e-mails lead to a site only at an exact `https` URL that an administrator registered for the client, never at one from a request. |
 | SEC-API-07 [P1] | Requests with an `Origin` header are refused and no CORS headers are sent: the client secret does not belong in a browser. |
 
-## Organizations in the console ([ADR-0024](../adr/0024-self-service-organizations.md))
+## Organizations in the console ([ADR-0024](../adr/0024-self-service-organizations.md), [ADR-0026](../adr/0026-roles-of-an-organization.md))
 
 | ID | Rule |
 |---|---|
-| SEC-ORG-01 [P1] | An account in `system` has no rights by itself. Every request is checked for the realm of its path: the caller's role as an operator, or their membership of that organization, read from the database. An organization they have nothing to do with answers `404`. Only an owner manages members and invitations, which is checked again when the change is made. The last active owner cannot be removed or demoted. |
+| SEC-ORG-01 [P1] | An account in `system` has no rights by itself. Every request is checked for the realm of its path: the caller's role as an operator, or their roles in that organization, read from the database. An organization they have nothing to do with answers `404`. Members and invitations take `manage_members`, which is checked again when the change is made. The last active owner cannot be removed or demoted. |
 | SEC-ORG-02 [P1] | An invitation counts only for a signed-in person whose verified address is the invited one, once and for 7 days. It holds no secret, its answer does not say whether the address has an account, and it is worth nothing once its sender may not invite any more: removed, demoted or disabled. |
 | SEC-ORG-03 [P1] | Registration for the console is by invitation, and only operators create organizations, unless the installation sets `VRATA_CONSOLE_REGISTRATION=open`. Then everybody whose address is confirmed creates them too: our mails name an owner by that address. An address without an invitation gets the uniform answer and no mail. |
+| SEC-ORG-04 [P1] | Whoever changes, moves, deletes, gives or takes a role, or manages a person or a user who has one, stands above it. Nobody passes on a permission that they lack, by whatever way, and nothing at their own height or above changes. Checked in the transaction of the change. |
+
+## Files of others ([ADR-0025](../adr/0025-object-storage-for-pictures.md))
+
+| ID | Rule |
+|---|---|
+| SEC-FILE-01 [P1] | An uploaded picture is a PNG, JPEG or WebP by its first bytes, within limits of size and pixels; the name and type that came with it count for nothing. No SVG. It is sent with its real type, `nosniff` and a CSP that allows nothing. |
+| SEC-FILE-02 [P1] | Our code makes every name in the storage, from 256 random bits. A name from a request reaches the storage only in that form, so none leads out of its folder. |
+| SEC-FILE-03 [P1] | A picture is found only by its name, in the realm of the path. Those of the people of the console are never public. |
 
 ## Sessions, cookies, CSRF
 
@@ -81,7 +90,7 @@ Legend: **[P1]** = must hold from Phase 1, **[P2]** = from Phase 2, and so on.
 |---|---|
 | SEC-WEB-01 [P1] | Strict CSP with per-request nonce: `default-src 'self'; script-src 'self' 'nonce-…' 'strict-dynamic'; style-src 'self' 'nonce-…'; img-src 'self' data:; connect-src 'self'; font-src 'self'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'; object-src 'none'`. |
 | SEC-WEB-02 [P1] | Headers: HSTS (2 years, includeSubDomains, preload), `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer` on auth pages, `Cross-Origin-Opener-Policy: same-origin`, `Cross-Origin-Resource-Policy: same-origin`, minimal `Permissions-Policy` (allow `publickey-credentials-get/create` for self). |
-| SEC-WEB-03 [P1] | Auth pages and API responses: `Cache-Control: no-store`. |
+| SEC-WEB-03 [P1] | Auth pages and API responses: `Cache-Control: no-store`. Only pictures may be cached (ADR-0025). |
 | SEC-WEB-04 [P1] | No `dangerouslySetInnerHTML` (lint rule). Our pages have no branding, custom CSS or custom JavaScript; what they show of an organization is text. |
 | SEC-WEB-05 [P1] | Next.js: no Server Actions or route handlers that make authentication decisions in `login`; `login` has no secrets except as listed in [services.md](../architecture/services.md). Next.js and React are patched within 48 h of a security release. |
 | SEC-WEB-06 [P1] | Open redirect protection: internal `returnTo` accepts only allow-listed relative paths. |

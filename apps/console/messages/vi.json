@@ -29,7 +29,8 @@
 			"conflict": "Mục này xung đột với dữ liệu đã lưu. Hãy tải lại trang.",
 			"invalid_request": "Máy chủ không chấp nhận. Hãy kiểm tra các trường và thử lại.",
 			"signed_out": "Phiên của bạn đã kết thúc. Đang đăng nhập lại…",
-			"too_many": "Quá nhiều yêu cầu. Hãy đợi một chút rồi thử lại."
+			"too_many": "Quá nhiều yêu cầu. Hãy đợi một chút rồi thử lại.",
+			"weak_password": "Mật khẩu này quá ngắn hoặc quá phổ biến. Hãy chọn mật khẩu khác."
 		},
 		"signOut": "Đăng xuất",
 		"breadcrumb": "Đường dẫn điều hướng",
@@ -38,13 +39,17 @@
 		"accountMenu": "Menu tài khoản",
 		"allOrganizations": "Tất cả tổ chức",
 		"email": "Email",
-		"legal": "Quyền riêng tư và cookie"
+		"legal": "Quyền riêng tư và cookie",
+		"save": "Lưu",
+		"saved": "Đã lưu"
 	},
 	"nav": {
 		"applications": "Ứng dụng",
 		"users": "Người dùng",
 		"members": "Nhóm",
-		"audit": "Nhật ký kiểm tra"
+		"audit": "Nhật ký kiểm tra",
+		"roles": "Vai trò",
+		"settings": "Cài đặt"
 	},
 	"notFound": {
 		"title": "Trang này không tồn tại",
@@ -174,7 +179,25 @@
 		"passwordOff": "Chưa đặt",
 		"created": "Ngày tạo",
 		"id": "ID",
-		"details": "Chi tiết"
+		"details": "Chi tiết",
+		"name": "Tên",
+		"emailHint": "Đổi địa chỉ sẽ đăng xuất người dùng ở mọi nơi. Xác nhận địa chỉ cũng xóa mật khẩu cũ: bất kỳ ai cũng có thể đã đăng ký bằng địa chỉ đó.",
+		"emailConfirmed": "Địa chỉ đã được xác nhận",
+		"emailTaken": "Người dùng khác đã có địa chỉ này.",
+		"credentials": "Mật khẩu và yếu tố thứ hai",
+		"newPassword": "Mật khẩu mới",
+		"newPasswordHint": "Từ 15 ký tự trở lên và không phổ biến. Người dùng bị đăng xuất ở mọi nơi và nhận email về việc này.",
+		"setPassword": "Đặt mật khẩu",
+		"passwordWasSet": "Đã đặt mật khẩu. Số phiên và token đã kết thúc: {count}.",
+		"removeFactor": "Gỡ ứng dụng xác thực",
+		"removeFactorTitle": "Gỡ ứng dụng xác thực của {email}?",
+		"removeFactorText": "Dành cho người đã mất ứng dụng. Mọi phiên sẽ kết thúc và chỉ cần mật khẩu cho đến khi thiết lập lại.",
+		"rolesText": "Trang web của bạn nhận chúng trong claim “roles”. Chúng không mở gì trong bảng điều khiển này.",
+		"tooHigh": "Người dùng này có vai trò ngang hoặc cao hơn bạn. Bạn chỉ có thể xem, không thể thay đổi.",
+		"showPassword": "Hiện",
+		"hidePassword": "Ẩn",
+		"profile": "Hồ sơ",
+		"weakPassword": "Mật khẩu này quá ngắn hoặc quá phổ biến. Hãy chọn mật khẩu khác."
 	},
 	"audit": {
 		"title": "Nhật ký kiểm tra",
@@ -226,7 +249,19 @@
 			"member_joined": "Đã tham gia nhóm",
 			"member_role_changed": "Đã thay đổi vai trò",
 			"member_removed": "Đã bị xóa khỏi nhóm",
-			"member_left": "Đã rời nhóm"
+			"member_left": "Đã rời nhóm",
+			"realm_updated": "Đã thay đổi tổ chức",
+			"realm_avatar_changed": "Đã thay đổi hình của tổ chức",
+			"role_created": "Đã tạo vai trò",
+			"role_updated": "Đã thay đổi vai trò",
+			"role_moved": "Đã di chuyển vai trò",
+			"role_deleted": "Đã xóa vai trò",
+			"client_avatar_changed": "Đã thay đổi hình của ứng dụng",
+			"user_updated": "Đã thay đổi người dùng",
+			"user_avatar_changed": "Đã thay đổi hình của người dùng",
+			"user_password_set": "Quản trị viên đã đặt mật khẩu",
+			"user_mfa_removed": "Đã gỡ ứng dụng xác thực",
+			"user_roles_changed": "Đã thay đổi vai trò của người dùng"
 		}
 	},
 	"settings": {
@@ -239,18 +274,15 @@
 	"roles": {
 		"owner": {
 			"name": "Chủ sở hữu",
-			"text": "Có thể thay đổi mọi thứ, kể cả quản trị viên và chính bảng điều khiển.",
-			"member": "Có thể thay đổi mọi thứ ở đây và quyết định ai ở trong nhóm."
+			"text": "Có thể thay đổi mọi thứ, kể cả quản trị viên và chính bảng điều khiển."
 		},
 		"admin": {
 			"name": "Quản trị viên",
-			"text": "Có thể thay đổi các tổ chức, ứng dụng và người dùng của tổ chức. Không thể thay đổi các quản trị viên khác.",
-			"member": "Có thể thay đổi ứng dụng và người dùng, nhưng không thể thay đổi nhóm."
+			"text": "Có thể thay đổi các tổ chức, ứng dụng và người dùng của tổ chức. Không thể thay đổi các quản trị viên khác."
 		},
 		"viewer": {
 			"name": "Người xem",
-			"text": "Có thể xem mọi thứ và không thay đổi được gì.",
-			"member": "Có thể xem mọi thứ và không thay đổi được gì."
+			"text": "Có thể xem mọi thứ và không thay đổi được gì."
 		}
 	},
 	"organizations": {
@@ -272,7 +304,7 @@
 	"newOrganization": {
 		"title": "Tổ chức mới",
 		"name": "Tên",
-		"nameHint": "Người dùng của bạn thấy tên này trong email. Hiện chưa thể thay đổi.",
+		"nameHint": "Người dùng của bạn thấy tên này trong email.",
 		"nameMissing": "Nhập tên.",
 		"nameInvalid": "Hãy dùng tên không chứa địa chỉ web hoặc email. Tên “Vrata” đã được dành riêng.",
 		"slug": "Tên ngắn",
@@ -281,7 +313,7 @@
 		"slugTaken": "Tên ngắn này đã được dùng. Hãy chọn tên khác.",
 		"locale": "Ngôn ngữ của email",
 		"registration": "Mọi người có thể tự đăng ký",
-		"registrationHint": "Hãy để bật nếu trang web của bạn có biểu mẫu đăng ký. Nếu tắt, tổ chức sẽ không có người dùng, và hiện chưa thể thay đổi mục này.",
+		"registrationHint": "Hãy để bật nếu trang web của bạn có biểu mẫu đăng ký. Nếu tắt, không ai mới có thể đăng ký.",
 		"submit": "Tạo tổ chức",
 		"tooMany": "Bạn đã tạo đủ số tổ chức mà một người được phép tạo.",
 		"next": "Điều gì diễn ra tiếp theo",
@@ -295,7 +327,6 @@
 		"people": "Mọi người",
 		"you": "Bạn",
 		"role": "Vai trò",
-		"roleOf": "Vai trò của {email}",
 		"remove": "Xóa",
 		"removeOne": "Xóa {email}",
 		"askTitle": "Xóa {email} khỏi nhóm?",
@@ -315,5 +346,57 @@
 		"leave": "Rời tổ chức",
 		"leaveTitle": "Rời {name}?",
 		"leaveText": "Bạn mất quyền truy cập ngay lập tức. Chỉ chủ sở hữu mới có thể mời bạn trở lại."
+	},
+	"picture": {
+		"title": "Hình ảnh",
+		"upload": "Tải hình lên",
+		"remove": "Gỡ hình",
+		"hint": "PNG, JPEG hoặc WebP. Phần giữa được cắt thành hình vuông.",
+		"unreadable": "Không dùng được tệp này. Hãy chọn PNG, JPEG hoặc WebP."
+	},
+	"roleEditor": {
+		"text": "Ai đứng cao hơn thì quản lý người và vai trò bên dưới. Một vai trò cũng có quyền của mọi vai trò bên trong nó.",
+		"order": "Thứ tự",
+		"none": "Không có vai trò",
+		"newRole": "Vai trò mới",
+		"newGroup": "Nhóm vai trò mới",
+		"name": "Tên",
+		"nameMissing": "Nhập tên.",
+		"nameTaken": "Đã có vai trò hoặc nhóm với tên này.",
+		"color": "Màu",
+		"permissions": "Quyền",
+		"included": "Đến từ một vai trò bên trong",
+		"ownerText": "Có mọi quyền và luôn đứng đầu. Không thể thay đổi hoặc xóa.",
+		"groupText": "Nhóm giữ các vai trò cạnh nhau và theo thứ tự. Nhóm không có quyền riêng và không thể gán cho ai.",
+		"tooHigh": "Đứng ngang hoặc cao hơn vai trò của bạn. Bạn chỉ có thể xem, không thể thay đổi.",
+		"notAllowed": "Không thể làm vậy: bạn sẽ thay đổi thứ ngang hoặc cao hơn mình, hoặc trao quyền mà bạn không có.",
+		"tooMany": "Tên đã được dùng, hoặc đã có quá nhiều vai trò. Tối đa là 100.",
+		"stale": "Người khác vừa thay đổi các vai trò. Hãy tải lại trang.",
+		"moveHint": "Kéo vai trò bằng tay nắm. Thả lên vai trò hoặc nhóm khác để đặt vào trong. Trên bàn phím: dùng phím mũi tên ở tay nắm.",
+		"move": "Di chuyển {name}",
+		"moved": "Đã di chuyển {name}.",
+		"delete": "Xóa",
+		"deleteTitle": "Xóa {name}?",
+		"deleteText": "Mọi người có vai trò này sẽ mất nó. Những gì bên trong chuyển lên vị trí của nó.",
+		"change": "Thay đổi",
+		"changeOf": "Thay đổi vai trò của {email}",
+		"of": "Vai trò của {email}",
+		"names": {
+			"view_users": "Xem người dùng",
+			"view_audit": "Xem nhật ký",
+			"manage_applications": "Quản lý ứng dụng",
+			"manage_users": "Quản lý người dùng",
+			"manage_credentials": "Quản lý mật khẩu và địa chỉ",
+			"manage_members": "Quản lý nhóm làm việc",
+			"manage_roles": "Quản lý vai trò",
+			"manage_organization": "Quản lý tổ chức"
+		},
+		"texts": {
+			"manage_applications": "Bao gồm các trang mà liên kết đặt lại mật khẩu mở ra. Ai kiểm soát chúng có thể vào các tài khoản.",
+			"manage_credentials": "Là lối vào tài khoản của mọi người dùng bên dưới.",
+			"manage_members": "Mời, xóa người và trao vai trò cho họ.",
+			"manage_roles": "Tạo và thay đổi các vai trò dưới vai trò của mình."
+		},
+		"title": "Vai trò"
 	}
 }

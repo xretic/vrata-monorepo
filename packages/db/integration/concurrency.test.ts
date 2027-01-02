@@ -13,6 +13,7 @@ import {
 } from '@vrata/crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { appendAuditEvent, verifyAuditChain } from '../src/repositories/audit.js';
+import { setAvatar } from '../src/repositories/avatars.js';
 import { bootstrapOwner } from '../src/repositories/bootstrap.js';
 import { currentPasswordHash, updatePasswordHash } from '../src/repositories/credentials.js';
 import { mintEmailToken, redeemEmailToken } from '../src/repositories/email-tokens.js';
@@ -23,11 +24,12 @@ import { relayOnce } from '../src/repositories/outbox.js';
 import { completePasswordReset } from '../src/repositories/password-reset.js';
 import { createRealm } from '../src/repositories/realm-admin.js';
 import { findRealmBySlug } from '../src/repositories/realms.js';
-import { registerUser } from '../src/repositories/registration.js';
+import { registerUser, verifyEmail } from '../src/repositories/registration.js';
 import { rewrapSecrets } from '../src/repositories/rewrap.js';
+import { setUserRoles } from '../src/repositories/roles.js';
 import { ensureSigningKeys, rotateSigningKeys } from '../src/repositories/signing-keys.js';
 import { attemptTotp, startTotpEnrollment } from '../src/repositories/totp.js';
-import { setUserStatus } from '../src/repositories/user-admin.js';
+import { setUserPassword, setUserStatus } from '../src/repositories/user-admin.js';
 import { connect, race, rawPool, sleep } from './stack.js';
 
 const idp = connect('vrata_idp');
@@ -66,6 +68,13 @@ async function newUser(): Promise<string> {
 	const email = `user-${String(users)}@example.test`;
 	return (await registerUser(idp.db, { realmId, email, passwordHash: OLD })).userId;
 }
+
+const addressed = async (userId: string) => ({
+	userId,
+	email: await scalar<string>('select email::text as value from vrata.users where id = $1', [
+		userId,
+	]),
+});
 
 beforeAll(async () => {
 	realmId = await newRealm();
@@ -110,12 +119,23 @@ describe('organizations of people (ADR-0024)', () => {
 		return { id, email };
 	};
 	const own = async (realm: string, people: readonly { id: string }[]) => {
-		for (const { id } of people)
+		for (const { id } of people) {
 			await owner.query(
 				`insert into vrata.realm_members (realm_id, user_id, role) values ($1, $2, 'owner')`,
 				[realm, id],
 			);
+			await owner.query(
+				`insert into vrata.member_roles (realm_id, user_id, role_id)
+         select realm_id, $2, id from vrata.roles where realm_id = $1 and is_owner`,
+				[realm, id],
+			);
+		}
 	};
+	const roleId = (realm: string, name: 'Owner' | 'Viewer') =>
+		scalar<string>(`select id as value from vrata.roles where realm_id = $1 and name = $2`, [
+			realm,
+			name,
+		]);
 
 	it('SEC-ORG-01: of two owners who remove each other one stays', async () => {
 		for (let round = 0; round < 10; round += 1) {
@@ -135,13 +155,14 @@ describe('organizations of people (ADR-0024)', () => {
 		const realm = await newRealm();
 		const [ann, bob] = [await person(), await person()];
 		await own(realm, [ann, bob]);
+		const role = await roleId(realm, 'Owner');
 		await race<unknown>(8, (index) =>
 			index === 3
 				? removeMember(admin.db, realm, bob.id, by(ann.id))
 				: createInvitation(
 						admin.db,
 						realm,
-						{ email: `bob-${String(index)}@example.test`, role: 'owner' },
+						{ email: `bob-${String(index)}@example.test`, roleId: role },
 						by(bob.id),
 					),
 		);
@@ -153,18 +174,128 @@ describe('organizations of people (ADR-0024)', () => {
 		const realm = await newRealm();
 		const [ann, bob] = [await person(), await person()];
 		await own(realm, [ann, bob]);
+		const operator = await person();
+		await owner.query(
+			`insert into vrata.roles (realm_id, name) values ($1, 'owner') on conflict do nothing`,
+			[system],
+		);
+		await owner.query(
+			`insert into vrata.user_roles (realm_id, user_id, role_id)
+       select realm_id, $2, id from vrata.roles where realm_id = $1 and name = 'owner'`,
+			[system, operator.id],
+		);
+		const role = await roleId(realm, 'Owner');
 		await race<unknown>(8, (index) =>
 			index === 3
-				? setUserStatus(admin.db, system, bob.id, 'disabled', by(ann.id))
+				? setUserStatus(admin.db, system, bob.id, 'disabled', by(operator.id))
 				: createInvitation(
 						admin.db,
 						realm,
-						{ email: `bob-${String(index)}@example.test`, role: 'owner' },
+						{ email: `bob-${String(index)}@example.test`, roleId: role },
 						by(bob.id),
 					),
 		);
+		// There is one first owner, and a test below makes them.
+		await owner.query(`delete from vrata.user_roles where user_id = $1`, [operator.id]);
 		const open = `select count(*)::int as value from vrata.realm_invitations where realm_id = $1 and status = 'open'`;
 		expect(await scalar<number>(open, [realm])).toBe(0);
+	});
+
+	it('a new picture of an organization does not get in the way of its sign-ins', async () => {
+		const realm = await newRealm();
+		const ann = await person();
+		await own(realm, [ann]);
+		for (let round = 0; round < 10; round += 1) {
+			const name = `${randomToken()}.png`;
+			await race<unknown>(8, (index) =>
+				index === 3
+					? setAvatar(admin.db, realm, { type: 'realm' }, name, by(ann.id))
+					: appendAuditEvent(idp.db, {
+							realmId: realm,
+							actorType: 'user',
+							action: 'user.login',
+							outcome: 'success',
+						}),
+			);
+		}
+		expect(await verifyAuditChain(admin.db, realm)).toMatchObject({ ok: true });
+	});
+
+	it('SEC-ORG-04: changes of one user by one administrator wait for each other', async () => {
+		const realm = await newRealm();
+		const ann = await person();
+		await own(realm, [ann]);
+		const userId = await scalar<string>(
+			`insert into vrata.users (realm_id, email) values ($1, 'shopper@example.test') returning id as value`,
+			[realm],
+		);
+		const role = await roleId(realm, 'Viewer');
+		for (let round = 0; round < 10; round += 1) {
+			const results = await race<{ readonly ok: boolean }>(9, (index) => {
+				if (index % 3 === 0)
+					return setUserRoles(
+						admin.db,
+						realm,
+						userId,
+						round % 2 ? [] : [role],
+						by(ann.id),
+					);
+				return index % 3 === 1
+					? setAvatar(admin.db, realm, { type: 'user', id: userId }, null, by(ann.id))
+					: setUserStatus(admin.db, realm, userId, 'active', by(ann.id));
+			});
+			expect(results.every(({ ok }) => ok)).toBe(true);
+		}
+	});
+
+	it('SEC-AUTH-06: a link from a mail and an administrator change one user in turn', async () => {
+		const realm = await newRealm();
+		const ann = await person();
+		await own(realm, [ann]);
+		for (const purpose of ['reset_password', 'verify_email'] as const) {
+			const email = `${purpose}@example.test`;
+			const { userId } = await registerUser(idp.db, {
+				realmId: realm,
+				email,
+				passwordHash: OLD,
+			});
+			const token = await mintEmailToken(worker.db, realm, { userId, email }, purpose);
+			let started = (): void => undefined;
+			const isStarted = new Promise<void>((done) => (started = done));
+			// A password is hashed while the transaction is open: long enough for somebody to press a button.
+			const work = async () => {
+				started();
+				await sleep(500);
+			};
+			const link =
+				purpose === 'reset_password'
+					? completePasswordReset(idp.db, realm, token, async () => {
+							await work();
+							return { ok: true, hash: NEW };
+						})
+					: verifyEmail(idp.db, realm, token, async () => {
+							await work();
+							return true;
+						});
+			const change = isStarted.then(() =>
+				setUserPassword(admin.db, realm, userId, NEW, by(ann.id)),
+			);
+			expect(await Promise.all([link, change])).toMatchObject([{ ok: true }, { ok: true }]);
+		}
+	});
+
+	it('a new link and an administrator do not block each other', async () => {
+		const realm = await newRealm();
+		const ann = await person();
+		await own(realm, [ann]);
+		const email = 'links@example.test';
+		const { userId } = await registerUser(idp.db, { realmId: realm, email, passwordHash: OLD });
+		for (let round = 0; round < 10; round += 1)
+			await race<unknown>(8, (index) =>
+				index % 2
+					? mintEmailToken(worker.db, realm, { userId, email }, 'reset_password')
+					: setUserPassword(admin.db, realm, userId, NEW, by(ann.id)),
+			);
 	});
 
 	it('SEC-ORG-02: an invitation is used once', async () => {
@@ -174,7 +305,7 @@ describe('organizations of people (ADR-0024)', () => {
 		const sent = await createInvitation(
 			admin.db,
 			realm,
-			{ email: bob.email, role: 'viewer' },
+			{ email: bob.email, roleId: await roleId(realm, 'Viewer') },
 			by(ann.id),
 		);
 		if (!sent.ok) throw new Error(sent.reason);
@@ -247,7 +378,12 @@ describe('SEC-PROT-04/05: a code or refresh token used in parallel', () => {
 describe('SEC-AUTH-06/07: password reset', () => {
 	it('redeems a token once', async () => {
 		const userId = await newUser();
-		const token = await mintEmailToken(worker.db, realmId, userId, 'reset_password');
+		const token = await mintEmailToken(
+			worker.db,
+			realmId,
+			await addressed(userId),
+			'reset_password',
+		);
 		const results = await race(10, () =>
 			redeemEmailToken(idp.db, realmId, token, 'reset_password'),
 		);
@@ -256,7 +392,12 @@ describe('SEC-AUTH-06/07: password reset', () => {
 
 	it('completes once when submitted several times', async () => {
 		const userId = await newUser();
-		const token = await mintEmailToken(worker.db, realmId, userId, 'reset_password');
+		const token = await mintEmailToken(
+			worker.db,
+			realmId,
+			await addressed(userId),
+			'reset_password',
+		);
 		const results = await race(6, () =>
 			completePasswordReset(idp.db, realmId, token, () =>
 				Promise.resolve({ ok: true, hash: NEW }),

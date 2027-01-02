@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 export { decrypt, encrypt, type AadParts } from './envelope.js';
 export { DecryptionError } from './errors.js';
-export { safeEqual, sha256 } from './hash.js';
+export { hmacSha256, safeEqual, sha256 } from './hash.js';
 export {
 	createKeyring,
 	kekId,

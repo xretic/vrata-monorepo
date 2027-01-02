@@ -2,7 +2,9 @@
 // Field groups shared by several services. Variable names match compose.apps.yaml and
 // compose.prod.yaml.
 
+import { isIP } from 'node:net';
 import {
+	filePath,
 	host,
 	oneOf,
 	optional,
@@ -14,6 +16,8 @@ import {
 	text,
 	withDefault,
 } from '../fields.js';
+import type { VrataEnv } from '../fields.js';
+import type { ConfigProblem } from '../load.js';
 import type { Secret } from '../secret.js';
 
 export const LOG_LEVELS = ['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'] as const;
@@ -56,6 +60,105 @@ export const valkeyFields = {
 	VRATA_VALKEY_USER: text('a Valkey ACL user name'),
 	VRATA_VALKEY_PASSWORD: secret(secretText(MIN_PASSWORD_LENGTH)),
 };
+
+/** Where uploaded pictures are kept (ADR-0025). */
+export const storageFields = {
+	/** `local`: a folder that idp and admin-api share. `s3`: Amazon S3 or a server with the same protocol. */
+	VRATA_STORAGE: withDefault(oneOf(['local', 's3']), 'local'),
+	VRATA_STORAGE_DIR: withDefault(filePath(), '/data/media'),
+	VRATA_S3_BUCKET: optional(text('a bucket name')),
+	VRATA_S3_REGION: optional(text('a region such as eu-central-1')),
+	/** Only for another server than Amazon's. */
+	VRATA_S3_ENDPOINT: optional(serviceUrl(['https:', 'http:'])),
+	VRATA_S3_ACCESS_KEY_ID: optional(text('an access key ID')),
+	VRATA_S3_SECRET_ACCESS_KEY: optional(secret(secretText(MIN_PASSWORD_LENGTH))),
+};
+
+export type StorageConfig =
+	| { readonly kind: 'local'; readonly directory: string }
+	| {
+			readonly kind: 's3';
+			readonly bucket: string;
+			readonly region: string;
+			readonly endpoint: string | undefined;
+			readonly accessKeyId: string;
+			readonly secretAccessKey: Secret;
+	  };
+
+interface StorageValues {
+	readonly VRATA_STORAGE: 'local' | 's3';
+	readonly VRATA_STORAGE_DIR: string;
+	readonly VRATA_S3_BUCKET: string | undefined;
+	readonly VRATA_S3_REGION: string | undefined;
+	readonly VRATA_S3_ENDPOINT: string | undefined;
+	readonly VRATA_S3_ACCESS_KEY_ID: string | undefined;
+	readonly VRATA_S3_SECRET_ACCESS_KEY: Secret | undefined;
+}
+
+/** Bucket and region become part of a host name and a path. */
+const BUCKET = /^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/;
+const REGION = /^[a-z0-9-]{1,40}$/;
+
+export function checkStorage(values: StorageValues, vrataEnv: VrataEnv): ConfigProblem[] {
+	if (values.VRATA_STORAGE === 'local') return [];
+	const missing = (
+		[
+			'VRATA_S3_BUCKET',
+			'VRATA_S3_REGION',
+			'VRATA_S3_ACCESS_KEY_ID',
+			'VRATA_S3_SECRET_ACCESS_KEY',
+		] as const
+	)
+		.filter((variable) => values[variable] === undefined)
+		.map((variable) => ({ variable, message: 'is required with VRATA_STORAGE=s3' }));
+	const problems: ConfigProblem[] = [...missing];
+	if (values.VRATA_S3_BUCKET !== undefined && !BUCKET.test(values.VRATA_S3_BUCKET))
+		problems.push({ variable: 'VRATA_S3_BUCKET', message: 'must be a bucket name' });
+	else if (values.VRATA_S3_BUCKET?.includes('.') === true && !values.VRATA_S3_ENDPOINT)
+		// It is then part of the host name, and the certificate of Amazon covers one label there.
+		problems.push({
+			variable: 'VRATA_S3_BUCKET',
+			message: 'must have no dots without VRATA_S3_ENDPOINT',
+		});
+	if (values.VRATA_S3_REGION !== undefined && !REGION.test(values.VRATA_S3_REGION))
+		problems.push({ variable: 'VRATA_S3_REGION', message: 'must be a region' });
+	if (values.VRATA_S3_ENDPOINT?.startsWith('http:') === true) {
+		// The egress guard opens exact addresses, not names that may point anywhere, and none in production.
+		const local = isIP(new URL(values.VRATA_S3_ENDPOINT).hostname) === 4;
+		if (vrataEnv === 'production' || !local)
+			problems.push({
+				variable: 'VRATA_S3_ENDPOINT',
+				message: 'must use https (http with an IPv4 address only in development)',
+			});
+	}
+	return problems;
+}
+
+/** After `checkStorage`, which has reported what is missing. */
+export function buildStorage(values: StorageValues): StorageConfig {
+	const {
+		VRATA_S3_BUCKET: bucket,
+		VRATA_S3_REGION: region,
+		VRATA_S3_ACCESS_KEY_ID: accessKeyId,
+		VRATA_S3_SECRET_ACCESS_KEY: secretAccessKey,
+	} = values;
+	if (
+		values.VRATA_STORAGE === 'local' ||
+		bucket === undefined ||
+		region === undefined ||
+		accessKeyId === undefined ||
+		secretAccessKey === undefined
+	)
+		return { kind: 'local', directory: values.VRATA_STORAGE_DIR };
+	return {
+		kind: 's3',
+		bucket,
+		region,
+		endpoint: values.VRATA_S3_ENDPOINT,
+		accessKeyId,
+		secretAccessKey,
+	};
+}
 
 export interface RuntimeConfig {
 	readonly logLevel: LogLevel;

@@ -3,19 +3,21 @@
 // invited address as their verified one, so a forwarded mail gives nothing.
 
 import { and, asc, desc, eq, gt, isNotNull, sql } from 'drizzle-orm';
-import { realmInvitations, realmMembers, realms, users } from '../schema/index.js';
-import { isAdminRole, type AdminRole } from './admins.js';
+import { mayGrant, outranks } from '@vrata/domain';
+import {
+	memberRoles,
+	realmInvitations,
+	realmMembers,
+	realms,
+	roles,
+	users,
+} from '../schema/index.js';
 import type { Database } from './audit.js';
 import type { AdminActor } from './client-admin.js';
-import {
-	lockMembers,
-	mayManageMembers,
-	memberAudit,
-	withdrawInvitations,
-	type MemberResult,
-} from './members.js';
+import { legacyRole, memberAudit, withdrawInvitations, type MemberResult } from './members.js';
 import { withEvents } from './outbox.js';
 import type { RealmRef } from './realms.js';
+import { loadRoleTree, lockMembers, standingFor, type RoleLabel } from './role-tree.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -28,7 +30,8 @@ export const INVITATION_LIMITS = Object.freeze({
 export interface PendingInvitation {
 	readonly id: string;
 	readonly email: string;
-	readonly role: AdminRole;
+	/** Null once the role was deleted; then nobody can accept it. */
+	readonly role: RoleLabel | null;
 	readonly createdAt: Date;
 	readonly expiresAt: Date;
 }
@@ -38,7 +41,7 @@ export interface ReceivedInvitation {
 	readonly id: string;
 	readonly realm: string;
 	readonly displayName: string;
-	readonly role: AdminRole;
+	readonly role: RoleLabel;
 	readonly invitedBy: string | null;
 	readonly expiresAt: Date;
 }
@@ -49,16 +52,39 @@ export type InviteResult =
 
 export type AnswerResult = { readonly ok: true; readonly realm: string } | { readonly ok: false };
 
+const label = { id: roles.id, name: roles.name, color: roles.color, isOwner: roles.isOwner };
+
 const columns = {
 	id: realmInvitations.id,
 	email: realmInvitations.email,
-	role: realmInvitations.role,
+	role: label,
 	createdAt: realmInvitations.createdAt,
 	expiresAt: realmInvitations.expiresAt,
 };
 
-const withRole = <Row extends { readonly role: string }>({ role, ...rest }: Row) =>
-	isAdminRole(role) ? [{ ...rest, role }] : [];
+/** Whether somebody may bring people into the organization with this role, now (SEC-ORG-02, SEC-ORG-04). */
+async function mayInvite(
+	tx: Database,
+	realmId: string,
+	userId: string,
+	roleId: string,
+): Promise<boolean> {
+	const tree = await loadRoleTree(tx, realmId);
+	const standing = await standingFor(tx, realmId, tree, userId, 'manage_members');
+	return standing !== undefined && mayGrant(standing, tree, roleId);
+}
+
+/** Whether somebody may take back an invitation for this role. */
+async function mayWithdraw(
+	tx: Database,
+	realmId: string,
+	userId: string,
+	roleId: string | null,
+): Promise<boolean> {
+	const tree = await loadRoleTree(tx, realmId);
+	const standing = await standingFor(tx, realmId, tree, userId, 'manage_members');
+	return standing !== undefined && (roleId === null || outranks(standing, tree, [roleId]));
+}
 
 const isOpen = (now: Date) =>
 	and(eq(realmInvitations.status, 'open'), gt(realmInvitations.expiresAt, now));
@@ -67,7 +93,7 @@ const isOpen = (now: Date) =>
 export function createInvitation(
 	db: Database,
 	realmId: string,
-	input: { readonly email: string; readonly role: AdminRole },
+	input: { readonly email: string; readonly roleId: string },
 	actor: AdminActor,
 	now: Date = new Date(),
 ): Promise<InviteResult> {
@@ -80,12 +106,18 @@ export function createInvitation(
 				actor,
 				'member.invited',
 				undefined,
-				{ role: input.role, reason },
+				{ role: input.roleId, reason },
 				'failure',
 			),
 			events: [],
 		});
-		if (!(await mayManageMembers(tx, realmId, actor.adminId))) return refuse('forbidden');
+		if (!(await mayInvite(tx, realmId, actor.adminId, input.roleId)))
+			return refuse('forbidden');
+		const [role] = await tx
+			.select(label)
+			.from(roles)
+			.where(and(eq(roles.realmId, realmId), eq(roles.id, input.roleId)));
+		if (role === undefined) return refuse('forbidden');
 		const members = await tx
 			.select({ id: users.id })
 			.from(realmMembers)
@@ -101,30 +133,47 @@ export function createInvitation(
 			),
 		);
 		if (recent >= INVITATION_LIMITS.perRealmAndDay) return refuse('limit');
-		const replaced = await withdrawInvitations(
-			tx,
-			and(eq(realmInvitations.realmId, realmId), eq(realmInvitations.email, input.email)),
+		const sameAddress = and(
+			eq(realmInvitations.realmId, realmId),
+			eq(realmInvitations.email, input.email),
 		);
+		const [waiting] = await tx
+			.select({ roleId: realmInvitations.roleId })
+			.from(realmInvitations)
+			.where(and(sameAddress, isOpen(now)));
+		// SEC-ORG-04: this would take back what somebody higher has offered.
+		if (
+			waiting !== undefined &&
+			!(await mayWithdraw(tx, realmId, actor.adminId, waiting.roleId))
+		)
+			return refuse('forbidden');
+		const replaced = await withdrawInvitations(tx, sameAddress);
 		const [row] = await tx
 			.insert(realmInvitations)
 			.values({
 				realmId,
 				email: input.email,
-				role: input.role,
+				role: legacyRole(role.isOwner),
+				roleId: role.id,
 				invitedBy: actor.adminId,
 				createdAt: now,
 				expiresAt: new Date(now.getTime() + INVITATION_LIMITS.ttlMs),
 			})
-			.returning(columns);
+			.returning({
+				id: realmInvitations.id,
+				email: realmInvitations.email,
+				createdAt: realmInvitations.createdAt,
+				expiresAt: realmInvitations.expiresAt,
+			});
 		if (row === undefined) throw new Error('invitation insert returned nothing');
 		return {
-			result: { ok: true, invitation: { ...row, role: input.role } },
+			result: { ok: true, invitation: { ...row, role } },
 			audit: memberAudit(
 				realmId,
 				actor,
 				'member.invited',
 				{ type: 'invitation', id: row.id },
-				{ role: input.role, ...replaced },
+				{ role: role.id, ...replaced },
 			),
 			events: [{ type: 'member.invited', payload: { invitationId: row.id } }],
 		};
@@ -137,12 +186,12 @@ export async function listInvitations(
 	realmId: string,
 	now: Date = new Date(),
 ): Promise<readonly PendingInvitation[]> {
-	const rows = await db
+	return db
 		.select(columns)
 		.from(realmInvitations)
+		.leftJoin(roles, eq(roles.id, realmInvitations.roleId))
 		.where(and(eq(realmInvitations.realmId, realmId), isOpen(now)))
 		.orderBy(desc(realmInvitations.createdAt), desc(realmInvitations.id));
-	return rows.flatMap(withRole);
 }
 
 export function withdrawInvitation(
@@ -153,7 +202,14 @@ export function withdrawInvitation(
 ): Promise<MemberResult> {
 	return withEvents<MemberResult>(db, async (tx) => {
 		await lockMembers(tx, realmId);
-		const allowed = await mayManageMembers(tx, realmId, actor.adminId);
+		const [theirs] = await tx
+			.select({ roleId: realmInvitations.roleId })
+			.from(realmInvitations)
+			.where(
+				and(eq(realmInvitations.realmId, realmId), eq(realmInvitations.id, invitationId)),
+			);
+		// SEC-ORG-04: not one for a role that stands as high as their own, or higher.
+		const allowed = await mayWithdraw(tx, realmId, actor.adminId, theirs?.roleId ?? null);
 		const { withdrawn } = await withdrawInvitations(
 			tx,
 			and(
@@ -202,22 +258,22 @@ export async function listInvitationsFor(
 ): Promise<readonly ReceivedInvitation[]> {
 	const email = await verifiedAddress(db, userId);
 	if (email === undefined) return [];
-	const rows = await db
+	return db
 		.select({
 			id: realmInvitations.id,
 			realm: realms.slug,
 			displayName: realms.displayName,
-			role: realmInvitations.role,
+			role: label,
 			invitedBy: users.email,
 			expiresAt: realmInvitations.expiresAt,
 		})
 		.from(realmInvitations)
 		.innerJoin(realms, eq(realms.id, realmInvitations.realmId))
+		.innerJoin(roles, eq(roles.id, realmInvitations.roleId))
 		.leftJoin(users, eq(users.id, realmInvitations.invitedBy))
 		.where(and(eq(realmInvitations.email, email), isOpen(now)))
 		.orderBy(asc(realmInvitations.expiresAt))
 		.limit(100);
-	return rows.flatMap(withRole);
 }
 
 /**
@@ -245,6 +301,7 @@ export async function answerInvitation(
 				.select({
 					realmId: realmInvitations.realmId,
 					invitedBy: realmInvitations.invitedBy,
+					roleId: realmInvitations.roleId,
 				})
 				.from(realmInvitations)
 				.where(theirs);
@@ -254,7 +311,8 @@ export async function answerInvitation(
 			if (
 				answer === 'accepted' &&
 				(found.invitedBy === null ||
-					!(await mayManageMembers(tx, found.realmId, found.invitedBy)))
+					found.roleId === null ||
+					!(await mayInvite(tx, found.realmId, found.invitedBy, found.roleId)))
 			)
 				throw new NotTheirs();
 			// Again under the lock: it may have been withdrawn or answered while this request waited.
@@ -262,13 +320,23 @@ export async function answerInvitation(
 				.update(realmInvitations)
 				.set({ status: answer })
 				.where(theirs)
-				.returning({ realmId: realmInvitations.realmId, role: realmInvitations.role });
+				.returning({
+					realmId: realmInvitations.realmId,
+					role: realmInvitations.role,
+					roleId: realmInvitations.roleId,
+				});
 			if (row === undefined) throw new NotTheirs();
 			if (answer === 'accepted') {
 				// Nobody who is a member already has an open one: inviting and joining take the same lock.
 				await tx
 					.insert(realmMembers)
 					.values({ realmId: row.realmId, userId: actor.adminId, role: row.role });
+				if (row.roleId !== null)
+					await tx.insert(memberRoles).values({
+						realmId: row.realmId,
+						userId: actor.adminId,
+						roleId: row.roleId,
+					});
 			}
 			const [realm] = await tx
 				.select({ slug: realms.slug })
@@ -282,7 +350,7 @@ export async function answerInvitation(
 					actor,
 					answer === 'accepted' ? 'member.joined' : 'member.invitation_declined',
 					{ type: 'invitation', id: invitationId },
-					{ role: row.role },
+					{ role: row.roleId },
 				),
 				events: [],
 			};
@@ -309,7 +377,6 @@ export async function isInvited(
 
 export interface InvitationMail {
 	readonly email: string;
-	readonly role: AdminRole;
 	readonly invitedBy: string | null;
 	readonly realm: RealmRef;
 }
@@ -324,7 +391,6 @@ export async function findInvitationMail(
 	const [row] = await db
 		.select({
 			email: realmInvitations.email,
-			role: realmInvitations.role,
 			invitedBy: users.email,
 			realm: {
 				id: realms.id,
@@ -343,5 +409,5 @@ export async function findInvitationMail(
 				isOpen(now),
 			),
 		);
-	return row === undefined ? undefined : withRole(row)[0];
+	return row;
 }

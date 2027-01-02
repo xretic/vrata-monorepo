@@ -29,7 +29,8 @@
 			"conflict": "Există un conflict cu datele deja salvate. Reîncărcați pagina.",
 			"invalid_request": "Serverul nu a acceptat datele. Verificați câmpurile și încercați din nou.",
 			"signed_out": "Sesiunea s-a încheiat. Vă reconectăm…",
-			"too_many": "Prea multe cereri. Așteptați puțin și încercați din nou."
+			"too_many": "Prea multe cereri. Așteptați puțin și încercați din nou.",
+			"weak_password": "Parola este prea scurtă sau prea comună. Alegeți alta."
 		},
 		"signOut": "Deconectare",
 		"breadcrumb": "Cale de navigare",
@@ -38,13 +39,17 @@
 		"accountMenu": "Meniul contului",
 		"allOrganizations": "Toate organizațiile",
 		"email": "E-mail",
-		"legal": "Confidențialitate și cookie-uri"
+		"legal": "Confidențialitate și cookie-uri",
+		"save": "Salvează",
+		"saved": "Salvat"
 	},
 	"nav": {
 		"applications": "Aplicații",
 		"users": "Utilizatori",
 		"members": "Echipă",
-		"audit": "Jurnal de audit"
+		"audit": "Jurnal de audit",
+		"roles": "Roluri",
+		"settings": "Setări"
 	},
 	"notFound": {
 		"title": "Această pagină nu există",
@@ -174,7 +179,25 @@
 		"passwordOff": "Nesetată",
 		"created": "Creat",
 		"id": "ID",
-		"details": "Detalii"
+		"details": "Detalii",
+		"name": "Nume",
+		"emailHint": "O altă adresă deconectează utilizatorul peste tot. Confirmarea elimină și parola veche: oricine s-ar fi putut înregistra cu ea.",
+		"emailConfirmed": "Adresa este confirmată",
+		"emailTaken": "Alt utilizator are deja această adresă.",
+		"credentials": "Parola și al doilea factor",
+		"newPassword": "Parolă nouă",
+		"newPasswordHint": "Cel puțin 15 caractere și nu una comună. Utilizatorul este deconectat peste tot și primește un e-mail.",
+		"setPassword": "Setează parola",
+		"passwordWasSet": "Parola a fost setată. Sesiuni și tokenuri încheiate: {count}.",
+		"removeFactor": "Elimină aplicația de autentificare",
+		"removeFactorTitle": "Eliminați aplicația de autentificare a lui {email}?",
+		"removeFactorText": "Pentru cine a pierdut-o. Toate sesiunile se încheie, iar până la o nouă configurare ajunge parola.",
+		"rolesText": "Site-ul le primește în câmpul „roles”. În această consolă nu deschid nimic.",
+		"tooHigh": "Acest utilizator are un rol la fel de înalt ca al dvs. sau mai înalt. Puteți vedea, dar nu modifica.",
+		"showPassword": "Afișează",
+		"hidePassword": "Ascunde",
+		"profile": "Profil",
+		"weakPassword": "Parola este prea scurtă sau prea comună. Alegeți alta."
 	},
 	"audit": {
 		"title": "Jurnal de audit",
@@ -226,7 +249,19 @@
 			"member_joined": "A intrat în echipă",
 			"member_role_changed": "Rol modificat",
 			"member_removed": "Eliminat din echipă",
-			"member_left": "A părăsit echipa"
+			"member_left": "A părăsit echipa",
+			"realm_updated": "Organizație modificată",
+			"realm_avatar_changed": "Imaginea organizației modificată",
+			"role_created": "Rol creat",
+			"role_updated": "Rol modificat",
+			"role_moved": "Rol mutat",
+			"role_deleted": "Rol șters",
+			"client_avatar_changed": "Imaginea unei aplicații modificată",
+			"user_updated": "Utilizator modificat",
+			"user_avatar_changed": "Imaginea unui utilizator modificată",
+			"user_password_set": "Parolă setată de un administrator",
+			"user_mfa_removed": "Aplicație de autentificare eliminată",
+			"user_roles_changed": "Rolurile unui utilizator modificate"
 		}
 	},
 	"settings": {
@@ -239,18 +274,15 @@
 	"roles": {
 		"owner": {
 			"name": "Proprietar",
-			"text": "Poate modifica totul, inclusiv administratorii și consola însăși.",
-			"member": "Poate modifica totul aici și poate decide cine face parte din echipă."
+			"text": "Poate modifica totul, inclusiv administratorii și consola însăși."
 		},
 		"admin": {
 			"name": "Administrator",
-			"text": "Poate modifica organizațiile, aplicațiile și utilizatorii lor. Nu poate modifica alți administratori.",
-			"member": "Poate modifica aplicațiile și utilizatorii, dar nu și echipa."
+			"text": "Poate modifica organizațiile, aplicațiile și utilizatorii lor. Nu poate modifica alți administratori."
 		},
 		"viewer": {
 			"name": "Observator",
-			"text": "Poate vedea totul și nu poate modifica nimic.",
-			"member": "Poate vedea totul și nu poate modifica nimic."
+			"text": "Poate vedea totul și nu poate modifica nimic."
 		}
 	},
 	"organizations": {
@@ -272,7 +304,7 @@
 	"newOrganization": {
 		"title": "Organizație nouă",
 		"name": "Nume",
-		"nameHint": "Utilizatorii îl văd în e-mailuri. Deocamdată nu poate fi modificat.",
+		"nameHint": "Utilizatorii îl văd în e-mailuri.",
 		"nameMissing": "Introduceți un nume.",
 		"nameInvalid": "Folosiți un nume fără adrese web sau de e-mail. Numele „Vrata” este rezervat.",
 		"slug": "Nume scurt",
@@ -281,7 +313,7 @@
 		"slugTaken": "Acest nume scurt este deja folosit. Alegeți altul.",
 		"locale": "Limba e-mailurilor",
 		"registration": "Utilizatorii se pot înregistra singuri",
-		"registrationHint": "Lăsați activat dacă site-ul are un formular de înregistrare. Fără aceasta, organizația nu primește utilizatori, iar deocamdată setarea nu poate fi modificată.",
+		"registrationHint": "Lăsați activat dacă site-ul are un formular de înregistrare. Fără aceasta, nimeni nou nu se poate înregistra.",
 		"submit": "Creează organizația",
 		"tooMany": "Ați creat deja numărul maxim de organizații pentru o persoană.",
 		"next": "Ce urmează",
@@ -295,7 +327,6 @@
 		"people": "Persoane",
 		"you": "Dvs.",
 		"role": "Rol",
-		"roleOf": "Rolul pentru {email}",
 		"remove": "Elimină",
 		"removeOne": "Elimină {email}",
 		"askTitle": "Eliminați {email} din echipă?",
@@ -315,5 +346,57 @@
 		"leave": "Părăsește organizația",
 		"leaveTitle": "Părăsiți {name}?",
 		"leaveText": "Pierdeți imediat accesul. Doar un proprietar vă poate invita din nou."
+	},
+	"picture": {
+		"title": "Imagine",
+		"upload": "Încarcă o imagine",
+		"remove": "Elimină imaginea",
+		"hint": "PNG, JPEG sau WebP. Din mijloc se decupează un pătrat.",
+		"unreadable": "Fișierul nu poate fi folosit. Alegeți PNG, JPEG sau WebP."
+	},
+	"roleEditor": {
+		"text": "Cine este mai sus gestionează persoanele și rolurile de mai jos. Un rol are și permisiunile tuturor rolurilor din el.",
+		"order": "Ordine",
+		"none": "Niciun rol",
+		"newRole": "Rol nou",
+		"newGroup": "Grup nou",
+		"name": "Nume",
+		"nameMissing": "Introduceți un nume.",
+		"nameTaken": "Există deja un rol sau un grup cu acest nume.",
+		"color": "Culoare",
+		"permissions": "Permisiuni",
+		"included": "Vine de la un rol din interior",
+		"ownerText": "Are toate permisiunile și stă mereu sus. Nu poate fi modificat sau șters.",
+		"groupText": "Un grup ține rolurile împreună și în ordine. Nu are permisiuni proprii și nu se dă nimănui.",
+		"tooHigh": "Este la fel de sus ca rolul dvs. sau mai sus. Puteți vedea, dar nu modifica.",
+		"notAllowed": "Nu se poate: ați schimba ceva la înălțimea dvs. sau deasupra ori ați da o permisiune pe care nu o aveți.",
+		"tooMany": "Numele este ocupat sau sunt deja prea multe roluri. Maximul este 100.",
+		"stale": "Altcineva a schimbat rolurile între timp. Reîncărcați pagina.",
+		"moveHint": "Trageți un rol de mâner. Lăsați-l pe alt rol sau grup ca să intre în el. Cu tastatura: săgețile pe mâner.",
+		"move": "Mută {name}",
+		"moved": "{name}: mutat.",
+		"delete": "Șterge",
+		"deleteTitle": "Ștergeți {name}?",
+		"deleteText": "Toți cei care îl au îl pierd. Ce este în interior urcă în locul lui.",
+		"change": "Modifică",
+		"changeOf": "Modifică rolurile lui {email}",
+		"of": "Rolurile lui {email}",
+		"names": {
+			"view_users": "Vede utilizatorii",
+			"view_audit": "Vede jurnalul",
+			"manage_applications": "Gestionează aplicațiile",
+			"manage_users": "Gestionează utilizatorii",
+			"manage_credentials": "Gestionează parolele și adresele",
+			"manage_members": "Gestionează echipa",
+			"manage_roles": "Gestionează rolurile",
+			"manage_organization": "Gestionează organizația"
+		},
+		"texts": {
+			"manage_applications": "Include paginile deschise de linkurile de resetare a parolei. Cine le controlează poate intra în conturi.",
+			"manage_credentials": "O cale spre contul oricărui utilizator de mai jos.",
+			"manage_members": "Invită și elimină persoane și le dă roluri.",
+			"manage_roles": "Creează și modifică roluri sub cel propriu."
+		},
+		"title": "Roluri"
 	}
 }

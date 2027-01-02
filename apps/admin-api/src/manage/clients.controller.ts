@@ -6,6 +6,7 @@ import {
 	Body,
 	ConflictException,
 	Controller,
+	ForbiddenException,
 	Get,
 	NotFoundException,
 	Param,
@@ -29,6 +30,7 @@ import type { AdminServices } from './services.js';
 
 /** 409: the client of the console, which belongs to the configuration of the installation (ADR-0023). */
 function refused({ reason }: ClientRefusal): Error {
+	if (reason === 'forbidden') return new ForbiddenException();
 	return reason === 'not_found' ? new NotFoundException() : new ConflictException();
 }
 
@@ -49,7 +51,7 @@ export class ClientsController {
 			page.limit,
 			(limit) => this.#services.listClients(id, { ...page, limit }),
 			(client) => client.clientId,
-			clientBody,
+			clientBody(parse(realmSlug, realm)),
 		);
 	}
 
@@ -59,11 +61,11 @@ export class ClientsController {
 		const id = await realmId(this.#services, realm, realmSlug);
 		const client = await this.#services.getClient(id, parse(clientIdParam, clientId));
 		if (client === undefined) throw new NotFoundException();
-		return clientBody(client);
+		return clientBody(parse(realmSlug, realm))(client);
 	}
 
 	@Post()
-	@AdminRoute('write')
+	@AdminRoute('manage_applications')
 	async create(
 		@Param('realm') realm: unknown,
 		@Body() body: unknown,
@@ -73,16 +75,19 @@ export class ClientsController {
 		const id = await realmId(this.#services, realm, realmSlug);
 		const input = parse(clientCreateRequest, body);
 		const result = await this.#services.createClient(id, input, actorOf(admin, request));
-		if (!result.ok) throw new ConflictException();
+		if (!result.ok)
+			throw result.reason === 'forbidden'
+				? new ForbiddenException()
+				: new ConflictException();
 		return {
-			client: clientBody(result.client),
+			client: clientBody(parse(realmSlug, realm))(result.client),
 			clientSecret: result.secret,
 		};
 	}
 
 	/** Replaces the name and the pages for links in e-mails (SEC-API-06); the secret stays. */
 	@Put(':clientId')
-	@AdminRoute('write')
+	@AdminRoute('manage_applications')
 	async update(
 		@Param('realm') realm: unknown,
 		@Param('clientId') clientId: unknown,
@@ -95,11 +100,11 @@ export class ClientsController {
 		const spec = parse(clientUpdateRequest, body);
 		const result = await this.#services.updateClient(id, target, spec, actorOf(admin, request));
 		if (!result.ok) throw refused(result);
-		return clientBody(result.client);
+		return clientBody(parse(realmSlug, realm))(result.client);
 	}
 
 	@Post(':clientId/secret')
-	@AdminRoute('write')
+	@AdminRoute('manage_applications')
 	async rotateSecret(
 		@Param('realm') realm: unknown,
 		@Param('clientId') clientId: unknown,

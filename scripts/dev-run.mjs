@@ -75,6 +75,7 @@ const env = {
 	VRATA_VALKEY_USER: 'vrata',
 	VRATA_VALKEY_PASSWORD_FILE: secret('valkey_password'),
 	VRATA_KEK_FILE: secret('kek'),
+	VRATA_STORAGE_DIR: path.join(root, '.media'),
 	VRATA_COOKIE_KEYS_FILE: secret('cookie_keys'),
 	VRATA_CONSOLE_CLIENT_SECRET_FILE: secret('console_client_secret'),
 	VRATA_DEMO_CLIENT_SECRET_FILE: secret('demo_client_secret'),
@@ -90,6 +91,7 @@ for (const name of [
 	'VRATA_DEMO_CLIENT_SECRET',
 	'VRATA_RESEND_API_KEY',
 	'VRATA_COOKIE_KEYS',
+	'VRATA_S3_SECRET_ACCESS_KEY',
 ]) {
 	if (process.env[name] && !process.env[`${name}_FILE`]) delete env[`${name}_FILE`];
 }

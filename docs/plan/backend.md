@@ -55,7 +55,7 @@ See [team-workflow.md](team-workflow.md) for zones.
 |---|---|---|---|---|
 | B1.11 🔴 | Interaction API: `GET details` (internal listener), `POST password`, `POST abort`, `POST consent`, `POST select-account`; Origin + JSON guard; uniform error codes | M | Enumeration test (status, body, timing within tolerance) for unknown vs known e-mail; CSRF tests | SEC-AUTH-03, SEC-SESS-03 |
 | B1.12 🔴 | Rate limiting (`rate-limiter-flexible` on Valkey): per IP, per account, per pair; exponential backoff; ALTCHA challenge after threshold; argon2 concurrency semaphore + 128-char cap. Done: the proof of work is our own code after the ALTCHA scheme, and `apps/idp/src/interaction/load.test.ts` is the load test | M+C | Load test shows 503 + `Retry-After` instead of OOM; limits per [requirements](../security/requirements.md) | SEC-AUTH-04, 05 |
-| B1.13 | Password policy in `packages/domain` (NFKC, length 15/8 rule, 128 max, blocklist of 100k common passwords bundled as a sorted file + binary search). Done: `apps/idp/data` | C | Property tests; blocklist lookup < 1 ms | SEC-AUTH-02 |
+| B1.13 | Password policy in `packages/domain` (NFKC, length 15/8 rule, 128 max, blocklist of 100k common passwords bundled as a sorted file + binary search). Done: `packages/passwords/data` | C | Property tests; blocklist lookup < 1 ms | SEC-AUTH-02 |
 | B1.14 🔴 | Registration + e-mail verification (uniform response, "someone tried to register" mail) | M+C | Flow tests; token single use; expired token rejected | SEC-AUTH-03, 06 |
 | B1.15 🔴 | Password reset (30 min token, invalidates previous tokens, revokes sessions + refresh tokens, notification mail) | M+C | Tests for each bullet | SEC-AUTH-06, 07 |
 | B1.16 🔴 | TOTP for the `system` realm: enrollment (confirm code), verification (±1 step, replay protection), `mfa` interaction prompt, `amr`/`acr` claims | M | Replay test; brute-force limit test; admin cannot complete login without TOTP | SEC-AUTH-11 |
@@ -128,9 +128,9 @@ See [team-workflow.md](team-workflow.md) for zones.
 
 | ID | Task | Owner | Notes |
 |---|---|---|---|
-| B3.1 | Realm CRUD + settings schema (password/MFA policy, TTLs, registration on/off, allowed social providers) | M+C | provider cache invalidation on change |
+| B3.1 | Realm CRUD + settings schema (password/MFA policy, TTLs, registration on/off, allowed social providers) | M+C | provider cache invalidation on change. Done: name, picture, language of e-mails, registration (`PUT /v1/realms/{realm}`) |
 | B3.2 🔴 | PostgreSQL row-level security on `realm_id` for `vrata_admin`; `SET LOCAL` per transaction | M | cross-realm leakage test suite |
-| B3.3 | RBAC: realm roles, client roles, groups; claim mappers (roles → token claims, user attributes → claims) | M+C | |
+| B3.3 | RBAC: realm roles, client roles, groups; claim mappers (roles → token claims, user attributes → claims) | M+C | Done: roles and groups of an organization, the claim `roles` ([ADR-0026](../adr/0026-roles-of-an-organization.md)), pictures ([ADR-0025](../adr/0025-object-storage-for-pictures.md)), changing users. Left: roles per application, other claims |
 | B3.4 | Dropped: branding of hosted pages ([ADR-0023](../adr/0023-sites-use-the-api-only.md)) | — | |
 | B3.5 | Per-realm e-mail templates (texts editable, structure fixed) | C | |
 | B3.6 🔴 | Webhooks: subscriptions, HMAC-SHA256 signatures with timestamp, retries/backoff, dead-letter, delivery log, egress guard | M+C | SSRF test suite |

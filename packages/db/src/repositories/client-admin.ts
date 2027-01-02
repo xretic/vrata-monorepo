@@ -12,6 +12,7 @@ import { oidcClients, realms } from '../schema/index.js';
 import type { Database } from './audit.js';
 import { SYSTEM_REALM } from './bootstrap.js';
 import { withEvents } from './outbox.js';
+import { mayChange } from './role-tree.js';
 
 export interface ClientSpec {
 	readonly name: string;
@@ -25,6 +26,7 @@ export interface ClientSummary {
 	readonly name: string;
 	readonly verifyEmailUri: string | null;
 	readonly resetPasswordUri: string | null;
+	readonly avatar: string | null;
 	readonly createdAt: Date;
 	readonly updatedAt: Date;
 }
@@ -51,6 +53,7 @@ const columns = {
 	metadata: oidcClients.metadata,
 	verifyEmailUri: oidcClients.verifyEmailUri,
 	resetPasswordUri: oidcClients.resetPasswordUri,
+	avatar: oidcClients.avatar,
 	createdAt: oidcClients.createdAt,
 	updatedAt: oidcClients.updatedAt,
 };
@@ -113,7 +116,7 @@ function auditOf(realmId: string, clientId: string, action: Action, actor: Admin
 }
 
 /** SEC-API-02: the `system` realm has the console and nothing else. */
-async function isSystem(tx: Database, realmId: string): Promise<boolean> {
+export async function isSystem(tx: Database, realmId: string): Promise<boolean> {
 	const [realm] = await tx
 		.select({ slug: realms.slug })
 		.from(realms)
@@ -124,7 +127,7 @@ async function isSystem(tx: Database, realmId: string): Promise<boolean> {
 export type CreateClientResult =
 	| { readonly ok: true; readonly client: ClientSummary; readonly secret: string }
 	/** `client_id` is unique across realms. */
-	| { readonly ok: false; readonly reason: 'client_id_taken' | 'system_realm' };
+	| { readonly ok: false; readonly reason: 'client_id_taken' | 'system_realm' | 'forbidden' };
 
 export async function createClient(
 	db: Database,
@@ -137,12 +140,15 @@ export async function createClient(
 	const secret = randomToken(SECRET_BYTES);
 	const audit = auditOf(realmId, clientId, 'client.created', actor);
 	return withEvents<CreateClientResult>(db, async (tx) => {
-		const refuse = (reason: 'client_id_taken' | 'system_realm') => ({
+		const refuse = (reason: 'client_id_taken' | 'system_realm' | 'forbidden') => ({
 			result: { ok: false, reason } as const,
 			audit: audit('failure', { reason }),
 			events: [],
 		});
 		if (await isSystem(tx, realmId)) return refuse('system_realm');
+		// The guard asked before; the request may have waited since (SEC-ORG-04).
+		if (!(await mayChange(tx, realmId, actor.adminId, 'manage_applications')))
+			return refuse('forbidden');
 		const [row] = await tx
 			.insert(oidcClients)
 			.values({
@@ -171,7 +177,7 @@ export async function createClient(
 
 export interface ClientRefusal {
 	readonly ok: false;
-	readonly reason: 'not_found' | 'system_realm';
+	readonly reason: 'not_found' | 'system_realm' | 'forbidden';
 }
 export type UpdateClientResult =
 	{ readonly ok: true; readonly client: ClientSummary } | ClientRefusal;
@@ -198,6 +204,8 @@ export async function updateClient(
 			.for('update');
 		if (current === undefined) return refuse('not_found');
 		if (await isSystem(tx, realmId)) return refuse('system_realm');
+		if (!(await mayChange(tx, realmId, actor.adminId, 'manage_applications')))
+			return refuse('forbidden');
 		const [row] = await tx
 			.update(oidcClients)
 			.set({
@@ -241,6 +249,8 @@ export async function rotateClientSecret(
 			events: [],
 		});
 		if (await isSystem(tx, realmId)) return refuse('system_realm');
+		if (!(await mayChange(tx, realmId, actor.adminId, 'manage_applications')))
+			return refuse('forbidden');
 		const [row] = await tx
 			.update(oidcClients)
 			.set({

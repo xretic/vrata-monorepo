@@ -38,6 +38,8 @@ const shop = (clientId: string) => ({
 	clientId,
 	name: 'Shop',
 	...PAGES,
+
+	avatar: null,
 	createdAt: '2027-01-01T00:00:00.000Z',
 	updatedAt: '2027-01-01T00:00:00.000Z',
 });
@@ -83,6 +85,7 @@ describe('httpAdminApi', () => {
 		[403, 'forbidden'],
 		[404, 'not_found'],
 		[409, 'conflict'],
+		[422, 'weak_password'],
 		[429, 'too_many'],
 		[500, 'unavailable'],
 		[302, 'unavailable'],
@@ -133,9 +136,13 @@ describe('httpAdminApi', () => {
 		const realm = (slug: string) => ({
 			slug,
 			displayName: slug,
+			avatar: null,
 			createdAt: '2027-01-01T00:00:00.000Z',
-			role: null,
+			roles: null,
+			locale: 'en' as const,
+			registrationEnabled: true,
 			permissions: ['read'],
+			rolePermissions: [],
 		});
 		upstream
 			.mockResolvedValueOnce(Response.json({ items: [realm('a')], next: 'a' }))
@@ -146,6 +153,44 @@ describe('httpAdminApi', () => {
 		});
 		await expect(api.listRealms('a')).resolves.toMatchObject({ next: null });
 		expect(upstream.mock.lastCall?.[0]).toMatchObject({ search: '?limit=100&after=a' });
+	});
+
+	it('SEC-FILE-01: passes on a picture, and nothing that only came instead of one', async () => {
+		const file = (type: string) =>
+			new Response(new Uint8Array([1, 2]), { headers: { 'content-type': type } });
+		upstream.mockResolvedValueOnce(file('image/webp'));
+		const picture = await api.readAvatar('default', 'a.webp');
+		expect([picture.type, picture.bytes.byteLength]).toEqual(['image/webp', 2]);
+		expect(upstream.mock.lastCall?.[0]).toMatchObject({
+			pathname: '/v1/avatars/default/a.webp',
+		});
+		vi.spyOn(console, 'error').mockImplementation(() => undefined);
+		for (const type of ['text/html', 'image/svg+xml', 'application/json']) {
+			upstream.mockResolvedValueOnce(file(type));
+			await expect(api.readAvatar('default', 'a.webp')).rejects.toMatchObject({
+				code: 'unavailable',
+			});
+		}
+	});
+
+	it.each([
+		[{ type: 'me' }, '/v1/me/avatar'],
+		[{ type: 'realm', realm: 'acme' }, '/v1/realms/acme/avatar'],
+		[{ type: 'client', realm: 'acme', id: 'shop' }, '/v1/realms/acme/clients/shop/avatar'],
+		[{ type: 'user', realm: 'acme', id: 'u-1' }, '/v1/realms/acme/users/u-1/avatar'],
+	] as const)('sends the picture of %o to its own address', async (owner, pathname) => {
+		upstream.mockImplementation(() => Promise.resolve(Response.json({ avatar: null })));
+		await api.setAvatar(owner, 'AAAA');
+		await api.setAvatar(owner, null);
+		const sent = upstream.mock.calls.map(([url, init]) => [
+			url instanceof URL ? url.pathname : '',
+			init?.method,
+			init?.body,
+		]);
+		expect(sent).toEqual([
+			[pathname, 'PUT', '{"image":"AAAA"}'],
+			[pathname, 'DELETE', undefined],
+		]);
 	});
 
 	it('treats no answer as unavailable', async () => {

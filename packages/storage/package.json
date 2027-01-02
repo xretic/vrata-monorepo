@@ -1,0 +1,37 @@
+{
+	"name": "@vrata/storage",
+	"version": "0.0.0",
+	"private": true,
+	"description": "Object storage for uploaded pictures: a local folder or S3 (ADR-0025).",
+	"license": "Apache-2.0",
+	"type": "module",
+	"exports": {
+		".": {
+			"types": "./dist/index.d.ts",
+			"default": "./dist/index.js"
+		}
+	},
+	"files": [
+		"dist"
+	],
+	"scripts": {
+		"build": "tsc -p tsconfig.build.json",
+		"dev": "tsc -p tsconfig.build.json -w",
+		"lint": "eslint --max-warnings=0 .",
+		"typecheck": "tsc -p tsconfig.json --noEmit",
+		"test": "vitest run --coverage"
+	},
+	"dependencies": {
+		"@vrata/config": "workspace:*",
+		"@vrata/crypto": "workspace:*",
+		"@vrata/egress": "workspace:*"
+	},
+	"devDependencies": {
+		"@types/node": "^26.6.11",
+		"@vitest/coverage-v8": "^5.1.2",
+		"@vrata/eslint-config": "workspace:*",
+		"eslint": "^10.16.0",
+		"typescript": "~6.0.3",
+		"vitest": "^5.1.2"
+	}
+}

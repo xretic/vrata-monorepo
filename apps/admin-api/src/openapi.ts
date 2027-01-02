@@ -6,6 +6,8 @@
 import {
 	auditEventResponse,
 	auditQuery,
+	avatarResponse,
+	avatarUploadRequest,
 	capabilitiesResponse,
 	clientCreatedResponse,
 	clientCreateRequest,
@@ -20,20 +22,32 @@ import {
 	memberChangedResponse,
 	memberPageQuery,
 	memberResponse,
-	memberUpdateRequest,
 	meResponse,
 	pageOf,
 	pageQuery,
 	realmCreateRequest,
 	realmPageQuery,
+	roleListQuery,
 	realmResponse,
 	realmSlug,
+	ownProfileRequest,
+	realmUpdateRequest,
 	receivedInvitationResponse,
+	roleChangedResponse,
+	roleCreateRequest,
+	roleIdParam,
+	roleOrderRequest,
+	roleResponse,
+	rolesUpdateRequest,
+	roleUpdateRequest,
 	userCommandResponse,
 	userDetailsResponse,
 	userIdParam,
+	userPasswordRequest,
 	userResponse,
 	userSearchQuery,
+	userUpdateRequest,
+	weakPasswordResponse,
 } from '@vrata/contracts/admin';
 import { errorBody } from '@vrata/server';
 import { z } from 'zod';
@@ -41,6 +55,8 @@ import type { Permission } from './auth/permissions.js';
 
 const SCHEMAS = {
 	AuditPage: pageOf(auditEventResponse),
+	Avatar: avatarResponse,
+	AvatarUpload: avatarUploadRequest,
 	Capabilities: capabilitiesResponse,
 	Client: clientResponse,
 	ClientCreate: clientCreateRequest,
@@ -55,14 +71,24 @@ const SCHEMAS = {
 	Me: meResponse,
 	MemberChanged: memberChangedResponse,
 	MemberPage: pageOf(memberResponse),
-	MemberUpdate: memberUpdateRequest,
+	OwnProfile: ownProfileRequest,
 	Realm: realmResponse,
 	RealmCreate: realmCreateRequest,
 	RealmPage: pageOf(realmResponse),
+	RealmUpdate: realmUpdateRequest,
 	ReceivedInvitationPage: pageOf(receivedInvitationResponse),
+	RoleChanged: roleChangedResponse,
+	RoleCreate: roleCreateRequest,
+	RoleOrder: roleOrderRequest,
+	RolePage: pageOf(roleResponse),
+	RoleUpdate: roleUpdateRequest,
+	RolesUpdate: rolesUpdateRequest,
 	User: userDetailsResponse,
 	UserPage: pageOf(userResponse),
+	UserPassword: userPasswordRequest,
 	UserSessionsRevoked: userCommandResponse,
+	UserUpdate: userUpdateRequest,
+	WeakPassword: weakPasswordResponse,
 } as const;
 type SchemaName = keyof typeof SCHEMAS;
 
@@ -71,6 +97,9 @@ const PATH_PARAMETERS = {
 	clientId: clientIdParam,
 	userId: userIdParam,
 	invitationId: invitationIdParam,
+	roleId: roleIdParam,
+	owner: realmSlug,
+	name: z.string(),
 } as const;
 
 interface Operation {
@@ -82,9 +111,12 @@ interface Operation {
 	readonly query?: z.ZodObject;
 	readonly body?: SchemaName;
 	readonly status: 200 | 201;
-	readonly answer: SchemaName;
+	/** `picture`: the file itself. */
+	readonly answer: SchemaName | 'picture';
 	/** What 409 means here; absent if the operation has no conflict. */
 	readonly conflict?: string;
+	/** The password can be refused with 422. */
+	readonly checksPassword?: true;
 	/** What 429 means here; absent if the operation has no limit. */
 	readonly limit?: string;
 }
@@ -92,8 +124,25 @@ interface Operation {
 const SYSTEM_CLIENT = 'The client of the console comes from the configuration of the installation.';
 const CLIENTS = '/v1/realms/{realm}/clients';
 const USERS = '/v1/realms/{realm}/users';
+const ROLES = '/v1/realms/{realm}/roles';
 const MEMBERS = '/v1/realms/{realm}/members';
 const INVITATIONS = '/v1/realms/{realm}/invitations';
+const AVATARS = [
+	{
+		of: 'Realm',
+		path: '/v1/realms/{realm}/avatar',
+		permission: 'manage_organization',
+		whose: 'an organization',
+	},
+	{
+		of: 'Client',
+		path: `${CLIENTS}/{clientId}/avatar`,
+		permission: 'manage_applications',
+		whose: 'an application',
+	},
+	{ of: 'User', path: `${USERS}/{userId}/avatar`, permission: 'manage_users', whose: 'a user' },
+	{ of: 'Me', path: '/v1/me/avatar', permission: 'signed_in', whose: 'the caller' },
+] as const;
 const LAST_OWNER = 'They are the last active owner of the organization.';
 
 export const OPERATIONS: readonly Operation[] = [
@@ -161,7 +210,7 @@ export const OPERATIONS: readonly Operation[] = [
 		id: 'createClient',
 		method: 'post',
 		path: CLIENTS,
-		permission: 'write',
+		permission: 'manage_applications',
 		summary:
 			'Creates an application: the backend of a site. Its secret is shown only in this answer.',
 		body: 'ClientCreate',
@@ -183,7 +232,7 @@ export const OPERATIONS: readonly Operation[] = [
 		id: 'updateClient',
 		method: 'put',
 		path: `${CLIENTS}/{clientId}`,
-		permission: 'write',
+		permission: 'manage_applications',
 		summary:
 			'Replaces the name and the pages of the site that links in e-mails lead to. They get one-time tokens in the URL fragment.',
 		body: 'ClientUpdate',
@@ -195,7 +244,7 @@ export const OPERATIONS: readonly Operation[] = [
 		id: 'rotateClientSecret',
 		method: 'post',
 		path: `${CLIENTS}/{clientId}/secret`,
-		permission: 'write',
+		permission: 'manage_applications',
 		summary:
 			'Creates a new secret, shown only in this answer. The old one stops working within a minute.',
 		status: 201,
@@ -206,7 +255,7 @@ export const OPERATIONS: readonly Operation[] = [
 		id: 'searchUsers',
 		method: 'get',
 		path: USERS,
-		permission: 'read',
+		permission: 'view_users',
 		summary: 'Users of a realm, optionally by the beginning of the e-mail address.',
 		query: userSearchQuery,
 		status: 200,
@@ -216,7 +265,7 @@ export const OPERATIONS: readonly Operation[] = [
 		id: 'getUser',
 		method: 'get',
 		path: `${USERS}/{userId}`,
-		permission: 'read',
+		permission: 'view_users',
 		summary: 'One user.',
 		status: 200,
 		answer: 'User',
@@ -225,7 +274,7 @@ export const OPERATIONS: readonly Operation[] = [
 		id: 'disableUser',
 		method: 'post',
 		path: `${USERS}/{userId}/disable`,
-		permission: 'write',
+		permission: 'manage_users',
 		summary: 'Disables a user and ends all their sessions, grants and tokens.',
 		status: 200,
 		answer: 'UserSessionsRevoked',
@@ -235,7 +284,7 @@ export const OPERATIONS: readonly Operation[] = [
 		id: 'enableUser',
 		method: 'post',
 		path: `${USERS}/{userId}/enable`,
-		permission: 'write',
+		permission: 'manage_users',
 		summary: 'Enables a disabled user.',
 		status: 200,
 		answer: 'UserSessionsRevoked',
@@ -244,7 +293,7 @@ export const OPERATIONS: readonly Operation[] = [
 		id: 'revokeUserSessions',
 		method: 'post',
 		path: `${USERS}/{userId}/revoke-sessions`,
-		permission: 'write',
+		permission: 'manage_users',
 		summary: 'Ends all sessions, grants and tokens of a user.',
 		status: 200,
 		answer: 'UserSessionsRevoked',
@@ -253,7 +302,7 @@ export const OPERATIONS: readonly Operation[] = [
 		id: 'queryAudit',
 		method: 'get',
 		path: '/v1/realms/{realm}/audit',
-		permission: 'read',
+		permission: 'view_audit',
 		summary: 'Audit events of a realm, newest first.',
 		query: auditQuery,
 		status: 200,
@@ -264,7 +313,7 @@ export const OPERATIONS: readonly Operation[] = [
 		method: 'get',
 		path: MEMBERS,
 		permission: 'read',
-		summary: 'People who work in an organization, with their role.',
+		summary: 'People who work in an organization, with their roles.',
 		query: memberPageQuery,
 		status: 200,
 		answer: 'MemberPage',
@@ -274,8 +323,8 @@ export const OPERATIONS: readonly Operation[] = [
 		method: 'put',
 		path: `${MEMBERS}/{userId}`,
 		permission: 'manage_members',
-		summary: 'Gives a member another role.',
-		body: 'MemberUpdate',
+		summary: 'Replaces the roles of a member. Only roles and people below the caller.',
+		body: 'RolesUpdate',
 		status: 200,
 		answer: 'MemberChanged',
 		conflict: LAST_OWNER,
@@ -358,6 +407,154 @@ export const OPERATIONS: readonly Operation[] = [
 		status: 200,
 		answer: 'InvitationAnswered',
 	},
+	{
+		id: 'updateMe',
+		method: 'put',
+		path: '/v1/me',
+		permission: 'signed_in',
+		summary: 'Changes the name of the caller.',
+		body: 'OwnProfile',
+		status: 200,
+		answer: 'Me',
+	},
+	{
+		id: 'updateRealm',
+		method: 'put',
+		path: '/v1/realms/{realm}',
+		permission: 'manage_organization',
+		summary:
+			'Changes the name of an organization, the language of its e-mails and registration.',
+		body: 'RealmUpdate',
+		status: 200,
+		answer: 'Realm',
+	},
+	{
+		id: 'updateUser',
+		method: 'put',
+		path: `${USERS}/{userId}`,
+		permission: 'manage_users',
+		summary:
+			'Changes the name and, if it is given, the address of a user. Another address needs `manage_credentials` and signs them out; in the realm `system` it is refused.',
+		body: 'UserUpdate',
+		status: 200,
+		answer: 'User',
+		conflict: 'The address belongs to another user.',
+	},
+	{
+		id: 'setUserPassword',
+		method: 'put',
+		path: `${USERS}/{userId}/password`,
+		permission: 'manage_credentials',
+		summary: 'Sets the password of a user, signs them out and tells them by e-mail.',
+		body: 'UserPassword',
+		status: 200,
+		answer: 'UserSessionsRevoked',
+		checksPassword: true,
+	},
+	{
+		id: 'removeUserFactors',
+		method: 'delete',
+		path: `${USERS}/{userId}/mfa`,
+		permission: 'manage_credentials',
+		summary: 'Removes the authenticator app of a user and signs them out.',
+		status: 200,
+		answer: 'UserSessionsRevoked',
+	},
+	{
+		id: 'setUserRoles',
+		method: 'put',
+		path: `${USERS}/{userId}/roles`,
+		permission: 'manage_users',
+		summary: 'Replaces the roles of a user, which the site reads from the claim `roles`.',
+		body: 'RolesUpdate',
+		status: 200,
+		answer: 'MemberChanged',
+	},
+	{
+		id: 'listRoles',
+		method: 'get',
+		path: ROLES,
+		permission: 'read',
+		summary: 'Roles and groups of roles of an organization, from the strongest.',
+		query: roleListQuery,
+		status: 200,
+		answer: 'RolePage',
+	},
+	{
+		id: 'createRole',
+		method: 'post',
+		path: ROLES,
+		permission: 'manage_roles',
+		summary: 'Creates a role or a group of roles at the bottom.',
+		body: 'RoleCreate',
+		status: 201,
+		answer: 'RoleChanged',
+		conflict: 'The name is taken, or there are 100 already.',
+	},
+	{
+		id: 'updateRole',
+		method: 'put',
+		path: `${ROLES}/{roleId}`,
+		permission: 'manage_roles',
+		summary: 'Changes a role below the caller, with permissions that the caller has.',
+		body: 'RoleUpdate',
+		status: 200,
+		answer: 'RoleChanged',
+		conflict: 'The name is taken, or it is the role of the owner.',
+	},
+	{
+		id: 'deleteRole',
+		method: 'delete',
+		path: `${ROLES}/{roleId}`,
+		permission: 'manage_roles',
+		summary: 'Deletes a role below the caller. What was inside moves to where it was.',
+		status: 200,
+		answer: 'RoleChanged',
+		conflict: 'It is the role of the owner.',
+	},
+	{
+		id: 'arrangeRoles',
+		method: 'put',
+		path: '/v1/realms/{realm}/role-order',
+		permission: 'manage_roles',
+		summary: 'Puts the roles and groups below the caller in another order, or into each other.',
+		body: 'RoleOrder',
+		status: 200,
+		answer: 'RoleChanged',
+		conflict: 'The list is not the stored one any more, or puts a role inside itself.',
+	},
+	...AVATARS.flatMap(({ of, path, permission, whose }): Operation[] => [
+		{
+			id: `set${of}Avatar`,
+			method: 'put',
+			path,
+			permission,
+			summary: `Replaces the picture of ${whose}.`,
+			body: 'AvatarUpload',
+			status: 200,
+			answer: 'Avatar',
+			...(of === 'Client' ? { conflict: SYSTEM_CLIENT } : {}),
+		},
+		{
+			id: `remove${of}Avatar`,
+			method: 'delete',
+			path,
+			permission,
+			summary: `Removes the picture of ${whose}.`,
+			status: 200,
+			answer: 'Avatar',
+			...(of === 'Client' ? { conflict: SYSTEM_CLIENT } : {}),
+		},
+	]),
+	{
+		id: 'readAvatar',
+		method: 'get',
+		path: '/v1/avatars/{owner}/{name}',
+		permission: 'signed_in',
+		summary: 'A picture, by the value of an `avatar` field.',
+		status: 200,
+		answer: 'picture',
+	},
 ];
 
 const ERRORS = {
@@ -369,6 +566,7 @@ const ERRORS = {
 	413: 'The body is too large.',
 	415: 'The body is not JSON.',
 	429: 'The caller did this too often.',
+	503: 'Too many such requests at once; try again.',
 } as const;
 type ErrorStatus = keyof typeof ERRORS;
 
@@ -456,9 +654,21 @@ function describe(operation: Operation): Json {
 		responses: {
 			[String(operation.status)]: {
 				description: operation.summary,
-				content: json(ref('schemas', operation.answer)),
+				content:
+					operation.answer === 'picture'
+						? { 'image/*': {} }
+						: json(ref('schemas', operation.answer)),
 			},
 			...(Object.fromEntries(errors) as Json),
+			...(operation.checksPassword === undefined
+				? {}
+				: {
+						'422': {
+							description: 'The password is too short, too long or a common one.',
+							content: json(ref('schemas', 'WeakPassword')),
+						},
+						'503': ref('responses', errorBody(503).error),
+					}),
 		},
 	};
 }
@@ -469,7 +679,7 @@ export function openApiDocument(): Json {
 		(paths[operation.path] ??= {})[operation.method] = describe(operation);
 	}
 	const requests = new Set(OPERATIONS.map((operation) => operation.body));
-	const shared = ([400, 401, 403, 404, 413, 415] as const).map((status) => [
+	const shared = ([400, 401, 403, 404, 413, 415, 503] as const).map((status) => [
 		errorBody(status).error,
 		{ description: ERRORS[status], content: errorContent(status) },
 	]);
@@ -481,9 +691,10 @@ export function openApiDocument(): Json {
 			description: [
 				'Management API of Vrata, on the internal network only.',
 				'Within v1 changes are additive (ADR-0016): ignore fields and values you do not know.',
-				'`x-vrata-permission` is what an operation needs in the realm of its path: `read`, `write` or',
-				'`manage_members`; `signed_in` is open to every active account. Whatever changes something also',
-				'needs a second factor (`acr` = `vrata:loa:2`), and `manage_admins` in the realm `system`.',
+				'`x-vrata-permission` is what an operation needs in the realm of its path: `read` for everybody in the',
+				'team, or a permission of one of their roles; `signed_in` is open to every active account. Whatever',
+				'changes something also needs a second factor (`acr` = `vrata:loa:2`), and `manage_admins` in the realm',
+				'`system`.',
 			].join('\n'),
 			license: { name: 'Apache-2.0', identifier: 'Apache-2.0' },
 		},

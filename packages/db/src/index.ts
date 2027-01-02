@@ -59,19 +59,21 @@ export {
 	findMailRecipient,
 	type MailRecipient,
 } from './repositories/mail-recipients.js';
-export { findRealmBySlug, type RealmRef } from './repositories/realms.js';
+export { findRealmBySlug, findRealmSettings, type RealmRef } from './repositories/realms.js';
 export {
 	createRealm,
 	listRealms,
+	updateRealm,
 	type CreateRealmResult,
 	type NewRealm,
+	type RealmProfile,
 	type RealmListItem,
 	type RealmSummary,
 } from './repositories/realm-admin.js';
 export {
 	listMembers,
 	removeMember,
-	setMemberRole,
+	setMemberRoles,
 	type MemberResult,
 	type RealmMember,
 } from './repositories/members.js';
@@ -127,12 +129,26 @@ export {
 	type RevocationResult,
 } from './repositories/key-revocation.js';
 export * as schema from './schema/index.js';
+export { ADMIN_ROLES, type AdminRole } from './repositories/admins.js';
+export { findAccess, type AdminAccess, type MemberAccess } from './repositories/access.js';
 export {
-	ADMIN_ROLES,
-	findAccess,
-	type AdminAccess,
-	type AdminRole,
-} from './repositories/admins.js';
+	arrangeRoles,
+	createRole,
+	deleteRole,
+	listRoles,
+	setUserRoles,
+	updateRole,
+	type RoleListItem,
+	type RoleResult,
+	type RoleSpec,
+	type UserRolesResult,
+} from './repositories/roles.js';
+export {
+	findRoleNames,
+	mayChange,
+	OPERATOR_ADMIN,
+	type RoleLabel,
+} from './repositories/role-tree.js';
 export {
 	createClient,
 	getClient,
@@ -148,12 +164,24 @@ export {
 	type UpdateClientResult,
 } from './repositories/client-admin.js';
 export {
+	isUserAvatar,
+	setAvatar,
+	type AvatarOwner,
+	type AvatarResult,
+} from './repositories/avatars.js';
+export {
 	getUser,
+	removeUserFactors,
+	renameSelf,
 	revokeUserSessions,
 	searchUsers,
+	setUserPassword,
 	setUserStatus,
+	updateUser,
+	type UpdateUserResult,
 	type UserCommandResult,
 	type UserDetails,
+	type UserRefusal,
 	type UserSummary,
 } from './repositories/user-admin.js';
 export { queryAuditEvents, type AuditQuery, type AuditRecord } from './repositories/audit-query.js';

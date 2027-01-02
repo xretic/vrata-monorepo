@@ -10,6 +10,8 @@ import type { RealmRef } from './realms.js';
 export interface MailRecipient {
 	readonly email: string;
 	readonly emailVerified: boolean;
+	/** Somebody who reads its mail confirmed the address, not only an administrator. */
+	readonly addressProven: boolean;
 	readonly active: boolean;
 	readonly realm: RealmRef;
 	/** Somebody made this organization for themselves (ADR-0024), so nobody has vouched for it. */
@@ -26,6 +28,7 @@ export async function findMailRecipient(
 		.select({
 			email: users.email,
 			emailVerifiedAt: users.emailVerifiedAt,
+			emailVouched: users.emailVouched,
 			status: users.status,
 			createdBy: realms.createdBy,
 			realm: {
@@ -43,6 +46,7 @@ export async function findMailRecipient(
 	return {
 		email: row.email,
 		emailVerified: row.emailVerifiedAt !== null,
+		addressProven: row.emailVerifiedAt !== null && !row.emailVouched,
 		active: row.status === 'active',
 		realm: row.realm,
 		selfService: row.createdBy !== null,

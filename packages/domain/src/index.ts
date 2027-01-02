@@ -38,3 +38,17 @@ export {
 	type MfaFailureState,
 	type MfaThrottlePolicy,
 } from './mfa/throttle.js';
+export {
+	ABOVE_ALL,
+	mayGrant,
+	mayRearrange,
+	outranks,
+	ROLE_LIMITS,
+	ROLE_PERMISSIONS,
+	roleTree,
+	standingWith,
+	type RoleNode,
+	type RolePermission,
+	type RoleTree,
+	type Standing,
+} from './roles/hierarchy.js';

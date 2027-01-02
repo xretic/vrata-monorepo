@@ -103,3 +103,17 @@ export async function createTestDatabase(
 	}
 	return { pg, db, as, scalar, migrateRest, close: () => pg.close() };
 }
+
+/** Gives somebody the role of an owner among the operators. */
+export async function makeOperator(t: TestDatabase, userId: string): Promise<void> {
+	await t.pg.query(
+		`insert into vrata.roles (realm_id, name) select id, 'owner' from vrata.realms where slug = 'system'
+     on conflict do nothing`,
+	);
+	await t.pg.query(
+		`insert into vrata.user_roles (realm_id, user_id, role_id)
+     select r.realm_id, $1, r.id from vrata.roles r join vrata.realms m on m.id = r.realm_id
+      where m.slug = 'system' and r.name = 'owner'`,
+		[userId],
+	);
+}

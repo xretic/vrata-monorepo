@@ -13,7 +13,7 @@ import {
 	uuid,
 	type AnyPgColumn,
 } from 'drizzle-orm/pg-core';
-import { bytea, citext, createdAt, id, timestamptz, vrata } from './common.js';
+import { avatar, avatarCheck, bytea, citext, createdAt, id, timestamptz, vrata } from './common.js';
 import { realms } from './realms.js';
 
 /**
@@ -39,7 +39,10 @@ export const users = vrata.table(
 			.references(() => realms.id, { onDelete: 'restrict' }),
 		email: citext('email').notNull(),
 		emailVerifiedAt: timestamptz('email_verified_at'),
+		/** An administrator said that the address is right; its owner never showed it. Counts for limits of mails. */
+		emailVouched: boolean('email_vouched').notNull().default(false),
 		displayName: text('display_name'),
+		avatar: avatar(),
 		status: text('status').notNull().default('active'),
 		createdAt: createdAt(),
 		lastLoginAt: timestamptz('last_login_at'),
@@ -55,6 +58,10 @@ export const users = vrata.table(
 		uniqueIndex('users_realm_email_key').on(table.realmId, table.email),
 		// Target of composite foreign keys that keep related rows inside one realm.
 		unique('users_realm_id_id_key').on(table.realmId, table.id),
+		index('users_avatar_idx')
+			.on(table.realmId, table.avatar)
+			.where(sql`avatar is not null`),
+		avatarCheck('users_avatar_valid'),
 		check('users_status_valid', sql`status in ('active', 'disabled')`),
 	],
 );
@@ -124,6 +131,8 @@ export const emailTokens = vrata.table(
 		realmId: uuid('realm_id').notNull(),
 		purpose: text('purpose').notNull(),
 		tokenHash: bytea('token_hash').notNull().unique(),
+		/** SHA-256 of the address that the mail went to. Null for the link of `vrata admin bootstrap`, which is printed. */
+		addressHash: bytea('address_hash'),
 		createdAt: createdAt(),
 		expiresAt: timestamptz('expires_at').notNull(),
 		usedAt: timestamptz('used_at'),
@@ -134,5 +143,6 @@ export const emailTokens = vrata.table(
 		index('email_tokens_expires_idx').on(table.expiresAt),
 		check('email_tokens_purpose_valid', sql`purpose in ('verify_email', 'reset_password')`),
 		check('email_tokens_hash_length', sql`octet_length(token_hash) = 32`),
+		check('email_tokens_address_length', sql`octet_length(address_hash) = 32`),
 	],
 );

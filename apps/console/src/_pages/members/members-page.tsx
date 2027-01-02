@@ -4,13 +4,16 @@
 import { Card } from '@vrata/ui';
 import { useTranslations } from 'use-intl';
 import type { Invitation, Member } from '../../entities/member';
+import type { Role } from '../../entities/role';
+import { AssignRoles } from '../../features/assign-roles';
 import {
 	InviteForm,
 	LeaveOrganization,
 	MemberList,
 	OpenInvitations,
 } from '../../features/manage-members';
-import type { OpenRealm } from '../../shared/lib/administrator';
+import { bffPath } from '../../shared/api/call-bff';
+import { may, type OpenRealm } from '../../shared/lib/administrator';
 import { Page } from '../../shared/ui/page';
 import { Trail } from '../../shared/ui/trail';
 
@@ -18,13 +21,16 @@ export interface MembersPageProps {
 	readonly realm: OpenRealm;
 	readonly ownId: string;
 	readonly members: readonly Member[];
+	/** For who may give them. */
+	readonly roles: readonly Role[];
 	/** Only owners see them. */
 	readonly invitations: readonly Invitation[];
 }
 
-export function MembersPage({ realm, ownId, members, invitations }: MembersPageProps) {
+export function MembersPage({ realm, ownId, members, roles, invitations }: MembersPageProps) {
 	const t = useTranslations('members');
-	const { slug, canManageMembers: canManage } = realm;
+	const { slug } = realm;
+	const canManage = may(realm, 'manage_members');
 	return (
 		<Page>
 			<Trail realm={slug} section="members" />
@@ -36,6 +42,17 @@ export function MembersPage({ realm, ownId, members, invitations }: MembersPageP
 						<MemberList
 							realm={slug}
 							members={members}
+							roles={roles}
+							renderRoles={(member, canChange) => (
+								<AssignRoles
+									path={bffPath(slug, 'members', member.userId)}
+									email={member.email}
+									roles={roles}
+									held={member.roles}
+									canChange={canChange}
+									withOwner
+								/>
+							)}
 							ownId={ownId}
 							canManage={canManage}
 						/>
@@ -45,7 +62,7 @@ export function MembersPage({ realm, ownId, members, invitations }: MembersPageP
 							<OpenInvitations realm={slug} invitations={invitations} />
 						</Card>
 					)}
-					{realm.role !== null && (
+					{realm.roles !== null && (
 						<div>
 							<LeaveOrganization realm={slug} name={realm.displayName} />
 						</div>
@@ -53,7 +70,7 @@ export function MembersPage({ realm, ownId, members, invitations }: MembersPageP
 				</div>
 				{canManage && (
 					<Card title={t('inviteTitle')}>
-						<InviteForm realm={slug} />
+						<InviteForm realm={slug} roles={roles} />
 					</Card>
 				)}
 			</div>

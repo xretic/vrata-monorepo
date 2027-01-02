@@ -95,7 +95,7 @@ acceptance criteria, 🔴 for security-critical work.
 | F3.1 | Realm management: create, settings forms generated from the realm settings Zod schema | C | |
 | F3.2 | Dropped: branding editor ([ADR-0023](../adr/0023-sites-use-the-api-only.md)) | — | |
 | F3.3 | E-mail template editor (texts per locale, preview, send test mail to self) | C | |
-| F3.4 | Roles, groups, claim mappers UI | C | |
+| F3.4 | Roles, groups, claim mappers UI | C | Done: roles and groups with drag and drop, roles of members and users, pictures, settings of an organization |
 | F3.5 | Webhooks UI: endpoints, events, secret rotation, delivery log with replay | C | |
 | F3.6 | Audit explorer: advanced filters, CSV/JSON export | C | |
 | F3.7 | Config-as-code: export realm button, diff viewer for `plan` output | C | |

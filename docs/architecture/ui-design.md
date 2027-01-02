@@ -119,8 +119,10 @@ Two shadows: `raised` for cards, `floating` for what lies above the page (menus,
 - The filled variant marks the open one of several (a section, a theme).
 - Colour carries a state only: green for success, rose for a failure, amber for a secret. In lists a success is a quiet
   tick and a failure a badge, so the eye finds the failures.
-- `Avatar` shows initials, in the main colour for the person who is signed in. No picture of a person is loaded
-  from anywhere.
+- `Avatar` shows a person: their picture or their initials, in the main colour for who is signed in. `Arch` does the same
+  for organizations and applications. Pictures come from our own address only (ADR-0025).
+- A role has a dot in its own colour (`RoleDot`). Its name always stands beside it.
+- The list of roles is dragged by a handle. Everything that dragging does, the arrow keys on the handle do too.
 
 ### Account menu
 

@@ -19,3 +19,6 @@ apps/**/*.md
 packages/**/*.md
 **/.stryker-tmp
 **/reports
+
+# Checkouts of other branches that Claude Code makes
+.claude/worktrees/

@@ -29,7 +29,8 @@
 			"conflict": "Cela contredit ce qui est déjà enregistré. Rechargez la page.",
 			"invalid_request": "Le serveur a refusé ces données. Vérifiez les champs et réessayez.",
 			"signed_out": "Votre session a pris fin. Reconnexion en cours…",
-			"too_many": "Trop de requêtes. Patientez un peu et réessayez."
+			"too_many": "Trop de requêtes. Patientez un peu et réessayez.",
+			"weak_password": "Ce mot de passe est trop court ou trop courant. Choisissez-en un autre."
 		},
 		"signOut": "Se déconnecter",
 		"breadcrumb": "Fil d’Ariane",
@@ -38,13 +39,17 @@
 		"accountMenu": "Menu du compte",
 		"allOrganizations": "Toutes les organisations",
 		"email": "E-mail",
-		"legal": "Confidentialité et cookies"
+		"legal": "Confidentialité et cookies",
+		"save": "Enregistrer",
+		"saved": "Enregistré"
 	},
 	"nav": {
 		"applications": "Applications",
 		"users": "Utilisateurs",
 		"members": "Équipe",
-		"audit": "Journal"
+		"audit": "Journal",
+		"roles": "Rôles",
+		"settings": "Paramètres"
 	},
 	"notFound": {
 		"title": "Cette page n’existe pas",
@@ -174,7 +179,25 @@
 		"passwordOff": "Non défini",
 		"created": "Créé",
 		"id": "ID",
-		"details": "Détails"
+		"details": "Détails",
+		"name": "Nom",
+		"emailHint": "Une autre adresse déconnecte l’utilisateur partout. La confirmer supprime aussi l’ancien mot de passe : n’importe qui a pu s’inscrire avec.",
+		"emailConfirmed": "L’adresse est confirmée",
+		"emailTaken": "Un autre utilisateur a déjà cette adresse.",
+		"credentials": "Mot de passe et second facteur",
+		"newPassword": "Nouveau mot de passe",
+		"newPasswordHint": "15 caractères ou plus, et pas un mot de passe courant. L’utilisateur est déconnecté partout et reçoit un e-mail.",
+		"setPassword": "Définir le mot de passe",
+		"passwordWasSet": "Mot de passe défini. Sessions et jetons terminés : {count}.",
+		"removeFactor": "Retirer l’application d’authentification",
+		"removeFactorTitle": "Retirer l’application d’authentification de {email} ?",
+		"removeFactorText": "Pour qui l’a perdue. Toutes ses sessions se terminent et le mot de passe suffit jusqu’à une nouvelle configuration.",
+		"rolesText": "Votre site les reçoit dans le claim « roles ». Ils n’ouvrent rien dans cette console.",
+		"tooHigh": "Cet utilisateur a un rôle aussi élevé que le vôtre ou plus. Vous pouvez consulter, pas modifier.",
+		"showPassword": "Afficher",
+		"hidePassword": "Masquer",
+		"profile": "Profil",
+		"weakPassword": "Ce mot de passe est trop court ou trop courant. Choisissez-en un autre."
 	},
 	"audit": {
 		"title": "Journal",
@@ -226,7 +249,19 @@
 			"member_joined": "Entrée dans l’équipe",
 			"member_role_changed": "Rôle modifié",
 			"member_removed": "Retrait de l’équipe",
-			"member_left": "Départ de l’équipe"
+			"member_left": "Départ de l’équipe",
+			"realm_updated": "Organisation modifiée",
+			"realm_avatar_changed": "Image de l’organisation modifiée",
+			"role_created": "Rôle créé",
+			"role_updated": "Rôle modifié",
+			"role_moved": "Rôle déplacé",
+			"role_deleted": "Rôle supprimé",
+			"client_avatar_changed": "Image d’une application modifiée",
+			"user_updated": "Utilisateur modifié",
+			"user_avatar_changed": "Image d’un utilisateur modifiée",
+			"user_password_set": "Mot de passe défini par un administrateur",
+			"user_mfa_removed": "Application d’authentification retirée",
+			"user_roles_changed": "Rôles d’un utilisateur modifiés"
 		}
 	},
 	"settings": {
@@ -239,18 +274,15 @@
 	"roles": {
 		"owner": {
 			"name": "Propriétaire",
-			"text": "Peut tout modifier, y compris les administrateurs et la console elle-même.",
-			"member": "Peut tout modifier ici et décide qui fait partie de l’équipe."
+			"text": "Peut tout modifier, y compris les administrateurs et la console elle-même."
 		},
 		"admin": {
 			"name": "Administrateur",
-			"text": "Peut modifier les organisations, leurs applications et leurs utilisateurs, mais pas les autres administrateurs.",
-			"member": "Peut modifier les applications et les utilisateurs, mais pas l’équipe."
+			"text": "Peut modifier les organisations, leurs applications et leurs utilisateurs, mais pas les autres administrateurs."
 		},
 		"viewer": {
 			"name": "Lecteur",
-			"text": "Peut tout consulter sans rien modifier.",
-			"member": "Peut tout consulter sans rien modifier."
+			"text": "Peut tout consulter sans rien modifier."
 		}
 	},
 	"organizations": {
@@ -272,7 +304,7 @@
 	"newOrganization": {
 		"title": "Nouvelle organisation",
 		"name": "Nom",
-		"nameHint": "Vos utilisateurs le voient dans les e-mails. Il n’est pas encore modifiable.",
+		"nameHint": "Vos utilisateurs le voient dans les e-mails.",
 		"nameMissing": "Saisissez un nom.",
 		"nameInvalid": "Choisissez un nom sans adresse web ni e-mail. « Vrata » est réservé.",
 		"slug": "Nom court",
@@ -281,7 +313,7 @@
 		"slugTaken": "Ce nom court est déjà pris. Choisissez-en un autre.",
 		"locale": "Langue des e-mails",
 		"registration": "Chacun peut s’inscrire",
-		"registrationHint": "Laissez cette option si votre site a un formulaire d’inscription. Sans elle, l’organisation n’aura pas d’utilisateurs, et ce choix n’est pas encore modifiable.",
+		"registrationHint": "Laissez cette option si votre site a un formulaire d’inscription. Sans elle, personne de nouveau ne peut s’inscrire.",
 		"submit": "Créer l’organisation",
 		"tooMany": "Vous avez déjà créé autant d’organisations qu’une personne peut en créer.",
 		"next": "Et ensuite",
@@ -295,7 +327,6 @@
 		"people": "Personnes",
 		"you": "Vous",
 		"role": "Rôle",
-		"roleOf": "Rôle de {email}",
 		"remove": "Retirer",
 		"removeOne": "Retirer {email}",
 		"askTitle": "Retirer {email} de l’équipe ?",
@@ -315,5 +346,57 @@
 		"leave": "Quitter l’organisation",
 		"leaveTitle": "Quitter {name} ?",
 		"leaveText": "Vous perdez aussitôt l’accès. Seul un propriétaire peut vous réinviter."
+	},
+	"picture": {
+		"title": "Image",
+		"upload": "Importer une image",
+		"remove": "Retirer l’image",
+		"hint": "PNG, JPEG ou WebP. Un carré est découpé au centre.",
+		"unreadable": "Ce fichier ne convient pas. Choisissez un PNG, JPEG ou WebP."
+	},
+	"roleEditor": {
+		"text": "Qui est plus haut gère les personnes et les rôles en dessous. Un rôle a aussi les droits de tous les rôles qu’il contient.",
+		"order": "Ordre",
+		"none": "Aucun rôle",
+		"newRole": "Nouveau rôle",
+		"newGroup": "Nouveau groupe",
+		"name": "Nom",
+		"nameMissing": "Saisissez un nom.",
+		"nameTaken": "Un rôle ou un groupe porte déjà ce nom.",
+		"color": "Couleur",
+		"permissions": "Droits",
+		"included": "Vient d’un rôle contenu dans celui-ci",
+		"ownerText": "A tous les droits et reste toujours en haut. Il ne peut être ni modifié ni supprimé.",
+		"groupText": "Un groupe garde des rôles ensemble et en ordre. Il n’a pas de droits propres et ne se donne à personne.",
+		"tooHigh": "Il est aussi haut que votre rôle ou plus. Vous pouvez consulter, pas modifier.",
+		"notAllowed": "Impossible : vous changeriez quelque chose à votre hauteur ou au-dessus, ou donneriez un droit que vous n’avez pas.",
+		"tooMany": "Ce nom est pris, ou il y a déjà trop de rôles. Le maximum est 100.",
+		"stale": "Quelqu’un a changé les rôles entre-temps. Rechargez la page.",
+		"moveHint": "Faites glisser un rôle par sa poignée. Déposez-le sur un autre rôle ou un groupe pour l’y placer. Au clavier : les flèches sur la poignée.",
+		"move": "Déplacer {name}",
+		"moved": "{name} : déplacé.",
+		"delete": "Supprimer",
+		"deleteTitle": "Supprimer {name} ?",
+		"deleteText": "Ceux qui l’ont le perdent. Ce qu’il contient remonte à sa place.",
+		"change": "Modifier",
+		"changeOf": "Modifier les rôles de {email}",
+		"of": "Rôles de {email}",
+		"names": {
+			"view_users": "Voir les utilisateurs",
+			"view_audit": "Voir le journal",
+			"manage_applications": "Gérer les applications",
+			"manage_users": "Gérer les utilisateurs",
+			"manage_credentials": "Gérer les mots de passe et adresses",
+			"manage_members": "Gérer l’équipe",
+			"manage_roles": "Gérer les rôles",
+			"manage_organization": "Gérer l’organisation"
+		},
+		"texts": {
+			"manage_applications": "Comprend les pages ouvertes par les liens de réinitialisation du mot de passe. Qui les contrôle peut entrer dans les comptes.",
+			"manage_credentials": "Donne accès au compte de tout utilisateur en dessous.",
+			"manage_members": "Inviter et retirer des personnes, leur donner des rôles.",
+			"manage_roles": "Créer et modifier des rôles sous le sien."
+		},
+		"title": "Rôles"
 	}
 }

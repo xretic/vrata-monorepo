@@ -6,6 +6,6 @@ export { emailTokens, mfaFailures, passwordCredentials, totpCredentials, users }
 export { oidcClients, signingKeys } from './clients.js';
 export { oidcPayloads } from './oidc.js';
 export { roles, userRoles } from './roles.js';
-export { realmInvitations, realmMembers } from './members.js';
+export { memberRoles, realmInvitations, realmMembers } from './members.js';
 export { auditEvents } from './audit.js';
 export { domainEvents } from './events.js';

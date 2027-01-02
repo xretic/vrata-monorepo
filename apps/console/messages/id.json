@@ -29,7 +29,8 @@
 			"conflict": "Ini bertentangan dengan yang sudah tersimpan. Muat ulang halaman.",
 			"invalid_request": "Server tidak menerimanya. Periksa isian dan coba lagi.",
 			"signed_out": "Sesi Anda telah berakhir. Masuk kembali…",
-			"too_many": "Terlalu banyak permintaan. Tunggu sebentar dan coba lagi."
+			"too_many": "Terlalu banyak permintaan. Tunggu sebentar dan coba lagi.",
+			"weak_password": "Kata sandi ini terlalu pendek atau terlalu umum. Pilih yang lain."
 		},
 		"signOut": "Keluar",
 		"breadcrumb": "Jalur navigasi",
@@ -38,13 +39,17 @@
 		"accountMenu": "Menu akun",
 		"allOrganizations": "Semua organisasi",
 		"email": "Email",
-		"legal": "Privasi dan cookie"
+		"legal": "Privasi dan cookie",
+		"save": "Simpan",
+		"saved": "Tersimpan"
 	},
 	"nav": {
 		"applications": "Aplikasi",
 		"users": "Pengguna",
 		"members": "Tim",
-		"audit": "Log audit"
+		"audit": "Log audit",
+		"roles": "Peran",
+		"settings": "Setelan"
 	},
 	"notFound": {
 		"title": "Halaman ini tidak ada",
@@ -174,7 +179,25 @@
 		"passwordOff": "Belum ditetapkan",
 		"created": "Dibuat",
 		"id": "ID",
-		"details": "Detail"
+		"details": "Detail",
+		"name": "Nama",
+		"emailHint": "Alamat lain mengeluarkan pengguna dari semua sesi. Mengonfirmasi alamat juga menghapus kata sandi lama: siapa pun bisa saja mendaftar dengannya.",
+		"emailConfirmed": "Alamat sudah dikonfirmasi",
+		"emailTaken": "Pengguna lain sudah memakai alamat ini.",
+		"credentials": "Kata sandi dan faktor kedua",
+		"newPassword": "Kata sandi baru",
+		"newPasswordHint": "Minimal 15 karakter dan bukan yang umum. Pengguna dikeluarkan dari semua sesi dan menerima email tentang hal ini.",
+		"setPassword": "Tetapkan kata sandi",
+		"passwordWasSet": "Kata sandi ditetapkan. Sesi dan token yang diakhiri: {count}.",
+		"removeFactor": "Hapus aplikasi autentikator",
+		"removeFactorTitle": "Hapus aplikasi autentikator milik {email}?",
+		"removeFactorText": "Untuk yang kehilangan aplikasinya. Semua sesi berakhir, dan kata sandi saja cukup sampai aplikasi baru disiapkan.",
+		"rolesText": "Situs Anda menerimanya dalam klaim “roles”. Di konsol ini peran tersebut tidak membuka apa pun.",
+		"tooHigh": "Peran pengguna ini setinggi peran Anda atau lebih tinggi. Anda dapat melihat, tetapi tidak dapat mengubah.",
+		"showPassword": "Tampilkan",
+		"hidePassword": "Sembunyikan",
+		"profile": "Profil",
+		"weakPassword": "Kata sandi ini terlalu pendek atau terlalu umum. Pilih yang lain."
 	},
 	"audit": {
 		"title": "Log audit",
@@ -226,7 +249,19 @@
 			"member_joined": "Bergabung dengan tim",
 			"member_role_changed": "Peran diubah",
 			"member_removed": "Dikeluarkan dari tim",
-			"member_left": "Keluar dari tim"
+			"member_left": "Keluar dari tim",
+			"realm_updated": "Organisasi diubah",
+			"realm_avatar_changed": "Gambar organisasi diubah",
+			"role_created": "Peran dibuat",
+			"role_updated": "Peran diubah",
+			"role_moved": "Peran dipindahkan",
+			"role_deleted": "Peran dihapus",
+			"client_avatar_changed": "Gambar aplikasi diubah",
+			"user_updated": "Pengguna diubah",
+			"user_avatar_changed": "Gambar pengguna diubah",
+			"user_password_set": "Kata sandi ditetapkan oleh administrator",
+			"user_mfa_removed": "Aplikasi autentikator dihapus",
+			"user_roles_changed": "Peran pengguna diubah"
 		}
 	},
 	"settings": {
@@ -239,18 +274,15 @@
 	"roles": {
 		"owner": {
 			"name": "Pemilik",
-			"text": "Dapat mengubah semuanya, termasuk administrator dan konsol itu sendiri.",
-			"member": "Dapat mengubah semuanya di sini dan menentukan siapa yang ada di tim."
+			"text": "Dapat mengubah semuanya, termasuk administrator dan konsol itu sendiri."
 		},
 		"admin": {
 			"name": "Administrator",
-			"text": "Dapat mengubah organisasi, aplikasi, dan penggunanya. Tidak dapat mengubah administrator lain.",
-			"member": "Dapat mengubah aplikasi dan pengguna, tetapi tidak dapat mengubah tim."
+			"text": "Dapat mengubah organisasi, aplikasi, dan penggunanya. Tidak dapat mengubah administrator lain."
 		},
 		"viewer": {
 			"name": "Pengamat",
-			"text": "Dapat melihat semuanya dan tidak mengubah apa pun.",
-			"member": "Dapat melihat semuanya dan tidak mengubah apa pun."
+			"text": "Dapat melihat semuanya dan tidak mengubah apa pun."
 		}
 	},
 	"organizations": {
@@ -272,7 +304,7 @@
 	"newOrganization": {
 		"title": "Organisasi baru",
 		"name": "Nama",
-		"nameHint": "Pengguna Anda melihatnya di email. Saat ini belum dapat diubah.",
+		"nameHint": "Pengguna Anda melihatnya di email.",
 		"nameMissing": "Masukkan nama.",
 		"nameInvalid": "Gunakan nama tanpa alamat web atau email. Nama “Vrata” sudah dicadangkan.",
 		"slug": "Nama singkat",
@@ -281,7 +313,7 @@
 		"slugTaken": "Nama singkat ini sudah dipakai. Pilih yang lain.",
 		"locale": "Bahasa email",
 		"registration": "Orang dapat mendaftar sendiri",
-		"registrationHint": "Biarkan aktif jika situs Anda punya formulir pendaftaran. Tanpa ini organisasi tidak mendapat pengguna, dan saat ini belum dapat diubah.",
+		"registrationHint": "Biarkan aktif jika situs Anda punya formulir pendaftaran. Tanpa ini tidak ada orang baru yang dapat mendaftar.",
 		"submit": "Buat organisasi",
 		"tooMany": "Anda sudah membuat organisasi sebanyak yang diizinkan untuk satu orang.",
 		"next": "Yang terjadi selanjutnya",
@@ -295,7 +327,6 @@
 		"people": "Orang",
 		"you": "Anda",
 		"role": "Peran",
-		"roleOf": "Peran {email}",
 		"remove": "Keluarkan",
 		"removeOne": "Keluarkan {email}",
 		"askTitle": "Keluarkan {email} dari tim?",
@@ -315,5 +346,57 @@
 		"leave": "Keluar dari organisasi",
 		"leaveTitle": "Keluar dari {name}?",
 		"leaveText": "Akses Anda langsung hilang. Hanya pemilik yang dapat mengundang Anda kembali."
+	},
+	"picture": {
+		"title": "Gambar",
+		"upload": "Unggah gambar",
+		"remove": "Hapus gambar",
+		"hint": "PNG, JPEG, atau WebP. Bagian tengahnya dipotong persegi.",
+		"unreadable": "File ini tidak dapat digunakan. Pilih PNG, JPEG, atau WebP."
+	},
+	"roleEditor": {
+		"text": "Yang berada lebih tinggi mengelola orang dan peran di bawahnya. Peran juga memiliki izin semua peran di dalamnya.",
+		"order": "Urutan",
+		"none": "Tanpa peran",
+		"newRole": "Peran baru",
+		"newGroup": "Grup baru",
+		"name": "Nama",
+		"nameMissing": "Masukkan nama.",
+		"nameTaken": "Sudah ada peran atau grup dengan nama ini.",
+		"color": "Warna",
+		"permissions": "Izin",
+		"included": "Berasal dari peran di dalamnya",
+		"ownerText": "Memiliki semua izin dan selalu di atas. Tidak dapat diubah atau dihapus.",
+		"groupText": "Grup menjaga peran tetap bersama dan berurutan. Grup tidak punya izin sendiri dan tidak dapat diberikan.",
+		"tooHigh": "Posisinya setinggi peran Anda atau lebih tinggi. Anda dapat melihat, tetapi tidak dapat mengubah.",
+		"notAllowed": "Tidak bisa: Anda akan mengubah sesuatu setinggi Anda atau di atasnya, atau memberi izin yang tidak Anda miliki.",
+		"tooMany": "Nama ini sudah dipakai, atau peran sudah terlalu banyak. Maksimal 100.",
+		"stale": "Orang lain baru saja mengubah peran. Muat ulang halaman.",
+		"moveHint": "Seret peran pada pegangannya. Lepaskan di atas peran atau grup lain untuk memasukkannya. Dengan keyboard: tombol panah pada pegangan.",
+		"move": "Pindahkan {name}",
+		"moved": "{name} dipindahkan.",
+		"delete": "Hapus",
+		"deleteTitle": "Hapus {name}?",
+		"deleteText": "Semua yang memilikinya akan kehilangannya. Isinya naik ke tempatnya.",
+		"change": "Ubah",
+		"changeOf": "Ubah peran {email}",
+		"of": "Peran {email}",
+		"names": {
+			"view_users": "Melihat pengguna",
+			"view_audit": "Melihat log audit",
+			"manage_applications": "Mengelola aplikasi",
+			"manage_users": "Mengelola pengguna",
+			"manage_credentials": "Mengelola kata sandi dan alamat",
+			"manage_members": "Mengelola tim",
+			"manage_roles": "Mengelola peran",
+			"manage_organization": "Mengelola organisasi"
+		},
+		"texts": {
+			"manage_applications": "Termasuk halaman yang dibuka oleh tautan reset kata sandi. Siapa yang menguasainya dapat masuk ke akun.",
+			"manage_credentials": "Jalan masuk ke akun setiap pengguna di bawahnya.",
+			"manage_members": "Mengundang dan mengeluarkan orang serta memberi peran.",
+			"manage_roles": "Membuat dan mengubah peran di bawah perannya sendiri."
+		},
+		"title": "Peran"
 	}
 }

@@ -177,6 +177,9 @@ services:
       VRATA_DATABASE_PASSWORD_FILE: /run/secrets/pg_idp
       VRATA_KEK_FILE: /run/secrets/kek
       VRATA_COOKIE_KEYS_FILE: /run/secrets/cookie_keys
+      VRATA_STORAGE_DIR: /data/media
+    # Pictures (ADR-0025). In a bucket instead: compose.s3.yaml.
+    volumes: [media:/data/media:ro]
     secrets: [pg_idp, valkey_password, kek, cookie_keys]
     networks: [app, data, egress]
     mem_limit: 1g
@@ -206,6 +209,8 @@ services:
       VRATA_DATABASE_PASSWORD_FILE: /run/secrets/pg_admin
       VRATA_KEK_FILE: /run/secrets/kek
       VRATA_ADMIN_ISSUER: https://${VRATA_AUTH_HOST}/realms/system
+      VRATA_STORAGE_DIR: /data/media
+    volumes: [media:/data/media]
     secrets: [pg_admin, valkey_password, kek]
     # app network only to reach Caddy for JWKS; not routed by Caddy (SEC-NET-02).
     networks: [app, data]
@@ -332,6 +337,7 @@ volumes:
   caddy_config:
   pg_data:
   valkey_data:
+  media:
 
 networks:
   edge: {}

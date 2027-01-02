@@ -126,7 +126,7 @@ export async function verifyEmail(
 			if (!(await checkPassword(current?.hash))) throw new WrongPassword(redeemed.userId);
 			const [user] = await tx
 				.update(users)
-				.set({ emailVerifiedAt: now })
+				.set({ emailVerifiedAt: now, emailVouched: false })
 				.where(
 					and(
 						eq(users.realmId, realmId),

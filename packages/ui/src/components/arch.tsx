@@ -8,12 +8,25 @@ const SIZES = { sm: 'h-9 w-8 text-sm', default: 'h-11 w-10 text-base', lg: 'h-20
 export interface ArchProps {
 	readonly size?: keyof typeof SIZES | undefined;
 	readonly tone?: Tone | undefined;
+	/** Address of a picture on our own origin, instead of the letter. */
+	readonly src?: string | undefined;
 	/** A letter or an icon. Decoration: the text beside it says the same. */
 	readonly children: ReactNode;
 }
 
 /** The shape of the gate. Organizations and empty places have it; people are round (Avatar). */
-export function Arch({ size = 'default', tone = 'green', children }: ArchProps) {
+export function Arch({ size = 'default', tone = 'green', src, children }: ArchProps) {
+	if (src !== undefined)
+		return (
+			<img
+				src={src}
+				alt=""
+				className={cn(
+					'flex-none rounded-t-full rounded-b-md bg-muted object-cover',
+					SIZES[size],
+				)}
+			/>
+		);
 	return (
 		<span
 			aria-hidden="true"

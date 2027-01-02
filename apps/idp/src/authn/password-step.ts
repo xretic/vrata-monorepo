@@ -6,7 +6,7 @@ import type { ChallengeRequired, WorkChallenge, WorkProof } from '@vrata/contrac
 import type { FastifyReply } from 'fastify';
 import type { InteractionServices, LimitEvent, LoginEvent } from '../interaction/services.js';
 import type { LimitedAction, ProofNeeded, Refusal } from '../security/attempt-limits.js';
-import { BUSY } from './work-limiter.js';
+import { BUSY } from '@vrata/passwords';
 
 export interface PasswordRefusal {
 	readonly ok: false;

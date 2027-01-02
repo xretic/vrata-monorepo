@@ -8,22 +8,28 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { useTranslations } from 'use-intl';
-import { RoleSelect } from '../../entities/member';
+import { RoleSelect, type Role } from '../../entities/role';
 import { invitationResponse } from '../../shared/api/answers';
 import { bffErrorCode, bffPath, callBff } from '../../shared/api/call-bff';
 import { Failure } from '../../shared/ui/failure';
 
-export function InviteForm({ realm }: { readonly realm: string }) {
+export interface InviteFormProps {
+	readonly realm: string;
+	/** From the strongest. */
+	readonly roles: readonly Role[];
+}
+
+export function InviteForm({ realm, roles }: InviteFormProps) {
 	const t = useTranslations('members');
 	const common = useTranslations('common');
-	const roles = useTranslations('roles');
+	const grantable = roles.filter((role) => role.grantable);
 	const router = useRouter();
 	const [error, setError] = useState<unknown>();
 	const [sentTo, setSentTo] = useState<string>();
 	const form = useForm<InvitationCreateRequest>({
 		resolver: zodResolver(invitationCreateRequest),
 		// The least powerful role: more is one deliberate choice away.
-		defaultValues: { email: '', role: 'viewer' },
+		defaultValues: { email: '', role: grantable.at(-1)?.id ?? '' },
 	});
 	const { errors, isSubmitting } = form.formState;
 	const problem = () => {
@@ -81,19 +87,16 @@ export function InviteForm({ realm }: { readonly realm: string }) {
 						<span className="text-sm font-medium">{t('role')}</span>
 						<RoleSelect
 							label={t('role')}
+							roles={grantable}
 							value={field.value}
-							className="w-full"
 							onChange={field.onChange}
 						/>
-						<p className="text-sm text-muted-foreground">
-							{roles(`${field.value}.member`)}
-						</p>
 					</div>
 				)}
 			/>
 			{problem()}
 			<div>
-				<Button type="submit" disabled={isSubmitting}>
+				<Button type="submit" disabled={isSubmitting || grantable.length === 0}>
 					<NewUserIcon className="size-[18px]" />
 					{t('invite')}
 				</Button>

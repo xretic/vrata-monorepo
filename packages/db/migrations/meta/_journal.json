@@ -141,6 +141,41 @@
       "when": 1798817199355,
       "tag": "0019_revoke_branding_grant",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1798852173196,
+      "tag": "0020_avatars",
+      "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1798852599971,
+      "tag": "0021_user_management",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1798852638771,
+      "tag": "0022_organization_roles",
+      "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1798855043276,
+      "tag": "0023_roles_review",
+      "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1798856449780,
+      "tag": "0024_mail_token_address",
+      "breakpoints": true
     }
   ]
 }

@@ -3,6 +3,7 @@
 // mapping from storage types to response bodies (never database rows, never secrets).
 
 import { BadRequestException, Inject, NotFoundException } from '@nestjs/common';
+import { ROLE_PERMISSIONS } from '@vrata/contracts/admin';
 import type {
 	AdminActor,
 	AuditRecord,
@@ -11,6 +12,7 @@ import type {
 	RealmListItem,
 	RealmMember,
 	ReceivedInvitation,
+	RoleListItem,
 	UserDetails,
 	UserSummary,
 } from '@vrata/db';
@@ -73,17 +75,26 @@ export async function readPage<T, Body>(
 	};
 }
 
+export const avatarPath = (realm: string, name: string | null) =>
+	name === null ? null : `${realm}/${name}`;
+
 export function realmBody(realm: RealmListItem, { access }: AdminPrincipal) {
 	const granted = permissionsOf({
 		roles: access.roles,
-		...(realm.role === null ? {} : { member: realm.role }),
+		...(realm.member === null ? {} : { member: realm.member }),
 	});
 	return {
 		slug: realm.slug,
 		displayName: realm.displayName,
+		avatar: avatarPath(realm.slug, realm.avatar),
 		createdAt: realm.createdAt.toISOString(),
-		role: realm.role,
+		roles: realm.member === null ? null : [...realm.member.roles],
+		locale: realm.settings.locale,
+		registrationEnabled: realm.settings.registrationEnabled,
 		permissions: [...granted].filter((one) => granted.has(requiredPermission(one, realm.slug))),
+		rolePermissions: access.roles.includes('owner')
+			? [...ROLE_PERMISSIONS]
+			: [...(realm.member?.permissions ?? [])],
 	};
 }
 
@@ -91,7 +102,8 @@ export const memberBody = (member: RealmMember) => ({
 	userId: member.userId,
 	email: member.email,
 	displayName: member.displayName,
-	role: member.role,
+	avatar: avatarPath(SYSTEM_REALM, member.avatar),
+	roles: [...member.roles],
 	joinedAt: member.joinedAt.toISOString(),
 });
 
@@ -111,29 +123,46 @@ export const receivedInvitationBody = (invitation: ReceivedInvitation) => ({
 	expiresAt: invitation.expiresAt.toISOString(),
 });
 
-export const clientBody = (client: ClientSummary) => ({
+export const clientBody = (realm: string) => (client: ClientSummary) => ({
 	clientId: client.clientId,
 	name: client.name,
 	verifyEmailUri: client.verifyEmailUri,
 	resetPasswordUri: client.resetPasswordUri,
+	avatar: avatarPath(realm, client.avatar),
 	createdAt: client.createdAt.toISOString(),
 	updatedAt: client.updatedAt.toISOString(),
 });
 
-export const userBody = (user: UserSummary) => ({
+export const userBody = (realm: string) => (user: UserSummary) => ({
 	id: user.id,
 	email: user.email,
 	emailVerified: user.emailVerified,
 	displayName: user.displayName,
+	avatar: avatarPath(realm, user.avatar),
 	status: user.status,
 	createdAt: user.createdAt.toISOString(),
 	lastLoginAt: user.lastLoginAt?.toISOString() ?? null,
 });
 
-export const userDetailsBody = (user: UserDetails) => ({
-	...userBody(user),
+export const userDetailsBody = (realm: string, user: UserDetails) => ({
+	...userBody(realm)(user),
 	hasPassword: user.hasPassword,
 	mfa: user.mfa,
+	roles: [...user.roles],
+});
+
+export const roleBody = (role: RoleListItem) => ({
+	id: role.id,
+	name: role.name,
+	color: role.color,
+	isOwner: role.isOwner,
+	kind: role.kind,
+	parentId: role.parentId,
+	permissions: [...role.permissions],
+	members: role.members,
+	users: role.users,
+	below: role.below,
+	grantable: role.grantable,
 });
 
 export const auditBody = (event: AuditRecord) => ({

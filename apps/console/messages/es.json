@@ -29,7 +29,8 @@
 			"conflict": "Esto entra en conflicto con lo que ya está guardado. Recarga la página.",
 			"invalid_request": "El servidor no lo ha aceptado. Revisa los campos e inténtalo de nuevo.",
 			"signed_out": "Tu sesión ha terminado. Iniciando sesión de nuevo…",
-			"too_many": "Demasiadas solicitudes. Espera un poco e inténtalo de nuevo."
+			"too_many": "Demasiadas solicitudes. Espera un poco e inténtalo de nuevo.",
+			"weak_password": "Esta contraseña es demasiado corta o demasiado común. Elige otra."
 		},
 		"signOut": "Cerrar sesión",
 		"breadcrumb": "Ruta de navegación",
@@ -38,13 +39,17 @@
 		"accountMenu": "Menú de la cuenta",
 		"allOrganizations": "Todas las organizaciones",
 		"email": "Correo electrónico",
-		"legal": "Privacidad y cookies"
+		"legal": "Privacidad y cookies",
+		"save": "Guardar",
+		"saved": "Guardado"
 	},
 	"nav": {
 		"applications": "Aplicaciones",
 		"users": "Usuarios",
 		"members": "Equipo",
-		"audit": "Registro de auditoría"
+		"audit": "Registro de auditoría",
+		"roles": "Roles",
+		"settings": "Ajustes"
 	},
 	"notFound": {
 		"title": "Esta página no existe",
@@ -174,7 +179,25 @@
 		"passwordOff": "Sin establecer",
 		"created": "Creado",
 		"id": "ID",
-		"details": "Detalles"
+		"details": "Detalles",
+		"name": "Nombre",
+		"emailHint": "Otra dirección cierra todas las sesiones del usuario. Al confirmarla también se borra la contraseña anterior: cualquiera pudo registrarse con ella.",
+		"emailConfirmed": "La dirección está confirmada",
+		"emailTaken": "Otro usuario ya tiene esta dirección.",
+		"credentials": "Contraseña y segundo factor",
+		"newPassword": "Nueva contraseña",
+		"newPasswordHint": "15 caracteres o más, y que no sea común. Se cierran todas las sesiones del usuario y recibe un correo.",
+		"setPassword": "Establecer contraseña",
+		"passwordWasSet": "Contraseña establecida. Sesiones y tokens cerrados: {count}.",
+		"removeFactor": "Quitar la aplicación de autenticación",
+		"removeFactorTitle": "¿Quitar la aplicación de autenticación de {email}?",
+		"removeFactorText": "Para quien la perdió. Se cierran todas sus sesiones y le basta la contraseña hasta que configure otra.",
+		"rolesText": "Tu sitio los recibe en el claim «roles». No abren nada en esta consola.",
+		"tooHigh": "Este usuario tiene un rol igual o superior al tuyo. Puedes ver, pero no cambiar nada.",
+		"showPassword": "Mostrar",
+		"hidePassword": "Ocultar",
+		"profile": "Perfil",
+		"weakPassword": "Esta contraseña es demasiado corta o demasiado común. Elige otra."
 	},
 	"audit": {
 		"title": "Registro de auditoría",
@@ -226,7 +249,19 @@
 			"member_joined": "Se unió al equipo",
 			"member_role_changed": "Rol cambiado",
 			"member_removed": "Eliminado del equipo",
-			"member_left": "Dejó el equipo"
+			"member_left": "Dejó el equipo",
+			"realm_updated": "Organización modificada",
+			"realm_avatar_changed": "Imagen de la organización modificada",
+			"role_created": "Rol creado",
+			"role_updated": "Rol modificado",
+			"role_moved": "Rol movido",
+			"role_deleted": "Rol eliminado",
+			"client_avatar_changed": "Imagen de una aplicación modificada",
+			"user_updated": "Usuario modificado",
+			"user_avatar_changed": "Imagen de un usuario modificada",
+			"user_password_set": "Contraseña establecida por un administrador",
+			"user_mfa_removed": "Aplicación de autenticación quitada",
+			"user_roles_changed": "Roles de un usuario modificados"
 		}
 	},
 	"settings": {
@@ -239,18 +274,15 @@
 	"roles": {
 		"owner": {
 			"name": "Propietario",
-			"text": "Puede cambiarlo todo, incluidos los administradores y la propia consola.",
-			"member": "Puede cambiar todo lo de aquí y decidir quién está en el equipo."
+			"text": "Puede cambiarlo todo, incluidos los administradores y la propia consola."
 		},
 		"admin": {
 			"name": "Administrador",
-			"text": "Puede cambiar las organizaciones, sus aplicaciones y usuarios. No puede cambiar a otros administradores.",
-			"member": "Puede cambiar aplicaciones y usuarios, pero no el equipo."
+			"text": "Puede cambiar las organizaciones, sus aplicaciones y usuarios. No puede cambiar a otros administradores."
 		},
 		"viewer": {
 			"name": "Observador",
-			"text": "Puede verlo todo y no cambiar nada.",
-			"member": "Puede verlo todo y no cambiar nada."
+			"text": "Puede verlo todo y no cambiar nada."
 		}
 	},
 	"organizations": {
@@ -272,7 +304,7 @@
 	"newOrganization": {
 		"title": "Nueva organización",
 		"name": "Nombre",
-		"nameHint": "Tus usuarios lo ven en los correos. Aún no se puede cambiar.",
+		"nameHint": "Tus usuarios lo ven en los correos.",
 		"nameMissing": "Escribe un nombre.",
 		"nameInvalid": "Usa un nombre sin direcciones web ni de correo. El nombre «Vrata» está reservado.",
 		"slug": "Nombre corto",
@@ -281,7 +313,7 @@
 		"slugTaken": "Este nombre corto ya está en uso. Elige otro.",
 		"locale": "Idioma de los correos",
 		"registration": "La gente puede registrarse por su cuenta",
-		"registrationHint": "Déjalo activado si tu sitio tiene un formulario de registro. Sin esto, la organización no recibe usuarios, y aún no se puede cambiar.",
+		"registrationHint": "Déjalo activado si tu sitio tiene un formulario de registro. Sin esto, nadie nuevo puede registrarse.",
 		"submit": "Crear organización",
 		"tooMany": "Ya has creado todas las organizaciones que puede crear una persona.",
 		"next": "Qué pasa después",
@@ -295,7 +327,6 @@
 		"people": "Personas",
 		"you": "Tú",
 		"role": "Rol",
-		"roleOf": "Rol de {email}",
 		"remove": "Quitar",
 		"removeOne": "Quitar a {email}",
 		"askTitle": "¿Quitar a {email} del equipo?",
@@ -315,5 +346,57 @@
 		"leave": "Dejar la organización",
 		"leaveTitle": "¿Dejar {name}?",
 		"leaveText": "Pierdes el acceso al instante. Solo un propietario puede volver a invitarte."
+	},
+	"picture": {
+		"title": "Imagen",
+		"upload": "Subir imagen",
+		"remove": "Quitar imagen",
+		"hint": "PNG, JPEG o WebP. Se recorta un cuadrado del centro.",
+		"unreadable": "Este archivo no sirve. Elige un PNG, JPEG o WebP."
+	},
+	"roleEditor": {
+		"text": "Quien está más arriba gestiona a las personas y los roles de abajo. Un rol tiene también los permisos de los roles que contiene.",
+		"order": "Orden",
+		"none": "Sin rol",
+		"newRole": "Nuevo rol",
+		"newGroup": "Nuevo grupo",
+		"name": "Nombre",
+		"nameMissing": "Escribe un nombre.",
+		"nameTaken": "Ya hay un rol o un grupo con este nombre.",
+		"color": "Color",
+		"permissions": "Permisos",
+		"included": "Viene de un rol que contiene",
+		"ownerText": "Tiene todos los permisos y siempre está arriba. No se puede cambiar ni eliminar.",
+		"groupText": "Un grupo mantiene los roles juntos y en orden. No tiene permisos propios y no se puede dar a nadie.",
+		"tooHigh": "Está a la altura de tu rol o más arriba. Puedes ver, pero no cambiar nada.",
+		"notAllowed": "No se puede: cambiarías algo a tu altura o por encima, o darías un permiso que no tienes.",
+		"tooMany": "El nombre está ocupado o ya hay demasiados roles. El máximo es 100.",
+		"stale": "Alguien ha cambiado los roles mientras tanto. Recarga la página.",
+		"moveHint": "Arrastra un rol por el asa. Suéltalo sobre otro rol o grupo para meterlo dentro. Con el teclado: las flechas en el asa.",
+		"move": "Mover {name}",
+		"moved": "{name}: movido.",
+		"delete": "Eliminar",
+		"deleteTitle": "¿Eliminar {name}?",
+		"deleteText": "Quienes lo tienen lo pierden. Lo que contiene sube a su lugar.",
+		"change": "Cambiar",
+		"changeOf": "Cambiar los roles de {email}",
+		"of": "Roles de {email}",
+		"names": {
+			"view_users": "Ver usuarios",
+			"view_audit": "Ver el registro",
+			"manage_applications": "Gestionar aplicaciones",
+			"manage_users": "Gestionar usuarios",
+			"manage_credentials": "Gestionar contraseñas y direcciones",
+			"manage_members": "Gestionar el equipo",
+			"manage_roles": "Gestionar roles",
+			"manage_organization": "Gestionar la organización"
+		},
+		"texts": {
+			"manage_applications": "Incluye las páginas que abren los enlaces para restablecer la contraseña. Quien las controla puede entrar en las cuentas.",
+			"manage_credentials": "Da acceso a la cuenta de cualquier usuario de abajo.",
+			"manage_members": "Invitar y quitar personas, y darles roles.",
+			"manage_roles": "Crear y cambiar roles por debajo del propio."
+		},
+		"title": "Roles"
 	}
 }

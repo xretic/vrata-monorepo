@@ -42,6 +42,11 @@ import { DesktopIcon as Desktop } from '@phosphor-icons/react/dist/ssr/Desktop';
 import { EnvelopeSimpleOpenIcon as EnvelopeSimpleOpen } from '@phosphor-icons/react/dist/ssr/EnvelopeSimpleOpen';
 import { EyeIcon as Eye } from '@phosphor-icons/react/dist/ssr/Eye';
 import { EyeSlashIcon as EyeSlash } from '@phosphor-icons/react/dist/ssr/EyeSlash';
+import { DotsSixVerticalIcon as DotsSixVertical } from '@phosphor-icons/react/dist/ssr/DotsSixVertical';
+import { FolderSimpleIcon as FolderSimple } from '@phosphor-icons/react/dist/ssr/FolderSimple';
+import { ImageSquareIcon as ImageSquare } from '@phosphor-icons/react/dist/ssr/ImageSquare';
+import { TrashIcon as Trash } from '@phosphor-icons/react/dist/ssr/Trash';
+import { TreeStructureIcon as TreeStructure } from '@phosphor-icons/react/dist/ssr/TreeStructure';
 import type { ComponentType } from 'react';
 
 export interface IconProps {
@@ -110,3 +115,8 @@ export const SystemIcon = /* @__PURE__ */ decoration(Desktop);
 export const ShowIcon = /* @__PURE__ */ decoration(Eye);
 export const HideIcon = /* @__PURE__ */ decoration(EyeSlash);
 export const MailSentIcon = /* @__PURE__ */ decoration(EnvelopeSimpleOpen);
+export const MoveIcon = /* @__PURE__ */ decoration(DotsSixVertical);
+export const GroupIcon = /* @__PURE__ */ decoration(FolderSimple);
+export const PictureIcon = /* @__PURE__ */ decoration(ImageSquare);
+export const DeleteIcon = /* @__PURE__ */ decoration(Trash);
+export const RolesIcon = /* @__PURE__ */ decoration(TreeStructure);

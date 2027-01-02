@@ -16,7 +16,13 @@ import {
 } from './interaction.js';
 
 /** What a site may ask for; `openid` always, so that it gets an ID token to check. */
-const SCOPES: ReadonlySet<string> = new Set(['openid', 'offline_access', 'profile', 'email']);
+const SCOPES: ReadonlySet<string> = new Set([
+	'openid',
+	'offline_access',
+	'profile',
+	'email',
+	'roles',
+]);
 
 const scope = z
 	.string()

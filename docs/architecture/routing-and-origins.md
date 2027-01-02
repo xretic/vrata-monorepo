@@ -46,6 +46,7 @@ Rows marked ◆ exist in the `system` realm only and answer `404` in every other
 | `/interaction/{uid}` | **login** | ◆ Sign-in and MFA pages |
 | `/interaction/{uid}/api/*` | idp | ◆ JSON API used by those pages |
 | `/api/v1/*` | idp | Headless sign-in API for the backends of sites, in every realm but `system` ([ADR-0022](../adr/0022-headless-sign-in-api.md)): `sign-in`, `sign-in/totp`, `sign-in/totp/enroll`, `register`, `verify-email`, `password-reset/request`, `password-reset/complete` |
+| `/avatars/{name}` | idp | Pictures of the users of a site, in every realm but `system` ([ADR-0025](../adr/0025-object-storage-for-pictures.md)) |
 | `/account`, `/account/*` | **login** | ◆ Pages for links in e-mails, sign-out |
 
 Everything else on the auth host (`/`, `/legal/*`, `/_next/*`, static assets, error pages) goes to `login`.

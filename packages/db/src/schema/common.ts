@@ -2,7 +2,7 @@
 // Shared column types and helpers. Conventions: docs/architecture/data-model.md#conventions.
 
 import { sql } from 'drizzle-orm';
-import { customType, pgSchema, timestamp, uuid } from 'drizzle-orm/pg-core';
+import { check, customType, pgSchema, text, timestamp, uuid } from 'drizzle-orm/pg-core';
 
 /**
  * Every table lives in the `vrata` schema, created by infra/postgres/init and owned by
@@ -27,6 +27,11 @@ export const id = () =>
 		.default(sql`uuidv7()`);
 
 export const timestamptz = (name: string) => timestamp(name, { withTimezone: true });
+
+/** Name of an uploaded picture in the object storage (ADR-0025). Null: initials or an icon instead. */
+export const avatar = () => text('avatar');
+export const avatarCheck = (name: string) =>
+	check(name, sql`avatar ~ '^[A-Za-z0-9_-]{43}[.](webp|png|jpg)$'`);
 
 export const createdAt = () => timestamptz('created_at').notNull().defaultNow();
 

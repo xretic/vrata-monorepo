@@ -21,6 +21,7 @@ describe('domain event catalog', () => {
 			'user.created',
 			'user.email_verified',
 			'user.mfa_enrolled',
+			'user.password_assigned',
 			'user.password_changed',
 			'user.password_reset_requested',
 			'user.registration_attempted',

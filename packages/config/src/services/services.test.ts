@@ -30,6 +30,7 @@ const files = new Map<string, string>([
 	['/run/secrets/valkey', `${fakeSecret('valkey')}\n`],
 	['/run/secrets/cookie_keys', `${fakeSecret('cookie-new')}\n${fakeSecret('cookie-old')}\n`],
 	['/run/secrets/resend', `${fakeSecret('resend')}\n`],
+	['/run/secrets/s3', `${fakeSecret('s3')}\n`],
 	['/run/secrets/client', `${fakeSecret('client')}\n`],
 	[
 		'/run/secrets/session_key',
@@ -95,6 +96,70 @@ function problems<F extends Fields, T>(
 	const result = loadConfig(spec, { env, readFile });
 	return result.ok ? [] : result.problems;
 }
+
+describe.each([
+	[
+		'idp',
+		(extra: Environment) => load(idpConfig, { ...validProduction.idp, ...extra }),
+		(extra: Environment) => problems(idpConfig, { ...validProduction.idp, ...extra }),
+	],
+	[
+		'admin-api',
+		(extra: Environment) => load(adminApiConfig, { ...validProduction.adminApi, ...extra }),
+		(extra: Environment) => problems(adminApiConfig, { ...validProduction.adminApi, ...extra }),
+	],
+] as const)('storage of %s (ADR-0025)', (_name, configOf, problemsOf) => {
+	const s3 = {
+		VRATA_STORAGE: 's3',
+		VRATA_S3_BUCKET: 'acme-pictures',
+		VRATA_S3_REGION: 'eu-central-1',
+		VRATA_S3_ACCESS_KEY_ID: 'AKID',
+		VRATA_S3_SECRET_ACCESS_KEY_FILE: '/run/secrets/s3',
+	};
+
+	it('is a local folder unless it is set', () => {
+		expect(configOf({})).toMatchObject({
+			storage: { kind: 'local', directory: '/data/media' },
+		});
+	});
+
+	it('takes a bucket, with its secret from a file', () => {
+		const config = configOf(s3);
+		expect(config).toMatchObject({ storage: { kind: 's3', bucket: 'acme-pictures' } });
+		expect(JSON.stringify(config)).toContain('"secretAccessKey":"[REDACTED]"');
+	});
+
+	it.each([
+		'VRATA_S3_BUCKET',
+		'VRATA_S3_REGION',
+		'VRATA_S3_ACCESS_KEY_ID',
+		'VRATA_S3_SECRET_ACCESS_KEY',
+	])('names %s when it is missing', (variable) => {
+		const without = { ...s3, [variable]: undefined, [`${variable}_FILE`]: undefined };
+		expect(problemsOf(without)).toEqual([
+			{ variable, message: 'is required with VRATA_STORAGE=s3' },
+		]);
+	});
+
+	it.each([
+		['VRATA_S3_BUCKET', 'evil.host/x?'],
+		['VRATA_S3_REGION', 'x.evil.host/'],
+		['VRATA_S3_ENDPOINT', 'http://127.0.0.1:9000'],
+	])('SEC-NET-01: refuses %s=%s in production', (variable, value) => {
+		const found = problemsOf({ ...s3, [variable]: value });
+		expect(found.map((problem) => problem.variable)).toEqual([variable]);
+	});
+
+	it('takes a bucket with dots in its name only behind an endpoint', () => {
+		// The certificate of Amazon covers one label before `.s3.`.
+		const dotted = { ...s3, VRATA_S3_BUCKET: 'pictures.example.test' };
+		expect(problemsOf(dotted).map((problem) => problem.variable)).toEqual(['VRATA_S3_BUCKET']);
+		const endpoint = { VRATA_S3_ENDPOINT: 'https://s3.example.test' };
+		expect(configOf({ ...dotted, ...endpoint })).toMatchObject({
+			storage: { kind: 's3', bucket: 'pictures.example.test' },
+		});
+	});
+});
 
 describe('migrateConfig', () => {
 	it('needs only the database, with its password from a file in production', () => {

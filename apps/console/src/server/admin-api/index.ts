@@ -6,10 +6,13 @@ import { cache } from 'react';
 import { dropSession, getAccess, redirectToSignIn } from '../auth';
 import { getConfig, isDemo } from '../config';
 import { AdminApiError, type AdminApi, type Administrator, type Realm } from './admin-api';
-import type { OpenRealm, SignedInAdministrator } from '../../shared/lib/administrator';
+import { ROLE_PERMISSIONS } from '@vrata/contracts/admin';
+import type { OpenRealm, Right, SignedInAdministrator } from '../../shared/lib/administrator';
 import { httpAdminApi } from './http';
 
 export type { AdminApi } from './admin-api';
+
+const RIGHTS: readonly Right[] = [...ROLE_PERMISSIONS, 'manage_admins'];
 
 /** The management API on behalf of the signed-in administrator. Throws if nobody is. */
 export async function getAdminApi(): Promise<AdminApi> {
@@ -53,15 +56,19 @@ export const openPage = cache(async (): Promise<PageContext> => {
 	}
 });
 
-const describeRealm = (
-	{ slug, displayName, role, permissions }: Realm,
-	me: Administrator,
-): OpenRealm => ({
-	slug,
-	displayName,
-	role,
-	canWrite: me.mfa && permissions.includes('write'),
-	canManageMembers: me.mfa && permissions.includes('manage_members'),
+const LOOKING: readonly string[] = ['view_users', 'view_audit'];
+
+const describeRealm = ({ permissions, ...realm }: Realm, me: Administrator): OpenRealm => ({
+	slug: realm.slug,
+	displayName: realm.displayName,
+	avatar: realm.avatar,
+	roles: realm.roles,
+	locale: realm.locale,
+	registrationEnabled: realm.registrationEnabled,
+	rights: RIGHTS.filter(
+		(right) => permissions.includes(right) && (LOOKING.includes(right) || me.mfa),
+	),
+	rolePermissions: realm.rolePermissions,
 });
 
 /** One page of the organizations that the person may open; the first one is for the switcher too. */
@@ -87,8 +94,8 @@ export const openRealm = cache(
 /** Who is signed in, for the menu and the settings. */
 export function describeAdministrator({ role, account }: Administrator): SignedInAdministrator {
 	if (account === null) return { role, profile: null };
-	const { displayName: name, email, mfa, lastLoginAt, createdAt } = account;
-	return { role, profile: { name, email, mfa, lastLoginAt, createdAt } };
+	const { displayName: name, avatar, email, mfa, lastLoginAt, createdAt } = account;
+	return { role, profile: { name, avatar, email, mfa, lastLoginAt, createdAt } };
 }
 
 /** For pages: an object that does not exist is a 404 page, anything else an error page. */

@@ -29,7 +29,8 @@
 			"conflict": "Dit botst met wat al is opgeslagen. Laad de pagina opnieuw.",
 			"invalid_request": "De server heeft dit niet geaccepteerd. Controleer de velden en probeer het opnieuw.",
 			"signed_out": "Je sessie is afgelopen. Je wordt opnieuw ingelogd…",
-			"too_many": "Te veel verzoeken. Wacht even en probeer het opnieuw."
+			"too_many": "Te veel verzoeken. Wacht even en probeer het opnieuw.",
+			"weak_password": "Dit wachtwoord is te kort of te gewoon. Kies een ander."
 		},
 		"signOut": "Uitloggen",
 		"breadcrumb": "Kruimelpad",
@@ -38,13 +39,17 @@
 		"accountMenu": "Accountmenu",
 		"allOrganizations": "Alle organisaties",
 		"email": "E-mailadres",
-		"legal": "Privacy en cookies"
+		"legal": "Privacy en cookies",
+		"save": "Opslaan",
+		"saved": "Opgeslagen"
 	},
 	"nav": {
 		"applications": "Applicaties",
 		"users": "Gebruikers",
 		"members": "Team",
-		"audit": "Auditlog"
+		"audit": "Auditlog",
+		"roles": "Rollen",
+		"settings": "Instellingen"
 	},
 	"notFound": {
 		"title": "Deze pagina bestaat niet",
@@ -174,7 +179,25 @@
 		"passwordOff": "Niet ingesteld",
 		"created": "Gemaakt",
 		"id": "ID",
-		"details": "Details"
+		"details": "Details",
+		"name": "Naam",
+		"emailHint": "Een ander adres logt de gebruiker overal uit. Bevestigen verwijdert ook het oude wachtwoord: iedereen kon zich met het adres registreren.",
+		"emailConfirmed": "Het adres is bevestigd",
+		"emailTaken": "Een andere gebruiker heeft dit adres al.",
+		"credentials": "Wachtwoord en tweede factor",
+		"newPassword": "Nieuw wachtwoord",
+		"newPasswordHint": "Minstens 15 tekens en geen veelgebruikt wachtwoord. De gebruiker wordt overal uitgelogd en krijgt er een e-mail over.",
+		"setPassword": "Wachtwoord instellen",
+		"passwordWasSet": "Wachtwoord ingesteld. Beëindigde sessies en tokens: {count}.",
+		"removeFactor": "Authenticator-app verwijderen",
+		"removeFactorTitle": "Authenticator-app van {email} verwijderen?",
+		"removeFactorText": "Voor wie hem kwijt is. Alle sessies eindigen en tot een nieuwe is ingesteld is het wachtwoord genoeg.",
+		"rolesText": "Je site krijgt ze in de claim ‘roles’. In deze console openen ze niets.",
+		"tooHigh": "Deze gebruiker heeft een rol die even hoog staat als de jouwe of hoger. Je kunt kijken, maar niets wijzigen.",
+		"showPassword": "Tonen",
+		"hidePassword": "Verbergen",
+		"profile": "Profiel",
+		"weakPassword": "Dit wachtwoord is te kort of te gewoon. Kies een ander."
 	},
 	"audit": {
 		"title": "Auditlog",
@@ -226,7 +249,19 @@
 			"member_joined": "Lid geworden van het team",
 			"member_role_changed": "Rol gewijzigd",
 			"member_removed": "Uit het team verwijderd",
-			"member_left": "Team verlaten"
+			"member_left": "Team verlaten",
+			"realm_updated": "Organisatie gewijzigd",
+			"realm_avatar_changed": "Afbeelding van de organisatie gewijzigd",
+			"role_created": "Rol gemaakt",
+			"role_updated": "Rol gewijzigd",
+			"role_moved": "Rol verplaatst",
+			"role_deleted": "Rol verwijderd",
+			"client_avatar_changed": "Afbeelding van een applicatie gewijzigd",
+			"user_updated": "Gebruiker gewijzigd",
+			"user_avatar_changed": "Afbeelding van een gebruiker gewijzigd",
+			"user_password_set": "Wachtwoord ingesteld door een beheerder",
+			"user_mfa_removed": "Authenticator-app verwijderd",
+			"user_roles_changed": "Rollen van een gebruiker gewijzigd"
 		}
 	},
 	"settings": {
@@ -239,18 +274,15 @@
 	"roles": {
 		"owner": {
 			"name": "Eigenaar",
-			"text": "Kan alles wijzigen, ook de beheerders en de console zelf.",
-			"member": "Kan hier alles wijzigen en bepalen wie in het team zit."
+			"text": "Kan alles wijzigen, ook de beheerders en de console zelf."
 		},
 		"admin": {
 			"name": "Beheerder",
-			"text": "Kan organisaties, hun applicaties en gebruikers wijzigen. Kan andere beheerders niet wijzigen.",
-			"member": "Kan applicaties en gebruikers wijzigen, maar niet het team."
+			"text": "Kan organisaties, hun applicaties en gebruikers wijzigen. Kan andere beheerders niet wijzigen."
 		},
 		"viewer": {
 			"name": "Kijker",
-			"text": "Kan alles bekijken en niets wijzigen.",
-			"member": "Kan alles bekijken en niets wijzigen."
+			"text": "Kan alles bekijken en niets wijzigen."
 		}
 	},
 	"organizations": {
@@ -272,7 +304,7 @@
 	"newOrganization": {
 		"title": "Nieuwe organisatie",
 		"name": "Naam",
-		"nameHint": "Je gebruikers zien deze naam in e-mails. Je kunt hem nog niet wijzigen.",
+		"nameHint": "Je gebruikers zien deze naam in e-mails.",
 		"nameMissing": "Vul een naam in.",
 		"nameInvalid": "Gebruik een naam zonder web- of e-mailadressen. De naam “Vrata” is gereserveerd.",
 		"slug": "Korte naam",
@@ -281,7 +313,7 @@
 		"slugTaken": "Deze korte naam is al in gebruik. Kies een andere.",
 		"locale": "Taal van e-mails",
 		"registration": "Mensen kunnen zich zelf registreren",
-		"registrationHint": "Laat dit aan als je site een registratieformulier heeft. Zonder dit krijgt de organisatie geen gebruikers, en je kunt het nog niet wijzigen.",
+		"registrationHint": "Laat dit aan als je site een registratieformulier heeft. Zonder dit kan niemand zich nieuw registreren.",
 		"submit": "Organisatie maken",
 		"tooMany": "Je hebt al zoveel organisaties gemaakt als één persoon mag.",
 		"next": "Wat er daarna gebeurt",
@@ -295,7 +327,6 @@
 		"people": "Mensen",
 		"you": "Jij",
 		"role": "Rol",
-		"roleOf": "Rol van {email}",
 		"remove": "Verwijderen",
 		"removeOne": "{email} verwijderen",
 		"askTitle": "{email} uit het team verwijderen?",
@@ -315,5 +346,57 @@
 		"leave": "Organisatie verlaten",
 		"leaveTitle": "{name} verlaten?",
 		"leaveText": "Je verliest meteen de toegang. Alleen een eigenaar kan je weer uitnodigen."
+	},
+	"picture": {
+		"title": "Afbeelding",
+		"upload": "Afbeelding uploaden",
+		"remove": "Afbeelding verwijderen",
+		"hint": "PNG, JPEG of WebP. Het midden wordt vierkant uitgesneden.",
+		"unreadable": "Dit bestand is niet bruikbaar. Kies een PNG, JPEG of WebP."
+	},
+	"roleEditor": {
+		"text": "Wie hoger staat, beheert de mensen en rollen eronder. Een rol heeft ook de rechten van elke rol erin.",
+		"order": "Volgorde",
+		"none": "Geen rol",
+		"newRole": "Nieuwe rol",
+		"newGroup": "Nieuwe groep",
+		"name": "Naam",
+		"nameMissing": "Vul een naam in.",
+		"nameTaken": "Er is al een rol of groep met deze naam.",
+		"color": "Kleur",
+		"permissions": "Rechten",
+		"included": "Komt van een rol hierin",
+		"ownerText": "Heeft alle rechten en staat altijd bovenaan. Kan niet worden gewijzigd of verwijderd.",
+		"groupText": "Een groep houdt rollen bij elkaar en op volgorde. Ze heeft zelf geen rechten en niemand kan haar krijgen.",
+		"tooHigh": "Staat even hoog als je eigen rol of hoger. Je kunt kijken, maar niets wijzigen.",
+		"notAllowed": "Dit kan niet: je zou iets op jouw hoogte of erboven wijzigen, of een recht doorgeven dat je niet hebt.",
+		"tooMany": "De naam is bezet, of er zijn al te veel rollen. Het maximum is 100.",
+		"stale": "Iemand anders heeft de rollen intussen gewijzigd. Laad de pagina opnieuw.",
+		"moveHint": "Sleep een rol aan de greep. Laat hem los op een andere rol of groep om hem erin te zetten. Met het toetsenbord: pijltjes op de greep.",
+		"move": "{name} verplaatsen",
+		"moved": "{name} verplaatst.",
+		"delete": "Verwijderen",
+		"deleteTitle": "{name} verwijderen?",
+		"deleteText": "Iedereen die hem heeft, raakt hem kwijt. Wat erin zit, schuift op naar zijn plaats.",
+		"change": "Wijzigen",
+		"changeOf": "Rollen van {email} wijzigen",
+		"of": "Rollen van {email}",
+		"names": {
+			"view_users": "Gebruikers zien",
+			"view_audit": "Logboek zien",
+			"manage_applications": "Applicaties beheren",
+			"manage_users": "Gebruikers beheren",
+			"manage_credentials": "Wachtwoorden en adressen beheren",
+			"manage_members": "Team beheren",
+			"manage_roles": "Rollen beheren",
+			"manage_organization": "Organisatie beheren"
+		},
+		"texts": {
+			"manage_applications": "Hieronder vallen de pagina’s die links voor een nieuw wachtwoord openen. Wie ze beheert, kan in accounts komen.",
+			"manage_credentials": "Een weg naar het account van elke gebruiker eronder.",
+			"manage_members": "Mensen uitnodigen, verwijderen en rollen geven.",
+			"manage_roles": "Rollen onder de eigen rol maken en wijzigen."
+		},
+		"title": "Rollen"
 	}
 }

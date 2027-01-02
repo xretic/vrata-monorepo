@@ -198,8 +198,8 @@ async function newUser() {
 	return { userId, email, old, fresh: `${randomToken()}-new`, nextCode };
 }
 
-async function reset(userId: string, value: string) {
-	const token = await mintEmailToken(worker.db, realmId, userId, 'reset_password');
+async function reset(user: { readonly userId: string; readonly email: string }, value: string) {
+	const token = await mintEmailToken(worker.db, realmId, user, 'reset_password');
 	const response = await apps.internalApp.inject({
 		method: 'POST',
 		url: `/realms/${slug}/account/password-reset/complete`,
@@ -363,7 +363,7 @@ describe('SEC-AUTH-07: a password reset while the old password is in use', () =>
 				}
 			};
 			const polling = Promise.all(Array.from({ length: 6 }, poll));
-			await reset(user.userId, user.fresh);
+			await reset(user, user.fresh);
 			done = true;
 			await polling;
 
@@ -385,7 +385,7 @@ describe('SEC-AUTH-07: a password reset while the old password is in use', () =>
 			password: user.old,
 		});
 		expect(login.statusCode).toBe(200);
-		await reset(user.userId, user.fresh);
+		await reset(user, user.fresh);
 		await sleep(1_100);
 		const { redirectTo } = login.json<{ redirectTo: string }>();
 		const next = await resume(redirectTo, start.jar);

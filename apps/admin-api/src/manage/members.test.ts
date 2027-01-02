@@ -8,6 +8,9 @@ import {
 	pageOf,
 	realmResponse,
 	receivedInvitationResponse,
+	ROLE_PERMISSIONS,
+	roleResponse,
+	type RolePermission,
 } from '@vrata/contracts/admin';
 import type { AdminAccess, AdminRole } from '@vrata/db';
 import { createLogger } from '@vrata/logger';
@@ -16,8 +19,29 @@ import { ADMIN_ID, ISSUER, testKey } from '../auth/test-tokens.js';
 import { createAdminTokenVerifier } from '../auth/token.js';
 import { createAdminApiApp } from '../bootstrap.js';
 import { OPERATIONS } from '../openapi.js';
-import { fakeServices, INVITATION_ID, LAST_OWNER_ID, REALM_ID, USER_ID } from './test-services.js';
+import {
+	fakeServices,
+	HIGHER_ID,
+	INVITATION_ID,
+	LAST_OWNER_ID,
+	OWNER,
+	REALM_ID,
+	ROLE,
+	USER_ID,
+} from './test-services.js';
 
+/** Of the first roles of an organization (migration 0022). */
+const PERMISSIONS: Readonly<Record<AdminRole, readonly RolePermission[]>> = {
+	owner: ROLE_PERMISSIONS,
+	admin: [
+		'view_users',
+		'view_audit',
+		'manage_applications',
+		'manage_users',
+		'manage_credentials',
+	],
+	viewer: ['view_users', 'view_audit'],
+};
 /** The caller: roles as an operator, and one organization with a role in it. */
 let operator: readonly AdminRole[] = [];
 let member: { readonly realm: string; readonly role: AdminRole } | undefined;
@@ -34,7 +58,9 @@ const findAccess = (_id: string, realm?: string): Promise<AdminAccess | undefine
 	return Promise.resolve({
 		roles: operator,
 		emailVerified,
-		...(member !== undefined && member.realm === realm ? { member: member.role } : {}),
+		...(member !== undefined && member.realm === realm
+			? { member: { permissions: PERMISSIONS[member.role] } }
+			: {}),
 	});
 };
 
@@ -93,7 +119,8 @@ const address = (path: string, realm: string) =>
 		.replace('{realm}', realm)
 		.replace('{clientId}', 'shop')
 		.replace('{userId}', USER_ID)
-		.replace('{invitationId}', INVITATION_ID);
+		.replace('{invitationId}', INVITATION_ID)
+		.replace('{roleId}', ROLE.id);
 
 describe('SEC-ORG-01: somebody else’s organization', () => {
 	it.each(perRealm.map(({ method, path }) => [method, path] as const))(
@@ -136,7 +163,7 @@ describe('SEC-ORG-01: somebody else’s organization', () => {
 	it('the system realm has no members, for operators too', async () => {
 		operator = ['owner'];
 		expect(await status('GET', 'realms/system/members')).toBe(404);
-		const body = { email: 'eve@example.test', role: 'owner' };
+		const body = { email: 'eve@example.test', role: ROLE.id };
 		expect(await status('POST', 'realms/system/invitations', { body })).toBe(404);
 		expect(fake.calls).toEqual([]);
 	});
@@ -149,7 +176,7 @@ describe('SEC-ORG-01: roles in an organization', () => {
 		verifyEmailUri: 'https://shop.example.test/verify',
 		resetPasswordUri: 'https://shop.example.test/reset',
 	};
-	const invitation = { email: 'bob@example.test', role: 'viewer' };
+	const invitation = { email: 'bob@example.test', role: ROLE.id };
 
 	it.each([
 		['viewer', [200, 403, 403, 403, 403]],
@@ -195,7 +222,10 @@ describe('/v1/realms for people', () => {
 		await call('POST', 'realms', { body: { ...beta, slug: 'mine' } });
 		member = { realm: 'mine', role: 'owner' };
 		const answer = await call('GET', 'realms/mine');
-		expect(realmResponse.parse(answer.json())).toMatchObject({ slug: 'mine', role: 'owner' });
+		expect(realmResponse.parse(answer.json())).toMatchObject({
+			slug: 'mine',
+			roles: [OWNER],
+		});
 		expect(fake.calls.at(-1)?.args).toEqual([
 			{ limit: 1, slug: 'mine', memberId: ADMIN_ID, onlyTheirs: true },
 		]);
@@ -208,10 +238,10 @@ describe('/v1/realms for people', () => {
 		expect(created.statusCode).toBe(201);
 		expect(created.json()).toMatchObject({
 			slug: 'beta',
-			role: 'owner',
-			permissions: ['read', 'write', 'manage_members'],
+			roles: [OWNER],
+			permissions: ['read', ...ROLE_PERMISSIONS],
 		});
-		expect(fake.calls.at(-1)).toMatchObject({
+		expect(fake.calls.at(-2)).toMatchObject({
 			method: 'createRealm',
 			args: [{ slug: 'beta' }, 3],
 			actor: { adminId: ADMIN_ID },
@@ -255,19 +285,19 @@ describe('members', () => {
 	it('lists, changes and removes them', async () => {
 		const list = await call('GET', 'realms/acme/members');
 		expect(pageOf(memberResponse).parse(list.json())).toMatchObject({
-			items: [{ userId: USER_ID, role: 'admin' }],
+			items: [{ userId: USER_ID, roles: [ROLE] }],
 			next: null,
 		});
 		const them = `realms/acme/members/${USER_ID}`;
-		expect((await call('PUT', them, { body: { role: 'viewer' } })).json()).toEqual({
+		expect((await call('PUT', them, { body: { roles: [ROLE.id] } })).json()).toEqual({
 			result: 'done',
 		});
 		expect(fake.calls.at(-1)).toMatchObject({
-			method: 'setMemberRole',
-			args: [REALM_ID, USER_ID, 'viewer'],
+			method: 'setMemberRoles',
+			args: [REALM_ID, USER_ID, [ROLE.id]],
 			actor: { adminId: ADMIN_ID },
 		});
-		expect(await status('PUT', them, { body: { role: 'god' } })).toBe(400);
+		expect(await status('PUT', them, { body: { roles: ['god'] } })).toBe(400);
 		expect(await status('DELETE', `realms/acme/members/${LAST_OWNER_ID}`)).toBe(409);
 		expect(await status('DELETE', `realms/acme/members/${REALM_ID}`)).toBe(404);
 		expect(await status('DELETE', 'realms/acme/members/not-a-uuid')).toBe(400);
@@ -288,11 +318,11 @@ describe('invitations', () => {
 	const invite = (body: object) => call('POST', 'realms/acme/invitations', { body });
 
 	it('are sent, listed and withdrawn by an owner', async () => {
-		const sent = await invite({ email: ' bob@example.test ', role: 'admin' });
+		const sent = await invite({ email: ' bob@example.test ', role: ROLE.id });
 		expect(sent.statusCode).toBe(201);
 		expect(invitationResponse.parse(sent.json())).toMatchObject({
 			email: 'bob@example.test',
-			role: 'admin',
+			role: ROLE,
 		});
 		const list = await call('GET', 'realms/acme/invitations');
 		expect(pageOf(invitationResponse).parse(list.json()).items).toHaveLength(1);
@@ -302,15 +332,15 @@ describe('invitations', () => {
 
 	it('are refused for a member, over the limit and with a wrong body', async () => {
 		const of = async (body: object) => (await invite(body)).statusCode;
-		expect(await of({ email: 'member@example.test', role: 'viewer' })).toBe(409);
-		expect(await of({ email: 'many@example.test', role: 'viewer' })).toBe(429);
+		expect(await of({ email: 'member@example.test', role: ROLE.id })).toBe(409);
+		expect(await of({ email: 'many@example.test', role: ROLE.id })).toBe(429);
 		// Allowed by the guard, and removed before the request got its turn.
-		expect(await of({ email: 'late@example.test', role: 'viewer' })).toBe(403);
+		expect(await of({ email: 'late@example.test', role: ROLE.id })).toBe(403);
 		for (const body of [
-			{ email: 'nobody', role: 'viewer' },
+			{ email: 'nobody', role: ROLE.id },
 			{ email: 'bob@example.test', role: 'operator' },
 			{ email: 'bob@example.test' },
-			{ email: 'bob@example.test', role: 'viewer', realm: 'other' },
+			{ email: 'bob@example.test', role: ROLE.id, realm: 'other' },
 		])
 			expect(await of(body)).toBe(400);
 	});
@@ -333,5 +363,148 @@ describe('invitations', () => {
 		expect(fake.calls.at(-1)?.args).toEqual([INVITATION_ID, 'declined']);
 		expect(await status('POST', `invitations/${USER_ID}/accept`)).toBe(404);
 		expect(await status('POST', 'invitations/x/accept')).toBe(400);
+	});
+});
+
+describe('roles (ADR-0026)', () => {
+	const spec = { name: 'Editor', color: '#3a7d5c', permissions: ['view_users'] };
+	const one = `realms/acme/roles/${ROLE.id}`;
+
+	it('are listed for everybody in the team, as the caller sees them', async () => {
+		member = { realm: 'acme', role: 'viewer' };
+		const list = await call('GET', 'realms/acme/roles');
+		expect(pageOf(roleResponse).parse(list.json()).items).toMatchObject([
+			{ ...ROLE, permissions: ['view_users'], below: true },
+		]);
+		expect(fake.calls.at(-1)?.args).toEqual([REALM_ID, ADMIN_ID, 'team']);
+		await call('GET', 'realms/acme/roles?about=users');
+		expect(fake.calls.at(-1)?.args).toEqual([REALM_ID, ADMIN_ID, 'users']);
+		expect(await status('GET', 'realms/acme/roles?about=all')).toBe(400);
+	});
+
+	it('are created, changed, moved and deleted', async () => {
+		const created = await call('POST', 'realms/acme/roles', {
+			body: { kind: 'role', ...spec },
+		});
+		expect([created.statusCode, created.json()]).toEqual([201, { id: ROLE.id }]);
+		expect(await status('PUT', one, { body: spec })).toBe(200);
+		const order = { moved: ROLE.id, roles: [{ id: ROLE.id, parentId: null }] };
+		expect(await status('PUT', 'realms/acme/role-order', { body: order })).toBe(200);
+		expect(await status('DELETE', one)).toBe(200);
+		expect(fake.calls.map(({ method }) => method)).toEqual([
+			'createRole',
+			'updateRole',
+			'arrangeRoles',
+			'deleteRole',
+		]);
+		expect(fake.calls.every(({ actor }) => actor?.adminId === ADMIN_ID)).toBe(true);
+	});
+
+	it('SEC-ORG-04: storage says no to what stands too high; a taken name is a conflict', async () => {
+		const owner = `realms/acme/roles/${OWNER.id}`;
+		expect(await status('PUT', owner, { body: spec })).toBe(403);
+		expect(await status('DELETE', `realms/acme/roles/${USER_ID}`)).toBe(404);
+		const taken = { kind: 'role', ...spec, name: 'Taken' };
+		expect(await status('POST', 'realms/acme/roles', { body: taken })).toBe(409);
+		const place = { id: ROLE.id, parentId: null };
+		const stale = { moved: ROLE.id, roles: [place, place] };
+		expect(await status('PUT', 'realms/acme/role-order', { body: stale })).toBe(409);
+	});
+
+	it.each([
+		['an unknown permission', { ...spec, permissions: ['manage_admins'] }],
+		['a colour that is no colour', { ...spec, color: 'red;background:url(x)' }],
+		['an invisible name', { ...spec, name: '\u3164' }],
+		['something else', { ...spec, isOwner: true }],
+	])('refuses %s', async (_name, body) => {
+		expect(await status('PUT', one, { body })).toBe(400);
+	});
+
+	it('need `manage_roles`, and those of users `manage_users`', async () => {
+		const users = `realms/acme/users/${USER_ID}/roles`;
+		const body = { roles: [ROLE.id] };
+		expect((await call('PUT', users, { body })).json()).toEqual({ result: 'done' });
+		expect(await status('PUT', `realms/acme/users/${HIGHER_ID}/roles`, { body })).toBe(403);
+		member = { realm: 'acme', role: 'admin' };
+		expect(await status('PUT', one, { body: spec })).toBe(403);
+		expect(await status('PUT', users, { body })).toBe(200);
+		member = { realm: 'acme', role: 'viewer' };
+		expect(await status('PUT', users, { body })).toBe(403);
+	});
+});
+
+describe('changing an organization and its users', () => {
+	const profile = { displayName: 'Ann', email: 'ann@example.test', emailVerified: true };
+	const them = `realms/acme/users/${USER_ID}`;
+
+	it('changes the organization, for whoever may', async () => {
+		const body = { displayName: 'Acme 2', locale: 'cs', registrationEnabled: false };
+		await call('POST', 'realms', { body: { ...body, slug: 'acme' } });
+		expect((await call('PUT', 'realms/acme', { body })).statusCode).toBe(200);
+		expect(fake.calls.at(-2)).toMatchObject({
+			method: 'updateRealm',
+			args: [REALM_ID, 'acme', body],
+		});
+		expect(await status('PUT', 'realms/acme', { body: { ...body, slug: 'x' } })).toBe(400);
+		const ours = { ...body, displayName: 'Vrata Security' };
+		expect(await status('PUT', 'realms/acme', { body: ours })).toBe(400);
+		member = { realm: 'acme', role: 'admin' };
+		expect(await status('PUT', 'realms/acme', { body })).toBe(403);
+		operator = ['owner'];
+		expect(await status('PUT', 'realms/system', { body })).toBe(404);
+	});
+
+	it('changes a user; and says why not', async () => {
+		expect(await status('PUT', them, { body: profile })).toBe(200);
+		expect(fake.calls.at(-1)?.args).toEqual([REALM_ID, USER_ID, profile]);
+		const taken = { ...profile, email: 'taken@example.test' };
+		expect(await status('PUT', them, { body: taken })).toBe(409);
+		expect(await status('PUT', `realms/acme/users/${HIGHER_ID}`, { body: profile })).toBe(403);
+		// Without the address it stays as it is; one half of it is a mistake.
+		expect(await status('PUT', them, { body: { displayName: 'Ann' } })).toBe(200);
+		expect(fake.calls.at(-1)?.args).toEqual([REALM_ID, USER_ID, { displayName: 'Ann' }]);
+		const half = { displayName: 'Ann', emailVerified: true };
+		expect(await status('PUT', them, { body: half })).toBe(400);
+		expect(
+			await status('PUT', `realms/acme/users/${USER_ID.toUpperCase()}`, { body: profile }),
+		).toBe(200);
+		expect(fake.calls.at(-1)?.args).toEqual([REALM_ID, USER_ID, profile]);
+	});
+
+	it('sets a password by the rules of registration, and never repeats it', async () => {
+		const set = (password: string, url = them) =>
+			call('PUT', `${url}/password`, { body: { password } });
+		expect((await set('four words for a test')).json()).toEqual({ revoked: 2 });
+		const weak = await set('weak');
+		expect([weak.statusCode, weak.json()]).toEqual([422, { error: 'weak_password' }]);
+		const busy = await set('busy');
+		expect([busy.statusCode, busy.headers['retry-after']]).toEqual([503, '1']);
+		expect((await set('x', `realms/acme/users/${HIGHER_ID}`)).statusCode).toBe(403);
+		expect(JSON.stringify(fake.calls)).not.toContain('four words');
+	});
+
+	it('removes a second factor', async () => {
+		expect((await call('DELETE', `${them}/mfa`)).json()).toEqual({ revoked: 1 });
+		member = { realm: 'acme', role: 'viewer' };
+		expect(await status('DELETE', `${them}/mfa`)).toBe(403);
+	});
+
+	it('SEC-AUTH-11: no password and no factor of an administrator, not even for an owner', async () => {
+		operator = ['owner'];
+		const body = { password: 'four words for a test' };
+		expect(await status('PUT', `realms/system/users/${USER_ID}/password`, { body })).toBe(404);
+		expect(await status('DELETE', `realms/system/users/${USER_ID}/mfa`)).toBe(404);
+		expect(fake.calls).toEqual([]);
+	});
+
+	it('anybody changes their own name, and nobody else’s', async () => {
+		member = undefined;
+		expect(await status('PUT', 'me', { body: { displayName: 'Ann' } })).toBe(200);
+		expect(fake.calls.at(-1)).toMatchObject({
+			method: 'renameOwnAccount',
+			args: [ADMIN_ID, 'Ann'],
+			actor: { adminId: ADMIN_ID },
+		});
+		expect(await status('PUT', 'me', { body: { displayName: 'A', sub: USER_ID } })).toBe(400);
 	});
 });

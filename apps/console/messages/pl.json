@@ -29,7 +29,8 @@
 			"conflict": "To koliduje z tym, co jest już zapisane. Odśwież stronę.",
 			"invalid_request": "Serwer tego nie przyjął. Sprawdź pola i spróbuj ponownie.",
 			"signed_out": "Sesja się zakończyła. Trwa ponowne logowanie…",
-			"too_many": "Zbyt wiele żądań. Odczekaj chwilę i spróbuj ponownie."
+			"too_many": "Zbyt wiele żądań. Odczekaj chwilę i spróbuj ponownie.",
+			"weak_password": "To hasło jest zbyt krótkie lub zbyt popularne. Wybierz inne."
 		},
 		"signOut": "Wyloguj się",
 		"breadcrumb": "Ścieżka nawigacji",
@@ -38,13 +39,17 @@
 		"accountMenu": "Menu konta",
 		"allOrganizations": "Wszystkie organizacje",
 		"email": "Adres e-mail",
-		"legal": "Prywatność i pliki cookie"
+		"legal": "Prywatność i pliki cookie",
+		"save": "Zapisz",
+		"saved": "Zapisano"
 	},
 	"nav": {
 		"applications": "Aplikacje",
 		"users": "Użytkownicy",
 		"members": "Zespół",
-		"audit": "Dziennik audytu"
+		"audit": "Dziennik audytu",
+		"roles": "Role",
+		"settings": "Ustawienia"
 	},
 	"notFound": {
 		"title": "Ta strona nie istnieje",
@@ -174,7 +179,25 @@
 		"passwordOff": "Nieustawione",
 		"created": "Utworzono",
 		"id": "ID",
-		"details": "Szczegóły"
+		"details": "Szczegóły",
+		"name": "Nazwa",
+		"emailHint": "Inny adres wyloguje użytkownika wszędzie. Potwierdzenie adresu usuwa też stare hasło: każdy mógł się nim zarejestrować.",
+		"emailConfirmed": "Adres jest potwierdzony",
+		"emailTaken": "Inny użytkownik ma już ten adres.",
+		"credentials": "Hasło i drugi składnik",
+		"newPassword": "Nowe hasło",
+		"newPasswordHint": "Co najmniej 15 znaków i niepopularne. Użytkownik zostanie wszędzie wylogowany i dostanie o tym e-mail.",
+		"setPassword": "Ustaw hasło",
+		"passwordWasSet": "Hasło ustawione. Zakończone sesje i tokeny: {count}.",
+		"removeFactor": "Usuń aplikację uwierzytelniającą",
+		"removeFactorTitle": "Usunąć aplikację uwierzytelniającą użytkownika {email}?",
+		"removeFactorText": "Dla kogoś, kto ją stracił. Wszystkie sesje się zakończą, a do nowej konfiguracji wystarczy samo hasło.",
+		"rolesText": "Twoja witryna otrzymuje je w polu „roles”. W tej konsoli niczego nie otwierają.",
+		"tooHigh": "Rola tego użytkownika jest równa Twojej lub wyższa. Możesz przeglądać, ale nie zmieniać.",
+		"showPassword": "Pokaż",
+		"hidePassword": "Ukryj",
+		"profile": "Profil",
+		"weakPassword": "To hasło jest zbyt krótkie lub zbyt popularne. Wybierz inne."
 	},
 	"audit": {
 		"title": "Dziennik audytu",
@@ -226,7 +249,19 @@
 			"member_joined": "Dołączono do zespołu",
 			"member_role_changed": "Zmieniono rolę",
 			"member_removed": "Usunięto z zespołu",
-			"member_left": "Opuszczono zespół"
+			"member_left": "Opuszczono zespół",
+			"realm_updated": "Zmieniono organizację",
+			"realm_avatar_changed": "Zmieniono obraz organizacji",
+			"role_created": "Utworzono rolę",
+			"role_updated": "Zmieniono rolę",
+			"role_moved": "Przeniesiono rolę",
+			"role_deleted": "Usunięto rolę",
+			"client_avatar_changed": "Zmieniono obraz aplikacji",
+			"user_updated": "Zmieniono użytkownika",
+			"user_avatar_changed": "Zmieniono obraz użytkownika",
+			"user_password_set": "Hasło ustawione przez administratora",
+			"user_mfa_removed": "Usunięto aplikację uwierzytelniającą",
+			"user_roles_changed": "Zmieniono role użytkownika"
 		}
 	},
 	"settings": {
@@ -239,18 +274,15 @@
 	"roles": {
 		"owner": {
 			"name": "Właściciel",
-			"text": "Może zmieniać wszystko, także administratorów i samą konsolę.",
-			"member": "Może zmieniać tu wszystko i decydować, kto jest w zespole."
+			"text": "Może zmieniać wszystko, także administratorów i samą konsolę."
 		},
 		"admin": {
 			"name": "Administrator",
-			"text": "Może zmieniać organizacje, ich aplikacje i użytkowników. Nie może zmieniać innych administratorów.",
-			"member": "Może zmieniać aplikacje i użytkowników, ale nie zespół."
+			"text": "Może zmieniać organizacje, ich aplikacje i użytkowników. Nie może zmieniać innych administratorów."
 		},
 		"viewer": {
 			"name": "Obserwator",
-			"text": "Może oglądać wszystko i niczego nie zmieniać.",
-			"member": "Może oglądać wszystko i niczego nie zmieniać."
+			"text": "Może oglądać wszystko i niczego nie zmieniać."
 		}
 	},
 	"organizations": {
@@ -272,7 +304,7 @@
 	"newOrganization": {
 		"title": "Nowa organizacja",
 		"name": "Nazwa",
-		"nameHint": "Użytkownicy widzą ją w e-mailach. Na razie nie można jej zmienić.",
+		"nameHint": "Użytkownicy widzą ją w e-mailach.",
 		"nameMissing": "Wpisz nazwę.",
 		"nameInvalid": "Użyj nazwy bez adresów internetowych i e-mail. Nazwa „Vrata” jest zastrzeżona.",
 		"slug": "Krótka nazwa",
@@ -281,7 +313,7 @@
 		"slugTaken": "Ta krótka nazwa jest zajęta. Wybierz inną.",
 		"locale": "Język e-maili",
 		"registration": "Ludzie mogą rejestrować się sami",
-		"registrationHint": "Zostaw włączone, jeśli Twoja witryna ma formularz rejestracji. Bez tego organizacja nie zyska użytkowników, a na razie nie można tego zmienić.",
+		"registrationHint": "Zostaw włączone, jeśli Twoja witryna ma formularz rejestracji. Bez tego nikt nowy się nie zarejestruje.",
 		"submit": "Utwórz organizację",
 		"tooMany": "Masz już tyle organizacji, ile może utworzyć jedna osoba.",
 		"next": "Co dalej",
@@ -295,7 +327,6 @@
 		"people": "Osoby",
 		"you": "Ty",
 		"role": "Rola",
-		"roleOf": "Rola: {email}",
 		"remove": "Usuń",
 		"removeOne": "Usuń {email}",
 		"askTitle": "Usunąć {email} z zespołu?",
@@ -315,5 +346,57 @@
 		"leave": "Opuść organizację",
 		"leaveTitle": "Opuścić {name}?",
 		"leaveText": "Od razu tracisz dostęp. Tylko właściciel może zaprosić Cię ponownie."
+	},
+	"picture": {
+		"title": "Obraz",
+		"upload": "Prześlij obraz",
+		"remove": "Usuń obraz",
+		"hint": "PNG, JPEG lub WebP. Ze środka wycinany jest kwadrat.",
+		"unreadable": "Tego pliku nie można użyć. Wybierz PNG, JPEG lub WebP."
+	},
+	"roleEditor": {
+		"text": "Kto stoi wyżej, zarządza osobami i rolami poniżej. Rola ma też uprawnienia każdej roli w jej wnętrzu.",
+		"order": "Kolejność",
+		"none": "Brak roli",
+		"newRole": "Nowa rola",
+		"newGroup": "Nowa grupa",
+		"name": "Nazwa",
+		"nameMissing": "Wpisz nazwę.",
+		"nameTaken": "Rola lub grupa o tej nazwie już istnieje.",
+		"color": "Kolor",
+		"permissions": "Uprawnienia",
+		"included": "Pochodzi z roli w środku",
+		"ownerText": "Ma wszystkie uprawnienia i zawsze stoi na górze. Nie można jej zmienić ani usunąć.",
+		"groupText": "Grupa trzyma role razem i w kolejności. Nie ma własnych uprawnień i nikomu się jej nie nadaje.",
+		"tooHigh": "Stoi tak wysoko jak Twoja rola lub wyżej. Możesz przeglądać, ale nie zmieniać.",
+		"notAllowed": "Nie można: zmieniłoby się coś na Twojej wysokości lub wyżej albo ktoś dostałby uprawnienie, którego nie masz.",
+		"tooMany": "Nazwa jest zajęta albo ról jest już za dużo. Najwięcej może być 100.",
+		"stale": "Ktoś inny zmienił w tym czasie role. Odśwież stronę.",
+		"moveHint": "Przeciągnij rolę za uchwyt. Upuść ją na inną rolę lub grupę, aby włożyć ją do środka. Na klawiaturze: strzałki na uchwycie.",
+		"move": "Przenieś {name}",
+		"moved": "{name}: przeniesiono.",
+		"delete": "Usuń",
+		"deleteTitle": "Usunąć {name}?",
+		"deleteText": "Wszyscy, którzy ją mają, stracą ją. To, co w środku, przejdzie na jej miejsce.",
+		"change": "Zmień",
+		"changeOf": "Zmień role użytkownika {email}",
+		"of": "Role użytkownika {email}",
+		"names": {
+			"view_users": "Widok użytkowników",
+			"view_audit": "Widok dziennika",
+			"manage_applications": "Zarządzanie aplikacjami",
+			"manage_users": "Zarządzanie użytkownikami",
+			"manage_credentials": "Zarządzanie hasłami i adresami",
+			"manage_members": "Zarządzanie zespołem",
+			"manage_roles": "Zarządzanie rolami",
+			"manage_organization": "Zarządzanie organizacją"
+		},
+		"texts": {
+			"manage_applications": "Obejmuje strony, które otwierają linki do resetowania hasła. Kto je kontroluje, może wejść na konta.",
+			"manage_credentials": "Droga do konta każdego użytkownika poniżej.",
+			"manage_members": "Zapraszanie i usuwanie osób oraz nadawanie im ról.",
+			"manage_roles": "Tworzenie i zmienianie ról poniżej własnej."
+		},
+		"title": "Role"
 	}
 }

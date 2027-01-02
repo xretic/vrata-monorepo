@@ -29,7 +29,8 @@
 			"conflict": "此内容与已保存的数据冲突。请重新加载页面。",
 			"invalid_request": "服务器未接受此内容。请检查各字段后重试。",
 			"signed_out": "您的会话已结束。正在重新登录…",
-			"too_many": "请求过多。请稍等片刻后重试。"
+			"too_many": "请求过多。请稍等片刻后重试。",
+			"weak_password": "此密码太短或太常见。请换一个。"
 		},
 		"signOut": "退出登录",
 		"breadcrumb": "页面路径",
@@ -38,13 +39,17 @@
 		"accountMenu": "账号菜单",
 		"allOrganizations": "所有组织",
 		"email": "电子邮箱",
-		"legal": "隐私和 Cookie"
+		"legal": "隐私和 Cookie",
+		"save": "保存",
+		"saved": "已保存"
 	},
 	"nav": {
 		"applications": "应用",
 		"users": "用户",
 		"members": "团队",
-		"audit": "审计日志"
+		"audit": "审计日志",
+		"roles": "角色",
+		"settings": "设置"
 	},
 	"notFound": {
 		"title": "此页面不存在",
@@ -174,7 +179,25 @@
 		"passwordOff": "未设置",
 		"created": "创建时间",
 		"id": "ID",
-		"details": "详细信息"
+		"details": "详细信息",
+		"name": "名称",
+		"emailHint": "更改地址会让该用户在所有设备上退出登录。确认地址还会删除旧密码，因为任何人都可能用它注册过。",
+		"emailConfirmed": "地址已确认",
+		"emailTaken": "其他用户已使用此地址。",
+		"credentials": "密码和第二重验证",
+		"newPassword": "新密码",
+		"newPasswordHint": "至少 15 个字符，且不能是常见密码。用户会在所有设备上退出登录，并收到邮件通知。",
+		"setPassword": "设置密码",
+		"passwordWasSet": "密码已设置。已结束的会话和令牌：{count}。",
+		"removeFactor": "移除身份验证器应用",
+		"removeFactorTitle": "移除 {email} 的身份验证器应用？",
+		"removeFactorText": "适用于丢失应用的人。所有会话都会结束，重新设置之前只需密码即可登录。",
+		"rolesText": "您的网站会在“roles”声明中收到它们。它们在此控制台中不开放任何权限。",
+		"tooHigh": "此用户的角色与您相同或更高。您只能查看，不能更改。",
+		"showPassword": "显示",
+		"hidePassword": "隐藏",
+		"profile": "个人资料",
+		"weakPassword": "此密码太短或太常见。请换一个。"
 	},
 	"audit": {
 		"title": "审计日志",
@@ -226,7 +249,19 @@
 			"member_joined": "已加入团队",
 			"member_role_changed": "已更改角色",
 			"member_removed": "已从团队移除",
-			"member_left": "已离开团队"
+			"member_left": "已离开团队",
+			"realm_updated": "已更改组织",
+			"realm_avatar_changed": "已更改组织图片",
+			"role_created": "已创建角色",
+			"role_updated": "已更改角色",
+			"role_moved": "已移动角色",
+			"role_deleted": "已删除角色",
+			"client_avatar_changed": "已更改应用图片",
+			"user_updated": "已更改用户",
+			"user_avatar_changed": "已更改用户图片",
+			"user_password_set": "管理员设置了密码",
+			"user_mfa_removed": "已移除身份验证器应用",
+			"user_roles_changed": "已更改用户的角色"
 		}
 	},
 	"settings": {
@@ -239,18 +274,15 @@
 	"roles": {
 		"owner": {
 			"name": "所有者",
-			"text": "可以更改一切，包括管理员和控制台本身。",
-			"member": "可以更改此处的一切，并决定团队成员。"
+			"text": "可以更改一切，包括管理员和控制台本身。"
 		},
 		"admin": {
 			"name": "管理员",
-			"text": "可以更改组织及其应用和用户，但不能更改其他管理员。",
-			"member": "可以更改应用和用户，但不能更改团队。"
+			"text": "可以更改组织及其应用和用户，但不能更改其他管理员。"
 		},
 		"viewer": {
 			"name": "查看者",
-			"text": "可以查看一切，但不能更改。",
-			"member": "可以查看一切，但不能更改。"
+			"text": "可以查看一切，但不能更改。"
 		}
 	},
 	"organizations": {
@@ -272,7 +304,7 @@
 	"newOrganization": {
 		"title": "新建组织",
 		"name": "名称",
-		"nameHint": "您的用户会在邮件中看到它。目前无法更改。",
+		"nameHint": "您的用户会在邮件中看到它。",
 		"nameMissing": "请输入名称。",
 		"nameInvalid": "名称中请勿包含网址或邮箱地址。“Vrata”为保留名称。",
 		"slug": "短名称",
@@ -281,7 +313,7 @@
 		"slugTaken": "此短名称已被占用。请换一个。",
 		"locale": "邮件语言",
 		"registration": "用户可以自行注册",
-		"registrationHint": "如果您的网站有注册表单，请保持开启。否则组织将没有用户，而且目前无法更改。",
+		"registrationHint": "如果您的网站有注册表单，请保持开启。否则没有新用户可以注册。",
 		"submit": "创建组织",
 		"tooMany": "您创建的组织数量已达到个人上限。",
 		"next": "接下来会发生什么",
@@ -295,7 +327,6 @@
 		"people": "人员",
 		"you": "您",
 		"role": "角色",
-		"roleOf": "{email} 的角色",
 		"remove": "移除",
 		"removeOne": "移除 {email}",
 		"askTitle": "要将 {email} 移出团队吗？",
@@ -315,5 +346,57 @@
 		"leave": "离开组织",
 		"leaveTitle": "要离开 {name} 吗？",
 		"leaveText": "您会立即失去访问权限。只有所有者可以重新邀请您。"
+	},
+	"picture": {
+		"title": "图片",
+		"upload": "上传图片",
+		"remove": "移除图片",
+		"hint": "PNG、JPEG 或 WebP。会从中间裁成正方形。",
+		"unreadable": "无法使用此文件。请选择 PNG、JPEG 或 WebP。"
+	},
+	"roleEditor": {
+		"text": "位置更高的人管理下面的人和角色。角色还拥有其内部所有角色的权限。",
+		"order": "顺序",
+		"none": "无角色",
+		"newRole": "新角色",
+		"newGroup": "新分组",
+		"name": "名称",
+		"nameMissing": "请输入名称。",
+		"nameTaken": "已有同名的角色或分组。",
+		"color": "颜色",
+		"permissions": "权限",
+		"included": "来自内部的角色",
+		"ownerText": "拥有所有权限，并始终位于最上方。无法更改或删除。",
+		"groupText": "分组把角色放在一起并保持顺序。它本身没有权限，也不能授予任何人。",
+		"tooHigh": "它与您的角色同级或更高。您只能查看，不能更改。",
+		"notAllowed": "无法执行：这会更改与您同级或更高的内容，或授予您没有的权限。",
+		"tooMany": "名称已被使用，或角色已经太多。最多 100 个。",
+		"stale": "其他人刚刚更改了角色。请重新加载页面。",
+		"moveHint": "拖动手柄来移动角色。放到另一个角色或分组上即可放入其中。使用键盘时，在手柄上按方向键。",
+		"move": "移动 {name}",
+		"moved": "已移动 {name}。",
+		"delete": "删除",
+		"deleteTitle": "删除 {name}？",
+		"deleteText": "所有拥有它的人都会失去它。其中的内容会移到它的位置。",
+		"change": "更改",
+		"changeOf": "更改 {email} 的角色",
+		"of": "{email} 的角色",
+		"names": {
+			"view_users": "查看用户",
+			"view_audit": "查看审计日志",
+			"manage_applications": "管理应用",
+			"manage_users": "管理用户",
+			"manage_credentials": "管理密码和地址",
+			"manage_members": "管理团队",
+			"manage_roles": "管理角色",
+			"manage_organization": "管理组织"
+		},
+		"texts": {
+			"manage_applications": "包括重置密码链接打开的页面。控制这些页面的人可以进入账户。",
+			"manage_credentials": "可以进入下方任何用户的账户。",
+			"manage_members": "邀请和移除人员，并授予角色。",
+			"manage_roles": "创建和更改低于自己的角色。"
+		},
+		"title": "角色"
 	}
 }

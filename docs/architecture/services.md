@@ -31,6 +31,7 @@ src/
   oidc/                      provider factory, adapter, config, findAccount, claims, keys
   interaction/               controllers for /interaction/:uid/api/*
   headless/                  /api/v1/*: sign-in for the backends of sites (ADR-0022)
+  avatars/                   pictures of the users of a site (ADR-0025)
   authn/                     password, TOTP, WebAuthn, recovery codes, e-mail OTP verifiers
   broker/                    upstream IdP connectors (openid-client)
   registration/              sign-up, e-mail verification, password reset
@@ -79,7 +80,9 @@ providers, signing keys, webhooks, audit queries. Bootstrap CLI for the first ad
 the short name). The API validates signature (JWKS of the `system` realm, cached),
 `iss`, `aud`, `exp`, and requires `acr` to indicate MFA for any write. Permissions are
 checked for the realm of the path: the caller's role as an operator, which counts everywhere, or their
-membership of that organization ([ADR-0024](../adr/0024-self-service-organizations.md)). In Phase 4 the permission checks can be
+roles in that organization ([ADR-0024](../adr/0024-self-service-organizations.md),
+[ADR-0026](../adr/0026-roles-of-an-organization.md)). How high the caller stands is checked with the change itself.
+Pictures go to the object storage ([ADR-0025](../adr/0025-object-storage-for-pictures.md)). In Phase 4 the permission checks can be
 delegated to OpenFGA.
 
 **Data.** Database role `vrata_admin`: broad rights on configuration tables, read on audit,

@@ -4,7 +4,7 @@
 
 import { loadConfigOrExit, workerConfig } from '@vrata/config';
 import { REALM_CHANGED_CHANNEL } from '@vrata/contracts/events';
-import { createClient, registerUser, requestPasswordReset, schema, verifyEmail } from '@vrata/db';
+import { registerUser, requestPasswordReset, schema, verifyEmail } from '@vrata/db';
 import {
 	contribute,
 	defineExtension,
@@ -16,7 +16,7 @@ import { Redis } from 'ioredis';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { startWorker, type RunningWorker } from '../src/bootstrap.js';
 import { createWorkerRuntime } from '../src/runtime.js';
-import { connect, keyring } from './stack.js';
+import { connect } from './stack.js';
 
 const config = loadConfigOrExit(workerConfig);
 const logger = createLogger({ service: 'worker-integration', level: 'warn' });
@@ -87,19 +87,13 @@ beforeAll(async () => {
 	if (realm === undefined) throw new Error('no realm');
 	realmId = realm.id;
 	realmSlug = slug;
-	const created = await createClient(
-		admin.db,
-		keyring,
+	await admin.db.insert(schema.oidcClients).values({
+		id: site.headlessClientId,
 		realmId,
-		{
-			clientId: site.headlessClientId,
-			name: 'Site',
-			verifyEmailUri: 'https://site.example.test/verify',
-			resetPasswordUri: 'https://site.example.test/reset',
-		},
-		{ adminId: 'integration' },
-	);
-	if (!created.ok) throw new Error('no client');
+		metadata: { client_name: 'Site' },
+		verifyEmailUri: 'https://site.example.test/verify',
+		resetPasswordUri: 'https://site.example.test/reset',
+	});
 	replicas = await Promise.all([start(), start()]);
 });
 

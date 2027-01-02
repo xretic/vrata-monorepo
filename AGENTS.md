@@ -28,6 +28,8 @@ apps/demo-rp      example relying party for e2e tests (Next.js)                �
 packages/crypto   hashing, envelope encryption, tokens                         🔴
 packages/egress   SSRF-safe outbound HTTP client                               🔴
 packages/server   shared NestJS/Fastify runtime: hardening, health, shutdown  🔴
+packages/storage  pictures: a local folder or S3 (ADR-0025)                    🔴
+packages/passwords rules for new passwords, list of common ones, argon2 limit  🔴
 packages/db       Drizzle schema, migrations, repositories                     🔴
 packages/domain   business rules, no I/O                                       🔴
 packages/next-kit shared Next.js security: CSP and headers, Origin check, return paths 🔴

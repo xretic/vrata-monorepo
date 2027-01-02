@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // B1.20: client, user and audit management for admin-api, run as vrata_admin.
-import { parseKeyring, randomToken, type Keyring } from '@vrata/crypto';
+import { hashPassword, parseKeyring, randomToken, type Keyring } from '@vrata/crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { queryAuditEvents } from '../src/repositories/audit-query.js';
 import {
@@ -11,16 +11,25 @@ import {
 	updateClient,
 } from '../src/repositories/client-admin.js';
 import { findClient, insertClient } from '../src/repositories/clients.js';
-import { findEmailLinkPages } from '../src/repositories/mail-recipients.js';
+import { findPasswordLogin } from '../src/repositories/credentials.js';
+import { mintEmailToken } from '../src/repositories/email-tokens.js';
+import { completePasswordReset } from '../src/repositories/password-reset.js';
+import { setAvatar, type AvatarOwner } from '../src/repositories/avatars.js';
+import { findEmailLinkPages, findMailRecipient } from '../src/repositories/mail-recipients.js';
 import { createOidcPayloadStore, oidcIdHash } from '../src/repositories/oidc-payloads.js';
+import { updateRealm } from '../src/repositories/realm-admin.js';
 import {
 	getUser,
+	removeUserFactors,
+	renameSelf,
 	revokeUserSessions,
 	searchUsers,
+	setUserPassword,
 	setUserStatus,
+	updateUser,
 } from '../src/repositories/user-admin.js';
 import { testKeyring } from './keyring.js';
-import { createTestDatabase, type TestDatabase } from './pglite.js';
+import { createTestDatabase, makeOperator, type TestDatabase } from './pglite.js';
 
 let t: TestDatabase;
 const kek = testKeyring();
@@ -50,6 +59,9 @@ const lastAudit = async (realmId: string) =>
 		)
 	).rows[0];
 
+const realmOf = (slug: string) =>
+	t.scalar<string>(`select id as value from vrata.realms where slug = $1`, [slug]);
+
 async function user(email: string, realmId = acme): Promise<string> {
 	return t.scalar<string>(
 		`insert into vrata.users (realm_id, email) values ($1, $2) returning id as value`,
@@ -66,6 +78,13 @@ beforeAll(async () => {
 	beta = await t.scalar<string>(
 		`insert into vrata.realms (slug, display_name) values ('beta', 'Beta') returning id as value`,
 	);
+	// Who acts is asked for again in every change, so they have to be somebody.
+	await t.pg.query(
+		`with system as (insert into vrata.realms (slug, display_name) values ('system', 'System') returning id)
+     insert into vrata.users (id, realm_id, email) select $1, id, 'operator@example.test' from system`,
+		[actor.adminId],
+	);
+	await makeOperator(t, actor.adminId);
 }, 60_000);
 
 afterAll(async () => {
@@ -77,7 +96,7 @@ describe('the client of the console in the `system` realm', () => {
 
 	beforeAll(async () => {
 		system = await t.scalar<string>(
-			`insert into vrata.realms (slug, display_name) values ('system', 'System') returning id as value`,
+			`select id as value from vrata.realms where slug = 'system'`,
 		);
 		await admin(() =>
 			insertClient(t.db, keyring, {
@@ -448,5 +467,331 @@ describe('queryAuditEvents', () => {
 		).toEqual([]);
 		const betaEvents = await admin(() => queryAuditEvents(t.db, beta, { limit: 100 }));
 		expect(betaEvents.every((e) => e.outcome === 'failure')).toBe(true);
+	});
+});
+
+describe('changing a user (B3.3)', () => {
+	const change = (id: string, input: Partial<Parameters<typeof updateUser>[3]>, realm = acme) =>
+		admin(() =>
+			updateUser(
+				t.db,
+				realm,
+				id,
+				{
+					displayName: null,
+					email: 'change@example.test',
+					emailVerified: false,
+					...input,
+				},
+				actor,
+			),
+		);
+	const session = (id: string, realm = acme) =>
+		t.as('vrata_idp', () =>
+			createOidcPayloadStore(t.db, keyring, realm, 'Session').upsert(
+				randomToken(),
+				{ accountId: id, uid: randomToken() },
+				600,
+			),
+		);
+	const sessions = (id: string) =>
+		t.scalar<number>(
+			`select count(*)::int as value from vrata.oidc_payloads where account_id = $1`,
+			[id],
+		);
+	const events = async (id: string) =>
+		(
+			await t.pg.query<{ type: string }>(
+				`select type from vrata.domain_events where payload->>'userId' = $1 order by id`,
+				[id],
+			)
+		).rows.map(({ type }) => type);
+	const link = (id: string) =>
+		t.as('vrata_worker', () =>
+			mintEmailToken(
+				t.db,
+				acme,
+				{ userId: id, email: 'somebody@example.test' },
+				'reset_password',
+			),
+		);
+	const links = (id: string) =>
+		t.scalar<number>(
+			`select count(*)::int as value from vrata.email_tokens where user_id = $1`,
+			[id],
+		);
+
+	it('changes the name without signing the user out', async () => {
+		const id = await user('change@example.test');
+		await session(id);
+		expect(await change(id, { displayName: 'Ada' })).toEqual({ ok: true });
+		expect(await admin(() => getUser(t.db, acme, id))).toMatchObject({ displayName: 'Ada' });
+		expect(await sessions(id)).toBe(1);
+		expect((await lastAudit(acme))?.details).toEqual({ changed: ['displayName'] });
+	});
+
+	it('SEC-AUTH-06: a change of the name alone never brings back an older address', async () => {
+		const id = await user('before@example.test');
+		await change(id, { email: 'after@example.test', emailVerified: true });
+		await session(id);
+		await link(id);
+		const rename = () => updateUser(t.db, acme, id, { displayName: 'Ada' }, actor);
+		expect(await admin(rename)).toEqual({ ok: true });
+		expect(await admin(() => getUser(t.db, acme, id))).toMatchObject({
+			displayName: 'Ada',
+			email: 'after@example.test',
+			emailVerified: true,
+		});
+		expect([await sessions(id), await links(id)]).toEqual([1, 1]);
+		expect((await lastAudit(acme))?.details).toEqual({ changed: ['displayName'] });
+	});
+
+	it('SEC-AUTH-06: a new address signs them out and voids links that were sent before', async () => {
+		const id = await user('old@example.test');
+		await session(id);
+		await link(id);
+		expect(await change(id, { email: 'new@example.test', emailVerified: true })).toEqual({
+			ok: true,
+		});
+		expect(await admin(() => getUser(t.db, acme, id))).toMatchObject({
+			email: 'new@example.test',
+			emailVerified: true,
+		});
+		expect([await sessions(id), await links(id)]).toEqual([0, 0]);
+		expect(await events(id)).toEqual(['session.revoked']);
+		const audited = await lastAudit(acme);
+		expect(audited?.details).toEqual({ changed: ['email', 'emailVerified'] });
+		// SEC-DATA-03: which fields, not what is in them.
+		expect(JSON.stringify(audited)).not.toContain('example.test');
+	});
+
+	it('refuses an address that is taken in the same organization, and changes nothing', async () => {
+		await user('taken@example.test');
+		const id = await user('mover@example.test');
+		expect(await change(id, { displayName: 'X', email: 'TAKEN@example.test' })).toEqual({
+			ok: false,
+			reason: 'email_taken',
+		});
+		expect(await admin(() => getUser(t.db, acme, id))).toMatchObject({
+			email: 'mover@example.test',
+			displayName: null,
+		});
+		await user('elsewhere@example.test', beta);
+		expect(await change(id, { email: 'elsewhere@example.test' })).toEqual({ ok: true });
+	});
+
+	it('SEC-AUTH-07: a new password ends every session and link, and the user hears about it', async () => {
+		const id = await user('password@example.test');
+		await session(id);
+		await link(id);
+		const hash = await hashPassword('a password for this test only');
+		expect(await admin(() => setUserPassword(t.db, acme, id, hash, actor))).toEqual({
+			ok: true,
+			revoked: 1,
+		});
+		expect(
+			await t.as('vrata_idp', () => findPasswordLogin(t.db, acme, 'password@example.test')),
+		).toMatchObject({ hash });
+		expect(await links(id)).toBe(0);
+		expect(await events(id)).toEqual(['user.password_assigned', 'session.revoked']);
+		expect(await lastAudit(acme)).toMatchObject({
+			action: 'user.password_set',
+			outcome: 'success',
+			details: { revoked: 1 },
+		});
+		await expect(
+			admin(() => setUserPassword(t.db, acme, id, 'plain text', actor)),
+		).rejects.toThrow();
+	});
+
+	it('SEC-AUTH-12: confirming an address takes out whoever registered it before', async () => {
+		const id = await user('squatted@example.test');
+		const hash = await hashPassword('chosen by a stranger once');
+		const has = async () => (await admin(() => getUser(t.db, acme, id)))?.hasPassword;
+		await admin(() => setUserPassword(t.db, acme, id, hash, actor));
+		await session(id);
+		const confirmed = { email: 'squatted@example.test', emailVerified: true };
+		expect(await change(id, confirmed)).toEqual({ ok: true });
+		expect([await has(), await sessions(id)]).toEqual([false, 0]);
+		// Once it is confirmed, a change of the name or the address leaves the password alone.
+		await admin(() => setUserPassword(t.db, acme, id, hash, actor));
+		expect(await change(id, { ...confirmed, email: 'owner@example.test' })).toEqual({
+			ok: true,
+		});
+		expect(await has()).toBe(true);
+	});
+
+	it('SEC-DATA-05: the log says which credentials went with a confirmation', async () => {
+		const id = await user('logged@example.test');
+		const hash = await hashPassword('chosen by a stranger once');
+		await admin(() => setUserPassword(t.db, acme, id, hash, actor));
+		await change(id, { email: 'logged@example.test', emailVerified: true });
+		expect(await lastAudit(acme)).toMatchObject({
+			action: 'user.updated',
+			details: { changed: ['emailVerified'], removed: ['password'] },
+		});
+	});
+
+	it('SEC-AUTH-04: the word of an administrator does not prove an address', async () => {
+		const id = await user('vouched@example.test');
+		const proven = async () =>
+			(await t.as('vrata_worker', () => findMailRecipient(t.db, acme, id)))?.addressProven;
+		await change(id, { email: 'vouched@example.test', emailVerified: true });
+		expect(await proven()).toBe(false);
+		await t.pg.query(`update vrata.users set email_vouched = false where id = $1`, [id]);
+		expect(await proven()).toBe(true);
+		await change(id, { email: 'vouched@example.test', emailVerified: true, displayName: 'V' });
+		expect(await proven()).toBe(true);
+		const email = 'vouched-2@example.test';
+		await change(id, { email, emailVerified: true });
+		expect(await proven()).toBe(false);
+		// The link of a mail does prove it.
+		const token = await t.as('vrata_worker', () =>
+			mintEmailToken(t.db, acme, { userId: id, email }, 'reset_password'),
+		);
+		const hash = await hashPassword('a password for this test only');
+		const choose = () => Promise.resolve({ ok: true as const, hash });
+		await t.as('vrata_idp', () => completePasswordReset(t.db, acme, token, choose));
+		expect(await proven()).toBe(true);
+	});
+
+	it('SEC-ORG-04: changes nothing for who lost the right while the request was waiting', async () => {
+		const id = await user('waiting@example.test');
+		const forbidden = { ok: false, reason: 'forbidden' };
+		const hash = await hashPassword('a password for this test only');
+		const edit = { displayName: 'X', email: 'waiting@example.test', emailVerified: false };
+		const lost = { adminId: await user('former@example.test', await realmOf('system')) };
+		const owner: AvatarOwner = { type: 'user', id };
+		await admin(() =>
+			createClient(t.db, keyring, acme, { ...spec, clientId: 'waiting' }, actor),
+		);
+		for (const attempt of [
+			() => updateUser(t.db, acme, id, edit, lost),
+			() => setUserPassword(t.db, acme, id, hash, lost),
+			() => removeUserFactors(t.db, acme, id, lost),
+			() => setUserStatus(t.db, acme, id, 'disabled', lost),
+			() => revokeUserSessions(t.db, acme, id, lost),
+			() => setAvatar(t.db, acme, owner, null, lost),
+			() => setAvatar(t.db, acme, { type: 'realm' }, null, lost),
+			() => setAvatar(t.db, acme, { type: 'client', id: 'waiting' }, null, lost),
+			() => createClient(t.db, keyring, acme, { ...spec, clientId: 'late' }, lost),
+			() => updateClient(t.db, acme, 'waiting', spec, lost),
+			() => rotateClientSecret(t.db, keyring, acme, 'waiting', lost),
+		])
+			expect(await admin<unknown>(attempt)).toEqual(forbidden);
+		const input = { displayName: 'X', locale: 'en', registrationEnabled: true } as const;
+		expect(await admin(() => updateRealm(t.db, acme, 'acme', input, lost))).toBe(false);
+	});
+
+	it('lets somebody rename themselves and nobody else', async () => {
+		const system = await realmOf('system');
+		const [me, other] = [
+			await user('me@example.test', system),
+			await user('other@example.test', system),
+		];
+		const rename = (id: string, adminId: string) =>
+			admin(() => renameSelf(t.db, system, id, 'New', { adminId }));
+		expect(await rename(me, me)).toEqual({ ok: true });
+		expect(await rename(other, me)).toEqual({ ok: false, reason: 'forbidden' });
+	});
+
+	it('removes a second factor, with the failures that were counted for it', async () => {
+		const id = await user('factor@example.test');
+		await t.pg.query(
+			`insert into vrata.totp_credentials (realm_id, user_id, secret_enc, confirmed_at) values ($1, $2, '\\x00', now())`,
+			[acme, id],
+		);
+		await t.pg.query(
+			`insert into vrata.mfa_failures (realm_id, user_id, window_started_at, failures) values ($1, $2, now(), 5)`,
+			[acme, id],
+		);
+		expect((await admin(() => getUser(t.db, acme, id)))?.mfa).toBe(true);
+		expect(await admin(() => removeUserFactors(t.db, acme, id, actor))).toMatchObject({
+			ok: true,
+		});
+		expect((await admin(() => getUser(t.db, acme, id)))?.mfa).toBe(false);
+		expect(
+			await t.scalar(
+				`select count(*)::int as value from vrata.mfa_failures where user_id = $1`,
+				[id],
+			),
+		).toBe(0);
+	});
+
+	it('SEC-AUTH-11: nobody takes over an administrator: in `system` only the name changes', async () => {
+		const system = await t.scalar<string>(
+			`select id as value from vrata.realms where slug = 'system'`,
+		);
+		const id = await user('root@example.test', system);
+		const hash = await hashPassword('a password for this test only');
+		const forbidden = { ok: false, reason: 'forbidden' };
+		const same = { email: 'root@example.test', emailVerified: false };
+		expect(await change(id, { ...same, displayName: 'Root' }, system)).toEqual({ ok: true });
+		expect(await change(id, { ...same, email: 'mine@example.test' }, system)).toEqual(
+			forbidden,
+		);
+		expect(await change(id, { ...same, emailVerified: true }, system)).toEqual(forbidden);
+		expect(await admin(() => setUserPassword(t.db, system, id, hash, actor))).toEqual(
+			forbidden,
+		);
+		expect(await admin(() => removeUserFactors(t.db, system, id, actor))).toEqual(forbidden);
+		// The database itself refuses, whatever admin-api asks for.
+		expect(
+			await admin(() =>
+				t.pg.query(
+					`select vrata.set_user_password($1, $2, $3) as a, vrata.remove_user_factors($1, $2) as b,
+                  vrata.set_user_email($1, $2, 'mine@example.test', true) as c`,
+					[system, id, hash],
+				),
+			).then(({ rows }) => rows),
+		).toEqual([{ a: false, b: null, c: 'not_found' }]);
+	});
+
+	it('finds nobody of another organization', async () => {
+		const id = await user('hidden@example.test', beta);
+		const missing = { ok: false, reason: 'not_found' };
+		const hash = await hashPassword('a password for this test only');
+		expect(await change(id, {})).toEqual(missing);
+		expect(await admin(() => setUserPassword(t.db, acme, id, hash, actor))).toEqual(missing);
+		expect(await admin(() => removeUserFactors(t.db, acme, id, actor))).toEqual(missing);
+	});
+});
+
+describe('changing an organization (B3.1)', () => {
+	const input = { displayName: 'Acme 2', locale: 'cs', registrationEnabled: false } as const;
+
+	it('changes name, language and registration, keeps the rest, and tells the idp', async () => {
+		await t.pg.query(
+			`update vrata.realms set settings = '{"mfa":{"required":true},"registration":{"enabled":true}}' where id = $1`,
+			[acme],
+		);
+		expect(await admin(() => updateRealm(t.db, acme, 'acme', input, actor))).toBe(true);
+		const { rows } = await t.pg.query(
+			`select display_name, settings from vrata.realms where id = $1`,
+			[acme],
+		);
+		expect(rows).toEqual([
+			{
+				display_name: 'Acme 2',
+				settings: {
+					mfa: { required: true },
+					registration: { enabled: false },
+					locale: 'cs',
+				},
+			},
+		]);
+		expect(await lastAudit(acme)).toMatchObject({ action: 'realm.updated', details: input });
+		expect(
+			await t.scalar(
+				`select payload->>'slug' as value from vrata.domain_events where type = 'realm.changed' order by id desc limit 1`,
+			),
+		).toBe('acme');
+	});
+
+	it('leaves the realm of the administrators alone', async () => {
+		const system = await t.scalar<string>(
+			`select id as value from vrata.realms where slug = 'system'`,
+		);
+		expect(await admin(() => updateRealm(t.db, system, 'system', input, actor))).toBe(false);
 	});
 });

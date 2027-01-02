@@ -7,16 +7,35 @@ import {
 	clientCreateRequest,
 	clientUpdateRequest,
 	invitationCreateRequest,
-	memberUpdateRequest,
+	avatarUploadRequest,
+	ownProfileRequest,
 	pageQuery,
 	realmCreateRequest,
+	realmUpdateRequest,
+	roleCreateRequest,
+	roleOrderRequest,
+	rolesUpdateRequest,
+	roleUpdateRequest,
+	ROLE_PERMISSIONS,
+	userPasswordRequest,
 	userSearchQuery,
+	userUpdateRequest,
 	type ClientResponse,
-	type MemberRole,
 } from '@vrata/contracts/admin';
 import { base64url, createRemoteJWKSet, jwtVerify } from 'jose';
 import { mail, people, type Person } from './directory.ts';
 import { readJson, send } from './http.ts';
+import {
+	isBelow,
+	isGrantable,
+	labelsOf,
+	ownerRole,
+	replaceRoles,
+	rolesOf,
+	standingOf,
+	treeOf,
+} from './roles.ts';
+import { createAvatars, type ObjectStore } from '@vrata/storage';
 import { CONSOLE_CLIENT, SAMPLE_CLIENTS, SAMPLE_EVENTS, SAMPLE_PEOPLE } from './samples.ts';
 import { ORIGINS, PORTS, REALM_NAMES, REALMS } from './settings.ts';
 
@@ -46,21 +65,44 @@ for (const client of SAMPLE_CLIENTS) clients.get('default')?.set(client.clientId
 clients.get('system')?.set(CONSOLE_CLIENT.clientId, CONSOLE_CLIENT);
 
 const createdAt = '2026-10-01T08:00:00.000Z';
-const realms: { slug: string; displayName: string; createdAt: string }[] = REALMS.map((slug) => ({
+interface Realm {
+	readonly slug: string;
+	readonly createdAt: string;
+	displayName: string;
+	avatar: string | null;
+	locale: 'en' | (string & {});
+	registrationEnabled: boolean;
+}
+const realms: Realm[] = REALMS.map((slug) => ({
 	slug,
 	displayName: REALM_NAMES[slug],
 	createdAt,
+	avatar: null,
+	locale: 'en',
+	registrationEnabled: true,
 }));
+
+const files = new Map<string, Uint8Array>();
+const store: ObjectStore = {
+	put: (key, bytes) => Promise.resolve(void files.set(key, bytes)),
+	get: (key) => Promise.resolve(files.get(key)),
+	delete: (key) => Promise.resolve(void files.delete(key)),
+	close: () => Promise.resolve(),
+};
+/** The pictures of every realm together: nothing here depends on which one it is. */
+const PICTURES = crypto.randomUUID();
+const avatars = createAvatars(store);
+const readPicture = (name: string) => avatars.read(PICTURES, name);
 interface Member {
 	readonly realm: string;
 	readonly person: Person;
-	role: MemberRole;
+	roles: readonly string[];
 }
 interface Invitation {
 	readonly id: string;
 	readonly realm: string;
 	readonly email: string;
-	readonly role: MemberRole;
+	readonly role: string;
 	readonly invitedBy: string;
 	readonly createdAt: string;
 	readonly expiresAt: string;
@@ -68,38 +110,99 @@ interface Invitation {
 let members: Member[] = [];
 let invitations: Invitation[] = [];
 
-/** As an operator, or as a member of this organization (ADR-0024). */
+const memberOf = (person: Person, realm?: string) =>
+	members.find((one) => one.realm === realm && one.person === person);
+const standing = (person: Person, realm: string) =>
+	standingOf(realm, memberOf(person, realm)?.roles ?? [], person.role === 'admin');
+
+/** As an operator, or as a member of this organization (ADR-0024, ADR-0026). */
 function permissionsOf(person: Person, realm?: string): readonly string[] {
-	const operator = person.role === undefined ? [] : ['read', 'write'];
-	const role = members.find((one) => one.realm === realm && one.person === person)?.role;
-	const member = role === undefined ? [] : ['read', 'write', 'manage_members'];
-	return [
-		...new Set([
-			...operator.slice(0, person.role === 'admin' ? 2 : 1),
-			...member.slice(0, role === 'owner' ? 3 : role === 'admin' ? 2 : 1),
-		]),
-	];
+	const operator =
+		person.role === undefined
+			? []
+			: [
+					...['read', 'view_users', 'view_audit'],
+					...(person.role === 'admin'
+						? ROLE_PERMISSIONS.filter(
+								(one) => one !== 'manage_members' && one !== 'manage_roles',
+							)
+						: []),
+				];
+	const member = memberOf(person, realm);
+	const own =
+		member === undefined || realm === undefined
+			? []
+			: ['read', ...standingOf(realm, member.roles, false).permissions];
+	return [...new Set([...operator, ...own])];
 }
-const realmBody = (realm: (typeof realms)[number], person: Person) => ({
-	...realm,
-	role: members.find((one) => one.realm === realm.slug && one.person === person)?.role ?? null,
-	permissions: permissionsOf(person, realm.slug),
-});
+const realmBody = (realm: Realm, person: Person) => {
+	const member = memberOf(person, realm.slug);
+	return {
+		...realm,
+		roles: member === undefined ? null : labelsOf(realm.slug, member.roles),
+		permissions: permissionsOf(person, realm.slug),
+		rolePermissions:
+			person.role === 'admin'
+				? ROLE_PERMISSIONS
+				: [...standing(person, realm.slug).permissions],
+	};
+};
 const accountBody = (one: Person) => ({
 	...userBody(one),
 	hasPassword: one.password !== undefined,
 	mfa: one.totp !== undefined,
+	roles: one.realm === 'system' ? [] : labelsOf(one.realm, one.roles),
 });
 
-function changeMember(realm: string, userId: string, role: MemberRole | undefined) {
+function changeMember(realm: string, admin: Person, userId: string, roles?: readonly string[]) {
 	const before = members.find((one) => one.realm === realm && one.person.id === userId);
 	if (before === undefined) throw new Refused(404, 'not_found');
-	const owners = members.filter((one) => one.realm === realm && one.role === 'owner');
-	if (role !== 'owner' && owners.length === 1 && owners[0] === before)
+	const own = standing(admin, realm);
+	const leaving = before.person === admin && roles === undefined;
+	const added = (roles ?? []).filter((id) => !before.roles.includes(id));
+	if (
+		!leaving &&
+		(!isBelow(realm, own, before.person === admin ? [] : before.roles) ||
+			!added.every((id) => isGrantable(realm, own, id)))
+	)
+		throw new Refused(403, 'forbidden');
+	const owner = ownerRole(realm);
+	const owners = members.filter((one) => one.realm === realm && one.roles.includes(owner));
+	if (roles?.includes(owner) !== true && owners.length === 1 && owners[0] === before)
 		throw new Refused(409, 'conflict');
-	if (role === undefined) members = members.filter((one) => one !== before);
-	else before.role = role;
+	if (roles === undefined) members = members.filter((one) => one !== before);
+	else before.roles = roles;
 	return { result: 'done' };
+}
+
+/** Stores the picture, or removes it, and returns what stands in `avatar` from now on. */
+async function changePicture(
+	realm: string,
+	method: string,
+	body: unknown,
+	set: (avatar: string | null) => void,
+) {
+	if (method === 'DELETE') {
+		set(null);
+		return { avatar: null };
+	}
+	const { image } = avatarUploadRequest.parse(body);
+	const name = await avatars.save(PICTURES, new Uint8Array(Buffer.from(image, 'base64')));
+	if (name === undefined) throw new Refused(400, 'invalid_request');
+	set(`${realm}/${name}`);
+	return { avatar: `${realm}/${name}` };
+}
+
+function changeRoles(
+	realm: string,
+	admin: Person,
+	next: Parameters<typeof replaceRoles>[2],
+	id: string,
+) {
+	const result = replaceRoles(realm, standing(admin, realm), next);
+	if (result === undefined) throw new Refused(409, 'conflict');
+	if (!result) throw new Refused(403, 'forbidden');
+	return { id };
 }
 
 function invitationsOf(person: Person, method: string, id: string, answer: string | undefined) {
@@ -111,7 +214,7 @@ function invitationsOf(person: Person, method: string, id: string, answer: strin
 				slug: one.realm,
 				displayName: realms.find(({ slug }) => slug === one.realm)?.displayName ?? '',
 			},
-			role: one.role,
+			role: labelsOf(one.realm, [one.role])[0],
 			invitedBy: one.invitedBy,
 			expiresAt: one.expiresAt,
 		}));
@@ -121,9 +224,11 @@ function invitationsOf(person: Person, method: string, id: string, answer: strin
 	if (invitation === undefined || method !== 'POST') throw new Refused(404, 'not_found');
 	invitations = invitations.filter((one) => one !== invitation);
 	const { realm, role } = invitation;
-	if (answer === 'accept') members.push({ realm, person, role });
+	if (answer === 'accept') members.push({ realm, person, roles: [role] });
 	return { realm };
 }
+
+const usersOf = (realm: string) => people.filter((one) => one.realm === realm);
 
 const audit: { realm: string; event: Record<string, unknown> & { id: string; action: string } }[] =
 	[];
@@ -199,6 +304,7 @@ const userBody = (one: Person) => ({
 	email: one.email,
 	emailVerified: one.verified,
 	displayName: one.name,
+	avatar: one.avatar,
 	status: one.disabled ? 'disabled' : 'active',
 	createdAt: one.createdAt,
 	lastLoginAt: one.lastLoginAt,
@@ -218,7 +324,12 @@ async function handle(
 		.split('/')
 		.map(decodeURIComponent);
 	if (version !== 'v1') throw new Refused(404, 'not_found');
+	if (first === 'me' && realm === 'avatar')
+		return changePicture('system', method, body, (avatar) => {
+			admin.avatar = avatar;
+		});
 	if (first === 'me') {
+		if (write) admin.name = ownProfileRequest.parse(body).displayName;
 		const roles = admin.role === undefined ? [] : [admin.role];
 		const permissions = [...permissionsOf(admin), 'create_realms'];
 		return { sub: admin.id, roles, permissions, mfa, account: accountBody(admin) };
@@ -231,14 +342,23 @@ async function handle(
 				.map((one) => realmBody(one, admin));
 			return { items, next: null };
 		}
-		const { slug, displayName } = realmCreateRequest.parse(body);
+		const { slug, displayName, locale, registrationEnabled } = realmCreateRequest.parse(body);
 		if (clients.has(slug)) throw new Refused(409, 'conflict');
-		const owned = members.filter((one) => one.person === admin && one.role === 'owner');
+		const owned = members.filter(
+			(one) => one.person === admin && one.roles.includes(ownerRole(one.realm)),
+		);
 		if (admin.role !== 'admin' && owned.length >= 3) throw new Refused(429, 'too_many');
-		const created = { slug, displayName, createdAt: now() };
+		const created = {
+			slug,
+			displayName,
+			locale,
+			registrationEnabled,
+			avatar: null,
+			createdAt: now(),
+		};
 		realms.push(created);
 		clients.set(slug, new Map());
-		members.push({ realm: slug, person: admin, role: 'owner' });
+		members.push({ realm: slug, person: admin, roles: [ownerRole(slug)] });
 		record(slug, admin, 'realm.created', 'realm', slug);
 		return realmBody(created, admin);
 	}
@@ -246,32 +366,115 @@ async function handle(
 	const may = permissionsOf(admin, realm);
 	if (first !== 'realms' || list === undefined || !may.includes('read'))
 		throw new Refused(404, 'not_found');
-	if (kind === undefined && !write) {
-		const found = realms.find(({ slug }) => slug === realm);
-		if (found !== undefined) return realmBody(found, admin);
+	const found = realms.find(({ slug }) => slug === realm);
+	if (found === undefined) throw new Refused(404, 'not_found');
+	if (kind === undefined && !write) return realmBody(found, admin);
+	if (kind === 'leave' && write) return changeMember(realm, admin, admin.id);
+	const need = (permission: string) => {
+		if (!may.includes(permission)) throw new Refused(403, 'forbidden');
+	};
+	if (write) {
+		const credentials = kind === 'users' && (action === 'password' || action === 'mfa');
+		need(
+			{
+				members: 'manage_members',
+				invitations: 'manage_members',
+				roles: 'manage_roles',
+				'role-order': 'manage_roles',
+				clients: 'manage_applications',
+				users: credentials ? 'manage_credentials' : 'manage_users',
+			}[kind ?? ''] ?? 'manage_organization',
+		);
 	}
-	if (kind === 'leave' && write) return changeMember(realm, admin.id, undefined);
-	const managing = kind === 'members' || kind === 'invitations';
-	if (write && !may.includes(managing ? 'manage_members' : 'write'))
-		throw new Refused(403, 'forbidden');
+	if (kind === undefined) {
+		Object.assign(found, realmUpdateRequest.parse(body));
+		record(realm, admin, 'realm.updated', 'realm', realm);
+		return realmBody(found, admin);
+	}
+	if (kind === 'avatar')
+		return changePicture(realm, method, body, (avatar) => {
+			found.avatar = avatar;
+		});
+	if (kind === 'role-order') {
+		const { moved, roles } = roleOrderRequest.parse(body);
+		const stored = rolesOf(realm);
+		const next = roles.flatMap(({ id: key, parentId }) => {
+			const role = stored.find((one) => one.id === key);
+			return role === undefined ? [] : [{ ...role, parentId }];
+		});
+		if (next.length !== stored.length) throw new Refused(409, 'conflict');
+		const result = changeRoles(realm, admin, next, moved);
+		record(realm, admin, 'role.moved', 'role', moved);
+		return result;
+	}
+	if (kind === 'roles') {
+		const stored = treeOf(rolesOf(realm)).order;
+		if (!write) {
+			const own = standing(admin, realm);
+			const people = (key: string, held: readonly (readonly string[])[]) =>
+				held.filter((ids) => ids.includes(key)).length;
+			const items = stored.map((role) => ({
+				...role,
+				members: people(
+					role.id,
+					members.filter((one) => one.realm === realm).map((one) => one.roles),
+				),
+				users: people(
+					role.id,
+					usersOf(realm).map((one) => one.roles),
+				),
+				// The real answer does not have it.
+				position: undefined,
+				below: isBelow(realm, own, [role.id]),
+				grantable: isGrantable(realm, own, role.id),
+			}));
+			return { items, next: null };
+		}
+		if (id === undefined) {
+			const created = { ...roleCreateRequest.parse(body), id: crypto.randomUUID() };
+			const next = [...stored, { ...created, parentId: null, position: 0, isOwner: false }];
+			const result = changeRoles(realm, admin, next, created.id);
+			record(realm, admin, 'role.created', 'role', created.id);
+			return result;
+		}
+		const role = stored.find((one) => one.id === id);
+		if (role === undefined) throw new Refused(404, 'not_found');
+		if (role.isOwner) throw new Refused(409, 'conflict');
+		if (method === 'DELETE') {
+			const next = stored
+				.filter((one) => one !== role)
+				.map((one) => (one.parentId === id ? { ...one, parentId: role.parentId } : one));
+			const result = changeRoles(realm, admin, next, id);
+			for (const one of members) one.roles = one.roles.filter((key) => key !== id);
+			for (const one of people) one.roles = one.roles.filter((key) => key !== id);
+			record(realm, admin, 'role.deleted', 'role', id);
+			return result;
+		}
+		const spec = roleUpdateRequest.parse(body);
+		const next = stored.map((one) => (one === role ? { ...one, ...spec } : one));
+		const result = changeRoles(realm, admin, next, id);
+		record(realm, admin, 'role.updated', 'role', id);
+		return result;
+	}
 	const query = Object.fromEntries(url.searchParams);
 
 	if (kind === 'members') {
 		if (id === undefined) {
 			const items = members
 				.filter((one) => one.realm === realm)
-				.map(({ person, role }) => ({
+				.map(({ person, roles }) => ({
 					userId: person.id,
 					email: person.email,
 					displayName: person.name,
-					role,
+					avatar: person.avatar,
+					roles: labelsOf(realm, roles),
 					joinedAt: createdAt,
 				}));
 			return { items, next: null };
 		}
-		const role = method === 'PUT' ? memberUpdateRequest.parse(body).role : undefined;
-		const result = changeMember(realm, id, role);
-		const name = role === undefined ? 'member.removed' : 'member.role_changed';
+		const roles = method === 'PUT' ? rolesUpdateRequest.parse(body).roles : undefined;
+		const result = changeMember(realm, admin, id, roles);
+		const name = roles === undefined ? 'member.removed' : 'member.role_changed';
 		record(realm, admin, name, 'member', id);
 		return result;
 	}
@@ -281,7 +484,7 @@ async function handle(
 		const show = ({ id: key, email, role, createdAt: at, expiresAt }: Invitation) => ({
 			id: key,
 			email,
-			role,
+			role: labelsOf(realm, [role])[0] ?? null,
 			createdAt: at,
 			expiresAt,
 		});
@@ -294,6 +497,8 @@ async function handle(
 		const email = input.email.toLowerCase();
 		if (members.some((one) => one.realm === realm && one.person.email === email))
 			throw new Refused(409, 'conflict');
+		if (!isGrantable(realm, standing(admin, realm), input.role))
+			throw new Refused(403, 'forbidden');
 		const invitation: Invitation = {
 			id: crypto.randomUUID(),
 			realm,
@@ -319,7 +524,7 @@ async function handle(
 			const input = clientCreateRequest.parse(body);
 			const { clientId } = input;
 			if (list.has(clientId)) throw new Refused(409, 'conflict');
-			const client = { ...input, createdAt: now(), updatedAt: now() };
+			const client = { ...input, avatar: null, createdAt: now(), updatedAt: now() };
 			list.set(clientId, client);
 			record(realm, admin, 'client.created', 'client', clientId);
 			return { client, clientSecret: newSecret() };
@@ -330,6 +535,10 @@ async function handle(
 			record(realm, admin, 'client.secret_rotated', 'client', id);
 			return { clientSecret: newSecret() };
 		}
+		if (action === 'avatar')
+			return changePicture(realm, method, body, (avatar) => {
+				list.set(id, { ...client, avatar });
+			});
 		if (method === 'GET') return client;
 		if (action !== undefined) throw new Refused(404, 'not_found');
 		const updated = { ...client, ...clientUpdateRequest.parse(body), updatedAt: now() };
@@ -338,7 +547,8 @@ async function handle(
 		return updated;
 	}
 	if (kind === 'users') {
-		const users = people.filter((one) => one.realm === realm);
+		if (!write) need('view_users');
+		const users = usersOf(realm);
 		if (id === undefined) {
 			const { email = '', limit, after } = userSearchQuery.parse(query);
 			const items = users.filter((one) => one.email.startsWith(email.toLowerCase()));
@@ -347,6 +557,48 @@ async function handle(
 		const user = users.find((one) => one.id === id);
 		if (user === undefined) throw new Refused(404, 'not_found');
 		if (method === 'GET') return accountBody(user);
+		if (!isBelow(realm, standing(admin, realm), user.roles))
+			throw new Refused(403, 'forbidden');
+		if (action === 'avatar')
+			return changePicture(realm, method, body, (avatar) => {
+				user.avatar = avatar;
+				record(realm, admin, 'user.avatar_changed', 'user', id);
+			});
+		if (action === undefined) {
+			const input = userUpdateRequest.parse(body);
+			const email = input.email?.toLowerCase() ?? user.email;
+			if (users.some((one) => one !== user && one.email === email))
+				throw new Refused(409, 'conflict');
+			Object.assign(user, {
+				name: input.displayName,
+				email,
+				verified: input.emailVerified ?? user.verified,
+			});
+			record(realm, admin, 'user.updated', 'user', id);
+			return accountBody(user);
+		}
+		if (action === 'roles') {
+			const { roles } = rolesUpdateRequest.parse(body);
+			const own = standing(admin, realm);
+			const added = roles.filter((key) => !user.roles.includes(key));
+			if (!added.every((key) => isGrantable(realm, own, key) && key !== ownerRole(realm)))
+				throw new Refused(403, 'forbidden');
+			user.roles = roles;
+			record(realm, admin, 'user.roles_changed', 'user', id);
+			return { result: 'done' };
+		}
+		if (action === 'password') {
+			const { password } = userPasswordRequest.parse(body);
+			if (password.length < 15) throw new Refused(422, 'weak_password');
+			user.password = password;
+			record(realm, admin, 'user.password_set', 'user', id);
+			return { revoked: 1 };
+		}
+		if (action === 'mfa') {
+			user.totp = undefined;
+			record(realm, admin, 'user.mfa_removed', 'user', id);
+			return { revoked: 1 };
+		}
 		if (action !== 'revoke-sessions') user.disabled = action === 'disable';
 		const names = {
 			disable: 'user.disabled',
@@ -359,6 +611,7 @@ async function handle(
 		return { revoked: 1 };
 	}
 	if (kind === 'audit') {
+		need('view_audit');
 		const filter = auditQuery.parse(query);
 		const items = audit
 			.filter((entry) => entry.realm === realm)
@@ -376,6 +629,22 @@ export function createAdminApi(): Server {
 	return createServer((request, response) => {
 		const { method = 'GET', headers } = request;
 		const url = new URL(request.url ?? '/', 'http://admin-api.internal');
+		const picture = /^\/v1\/avatars\/[^/]+\/([^/]+)$/.exec(url.pathname)?.[1];
+		if (picture !== undefined) {
+			authenticate(headers.authorization)
+				.then(() => readPicture(picture))
+				.then((file) => {
+					if (file === undefined) send(response, 404, { error: 'not_found' });
+					else
+						response
+							.writeHead(200, { 'Content-Type': file.contentType })
+							.end(file.bytes);
+				})
+				.catch(() => {
+					send(response, 401, { error: 'unauthorized' });
+				});
+			return;
+		}
 		(method === 'GET' || method === 'DELETE' ? Promise.resolve(undefined) : readJson(request))
 			.then((body) => handle(method, url, headers.authorization, body))
 			.then((body) => {

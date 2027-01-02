@@ -310,7 +310,9 @@ describe('SEC-AUTH-06: e-mail tokens', () => {
 	});
 
 	const mint = (purpose: 'verify_email' | 'reset_password', now?: Date) =>
-		t.as('vrata_worker', () => mintEmailToken(t.db, realmId, userId, purpose, now));
+		t.as('vrata_worker', () =>
+			mintEmailToken(t.db, realmId, { userId, email: 'Tokens@example.test' }, purpose, now),
+		);
 	const redeem = (token: string, purpose: 'verify_email' | 'reset_password', now?: Date) =>
 		t.as('vrata_idp', () => redeemEmailToken(t.db, realmId, token, purpose, now));
 
@@ -334,6 +336,19 @@ describe('SEC-AUTH-06: e-mail tokens', () => {
 		expect(await redeem(token, 'reset_password')).toEqual({ ok: false });
 		expect(await redeem(token, 'verify_email')).toEqual({ ok: true, userId });
 		expect(await redeem(token, 'verify_email')).toEqual({ ok: false });
+	});
+
+	it('SEC-AUTH-06: a link that went to an address the user no longer has does nothing', async () => {
+		const token = await mint('reset_password');
+		const change = (email: string) =>
+			t.pg.query(`update vrata.users set email = $2 where id = $1`, [userId, email]);
+		await change('new@example.test');
+		expect(await redeem(token, 'reset_password')).toEqual({ ok: false });
+		await change('tokens@example.test');
+		expect(await redeem(await mint('reset_password'), 'reset_password')).toEqual({
+			ok: true,
+			userId,
+		});
 	});
 
 	it('a new token invalidates the older one of the same purpose', async () => {
@@ -368,7 +383,14 @@ describe('SEC-AUTH-06: e-mail tokens', () => {
 
 	it('the idp cannot mint tokens', async () => {
 		await expect(
-			t.as('vrata_idp', () => mintEmailToken(t.db, realmId, userId, 'verify_email')),
+			t.as('vrata_idp', () =>
+				mintEmailToken(
+					t.db,
+					realmId,
+					{ userId, email: 'tokens@example.test' },
+					'verify_email',
+				),
+			),
 		).rejects.toMatchObject({
 			cause: { message: expect.stringMatching(/^permission denied/) as unknown },
 		});
