@@ -141,6 +141,10 @@ const realmBody = (realm: Realm, person: Person) => {
 		...realm,
 		roles: member === undefined ? null : labelsOf(realm.slug, member.roles),
 		permissions: permissionsOf(person, realm.slug),
+		rolePermissions:
+			person.role === 'admin'
+				? ROLE_PERMISSIONS
+				: [...standing(person, realm.slug).permissions],
 	};
 };
 const accountBody = (one: Person) => ({

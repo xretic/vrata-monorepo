@@ -156,7 +156,8 @@ export function httpAdminApi({ baseUrl, accessToken, onUnauthorized }: HttpAdmin
 		updateRealm: (realm, input) =>
 			call(realms(realm), realmResponse, { method: 'PUT', body: input }),
 		// Roles are in the order of the tree, and never more than one page.
-		listRoles: (realm) => call(realms(realm, 'roles'), pageOf(roleResponse)),
+		listRoles: (realm, about) =>
+			call(realms(realm, 'roles'), pageOf(roleResponse), { query: { about } }),
 		createRole: (realm, input) =>
 			call(realms(realm, 'roles'), roleChangedResponse, { method: 'POST', body: input }),
 		updateRole: (realm, roleId, input) =>

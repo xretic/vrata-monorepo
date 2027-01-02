@@ -5,7 +5,7 @@
 
 import type { DomainEventInput } from '@vrata/contracts/events';
 import type { RolePermission } from '@vrata/domain';
-import { and, asc, eq, gt, inArray, isNotNull, sql } from 'drizzle-orm';
+import { and, asc, eq, gt, isNotNull, sql } from 'drizzle-orm';
 import {
 	passwordCredentials,
 	realmInvitations,
@@ -18,7 +18,14 @@ import type { AuditEventInput, Database } from './audit.js';
 import type { AdminActor } from './client-admin.js';
 import { withdrawInvitations } from './members.js';
 import { withEvents, type Change } from './outbox.js';
-import { labelsOf, loadRoleTree, mayChange, rolesOfPerson, type RoleLabel } from './role-tree.js';
+import {
+	labelsOf,
+	loadRoleTree,
+	lockUsers,
+	mayChange,
+	rolesOfPerson,
+	type RoleLabel,
+} from './role-tree.js';
 
 export interface UserSummary {
 	readonly id: string;
@@ -229,13 +236,7 @@ function changeUser<Result extends { readonly ok: boolean } = UserCommandResult>
 			audit: audit(realmId, userId, action, actor, 'failure', { reason: result.reason }),
 			events: [],
 		});
-		// Two administrators who change each other take the same way: both rows, in one order.
-		const locked = await tx
-			.select({ id: users.id, realmId: users.realmId })
-			.from(users)
-			.where(inArray(users.id, [actor.adminId, userId]))
-			.orderBy(asc(users.id))
-			.for('update');
+		const locked = await lockUsers(tx, actor.adminId, userId);
 		if (!locked.some((row) => row.id === userId.toLowerCase() && row.realmId === realmId))
 			return refuse({ ok: false, reason: 'not_found' } as const);
 		const allowed =
@@ -308,6 +309,20 @@ export async function revokeUserSessions(
 	);
 }
 
+/** What somebody can sign in with. */
+async function credentialsOf(
+	tx: Database,
+	realmId: string,
+	userId: string,
+): Promise<readonly ('password' | 'totp')[]> {
+	const has = (table: typeof passwordCredentials | typeof totpCredentials) =>
+		tx.$count(table, and(eq(table.realmId, realmId), eq(table.userId, userId)));
+	return [
+		...((await has(passwordCredentials)) > 0 ? (['password'] as const) : []),
+		...((await has(totpCredentials)) > 0 ? (['totp'] as const) : []),
+	];
+}
+
 export type UpdateUserResult =
 	{ readonly ok: true } | UserRefusal | { readonly ok: false; readonly reason: 'email_taken' };
 
@@ -350,6 +365,8 @@ export async function updateUser(
 				!(await mayChange(tx, realmId, actor.adminId, 'manage_credentials', userId))
 			)
 				return refuse({ ok: false, reason: 'forbidden' });
+			const held =
+				before.emailVerifiedAt === null ? await credentialsOf(tx, realmId, userId) : [];
 			if (changesEmail) {
 				const [row] = await tx
 					.select({
@@ -367,6 +384,8 @@ export async function updateUser(
 			// SEC-AUTH-12: until now somebody else may have been in this account (vrata.set_user_email).
 			const nowConfirmed = before.emailVerifiedAt === null && input.emailVerified;
 			const ends = newAddress || nowConfirmed;
+			// The function removes these with the confirmation; the log has to say so (SEC-DATA-05).
+			const lost = nowConfirmed ? held : [];
 			if (ends) await revoke(tx, realmId, userId);
 			return done(
 				{ ok: true },
@@ -379,6 +398,7 @@ export async function updateUser(
 							? []
 							: ['emailVerified']),
 					],
+					...(lost.length === 0 ? {} : { removed: lost }),
 				},
 				ends ? [signedOut(userId)] : [],
 			);

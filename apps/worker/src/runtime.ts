@@ -73,7 +73,7 @@ export function createWorkerRuntime(
 		findInvitation: (realmId, invitationId) => findInvitationMail(db, realmId, invitationId),
 		findRecipient: (realmId, userId) => findMailRecipient(db, realmId, userId),
 		findLinkPages: (realmId, clientId) => findEmailLinkPages(db, realmId, clientId),
-		mintToken: (realmId, userId, purpose) => mintEmailToken(db, realmId, userId, purpose),
+		mintToken: (realmId, to, purpose) => mintEmailToken(db, realmId, to, purpose),
 	});
 	const realmChanges = realmChangesSubscriber({
 		logger,

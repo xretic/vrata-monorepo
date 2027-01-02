@@ -1949,6 +1949,19 @@
               "type": "string",
               "pattern": "^[a-z0-9][a-z0-9-]{0,62}$"
             }
+          },
+          {
+            "name": "about",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": "team",
+              "type": "string",
+              "enum": [
+                "team",
+                "users"
+              ]
+            }
           }
         ],
         "responses": {
@@ -3842,6 +3855,12 @@
             "items": {
               "type": "string"
             }
+          },
+          "rolePermissions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         },
         "required": [
@@ -3852,7 +3871,8 @@
           "roles",
           "locale",
           "registrationEnabled",
-          "permissions"
+          "permissions",
+          "rolePermissions"
         ]
       },
       "RealmCreate": {
@@ -4022,6 +4042,12 @@
                   "items": {
                     "type": "string"
                   }
+                },
+                "rolePermissions": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
                 }
               },
               "required": [
@@ -4032,7 +4058,8 @@
                 "roles",
                 "locale",
                 "registrationEnabled",
-                "permissions"
+                "permissions",
+                "rolePermissions"
               ]
             }
           },

@@ -27,13 +27,13 @@ export interface RoleFormProps {
 	readonly roles: readonly Role[];
 	readonly role: Role;
 	readonly canManage: boolean;
-	/** What the person may do: nobody gives a permission that they lack. */
-	readonly rights: readonly string[];
+	/** What the person may put into a role: nobody gives a permission that they lack. */
+	readonly givable: readonly string[];
 	readonly onDeleted: () => void;
 }
 
 /** Name, colour and permissions of one role or group. Give it a key: it starts anew for another role. */
-export function RoleForm({ realm, roles, role, canManage, rights, onDeleted }: RoleFormProps) {
+export function RoleForm({ realm, roles, role, canManage, givable, onDeleted }: RoleFormProps) {
 	const t = useTranslations('roleEditor');
 	const common = useTranslations('common');
 	const router = useRouter();
@@ -147,7 +147,7 @@ export function RoleForm({ realm, roles, role, canManage, rights, onDeleted }: R
 										disabled={
 											readOnly ||
 											(included && !own) ||
-											(!own && !rights.includes(permission))
+											(!own && !givable.includes(permission))
 										}
 										onChange={() => {
 											toggle(permission);

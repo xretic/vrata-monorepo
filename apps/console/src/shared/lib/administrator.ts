@@ -17,6 +17,8 @@ export interface OpenRealm {
 	readonly roles: readonly RoleLabel[] | null;
 	/** Changes are among them only after a sign-in with a second factor. */
 	readonly rights: readonly Right[];
+	/** What they may put into a role. An operator who is also in the team may do more than they can pass on. */
+	readonly rolePermissions: readonly string[];
 	readonly locale: RealmResponse['locale'];
 	readonly registrationEnabled: boolean;
 }

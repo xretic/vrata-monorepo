@@ -257,8 +257,8 @@ export function fakeServices() {
 			record('updateRealm', [realmId, slug, input], actor);
 			return Promise.resolve(true);
 		},
-		listRoles: (realmId, adminId) => {
-			record('listRoles', [realmId, adminId]);
+		listRoles: (realmId, adminId, about) => {
+			record('listRoles', [realmId, adminId, about]);
 			return Promise.resolve([listed]);
 		},
 		createRole: (realmId, input, actor) => {

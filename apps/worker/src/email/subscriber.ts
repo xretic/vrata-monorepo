@@ -66,7 +66,12 @@ export interface EmailDeps {
 	/** VRATA_PUBLIC_CONSOLE_URL: where invitations are answered. */
 	readonly publicConsoleUrl: string;
 	findRecipient(realmId: string, userId: string): Promise<MailRecipient | undefined>;
-	mintToken(realmId: string, userId: string, purpose: EmailTokenPurpose): Promise<string>;
+	/** `email`: where this mail goes, or the link could reach somebody who no longer has the account. */
+	mintToken(
+		realmId: string,
+		to: { readonly userId: string; readonly email: string },
+		purpose: EmailTokenPurpose,
+	): Promise<string>;
 	/** Pages that an administrator registered for a site of the realm (SEC-API-06). */
 	findLinkPages(realmId: string, clientId: string): Promise<EmailLinkPages | undefined>;
 	/** Undefined when the invitation is not open any more. */
@@ -157,7 +162,7 @@ export function emailSubscriber(deps: EmailDeps): EventSubscriber {
 		event: DispatchedEvent,
 		rule: MailRule,
 		userId: string,
-		{ realm }: MailRecipient,
+		{ realm, email }: MailRecipient,
 		clientId: string | undefined,
 	): Promise<MailContent | undefined> {
 		const { locale } = realmSettings.parse(realm.settings);
@@ -174,7 +179,7 @@ export function emailSubscriber(deps: EmailDeps): EventSubscriber {
 		if (rule.link === undefined || action === undefined) return content;
 		const link = await linkFor(rule.link, realm, clientId);
 		if (link === undefined) return undefined;
-		const url = link(await deps.mintToken(realm.id, userId, rule.link.purpose));
+		const url = link(await deps.mintToken(realm.id, { userId, email }, rule.link.purpose));
 		return { ...content, action: { label: action, url, fallback: language.fallback } };
 	}
 

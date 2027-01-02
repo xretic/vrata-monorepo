@@ -32,7 +32,8 @@ cannot be changed, moved or deleted. Owners manage each other. The last active o
 - Only what stands **below** the own highest role can be changed, moved, deleted, given or taken; only people whose
   highest role is below can be managed. That holds for users of a site with roles too.
 - Nobody passes on a permission that they lack, by any way: in a role, by giving it, or by moving one role into another.
-- Nothing at the own height or above changes, also not what it includes.
+- Nothing at the own height or above changes, also not what it includes. That holds for names too, because sites read
+  them: nobody puts another role into their own one or renames one that is in there.
 
 A change is made on the whole tree, and the result is compared with what was before (`mayRearrange` in
 `packages/domain`). So there is one rule and not one per button, and a property test runs sequences of changes against it.

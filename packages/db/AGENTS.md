@@ -71,7 +71,7 @@ codes used in parallel, two relays. A new lock or "exactly once" rule needs a te
   delivers only the event in hand again; at least once, a delivery over 30 s counts as failed,
   exponential backoff in `next_attempt_at`, dead after `maxAttempts`, counted in `dead`. The maintenance queue
   (B1.18) schedules it in the worker.
-- `mintEmailToken` (worker) / `redeemEmailToken` (idp) (SEC-AUTH-06): hash-only storage,
+- `mintEmailToken` (worker) / `redeemEmailToken` (idp) (SEC-AUTH-06): hash-only storage, bound to the address the mail goes to,
   newest token wins (minting for one user is serialised), single-use redemption in one UPDATE.
   `completePasswordReset` voids the user's other reset links (`voidEmailTokens`).
 - `putConsoleClient` (not exported: only `src/console-client.ts` uses it): the `console` client of the

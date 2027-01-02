@@ -46,6 +46,7 @@ const PAGES = {
 function setup(overrides: Overrides = {}) {
 	const mails: OutgoingMail[] = [];
 	const minted: string[] = [];
+	const addressed: string[] = [];
 	const asked: string[] = [];
 	const keys: string[] = [];
 	const counts: string[] = [];
@@ -118,7 +119,8 @@ function setup(overrides: Overrides = {}) {
 							...overrides.recipient,
 						},
 			),
-		mintToken: (_realm, _user, purpose) => {
+		mintToken: (_realm, to, purpose) => {
+			addressed.push(to.email);
 			const token = randomToken();
 			minted.push(`${purpose}:${token}`);
 			return Promise.resolve(token);
@@ -129,7 +131,17 @@ function setup(overrides: Overrides = {}) {
 		},
 		now: () => NOW,
 	});
-	return { keys, looked, subscriber, mails, minted, asked, counts, log: () => log.join('') };
+	return {
+		keys,
+		addressed,
+		looked,
+		subscriber,
+		mails,
+		minted,
+		asked,
+		counts,
+		log: () => log.join(''),
+	};
 }
 
 describe('mails with a one-time link', () => {
@@ -139,13 +151,15 @@ describe('mails with a one-time link', () => {
 	])(
 		'SEC-AUTH-06: %s mints a token and puts it only into the mail',
 		async (type, purpose, page) => {
-			const { subscriber, mails, minted, log, counts } = setup({ slug: 'system' });
+			const { addressed, subscriber, mails, minted, log, counts } = setup({ slug: 'system' });
 			await subscriber.handle(event(type), never);
 			expect(minted).toHaveLength(1);
 			const token = minted[0]?.replace(`${purpose}:`, '') ?? '';
 			const link = `https://auth.example.test/realms/system/account/${page}#token=${token}`;
 			expect(mails).toHaveLength(1);
 			expect(mails[0]?.to).toBe('ada@example.test');
+			// SEC-AUTH-06: the token is good for that address only.
+			expect(addressed).toEqual(['ada@example.test']);
 			expect(mails[0]?.html).toContain(`href="${link}"`);
 			expect(mails[0]?.text).toContain(link);
 			expect(mails[0]?.subject).not.toContain(token);

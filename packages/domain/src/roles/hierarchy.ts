@@ -121,8 +121,20 @@ export function outranks({ rank }: Standing, tree: RoleTree, roleIds: readonly s
 	return roleIds.every((id) => rank < (tree.rankOf(id) ?? -Infinity));
 }
 
-const includes = (all: ReadonlySet<RolePermission>, some: ReadonlySet<RolePermission>): boolean =>
-	[...some].every((permission) => all.has(permission));
+const includes = <T>(all: ReadonlySet<T>, some: ReadonlySet<T>): boolean =>
+	[...some].every((one) => all.has(one));
+
+/** Of the roles inside this one, at every level: whoever has it has them too (the claim `roles`). */
+function namesIn({ order }: RoleTree, id: string): ReadonlySet<string> {
+	const inside = new Set([id]);
+	// Parents come before what is inside them.
+	const roles = order.filter((node) => {
+		if (node.parentId === null || !inside.has(node.parentId)) return false;
+		inside.add(node.id);
+		return node.kind === 'role';
+	});
+	return new Set(roles.map(({ name }) => name));
+}
 
 /** Whether somebody may give this role to a person. Groups are not for people. */
 export function mayGrant(standing: Standing, tree: RoleTree, roleId: string): boolean {
@@ -149,7 +161,9 @@ export function mayRearrange(standing: Standing, before: RoleTree, after: RoleTr
 			now.name === node.name &&
 			now.color === node.color &&
 			sameSet(new Set(now.permissions), new Set(node.permissions)) &&
-			sameSet(after.permissionsOf(node.id), before.permissionsOf(node.id))
+			sameSet(after.permissionsOf(node.id), before.permissionsOf(node.id)) &&
+			// Sites read the names of what is inside too. One may go, with its role; none may come.
+			includes(namesIn(before, node.id), namesIn(after, node.id))
 		);
 	});
 	return (

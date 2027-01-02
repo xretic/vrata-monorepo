@@ -13,12 +13,14 @@ import {
 	Param,
 	Post,
 	Put,
+	Query,
 	Req,
 } from '@nestjs/common';
 import {
 	realmSlug,
 	roleCreateRequest,
 	roleIdParam,
+	roleListQuery,
 	roleOrderRequest,
 	rolesUpdateRequest,
 	roleUpdateRequest,
@@ -47,9 +49,15 @@ export class RolesController {
 
 	@Get('roles')
 	@AdminRoute('read')
-	async list(@Param('realm') realm: unknown, @Admin() admin: AdminPrincipal) {
+	async list(
+		@Param('realm') realm: unknown,
+		@Query() query: unknown,
+		@Admin() admin: AdminPrincipal,
+	) {
 		const id = await organizationId(this.#services, realm, realmSlug);
-		return { items: (await this.#services.listRoles(id, admin.sub)).map(roleBody), next: null };
+		const { about } = parse(roleListQuery, query);
+		const roles = await this.#services.listRoles(id, admin.sub, about);
+		return { items: roles.map(roleBody), next: null };
 	}
 
 	@Post('roles')

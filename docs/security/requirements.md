@@ -37,7 +37,7 @@ Legend: **[P1]** = must hold from Phase 1, **[P2]** = from Phase 2, and so on.
 | SEC-AUTH-03 [P1] | Login, registration and reset responses do not reveal whether an account exists: same status, same body, comparable timing (verify against a dummy hash when the user is unknown). |
 | SEC-AUTH-04 [P1] | Rate limits: per IP, per account and per (IP, account). Failed attempts trigger exponential backoff and, after a threshold, a proof-of-work challenge (the ALTCHA scheme; not on the headless API, see SEC-API-05). Hard account lockout is not used (it enables denial of service against users). |
 | SEC-AUTH-05 [P1] | argon2 work is bounded by a per-process concurrency limit; saturation returns 503 with `Retry-After`. Input passwords longer than 128 characters (after normalisation) are rejected before hashing. |
-| SEC-AUTH-06 [P1] | E-mail verification and reset tokens: 256-bit random, stored as SHA-256 hash, single use, TTL 24 h / 30 min. |
+| SEC-AUTH-06 [P1] | E-mail verification and reset tokens: 256-bit random, stored as SHA-256 hash, single use, TTL 24 h / 30 min. Worth nothing once the user has another address than the one the mail went to. |
 | SEC-AUTH-07 [P1] | Password reset revokes all sessions and refresh tokens of the user and sends a notification e-mail. |
 | SEC-AUTH-08 [P2] | MFA factors and rules as specified in [mfa.md](../architecture/mfa.md); TOTP codes cannot be replayed; WebAuthn challenges are single use and expire in 5 minutes. |
 | SEC-AUTH-09 [P2] | Sensitive account actions require recent authentication (≤ 5 minutes) and send a notification. |

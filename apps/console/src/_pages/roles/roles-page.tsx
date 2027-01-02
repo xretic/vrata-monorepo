@@ -51,7 +51,7 @@ export function RolesPage({ realm, roles }: RolesPageProps) {
 							roles={roles}
 							role={selected}
 							canManage={canManage}
-							rights={realm.rights}
+							givable={realm.rolePermissions}
 							onDeleted={() => {
 								setSelectedId(undefined);
 							}}

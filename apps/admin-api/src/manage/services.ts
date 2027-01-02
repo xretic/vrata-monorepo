@@ -179,7 +179,11 @@ export interface AdminServices {
 		input: RealmProfile & { displayName: string },
 		actor: AdminActor,
 	): Promise<boolean>;
-	listRoles(realmId: string, adminId: string): Promise<readonly RoleListItem[]>;
+	listRoles(
+		realmId: string,
+		adminId: string,
+		about: 'team' | 'users',
+	): Promise<readonly RoleListItem[]>;
 	createRole(
 		realmId: string,
 		input: RoleSpec & { kind: RoleListItem['kind'] },
@@ -300,7 +304,7 @@ export function createAdminServices(
 		removeUserFactors: (realmId, userId, actor) =>
 			removeUserFactors(db, realmId, userId, actor),
 		updateRealm: (realmId, slug, input, actor) => updateRealm(db, realmId, slug, input, actor),
-		listRoles: (realmId, adminId) => listRoles(db, realmId, adminId),
+		listRoles: (realmId, adminId, about) => listRoles(db, realmId, adminId, about),
 		createRole: (realmId, input, actor) => createRole(db, realmId, input, actor),
 		updateRole: (realmId, roleId, spec, actor) => updateRole(db, realmId, roleId, spec, actor),
 		deleteRole: (realmId, roleId, actor) => deleteRole(db, realmId, roleId, actor),

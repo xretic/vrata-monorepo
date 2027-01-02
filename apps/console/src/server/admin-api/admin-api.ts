@@ -22,6 +22,7 @@ import type {
 	receivedInvitationResponse,
 	roleChangedResponse,
 	RoleCreateRequest,
+	RoleListQuery,
 	RoleOrderRequest,
 	RoleResponse,
 	RoleUpdateRequest,
@@ -80,7 +81,8 @@ export interface AdminApi {
 	/** `null` removes the picture. `image` is base64. */
 	setAvatar(owner: AvatarOwner, image: string | null): Promise<AvatarResponse>;
 	readAvatar(owner: string, name: string): Promise<Picture>;
-	listRoles(realm: string): Promise<Page<RoleResponse>>;
+	/** `about`: whether the roles are to be given to the team or to users. */
+	listRoles(realm: string, about?: RoleListQuery['about']): Promise<Page<RoleResponse>>;
 	createRole(realm: string, input: RoleCreateRequest): Promise<RoleChanged>;
 	updateRole(realm: string, roleId: string, input: RoleUpdateRequest): Promise<RoleChanged>;
 	deleteRole(realm: string, roleId: string): Promise<RoleChanged>;

@@ -3,6 +3,7 @@
 // mapping from storage types to response bodies (never database rows, never secrets).
 
 import { BadRequestException, Inject, NotFoundException } from '@nestjs/common';
+import { ROLE_PERMISSIONS } from '@vrata/contracts/admin';
 import type {
 	AdminActor,
 	AuditRecord,
@@ -91,6 +92,9 @@ export function realmBody(realm: RealmListItem, { access }: AdminPrincipal) {
 		locale: realm.settings.locale,
 		registrationEnabled: realm.settings.registrationEnabled,
 		permissions: [...granted].filter((one) => granted.has(requiredPermission(one, realm.slug))),
+		rolePermissions: access.roles.includes('owner')
+			? [...ROLE_PERMISSIONS]
+			: [...(realm.member?.permissions ?? [])],
 	};
 }
 

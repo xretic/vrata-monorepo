@@ -7,7 +7,7 @@ import { oidcClients, realms, users } from '../schema/index.js';
 import type { Database } from './audit.js';
 import { isSystem, type AdminActor } from './client-admin.js';
 import { withEvents } from './outbox.js';
-import { mayChange } from './role-tree.js';
+import { lockUsers, mayChange } from './role-tree.js';
 
 export type AvatarOwner =
 	| { readonly type: 'realm' }
@@ -67,11 +67,14 @@ export function setAvatar(
 		});
 		// SEC-API-02: the console's client belongs to the configuration of the installation.
 		if (owner.type === 'client' && (await isSystem(tx, realmId))) return refuse('system_realm');
+		if (owner.type === 'user') await lockUsers(tx, actor.adminId, owner.id);
 		const [current] = await tx
 			.select({ avatar: table.avatar })
 			.from(table)
 			.where(row)
-			.for('update');
+			// Not `update`: every audit event refers to its realm, so a sign-in that holds the chain of the audit
+			// log would wait for this row while this waits for the chain.
+			.for('no key update');
 		if (current === undefined) return refuse('not_found');
 		// SEC-ORG-04, except for the own picture.
 		const isOwn = owner.type === 'user' && owner.id === actor.adminId;

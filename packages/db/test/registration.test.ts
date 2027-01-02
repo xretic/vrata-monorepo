@@ -75,7 +75,7 @@ describe('registerUser', () => {
 		const { userId } = await idp(() => registerUser(t.db, input));
 		await idp(() => registerUser(t.db, input));
 		const token = await t.as('vrata_worker', () =>
-			mintEmailToken(t.db, acme, userId, 'verify_email'),
+			mintEmailToken(t.db, acme, { userId, email: 'site@example.test' }, 'verify_email'),
 		);
 		await idp(() => verifyEmail(t.db, acme, token, () => Promise.resolve(false), site));
 		await idp(() => verifyEmail(t.db, acme, token, knows, site));
@@ -148,7 +148,7 @@ describe('verifyEmail', () => {
 			registerUser(t.db, { realmId: acme, email: 'v@example.test', passwordHash: HASH }),
 		);
 		const token = await t.as('vrata_worker', () =>
-			mintEmailToken(t.db, acme, userId, 'verify_email'),
+			mintEmailToken(t.db, acme, { userId, email: 'v@example.test' }, 'verify_email'),
 		);
 		expect(await idp(() => verifyEmail(t.db, acme, token, knows))).toEqual({
 			ok: true,
@@ -169,7 +169,7 @@ describe('verifyEmail', () => {
 			registerUser(t.db, { realmId: acme, email: 'w@example.test', passwordHash: HASH }),
 		);
 		const token = await t.as('vrata_worker', () =>
-			mintEmailToken(t.db, acme, userId, 'verify_email'),
+			mintEmailToken(t.db, acme, { userId, email: 'w@example.test' }, 'verify_email'),
 		);
 		expect(
 			await idp(() =>
@@ -195,7 +195,7 @@ describe('verifyEmail', () => {
 			registerUser(t.db, { realmId: acme, email: 'x@example.test', passwordHash: HASH }),
 		);
 		const token = await t.as('vrata_worker', () =>
-			mintEmailToken(t.db, acme, userId, 'verify_email'),
+			mintEmailToken(t.db, acme, { userId, email: 'x@example.test' }, 'verify_email'),
 		);
 		const stranger = () => Promise.resolve(false);
 		expect(
@@ -224,7 +224,7 @@ describe('verifyEmail', () => {
 			registerUser(t.db, { realmId: acme, email: 'r@example.test', passwordHash: HASH }),
 		);
 		const token = await t.as('vrata_worker', () =>
-			mintEmailToken(t.db, acme, userId, 'reset_password'),
+			mintEmailToken(t.db, acme, { userId, email: 'r@example.test' }, 'reset_password'),
 		);
 		expect(await idp(() => verifyEmail(t.db, acme, token, knows))).toEqual(invalid);
 	});

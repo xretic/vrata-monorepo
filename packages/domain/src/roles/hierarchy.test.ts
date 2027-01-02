@@ -232,6 +232,23 @@ describe('mayRearrange', () => {
 		).toBe(false);
 	});
 
+	it('SEC-ORG-04: nobody adds to the names that a site reads for their own role or a higher one', () => {
+		const badge = role('badge', 9);
+		const into = (parentId: string | null, name = 'badge') =>
+			tree(...nodes, { ...badge, parentId, name });
+		const made = into(null);
+		expect(mayRearrange(lead, sample, made)).toBe(true);
+		// Without permissions, so that only the name can give it away.
+		expect(mayRearrange(lead, made, into('lead'))).toBe(false);
+		expect(mayRearrange(standing('editor'), made, into('writer'))).toBe(false);
+		expect(mayRearrange(standing('editor'), sample, changed('writer', { name: 'badge' }))).toBe(
+			false,
+		);
+		expect(mayRearrange(lead, made, into('guest'))).toBe(true);
+		expect(mayRearrange(ABOVE_ALL, made, into('lead'))).toBe(true);
+		expect(mayRearrange(lead, into('lead'), made)).toBe(true);
+	});
+
 	it('SEC-ORG-04: whatever a sequence of allowed changes does, nobody below the owner gains anything', () => {
 		const permission = fc.constantFrom(...ROLE_PERMISSIONS);
 		const change = fc.record({

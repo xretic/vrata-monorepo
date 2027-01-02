@@ -3,9 +3,9 @@
 // mail; the idp redeems them. Only SHA-256 of a token is stored; the raw token exists only in
 // the worker's memory and in the e-mail.
 
-import { randomToken, sha256 } from '@vrata/crypto';
+import { randomToken, safeEqual, sha256 } from '@vrata/crypto';
 import { and, eq, gt, isNull, sql } from 'drizzle-orm';
-import { emailTokens } from '../schema/index.js';
+import { emailTokens, users } from '../schema/index.js';
 import type { Database } from './audit.js';
 
 export type EmailTokenPurpose = 'verify_email' | 'reset_password';
@@ -19,15 +19,21 @@ export const EMAIL_TOKEN_TTL_MS: Readonly<Record<EmailTokenPurpose, number>> = O
 /** randomToken() of 32 bytes is 43 base64url characters. */
 const TOKEN_FORMAT = /^[A-Za-z0-9_-]{43}$/;
 
+/** The address as a token keeps it, to compare only. */
+const addressHash = (email: string) => sha256(email.toLowerCase());
+
 /**
- * Mints a token for `userId` and returns the raw value for the e-mail. In one transaction it
+ * Mints a token for a user and returns the raw value for the e-mail. In one transaction it
  * deletes the user's older tokens of the same purpose, so only the newest link works. The lock is
  * for two workers that mint for one user at once: neither would see, and delete, the other's row.
+ *
+ * `email` is where the mail goes. The token works only while that is the address of the user: it can change between
+ * the moment the worker looked it up and this one, and then nothing else would stop the link (SEC-AUTH-06).
  */
 export async function mintEmailToken(
 	db: Database,
 	realmId: string,
-	userId: string,
+	{ userId, email }: { readonly userId: string; readonly email: string },
 	purpose: EmailTokenPurpose,
 	now: Date = new Date(),
 ): Promise<string> {
@@ -49,6 +55,7 @@ export async function mintEmailToken(
 			userId,
 			purpose,
 			tokenHash: sha256(token),
+			addressHash: addressHash(email),
 			expiresAt: new Date(now.getTime() + EMAIL_TOKEN_TTL_MS[purpose]),
 		});
 	});
@@ -80,7 +87,8 @@ export type RedeemResult = { readonly ok: true; readonly userId: string } | { re
 
 /**
  * Redeems a token exactly once: one UPDATE marks it used only if it belongs to this realm, has this
- * purpose, is unused and unexpired, so two concurrent redemptions cannot both succeed. Every failure looks
+ * purpose, is unused and unexpired, so two concurrent redemptions cannot both succeed. A token that went to an
+ * address the user no longer has is none (one without an address was not sent by mail). Every failure looks
  * the same to the caller (SEC-AUTH-03).
  */
 export async function redeemEmailToken(
@@ -103,6 +111,15 @@ export async function redeemEmailToken(
 				gt(emailTokens.expiresAt, now),
 			),
 		)
-		.returning({ userId: emailTokens.userId });
-	return redeemed === undefined ? { ok: false } : { ok: true, userId: redeemed.userId };
+		.returning({ userId: emailTokens.userId, sentTo: emailTokens.addressHash });
+	if (redeemed === undefined) return { ok: false };
+	const { userId, sentTo } = redeemed;
+	if (sentTo !== null) {
+		const [user] = await db
+			.select({ email: users.email })
+			.from(users)
+			.where(and(eq(users.realmId, realmId), eq(users.id, userId)));
+		if (user === undefined || !safeEqual(sentTo, addressHash(user.email))) return { ok: false };
+	}
+	return { ok: true, userId };
 }

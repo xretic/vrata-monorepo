@@ -131,6 +131,8 @@ export const emailTokens = vrata.table(
 		realmId: uuid('realm_id').notNull(),
 		purpose: text('purpose').notNull(),
 		tokenHash: bytea('token_hash').notNull().unique(),
+		/** SHA-256 of the address that the mail went to. Null for the link of `vrata admin bootstrap`, which is printed. */
+		addressHash: bytea('address_hash'),
 		createdAt: createdAt(),
 		expiresAt: timestamptz('expires_at').notNull(),
 		usedAt: timestamptz('used_at'),
@@ -141,5 +143,6 @@ export const emailTokens = vrata.table(
 		index('email_tokens_expires_idx').on(table.expiresAt),
 		check('email_tokens_purpose_valid', sql`purpose in ('verify_email', 'reset_password')`),
 		check('email_tokens_hash_length', sql`octet_length(token_hash) = 32`),
+		check('email_tokens_address_length', sql`octet_length(address_hash) = 32`),
 	],
 );

@@ -179,6 +179,8 @@ export const realmResponse = z.strictObject({
 	registrationEnabled: z.boolean(),
 	/** What the caller may do in this realm. May grow. */
 	permissions: z.array(z.string()),
+	/** Which of them the caller may put into a role: what an operator may do counts only for the operator. May grow. */
+	rolePermissions: z.array(z.string()),
 });
 export type RealmResponse = z.infer<typeof realmResponse>;
 
@@ -258,6 +260,10 @@ export const roleOrderRequest = z.strictObject({
 		.max(100),
 });
 export type RoleOrderRequest = z.infer<typeof roleOrderRequest>;
+
+/** What the answer is for: `below` and `grantable` can differ between the team and the users of the sites. */
+export const roleListQuery = z.strictObject({ about: z.enum(['team', 'users']).default('team') });
+export type RoleListQuery = z.infer<typeof roleListQuery>;
 
 /** A role of an organization, or a group of roles. */
 export const roleResponse = roleLabel.extend({

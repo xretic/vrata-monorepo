@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import type { AdminPrincipal } from '../auth/admin.guard.js';
 import { realmBody } from './http.js';
 
-function permissions(
+function bodyFor(
 	slug: string,
 	access: Omit<AdminAccess, 'emailVerified'>,
 	member: readonly RolePermission[] | null = null,
@@ -19,8 +19,9 @@ function permissions(
 		settings: { locale: 'en' as const, registrationEnabled: true },
 	};
 	const admin = { access: { ...access, emailVerified: true } } as AdminPrincipal;
-	return realmBody(realm, admin).permissions;
+	return realmBody(realm, admin);
 }
+const permissions = (...of: Parameters<typeof bodyFor>) => bodyFor(...of).permissions;
 
 describe('realmBody', () => {
 	it('SEC-ORG-01: says what the caller may do in this realm, by the rule of the guard', () => {
@@ -39,5 +40,12 @@ describe('realmBody', () => {
 			'view_audit',
 		]);
 		expect(permissions('system', { roles: ['owner'] })).toContain('manage_admins');
+	});
+
+	it('SEC-ORG-04: what an operator may do is not theirs to put into a role', () => {
+		const passes = (...of: Parameters<typeof bodyFor>) => bodyFor(...of).rolePermissions;
+		expect(passes('acme', { roles: ['admin'] }, ['manage_roles'])).toEqual(['manage_roles']);
+		expect(passes('acme', { roles: ['admin'] })).toEqual([]);
+		expect(passes('acme', { roles: ['owner'] })).toContain('manage_credentials');
 	});
 });

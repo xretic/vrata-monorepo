@@ -17,6 +17,13 @@ const NEW = '$argon2id$v=19$m=65536,t=3,p=1$c2FsdHNhbHQ$bmV3bmV3bmV3';
 
 const idp = <T>(work: () => Promise<T>) => t.as('vrata_idp', work);
 const worker = <T>(work: () => Promise<T>) => t.as('vrata_worker', work);
+const mint = async (userId: string, purpose: 'reset_password' | 'verify_email') => {
+	const email = await t.scalar<string>(
+		`select email::text as value from vrata.users where id = $1`,
+		[userId],
+	);
+	return worker(() => mintEmailToken(t.db, acme, { userId, email }, purpose));
+};
 const accept = () => Promise.resolve({ ok: true as const, hash: NEW });
 const eventsOf = async (userId: string) =>
 	(
@@ -89,7 +96,7 @@ describe('completePasswordReset', () => {
 			await store('AccessToken').upsert('a1', { accountId: id, grantId: 'g1' }, 600);
 			await store('Session').upsert('s2', { accountId: other, loginTs: 1 }, 600);
 		});
-		const token = await worker(() => mintEmailToken(t.db, acme, id, 'reset_password'));
+		const token = await mint(id, 'reset_password');
 		const before = Date.now() - 1_000; // the database has its own clock
 		const seen: (string | undefined)[] = [];
 		const result = await idp(() =>
@@ -128,7 +135,7 @@ describe('completePasswordReset', () => {
 
 	it('a refused password rolls back: nothing changes and the token still works', async () => {
 		const id = await user('same@example.test');
-		const token = await worker(() => mintEmailToken(t.db, acme, id, 'reset_password'));
+		const token = await mint(id, 'reset_password');
 		expect(
 			await idp(() =>
 				completePasswordReset(t.db, acme, token, () =>
@@ -147,8 +154,8 @@ describe('completePasswordReset', () => {
 
 	it('SEC-AUTH-06: refuses expired, verification, foreign-realm and disabled-user tokens', async () => {
 		const id = await user('bad@example.test');
-		const reset = await worker(() => mintEmailToken(t.db, acme, id, 'reset_password'));
-		const verify = await worker(() => mintEmailToken(t.db, acme, id, 'verify_email'));
+		const reset = await mint(id, 'reset_password');
+		const verify = await mint(id, 'verify_email');
 		const later = new Date(Date.now() + 31 * 60_000);
 		const refused = { ok: false, reason: 'invalid_token' };
 		expect(
@@ -163,8 +170,8 @@ describe('completePasswordReset', () => {
 
 	it('SEC-AUTH-06: voids every other reset link of the user, but no verification link', async () => {
 		const id = await user('links@example.test');
-		const first = await worker(() => mintEmailToken(t.db, acme, id, 'reset_password'));
-		const verify = await worker(() => mintEmailToken(t.db, acme, id, 'verify_email'));
+		const first = await mint(id, 'reset_password');
+		const verify = await mint(id, 'verify_email');
 		// A second valid link, as two workers minting at the same moment used to leave.
 		const second = 'B'.repeat(43);
 		await t.pg.query(
@@ -208,7 +215,7 @@ describe('completePasswordReset', () => {
 					id,
 				]);
 			}
-			const token = await worker(() => mintEmailToken(t.db, acme, id, 'reset_password'));
+			const token = await mint(id, 'reset_password');
 			const result = await idp(() => completePasswordReset(t.db, acme, token, accept));
 			expect(result.ok).toBe(true);
 			return id;
@@ -219,8 +226,8 @@ describe('completePasswordReset', () => {
 
 	it('a newer request invalidates the older link', async () => {
 		const id = await user('twice@example.test');
-		const first = await worker(() => mintEmailToken(t.db, acme, id, 'reset_password'));
-		await worker(() => mintEmailToken(t.db, acme, id, 'reset_password'));
+		const first = await mint(id, 'reset_password');
+		await mint(id, 'reset_password');
 		expect(await idp(() => completePasswordReset(t.db, acme, first, accept))).toEqual({
 			ok: false,
 			reason: 'invalid_token',

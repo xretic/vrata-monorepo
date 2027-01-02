@@ -13,6 +13,7 @@ import {
 import { findClient, insertClient } from '../src/repositories/clients.js';
 import { findPasswordLogin } from '../src/repositories/credentials.js';
 import { mintEmailToken } from '../src/repositories/email-tokens.js';
+import { completePasswordReset } from '../src/repositories/password-reset.js';
 import { setAvatar, type AvatarOwner } from '../src/repositories/avatars.js';
 import { findEmailLinkPages, findMailRecipient } from '../src/repositories/mail-recipients.js';
 import { createOidcPayloadStore, oidcIdHash } from '../src/repositories/oidc-payloads.js';
@@ -506,7 +507,14 @@ describe('changing a user (B3.3)', () => {
 			)
 		).rows.map(({ type }) => type);
 	const link = (id: string) =>
-		t.as('vrata_worker', () => mintEmailToken(t.db, acme, id, 'reset_password'));
+		t.as('vrata_worker', () =>
+			mintEmailToken(
+				t.db,
+				acme,
+				{ userId: id, email: 'somebody@example.test' },
+				'reset_password',
+			),
+		);
 	const links = (id: string) =>
 		t.scalar<number>(
 			`select count(*)::int as value from vrata.email_tokens where user_id = $1`,
@@ -597,6 +605,17 @@ describe('changing a user (B3.3)', () => {
 		expect(await has()).toBe(true);
 	});
 
+	it('SEC-DATA-05: the log says which credentials went with a confirmation', async () => {
+		const id = await user('logged@example.test');
+		const hash = await hashPassword('chosen by a stranger once');
+		await admin(() => setUserPassword(t.db, acme, id, hash, actor));
+		await change(id, { email: 'logged@example.test', emailVerified: true });
+		expect(await lastAudit(acme)).toMatchObject({
+			action: 'user.updated',
+			details: { changed: ['emailVerified'], removed: ['password'] },
+		});
+	});
+
 	it('SEC-AUTH-04: the word of an administrator does not prove an address', async () => {
 		const id = await user('vouched@example.test');
 		const proven = async () =>
@@ -607,8 +626,17 @@ describe('changing a user (B3.3)', () => {
 		expect(await proven()).toBe(true);
 		await change(id, { email: 'vouched@example.test', emailVerified: true, displayName: 'V' });
 		expect(await proven()).toBe(true);
-		await change(id, { email: 'vouched-2@example.test', emailVerified: true });
+		const email = 'vouched-2@example.test';
+		await change(id, { email, emailVerified: true });
 		expect(await proven()).toBe(false);
+		// The link of a mail does prove it.
+		const token = await t.as('vrata_worker', () =>
+			mintEmailToken(t.db, acme, { userId: id, email }, 'reset_password'),
+		);
+		const hash = await hashPassword('a password for this test only');
+		const choose = () => Promise.resolve({ ok: true as const, hash });
+		await t.as('vrata_idp', () => completePasswordReset(t.db, acme, token, choose));
+		expect(await proven()).toBe(true);
 	});
 
 	it('SEC-ORG-04: changes nothing for who lost the right while the request was waiting', async () => {
@@ -630,6 +658,9 @@ describe('changing a user (B3.3)', () => {
 			() => setAvatar(t.db, acme, owner, null, lost),
 			() => setAvatar(t.db, acme, { type: 'realm' }, null, lost),
 			() => setAvatar(t.db, acme, { type: 'client', id: 'waiting' }, null, lost),
+			() => createClient(t.db, keyring, acme, { ...spec, clientId: 'late' }, lost),
+			() => updateClient(t.db, acme, 'waiting', spec, lost),
+			() => rotateClientSecret(t.db, keyring, acme, 'waiting', lost),
 		])
 			expect(await admin<unknown>(attempt)).toEqual(forbidden);
 		const input = { displayName: 'X', locale: 'en', registrationEnabled: true } as const;

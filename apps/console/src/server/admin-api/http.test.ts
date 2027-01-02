@@ -142,6 +142,7 @@ describe('httpAdminApi', () => {
 			locale: 'en' as const,
 			registrationEnabled: true,
 			permissions: ['read'],
+			rolePermissions: [],
 		});
 		upstream
 			.mockResolvedValueOnce(Response.json({ items: [realm('a')], next: 'a' }))

@@ -51,41 +51,7 @@ let apps: IdpApps;
 let acme: Organization;
 let beta: Organization;
 
-async function createOrganization(): Promise<Organization> {
-	const name = randomToken(16)
-		.toLowerCase()
-		.replace(/[^a-z0-9]/g, '');
-	const slug = `hl-${name}`.slice(0, 30);
-	const [realm] = await admin.db
-		.insert(schema.realms)
-		.values({ slug, displayName: 'Headless' })
-		.returning({ id: schema.realms.id });
-	if (realm === undefined) throw new Error('no realm');
-	const clientId = `site-${name}`;
-	const actor = { adminId: 'integration' };
-	const created = await createClient(
-		admin.db,
-		loadKeyringFile(config.kekFile),
-		realm.id,
-		{
-			clientId,
-			name: 'Site',
-			verifyEmailUri: 'https://site.example.test/verify',
-			resetPasswordUri: 'https://site.example.test/reset',
-		},
-		actor,
-	);
-	if (!created.ok) throw new Error('no client');
-	const password = `${randomToken()}-pw`;
-	const { userId } = await registerUser(idp.db, {
-		realmId: realm.id,
-		email: EMAIL,
-		passwordHash: await hashPassword(password),
-	});
-	return { slug, realmId: realm.id, clientId, secret: created.secret, userId, password };
-}
-
-/** Somebody who may end the sessions of users: the change itself asks who they are (SEC-ORG-04). */
+/** Somebody who may change organizations: every change asks who they are (SEC-ORG-04). */
 async function createOperator(): Promise<string> {
 	const system = await findRealmBySlug(admin.db, 'system');
 	if (system === undefined) throw new Error('no system realm');
@@ -106,6 +72,40 @@ async function createOperator(): Promise<string> {
 		.insert(schema.userRoles)
 		.values({ realmId: system.id, userId: person.id, roleId: role.id });
 	return person.id;
+}
+
+async function createOrganization(): Promise<Organization> {
+	const name = randomToken(16)
+		.toLowerCase()
+		.replace(/[^a-z0-9]/g, '');
+	const slug = `hl-${name}`.slice(0, 30);
+	const [realm] = await admin.db
+		.insert(schema.realms)
+		.values({ slug, displayName: 'Headless' })
+		.returning({ id: schema.realms.id });
+	if (realm === undefined) throw new Error('no realm');
+	const clientId = `site-${name}`;
+	const actor = { adminId: await createOperator() };
+	const created = await createClient(
+		admin.db,
+		loadKeyringFile(config.kekFile),
+		realm.id,
+		{
+			clientId,
+			name: 'Site',
+			verifyEmailUri: 'https://site.example.test/verify',
+			resetPasswordUri: 'https://site.example.test/reset',
+		},
+		actor,
+	);
+	if (!created.ok) throw new Error('no client');
+	const password = `${randomToken()}-pw`;
+	const { userId } = await registerUser(idp.db, {
+		realmId: realm.id,
+		email: EMAIL,
+		passwordHash: await hashPassword(password),
+	});
+	return { slug, realmId: realm.id, clientId, secret: created.secret, userId, password };
 }
 
 beforeAll(async () => {
@@ -245,7 +245,12 @@ describe('headless sign-in on real storage', () => {
 	});
 
 	it('SEC-AUTH-07: no sign-in with the old password that runs alongside a reset survives', async () => {
-		const link = await mintEmailToken(worker.db, beta.realmId, beta.userId, 'reset_password');
+		const link = await mintEmailToken(
+			worker.db,
+			beta.realmId,
+			{ userId: beta.userId, email: EMAIL },
+			'reset_password',
+		);
 		const fresh = `${randomToken()}-new`;
 		const running = Array.from({ length: 10 }, async (_, index) => {
 			await sleep(index * 40);

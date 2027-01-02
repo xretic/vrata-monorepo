@@ -18,7 +18,7 @@ export default async function Page({ params }: PageProps<'/realms/[realm]/users/
 	const [user, events, roles] = await Promise.all([
 		orNotFound(api.getUser(realm, userId)),
 		may(open, 'view_audit') ? orNotFound(api.queryAudit(realm, recent)) : undefined,
-		withRoles ? orNotFound(api.listRoles(realm)) : undefined,
+		withRoles ? orNotFound(api.listRoles(realm, 'users')) : undefined,
 	]);
 	return <UserPage realm={open} user={user} events={events?.items} roles={roles?.items ?? []} />;
 }

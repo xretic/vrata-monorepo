@@ -13,7 +13,7 @@ import {
 	type RoleTree,
 	type Standing,
 } from '@vrata/domain';
-import { and, eq, inArray, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import { memberRoles, realms, roles, userRoles, users } from '../schema/index.js';
 import { findAdminRoles } from './admins.js';
 import type { Database } from './audit.js';
@@ -188,6 +188,23 @@ export async function mayChange(
 		userId === undefined ||
 		outranks(standing, tree, await rolesOfPerson(tx, userRoles, realmId, userId))
 	);
+}
+
+/**
+ * Locks who changes something and the user it is about. Always in this one order, and before anything else asks for
+ * either row: two administrators who change each other, or two requests of one, then wait instead of blocking
+ * each other for good.
+ */
+export function lockUsers(
+	tx: Database,
+	...ids: readonly string[]
+): Promise<readonly { readonly id: string; readonly realmId: string }[]> {
+	return tx
+		.select({ id: users.id, realmId: users.realmId })
+		.from(users)
+		.where(inArray(users.id, [...ids]))
+		.orderBy(asc(users.id))
+		.for('update');
 }
 
 /** Whoever changes members, their roles or the roles themselves takes turns: each looks at what the other did. */

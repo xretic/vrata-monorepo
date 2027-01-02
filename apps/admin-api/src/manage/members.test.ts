@@ -376,7 +376,10 @@ describe('roles (ADR-0026)', () => {
 		expect(pageOf(roleResponse).parse(list.json()).items).toMatchObject([
 			{ ...ROLE, permissions: ['view_users'], below: true },
 		]);
-		expect(fake.calls.at(-1)?.args).toEqual([REALM_ID, ADMIN_ID]);
+		expect(fake.calls.at(-1)?.args).toEqual([REALM_ID, ADMIN_ID, 'team']);
+		await call('GET', 'realms/acme/roles?about=users');
+		expect(fake.calls.at(-1)?.args).toEqual([REALM_ID, ADMIN_ID, 'users']);
+		expect(await status('GET', 'realms/acme/roles?about=all')).toBe(400);
 	});
 
 	it('are created, changed, moved and deleted', async () => {

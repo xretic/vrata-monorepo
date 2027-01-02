@@ -68,6 +68,7 @@ const describeRealm = ({ permissions, ...realm }: Realm, me: Administrator): Ope
 	rights: RIGHTS.filter(
 		(right) => permissions.includes(right) && (LOOKING.includes(right) || me.mfa),
 	),
+	rolePermissions: realm.rolePermissions,
 });
 
 /** One page of the organizations that the person may open; the first one is for the switcher too. */

@@ -316,6 +316,7 @@ const realms: Realm[] = [
 		...PROFILE,
 		roles: [OWNER_ROLE],
 		permissions: ['read', ...ROLE_PERMISSIONS],
+		rolePermissions: [...ROLE_PERMISSIONS],
 	},
 	{
 		slug: 'system',
@@ -324,6 +325,7 @@ const realms: Realm[] = [
 		...PROFILE,
 		roles: null,
 		permissions: ['read', 'view_users', 'view_audit', 'manage_admins', 'manage_users'],
+		rolePermissions: [],
 	},
 ];
 const open = (realm: string): Store => found(stores.get(realm));
@@ -520,6 +522,7 @@ const api: AdminApi = {
 				registrationEnabled,
 				roles: [OWNER_ROLE],
 				permissions: ['read', ...ROLE_PERMISSIONS],
+				rolePermissions: [...ROLE_PERMISSIONS],
 			};
 			realms.push(created);
 			return created;

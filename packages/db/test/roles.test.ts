@@ -292,6 +292,31 @@ describe('SEC-ORG-04: names and operators', () => {
 		expect(
 			await admin(() => setUserRoles(t.db, acme, shopper, [id.helper], by(operator))),
 		).toEqual({ ok: true });
+		// The console asks for what it shows: the height differs.
+		const seen = async (about: 'team' | 'users') => {
+			const roles = await admin(() => listRoles(t.db, acme, operator, about));
+			const one = roles.find((role) => role.id === id.lead);
+			return [one?.below, roles.find((role) => role.isOwner)?.below];
+		};
+		expect(await seen('team')).toEqual([false, false]);
+		expect(await seen('users')).toEqual([true, true]);
+	});
+
+	it('a role cannot be put into the own one, where its name would reach the users of a site', async () => {
+		const { role } = await add('Badge', [], lead);
+		const roles = await list();
+		const into = (parent: string, who: string) => {
+			const rest = roles.filter((one) => one.id !== role);
+			const at = rest.findIndex((one) => one.id === parent) + 1;
+			const places = [
+				...rest.slice(0, at),
+				{ id: role, parentId: parent },
+				...rest.slice(at),
+			].map((one) => ({ id: one.id, parentId: one.parentId }));
+			return admin(() => arrangeRoles(t.db, acme, places, role, by(who)));
+		};
+		expect(await into(id.lead, lead)).toEqual(forbidden);
+		expect(await into(id.lead, ann)).toMatchObject({ ok: true });
 	});
 
 	it('nobody replaces an invitation for a role at their own height or above', async () => {

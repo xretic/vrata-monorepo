@@ -421,6 +421,7 @@ describe('SEC-DATA-02: least-privilege grants', () => {
 		expect(await columnPrivilege('vrata_idp', 'users', 'email_verified_at', 'UPDATE')).toBe(
 			true,
 		);
+		expect(await columnPrivilege('vrata_idp', 'users', 'email_vouched', 'UPDATE')).toBe(true);
 		expect(await columnPrivilege('vrata_idp', 'users', 'status', 'UPDATE')).toBe(false);
 		// Set by revoke_user_grants for admin-api, never directly.
 		expect(await columnPrivilege('vrata_idp', 'users', 'sessions_revoked_at', 'UPDATE')).toBe(

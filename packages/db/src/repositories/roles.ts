@@ -5,13 +5,14 @@
 
 import { mayGrant, mayRearrange, outranks, roleTree, type RolePermission } from '@vrata/domain';
 import { and, count, eq, inArray } from 'drizzle-orm';
-import { memberRoles, realmInvitations, roles, userRoles, users } from '../schema/index.js';
+import { memberRoles, realmInvitations, roles, userRoles } from '../schema/index.js';
 import type { Database } from './audit.js';
 import type { AdminActor } from './client-admin.js';
 import { withEvents } from './outbox.js';
 import {
 	loadRoleTree,
 	lockMembers,
+	lockUsers,
 	rolesOfPerson,
 	standingFor,
 	type OrganizationRole,
@@ -51,13 +52,15 @@ export async function listRoles(
 	realmId: string,
 	/** Who asks. */
 	adminId: string,
+	/** What for: an operator can stand high above the users and low in the team. */
+	about: 'team' | 'users' = 'team',
 ): Promise<readonly RoleListItem[]> {
 	const tree = await loadRoleTree(db, realmId);
-	// For who may change roles or the team it is their height there; the others only give roles to users.
 	const standing =
-		(await standingFor(db, realmId, tree, adminId, 'manage_roles')) ??
-		(await standingFor(db, realmId, tree, adminId, 'manage_members')) ??
-		(await standingFor(db, realmId, tree, adminId, 'manage_users'));
+		about === 'users'
+			? await standingFor(db, realmId, tree, adminId, 'manage_users')
+			: ((await standingFor(db, realmId, tree, adminId, 'manage_roles')) ??
+				(await standingFor(db, realmId, tree, adminId, 'manage_members')));
 	const holders = async (table: typeof memberRoles | typeof userRoles) =>
 		new Map(
 			(
@@ -310,15 +313,14 @@ export function setUserRoles(
 			audit: audit('failure', { reason }),
 			events: [],
 		});
+		const locked = await lockUsers(tx, actor.adminId, userId);
 		const tree = await loadRoleTree(tx, realmId);
 		const standing = await standingFor(tx, realmId, tree, actor.adminId, 'manage_users');
 		if (standing === undefined) return refuse('forbidden');
-		const [user] = await tx
-			.select({ id: users.id })
-			.from(users)
-			.where(and(eq(users.realmId, realmId), eq(users.id, userId)))
-			.for('update');
-		if (user === undefined || roleIds.some((id) => tree.rankOf(id) === undefined))
+		const exists = locked.some(
+			(row) => row.id === userId.toLowerCase() && row.realmId === realmId,
+		);
+		if (!exists || roleIds.some((id) => tree.rankOf(id) === undefined))
 			return refuse('not_found');
 		const current = await rolesOfPerson(tx, userRoles, realmId, userId);
 		const added = roleIds.filter((id) => !current.includes(id));

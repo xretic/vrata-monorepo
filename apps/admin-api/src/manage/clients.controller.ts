@@ -6,6 +6,7 @@ import {
 	Body,
 	ConflictException,
 	Controller,
+	ForbiddenException,
 	Get,
 	NotFoundException,
 	Param,
@@ -29,6 +30,7 @@ import type { AdminServices } from './services.js';
 
 /** 409: the client of the console, which belongs to the configuration of the installation (ADR-0023). */
 function refused({ reason }: ClientRefusal): Error {
+	if (reason === 'forbidden') return new ForbiddenException();
 	return reason === 'not_found' ? new NotFoundException() : new ConflictException();
 }
 
@@ -73,7 +75,10 @@ export class ClientsController {
 		const id = await realmId(this.#services, realm, realmSlug);
 		const input = parse(clientCreateRequest, body);
 		const result = await this.#services.createClient(id, input, actorOf(admin, request));
-		if (!result.ok) throw new ConflictException();
+		if (!result.ok)
+			throw result.reason === 'forbidden'
+				? new ForbiddenException()
+				: new ConflictException();
 		return {
 			client: clientBody(parse(realmSlug, realm))(result.client),
 			clientSecret: result.secret,

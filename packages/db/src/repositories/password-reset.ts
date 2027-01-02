@@ -144,6 +144,8 @@ export async function completePasswordReset(
 				.set({
 					sessionsRevokedAt: sql`clock_timestamp()`,
 					...(user.emailVerifiedAt === null ? { emailVerifiedAt: now } : {}),
+					// The link came by mail, so it is no longer only the word of an administrator.
+					emailVouched: false,
 				})
 				.where(and(eq(users.realmId, realmId), eq(users.id, user.id)));
 			if (user.emailVerifiedAt === null) {

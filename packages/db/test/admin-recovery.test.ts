@@ -62,7 +62,12 @@ describe('SEC-AUTH-11: recoverAdmin', () => {
 		const sessions = () => createOidcPayloadStore(t.db, kek, system, 'Session');
 		await idp(() => sessions().upsert('s1', { accountId: owner, loginTs: 1 }, 600));
 		const stolen = await t.as('vrata_worker', () =>
-			mintEmailToken(t.db, system, owner, 'reset_password'),
+			mintEmailToken(
+				t.db,
+				system,
+				{ userId: owner, email: 'root@example.test' },
+				'reset_password',
+			),
 		);
 		const before = seconds() - 1;
 
