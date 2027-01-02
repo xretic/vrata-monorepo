@@ -3,3 +3,7 @@
 
 # The example code_challenge of RFC 7636, Appendix B, as a sample `auth_session`.
 2135132290387c0f175efd6d0751949851fb16b9:packages/contracts/src/headless.test.ts:generic-api-key:17
+
+# The placeholder CLIENT_SECRET in the sample request of the README and of the console.
+f45cb3753ad223c8479398dfa8399fc58fc9abf8:README.md:curl-auth-user:32
+45d4b42e5f52b394c563c6097ecd3e71033e5d30:apps/console/src/_pages/application/request-example.tsx:curl-auth-user:19
