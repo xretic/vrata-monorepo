@@ -4,7 +4,8 @@ Threat A21 in the [threat model](threat-model.md). Whoever has a private signing
 write tokens for any user of it, and every application of the realm accepts them. Do not wait for
 certainty: revoking a key that was not stolen costs little.
 
-Commands below are for a single host. In development use `pnpm vrata keys …` instead of
+Commands below are for a single host, in a shell prepared as [deployment.md](../architecture/deployment.md#commands) says:
+set the two variables now, before anything is urgent. In development use `pnpm vrata keys …` instead of
 `docker compose … dist/cli/main.js keys …`.
 
 ## 1. Was the KEK exposed too?
@@ -19,7 +20,7 @@ The other secrets follow afterwards: [change the KEK](kek-rotation.md), from ste
 ## 2. Revoke
 
 ```bash
-docker compose -f compose.prod.yaml run --rm --no-deps admin-api \
+docker compose run --rm --no-deps admin-api \
   dist/cli/main.js keys revoke --realm <realm> --all
 ```
 
@@ -31,7 +32,7 @@ docker compose -f compose.prod.yaml run --rm --no-deps admin-api \
 `idp` and `admin-api` keep keys in memory for up to a minute. Restart both to end that at once:
 
 ```bash
-docker compose -f compose.prod.yaml restart idp admin-api
+docker compose restart idp admin-api
 ```
 
 ## 3. Check

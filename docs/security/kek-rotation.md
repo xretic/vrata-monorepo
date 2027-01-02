@@ -9,7 +9,8 @@ has not been restarted cannot read what is encrypted with the new key.
 
 ## Steps
 
-Paths and commands are for a single host with `compose.prod.yaml`.
+Paths and commands are for a single host with `compose.prod.yaml`, in a shell prepared as
+[deployment.md](../architecture/deployment.md#commands) says.
 
 1. **Add the new key as the first line** of `/etc/vrata/secrets/kek` and keep the old line below it. Make
    the key with `openssl rand -base64 32`, on the server, without printing it into a log or a chat. Owner
@@ -17,20 +18,20 @@ Paths and commands are for a single host with `compose.prod.yaml`.
 2. **Restart the services that read it.** From now on everything new is encrypted with the new key.
 
    ```bash
-   docker compose -f compose.prod.yaml restart idp admin-api
+   docker compose restart idp admin-api
    ```
 
    With several replicas, wait until every one has restarted.
 3. **See what is left.** This changes nothing. It must list the new key as "Newest KEK".
 
    ```bash
-   docker compose -f compose.prod.yaml run --rm rewrap
+   docker compose run --rm rewrap
    ```
 
 4. **Encrypt the rest again.** The job can be stopped and repeated at any time.
 
    ```bash
-   docker compose -f compose.prod.yaml run --rm rewrap dist/rewrap.js --apply
+   docker compose run --rm rewrap dist/rewrap.js --apply
    ```
 
    It exits with 0 and says that the older lines can go, or tells what is in the way.
